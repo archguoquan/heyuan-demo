@@ -219,6 +219,37 @@
   .dash-header h2 { font-size: 19px; background: linear-gradient(90deg, #FFFFFF, #60A5FA); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .dash-btn { background: rgba(37, 99, 235, 0.25); border: 1px solid #3B82F6; color: #93C5FD; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
   .dash-btn.primary { background: linear-gradient(90deg, #2563EB, #0891B2); color: #fff; border: none; }
+  .dash-btn.gold { background: linear-gradient(90deg, #D97706, #F59E0B); color: #fff; border: none; box-shadow: 0 0 12px rgba(245,158,11,0.4); }
+  .vip-banner {
+    display: none;
+    background: linear-gradient(90deg, #991B1B, #DC2626, #B45309);
+    border: 1px solid #FCD34D;
+    color: #FEF3C7;
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 14px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 6px 20px rgba(180,83,9,0.35);
+  }
+  .vip-banner.show { display: flex; flex-wrap: wrap; }
+  .bq-panel {
+    display: none;
+    margin-bottom: 14px;
+    background: linear-gradient(135deg, rgba(16,45,92,0.95), rgba(11,31,77,0.95));
+    border: 1px solid rgba(251,191,36,0.55);
+    border-radius: 13px;
+    padding: 14px 16px;
+  }
+  .bq-panel.show { display: block; }
+  .bq-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
+  .bq-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(251,191,36,0.28); border-radius: 10px; padding: 10px 12px; }
+  .poster-card {
+    background: linear-gradient(160deg, #0B1F4D 0%, #165DFF 55%, #0284C7 100%);
+    color: #fff; border-radius: 16px; padding: 18px; position: relative; overflow: hidden;
+    border: 2px solid #FDE68A; box-shadow: 0 12px 30px rgba(15,23,42,0.25);
+  }
   .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 11px; margin-bottom: 14px; }
   .kpi-card { background: var(--dark-card); border: 1px solid var(--dark-border); border-radius: 12px; padding: 13px; }
   .kpi-label { font-size: 11.2px; color: #94A3B8; }
@@ -574,6 +605,7 @@
               <span class="tag-pill tag-orange">市技能大赛二等奖</span>
             </div>
             <button class="btn-full" onclick="openModal('resume-modal')">📄 预览完整防伪电子简历并一键投递</button>
+            <button class="btn-full orange" onclick="openModal('poster-modal')">🏅 生成家长朋友圈“晒娃成长荣誉海报”</button>
           </div>
         </div>
 
@@ -716,8 +748,32 @@
             <div style="font-size:11.5px;color:#94A3B8;margin-top:2px">东江教育城校区 · 5大专业部 · 26个专业 · 12大实训基地 · 133间实训室 · <span id="dash-clock"></span></div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="dash-btn gold" id="vip-toggle-btn" onclick="toggleVipMode()">🏛️ 开启视察汇报模式</button>
             <button class="dash-btn" onclick="switchOaTab('lab-admin', document.querySelectorAll('.oa-menu-btn')[1])">⚙️ 133实训室监管</button>
             <button class="dash-btn primary" onclick="openModal('report-modal')">📤 一键导出职教上报数据</button>
+          </div>
+        </div>
+
+        <!-- 视察汇报模式专属迎宾横幅 -->
+        <div class="vip-banner" id="vip-banner">
+          <div>
+            <div style="font-size:16px;font-weight:800;letter-spacing:1px">🏛️ 热烈欢迎上级领导与兄弟院校嘉宾莅临河源理工学校调研指导！</div>
+            <div style="font-size:11.5px;color:#FDE68A;margin-top:2px">视察模式已开启：学生个人姓名/隐私字段已自动脱敏 · 重点呈现“高水平中职建设成效”与“百千万工程”赋能成果</div>
+          </div>
+          <span class="tag-pill" style="background:#FEF3C7;color:#92400E">隐私自动脱敏中</span>
+        </div>
+
+        <!-- 服务河源“百千万工程”与本地产业贡献看板 -->
+        <div class="bq-panel" id="bq-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <strong style="color:#FCD34D;font-size:14px">🌟 河源理工服务广东“百千万工程”与河源产业发展贡献专报</strong>
+            <span style="font-size:11px;color:#93C5FD">国家级示范校 · 广东省高水平中职建设核心政绩指标</span>
+          </div>
+          <div class="bq-grid">
+            <div class="bq-box"><div style="font-size:11px;color:#FDE68A">河源高新区年度输送持证技能人才</div><div style="font-size:21px;font-weight:800;color:#fff;margin:2px 0">786 <span style="font-size:11px;color:#93C5FD">人 / 留河源率 48%</span></div><div style="font-size:10.5px;color:#34D399">精准服务电子信息与智能制造集群</div></div>
+            <div class="bq-box"><div style="font-size:11px;color:#FDE68A">12间助农直播间年度助农带货成效</div><div style="font-size:21px;font-weight:800;color:#fff;margin:2px 0">268 <span style="font-size:11px;color:#93C5FD">场 / GMV ¥142万</span></div><div style="font-size:10.5px;color:#34D399">推广河源山茶油、霸王花米粉等特产</div></div>
+            <div class="bq-box"><div style="font-size:11px;color:#FDE68A">AI 安全风控累计护航校外实习生</div><div style="font-size:21px;font-weight:800;color:#fff;margin:2px 0">100% <span style="font-size:11px;color:#93C5FD">零安全事故</span></div><div style="font-size:10.5px;color:#34D399">AI拦截夜班/隐患19起 · 获市局通报表扬</div></div>
+            <div class="bq-box"><div style="font-size:11px;color:#FDE68A">家长朋友圈荣誉海报裂变触达</div><div style="font-size:21px;font-weight:800;color:#fff;margin:2px 0">6.8万 <span style="font-size:11px;color:#93C5FD">次口碑曝光</span></div><div style="font-size:10.5px;color:#34D399">辐射河源五县一区优质初中生源</div></div>
           </div>
         </div>
 
@@ -813,6 +869,7 @@
                 <option value="商务管理部">商务管理专业部</option>
                 <option value="艺术教育部">艺术教育专业部</option>
               </select>
+              <button class="btn-sm outline" onclick="showToast('🏷️ 已批量生成 133 间实训室及重点设备《金属铭牌高清二维码打印包.pdf》，外宾微信扫码即可看实训介绍！')">🏷️ 导出实训室实体铭牌码</button>
               <button class="btn-sm orange" onclick="showToast('📦 已一键汇总 5 大专业部低库存耗材采购审批单推送至 OA 审批流')">一键发起耗材补货审批</button>
             </div>
           </div>
@@ -1043,8 +1100,8 @@
   <div class="ppt-viewer-wrap">
     <div class="ppt-topbar">
       <div>
-        <h2 style="font-size:17px;color:#0B1F4D">📑 河源理工学校智慧校园信息化升级功能方案（12 页在线预览）</h2>
-        <div style="font-size:12px;color:#86909C">已同步本校 5 大专业部 · 26 专业 · 12 基地 · 133 实训室真实架构（不含报价与合作）</div>
+        <h2 style="font-size:17px;color:#0B1F4D">📑 河源理工学校智慧校园信息化升级功能方案（13 页在线预览）</h2>
+        <div style="font-size:12px;color:#86909C">已同步本校 5 大专业部 · 133 实训室及“高水平建设政绩与示范影响力”专章（不含报价与合作）</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-sm outline" onclick="fullscreenPpt()">⛶ 全屏演讲模式</button>
@@ -1070,6 +1127,41 @@
     <div class="ppt-dots" id="ppt-dots"></div>
   </div>
 </section>
+
+<!-- 弹窗：家长朋友圈“晒娃成长荣誉海报” -->
+<div class="modal-mask" id="poster-modal" onclick="if(event.target===this)closeModal('poster-modal')">
+  <div class="modal-box" style="max-width:430px">
+    <div class="modal-head">
+      <h3 style="font-size:15.5px;color:#0B1F4D">🏅 家长朋友圈“晒娃成长荣誉海报”（自动生成）</h3>
+      <button class="modal-close" onclick="closeModal('poster-modal')">✕</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap">
+      <button class="btn-sm" onclick="setPosterTheme('award')">🏆 技能大赛喜报</button>
+      <button class="btn-sm outline" onclick="setPosterTheme('cert')">🎓 1+X 考证喜报</button>
+      <button class="btn-sm outline" onclick="setPosterTheme('work')">🍲 实训优秀作品</button>
+    </div>
+    <div class="poster-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="brand-logo" style="width:24px;height:24px;font-size:12px">理</div>
+          <span style="font-size:12px;font-weight:700;color:#FEF3C7">河源理工学校 · 国家级示范性中职</span>
+        </div>
+        <span style="font-size:10px;background:rgba(255,255,255,0.2);padding:2px 7px;border-radius:99px">广东省高水平中职</span>
+      </div>
+      <div style="text-align:center;padding:10px 0">
+        <div style="font-size:34px;margin-bottom:4px" id="ps-ico">🏆</div>
+        <div style="font-size:11px;color:#FDE68A;letter-spacing:2px" id="ps-tag">SKILL HONOR · 成长喜报</div>
+        <div style="font-size:18px;font-weight:800;margin:6px 0" id="ps-title">热烈祝贺 陈志远 同学荣获<br/>河源市中职技能大赛数控赛项二等奖！</div>
+        <div style="font-size:12px;color:#DBEAFE;line-height:1.6" id="ps-desc">智能制造专业部 · 24级数控1班<br/>技能成才，强国有我！在河源理工点亮出彩人生！</div>
+      </div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.22);display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:#E0F2FE">
+        <div><div>📍 广东省河源市东环路东江教育城</div><div>扫码体验 VR 实训基地 & 2026 招生咨询 →</div></div>
+        <div style="width:46px;height:46px;background:#fff;border-radius:6px;color:#0B1F4D;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:9px;text-align:center">河源理工<br/>小程序码</div>
+      </div>
+    </div>
+    <button class="btn-full orange" onclick="closeModal('poster-modal');showToast('🎉 已保存高清喜报海报！家长一键转发朋友圈，全河源五县一区免费帮学校做口碑招生！')">保存高清海报并分享到微信朋友圈</button>
+  </div>
+</div>
 
 <!-- 弹窗：学生防伪电子简历 -->
 <div class="modal-mask" id="resume-modal" onclick="if(event.target===this)closeModal('resume-modal')">
@@ -1633,6 +1725,41 @@
   function sendAiInput() { const inp = document.getElementById('ai-input'), v = inp.value.trim(); if (!v) return; inp.value = ''; askAi(v); }
   function clearAiChat() { document.getElementById('ai-chat-box').innerHTML = '<div class="msg ai">对话已清空，请问您想咨询哪方面的专业、实训或校务问题？</div>'; }
 
+  // ===== VIP Inspection Mode & Honor Poster =====
+  let vipMode = false;
+  function toggleVipMode() {
+    vipMode = !vipMode;
+    document.getElementById('vip-banner').classList.toggle('show', vipMode);
+    document.getElementById('bq-panel').classList.toggle('show', vipMode);
+    const btn = document.getElementById('vip-toggle-btn');
+    btn.textContent = vipMode ? '🔙 退出视察汇报模式' : '🏛️ 开启视察汇报模式';
+    const al1 = document.querySelector('#al-1 div:nth-child(2)');
+    if (al1) {
+      al1.textContent = vipMode
+        ? '智能制造部 24数控1班 [已脱敏学生***] 周记触发安全/夜班红线，AI 已自动拦截并派单核查。'
+        : '智能制造部 24数控1班陈某周记提及夜班与防护门故障，已标红推送。';
+    }
+    showToast(vipMode ? '🏛️ 已切换至【视察汇报模式】：迎宾横幅已展开、隐私已脱敏、百千万工程贡献看板已高亮！' : '已返回常规校内治理驾驶舱视图');
+  }
+  function setPosterTheme(type) {
+    if (type === 'award') {
+      document.getElementById('ps-ico').textContent = '🏆';
+      document.getElementById('ps-tag').textContent = 'SKILL HONOR · 技能竞赛喜报';
+      document.getElementById('ps-title').innerHTML = '热烈祝贺 陈志远 同学荣获<br/>河源市中职技能大赛数控赛项二等奖！';
+      document.getElementById('ps-desc').innerHTML = '智能制造专业部 · 24级数控1班<br/>技能成才，强国有我！在河源理工点亮出彩人生！';
+    } else if (type === 'cert') {
+      document.getElementById('ps-ico').textContent = '🎓';
+      document.getElementById('ps-tag').textContent = '1+X CERTIFICATE · 考证喜报';
+      document.getElementById('ps-title').innerHTML = '喜报！陈志远 同学高分通过<br/>1+X 数控车铣加工职业技能等级（中级）！';
+      document.getElementById('ps-desc').innerHTML = '河源理工 133 间高标准实训室锤炼硬核技能<br/>手握双证，升学高职高考 / 高薪就业双保障！';
+    } else {
+      document.getElementById('ps-ico').textContent = '🍲';
+      document.getElementById('ps-tag').textContent = 'EXCELLENT WORK · 实训优秀作品';
+      document.getElementById('ps-title').innerHTML = '点赞！林小厨 同学实训作品<br/>《东江客家酿豆腐》获评本周全场第一名！';
+      document.getElementById('ps-desc').innerHTML = '交通旅游专业部 · 24级中餐烹饪1班<br/>家长可见孩子每一步实训成长，安心把孩子交给河源理工！';
+    }
+  }
+
   // ===== OA Filters & Handlers =====
   function switchOaTab(id, btn) {
     document.querySelectorAll('.oa-subview').forEach(v => v.classList.remove('active'));
@@ -1730,7 +1857,11 @@
       { h: '一、二阶段（第 1~2.5 个月）', l: ['5大专业部及科室调研锁需求 + 5 大老系统接口摸底', '一期上线：新版门户 + OA单点 + 实习与智慧实训小程序 + AI助手'] },
       { h: '三、四阶段（第 3~4.5 个月）', l: ['二期深化：5 大系统汇集 + 领导驾驶舱 + 安全闭环 + 职教上报', '全员培训 + 等保二级漏扫整改初复测过评 + 正式终验移交'] }
     ]},
-    { tag: '11 待确认项', title: '本次汇报需校领导拍板的 4 项关键决策', sub: '现场对齐以下 4 项边界后，即可冻结需求全面进入实施阶段', boxes: [
+    { tag: '11 政绩与影响', title: '标杆价值：高水平建设政绩、百千万工程与影响力辐射', sub: '不止于好用——助力校领导向上出典型案例、接待有大面子、对外扩生源口碑、对内零事故', boxes: [
+      { h: '🏛️ 向上要政绩 & 接待有面子', l: ['支撑广东省高水平中职验收、申报省级“AI+职教”标杆典型案例', '驾驶舱内置【一键视察汇报模式】（迎宾横幅+隐私脱敏+百千万工程助农/高新区人才看板）', '133间实训室配实体金属二维码铭牌，外宾微信随手一扫秒懂智慧校园'] },
+      { h: '📢 对外扩影响 & 对内保平安', l: ['家长微信自动接收【成长荣誉喜报海报】，朋友圈裂变辐射河源五县一区招生口碑', '联合市教育局承办“全市职教数字化现场观摩会”，确立粤东职教领头羊地位', '假条+AI实习+心理+等保四重留痕护盾，守牢校园安全与意识形态零事故底线'] }
+    ]},
+    { tag: '12 待确认项', title: '本次汇报需校领导拍板的 4 项关键决策', sub: '现场对齐以下 4 项边界后，即可冻结需求全面进入实施阶段', boxes: [
       { h: '1. 原第 1 项瘦身 & 2. 亮点优先级', l: ['确认排课与底层学籍改为同步省市平台数据，不重复自建', '明确 AI助手、电子假条、心理预警、5大专业部智慧实训一期优先级'] },
       { h: '3. 小程序载体 & 4. 老系统摸底', l: ['确认移动端载体采用微信小程序，还是校内企业微信/钉钉', '恳请信息中心提供 5 大既有系统的厂商与接口开放情况'] }
     ]}
