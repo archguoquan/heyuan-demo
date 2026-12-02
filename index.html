@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>河源理工学校智慧校园 · 2026升级方案交互演示 Demo</title>
+<style>
+  :root {
+    --primary: #165DFF;
+    --primary-dark: #0E42D2;
+    --primary-light: #E8F3FF;
+    --accent: #00B42A;
+    --warn: #FF7D00;
+    --danger: #F53F3F;
+    --purple: #722ED1;
+    --bg: #F2F5FA;
+    --card: #FFFFFF;
+    --text: #1D2129;
+    --text-sub: #4E5969;
+    --text-muted: #86909C;
+    --border: #E5E6EB;
+    --dark-bg: #081226;
+    --dark-card: rgba(16, 33, 66, 0.85);
+    --dark-border: rgba(56, 132, 255, 0.28);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* Top Demo Switcher Bar */
+  .top-switcher {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: linear-gradient(90deg, #0B1B3B 0%, #163A7A 100%);
+    color: #fff;
+    padding: 10px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  }
+  .brand-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #3B82F6, #06B6D4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 16px;
+    box-shadow: 0 2px 8px rgba(59,130,246,0.45);
+  }
+  .brand-title { font-size: 15px; font-weight: 700; letter-spacing: 0.3px; }
+  .brand-sub { font-size: 11px; color: #93C5FD; }
+  .mode-tabs {
+    display: flex;
+    background: rgba(255,255,255,0.1);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 4px;
+  }
+  .mode-tab {
+    border: none;
+    background: transparent;
+    color: #CBD5E1;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mode-tab.active {
+    background: #FFFFFF;
+    color: var(--primary-dark);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  .mode-tab:hover:not(.active) { color: #fff; background: rgba(255,255,255,0.08); }
+
+  /* Views */
+  .view-section { display: none; }
+  .view-section.active { display: block; }
+
+  /* ================= VIEW 1: MINI PROGRAM ================= */
+  .mp-stage {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 28px;
+    padding: 20px 16px 40px;
+    max-width: 1180px;
+    margin: 0 auto;
+  }
+  .mp-side-guide {
+    flex: 1;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .guide-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(15,23,42,0.04);
+  }
+  .guide-card h3 {
+    font-size: 15px;
+    margin-bottom: 10px;
+    color: var(--primary-dark);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .guide-list { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--text-sub); }
+  .guide-list li { display: flex; gap: 8px; align-items: flex-start; }
+  .tag-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag-blue { background: #E8F3FF; color: #165DFF; }
+  .tag-green { background: #E8FFEA; color: #00B42A; }
+  .tag-orange { background: #FFF7E8; color: #FF7D00; }
+  .tag-red { background: #FFECE8; color: #F53F3F; }
+  .tag-purple { background: #F5E8FF; color: #722ED1; }
+
+  /* Phone Frame */
+  .phone-shell {
+    width: 390px;
+    min-height: 760px;
+    max-height: 820px;
+    background: #F4F6FA;
+    border-radius: 38px;
+    border: 10px solid #1E293B;
+    box-shadow: 0 22px 50px rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .wx-header {
+    background: linear-gradient(135deg, #165DFF 0%, #2563EB 100%);
+    color: #fff;
+    padding: 12px 14px 10px;
+  }
+  .wx-statusbar {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    opacity: 0.9;
+    margin-bottom: 8px;
+  }
+  .wx-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wx-title { font-size: 15px; font-weight: 700; }
+  .wx-capsule {
+    background: rgba(0,0,0,0.18);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 99px;
+    padding: 3px 10px;
+    font-size: 11px;
+    letter-spacing: 2px;
+  }
+  .role-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .role-btn {
+    flex: 1;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border-radius: 8px;
+    padding: 4px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .role-btn.active {
+    background: #fff;
+    color: var(--primary-dark);
+    font-weight: 700;
+  }
+  .mp-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .mp-subview { display: none; flex-direction: column; gap: 12px; }
+  .mp-subview.active { display: flex; }
+
+  .mp-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.04);
+    border: 1px solid #EEF1F6;
+  }
+  .mp-card-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .school-banner {
+    background: linear-gradient(135deg, #1E3A8A 0%, #165DFF 60%, #0EA5E9 100%);
+    color: #fff;
+    border-radius: 14px;
+    padding: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .school-banner h4 { font-size: 15px; margin-bottom: 4px; }
+  .school-banner p { font-size: 12px; opacity: 0.9; }
+  .banner-meta {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  .banner-badge {
+    background: rgba(255,255,255,0.18);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+  }
+
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px 6px;
+  }
+  .app-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    padding: 6px 2px;
+    border-radius: 10px;
+    transition: 0.15s;
+  }
+  .app-item:hover { background: #F2F7FF; }
+  .app-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: #fff;
+  }
+  .app-label { font-size: 11px; color: var(--text); font-weight: 500; text-align: center; }
+
+  .todo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 0;
+    border-bottom: 1px dashed #EEF1F6;
+    font-size: 12px;
+  }
+  .todo-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .btn-sm {
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-sm.outline { background: var(--primary-light); color: var(--primary); }
+  .btn-full {
+    width: 100%;
+    border: none;
+    background: linear-gradient(90deg, #165DFF, #2563EB);
+    color: #fff;
+    padding: 10px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  .btn-full.green { background: linear-gradient(90deg, #00B42A, #10B981); }
+  .btn-full.purple { background: linear-gradient(90deg, #722ED1, #9333EA); }
+
+  /* Leave Flow Stepper */
+  .stepper {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .step-node {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 12px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #F7F8FA;
+    border: 1px solid #E5E6EB;
+  }
+  .step-node.done { background: #E8FFEA; border-color: #9EE8AB; }
+  .step-node.current { background: #E8F3FF; border-color: #94BFFF; }
+  .step-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #CBD5E1;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .step-node.done .step-dot { background: var(--accent); }
+  .step-node.current .step-dot { background: var(--primary); }
+
+  /* Form controls */
+  .field-group { margin-bottom: 8px; }
+  .field-label { font-size: 12px; color: var(--text-sub); margin-bottom: 4px; display: block; font-weight: 600; }
+  .field-input, .field-select, .field-textarea {
+    width: 100%;
+    border: 1px solid #D9DCE3;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 12px;
+    font-family: inherit;
+    background: #FAFBFD;
+  }
+  .field-textarea { min-height: 76px; resize: vertical; }
+
+  /* AI Chat inside Mini Program */
+  .chat-box {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding: 4px 2px;
+  }
+  .msg {
+    max-width: 88%;
+    padding: 9px 11px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .msg.ai {
+    align-self: flex-start;
+    background: #F2F7FF;
+    border: 1px solid #D6E6FF;
+    color: var(--text);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--primary);
+    color: #fff;
+  }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .chip {
+    background: #EEF4FF;
+    color: var(--primary-dark);
+    border: 1px solid #C6DBFF;
+    border-radius: 99px;
+    padding: 4px 10px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .chat-input-bar {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  /* MP Bottom Tabbar */
+  .mp-tabbar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: #fff;
+    border-top: 1px solid #E5E6EB;
+    padding: 6px 4px 10px;
+  }
+  .mp-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 10px;
+    cursor: pointer;
+  }
+  .mp-tab.active { color: var(--primary); font-weight: 700; }
+  .mp-tab span.ico { font-size: 18px; }
+
+  /* ================= VIEW 2: LEADER DASHBOARD ================= */
+  .dash-wrap {
+    background: radial-gradient(circle at top center, #112A5C 0%, #060E1F 75%);
+    color: #E2E8F0;
+    min-height: calc(100vh - 58px);
+    padding: 20px;
+  }
+  .dash-inner { max-width: 1320px; margin: 0 auto; }
+  .dash-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--dark-border);
+    margin-bottom: 18px;
+  }
+  .dash-header h2 {
+    font-size: 22px;
+    background: linear-gradient(90deg, #FFFFFF, #60A5FA);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+  }
+  .dash-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .dash-btn {
+    background: rgba(37, 99, 235, 0.25);
+    border: 1px solid #3B82F6;
+    color: #93C5FD;
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .dash-btn.primary { background: linear-gradient(90deg, #2563EB, #0891B2); color: #fff; border: none; }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .kpi-card {
+    background: var(--dark-card);
+    border: 1px solid var(--dark-border);
+    border-radius: 12px;
+    padding: 16px;
+    position: relative;
+  }
+  .kpi-label { font-size: 12px; color: #94A3B8; }
+  .kpi-val { font-size: 28px; font-weight: 800; color: #fff; margin: 6px 0 4px; }
+  .kpi-val span { font-size: 13px; font-weight: 500; color: #60A5FA; margin-left: 4px; }
+  .kpi-delta { font-size: 11px; color: #34D399; }
+
+  .dash-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1.2fr 1fr;
+    gap: 16px;
+  }
+  .dash-panel {
+    background: var(--dark-card);
+    border: 1px solid var(--dark-border);
+    border-radius: 14px;
+    padding: 16px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #93C5FD;
+    margin-bottom: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .bar-row { margin-bottom: 11px; }
+  .bar-meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #CBD5E1; }
+  .bar-track { height: 9px; background: rgba(255,255,255,0.08); border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #3B82F6, #06B6D4); }
+
+  .sys-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .sys-box {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(56,132,255,0.2);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 12px;
+  }
+  .dot-live {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10B981;
+    margin-right: 6px;
+    box-shadow: 0 0 8px #10B981;
+  }
+  .alert-item {
+    background: rgba(245, 63, 63, 0.1);
+    border: 1px solid rgba(245, 63, 63, 0.35);
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+  .alert-item.warn {
+    background: rgba(255, 125, 0, 0.1);
+    border-color: rgba(255, 125, 0, 0.35);
+  }
+  .alert-item.resolved {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(16, 185, 129, 0.4);
+    opacity: 0.75;
+  }
+
+  /* ================= VIEW 3: PORTAL ================= */
+  .portal-wrap { max-width: 1200px; margin: 0 auto; padding: 18px 16px 50px; }
+  .portal-nav {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.05);
+    margin-bottom: 16px;
+  }
+  .portal-links { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; font-weight: 600; color: var(--text-sub); }
+  .portal-links span { cursor: pointer; }
+  .portal-links span:hover { color: var(--primary); }
+  .portal-hero {
+    background: linear-gradient(125deg, #0F2B6B 0%, #165DFF 55%, #0EA5E9 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 36px 32px;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr;
+    gap: 24px;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+  .portal-hero h1 { font-size: 28px; margin-bottom: 10px; line-height: 1.3; }
+  .portal-hero p { font-size: 14px; opacity: 0.92; margin-bottom: 18px; }
+  .hero-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .hero-btn {
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .hero-btn.white { background: #fff; color: var(--primary-dark); }
+  .hero-btn.glass { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35); }
+  .portal-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .p-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    border: 1px solid var(--border);
+  }
+  .p-card h4 { font-size: 15px; margin-bottom: 8px; color: var(--primary-dark); }
+  .p-card p { font-size: 13px; color: var(--text-sub); }
+
+  /* Toast & Modal */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: #1D2129;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13px;
+    z-index: 999;
+    transition: 0.25s;
+    opacity: 0;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  @media (max-width: 960px) {
+    .mp-stage { flex-direction: column; align-items: center; }
+    .mp-side-guide { max-width: 100%; width: 100%; order: 2; }
+    .dash-grid { grid-template-columns: 1fr; }
+    .portal-hero { grid-template-columns: 1fr; padding: 24px 20px; }
+  }
+  @media (max-width: 440px) {
+    .phone-shell {
+      width: 100%;
+      border-radius: 16px;
+      border-width: 4px;
+      min-height: 680px;
+    }
+    .mp-stage { padding: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 顶部演示切换条 -->
+<header class="top-switcher">
+  <div class="brand-area">
+    <div class="brand-logo">理</div>
+    <div>
+      <div class="brand-title">河源理工学校 · 智慧校园 2026 升级交互 Demo</div>
+      <div class="brand-sub">去APP改小程序 · PC统一收口OA · AI校园大脑 · 校园安全闭环</div>
+    </div>
+  </div>
+  <div class="mode-tabs">
+    <button class="mode-tab active" onclick="switchView('mp', this)">📱 微信小程序端</button>
+    <button class="mode-tab" onclick="switchView('dash', this)">📊 校领导驾驶舱(OA大屏)</button>
+    <button class="mode-tab" onclick="switchView('portal', this)">🌐 智慧融媒门户</button>
+  </div>
+</header>
+
+<!-- ==================== 视图一：微信小程序 ==================== -->
+<section id="view-mp" class="view-section active">
+  <div class="mp-stage">
+    <!-- 手机真机模拟器 -->
+    <div class="phone-shell">
+      <div class="wx-header">
+        <div class="wx-statusbar">
+          <span>11:38</span>
+          <span>5G 河源理工校园网 🔋96%</span>
+        </div>
+        <div class="wx-nav">
+          <div class="wx-title">河源理工智慧校园</div>
+          <div class="wx-capsule">••• | ⊙</div>
+        </div>
+        <div class="role-bar">
+          <button class="role-btn active" onclick="setRole('student', this)">👨‍🎓 学生端</button>
+          <button class="role-btn" onclick="setRole('teacher', this)">👩‍🏫 班主任/教师</button>
+          <button class="role-btn" onclick="setRole('mentor', this)">🏭 企业导师</button>
+        </div>
+      </div>
+
+      <div class="mp-body">
+        <!-- 子页1：首页工作台 -->
+        <div id="mp-home" class="mp-subview active">
+          <div class="school-banner">
+            <h4 id="welcome-title">你好，陈志远同学（24级数控1班）</h4>
+            <p id="welcome-sub">今日课程：数控编程与实训（实训楼B302） · 天气晴 24℃</p>
+            <div class="banner-meta">
+              <span class="banner-badge">德育分：96 分</span>
+              <span class="banner-badge">1+X证书：2 项</span>
+              <span class="banner-badge">门禁状态：正常</span>
+            </div>
+          </div>
+
+          <div class="mp-card">
+            <div class="mp-card-title">
+              <span>高频智慧应用（免装 APP）</span>
+              <span class="tag-pill tag-blue">小程序全聚合</span>
+            </div>
+            <div class="app-grid">
+              <div class="app-item" onclick="switchMpTab('leave')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#165DFF,#3B82F6)">📝</div>
+                <div class="app-label">电子假条</div>
+              </div>
+              <div class="app-item" onclick="switchMpTab('intern')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#00B42A,#10B981)">📍</div>
+                <div class="app-label">实习AI护航</div>
+              </div>
+              <div class="app-item" onclick="switchMpTab('lab')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#FF7D00,#F59E0B)">⚙️</div>
+                <div class="app-label">智慧实训</div>
+              </div>
+              <div class="app-item" onclick="switchMpTab('ai')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#722ED1,#A855F7)">🤖</div>
+                <div class="app-label">AI校园助手</div>
+              </div>
+              <div class="app-item" onclick="showToast('已打开【心理健康普测】：2026秋季普测已完成，状态健康')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#EC4899,#F43F5E)">💚</div>
+                <div class="app-label">心理预警</div>
+              </div>
+              <div class="app-item" onclick="showToast('已打开【成绩与数字简历】：自动汇总成绩+德育+1+X证书')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#0EA5E9,#0284C7)">🎓</div>
+                <div class="app-label">数字简历</div>
+              </div>
+              <div class="app-item" onclick="showToast('已打开【智慧宿管】：东区3栋408，本周文明宿舍评选第2名')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#14B8A6,#0D9488)">🏠</div>
+                <div class="app-label">宿舍查寝</div>
+              </div>
+              <div class="app-item" onclick="showToast('已打开【安全随手拍】：拍照直连原校内报修系统闭环处理')">
+                <div class="app-icon" style="background:linear-gradient(135deg,#EF4444,#DC2626)">🛡️</div>
+                <div class="app-label">安全随手拍</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mp-card">
+            <div class="mp-card-title">
+              <span>校园实时动态与待办</span>
+              <span class="tag-pill tag-green">已打通OA/一卡通</span>
+            </div>
+            <div class="todo-row">
+              <div>
+                <strong>24级数控实训安全准入考试</strong>
+                <div style="color:#86909C;font-size:11px">通过后自动开通 B302 实训室预约权限</div>
+              </div>
+              <button class="btn-sm" onclick="switchMpTab('lab')">去答题</button>
+            </div>
+            <div class="todo-row">
+              <div>
+                <strong>第 12 周岗位实习周记（支持AI初审）</strong>
+                <div style="color:#86909C;font-size:11px">实习企业：河源高新区精密智造有限公司</div>
+              </div>
+              <button class="btn-sm outline" onclick="switchMpTab('intern')">去提交</button>
+            </div>
+            <div class="todo-row">
+              <div>
+                <strong>一卡通门禁与电子假条联动测试</strong>
+                <div style="color:#86909C;font-size:11px">请假家长微信确认后自动下发校门放行</div>
+              </div>
+              <button class="btn-sm outline" onclick="switchMpTab('leave')">体验</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子页2：电子假条+门禁闭环 -->
+        <div id="mp-leave" class="mp-subview">
+          <div class="mp-card">
+            <div class="mp-card-title">
+              <span>📝 电子假条 · 校园安全闭环</span>
+              <span class="tag-pill tag-red">中职刚需亮点</span>
+            </div>
+            <div class="field-group">
+              <label class="field-label">请假类型</label>
+              <select class="field-select" id="leave-type">
+                <option>病假（需离校就医）</option>
+                <option>事假（家长接送离校）</option>
+                <option>技能竞赛外出公假</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">离校时段</label>
+              <input class="field-input" value="今日 14:00 — 明日 08:00" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">家长微信通知手机号</label>
+              <input class="field-input" value="138****6219（陈爸爸 · 已绑定微信）" />
+            </div>
+            <button class="btn-full" onclick="runLeaveFlow()">提交假条并演示“家长确认→门禁放行”闭环</button>
+          </div>
+
+          <div class="mp-card">
+            <div class="mp-card-title"><span>闭环流转状态</span><span id="leave-badge" class="tag-pill tag-orange">待发起</span></div>
+            <div class="stepper">
+              <div class="step-node" id="st-1"><div class="step-dot">1</div><div><strong>学生小程序提交请假</strong><div style="color:#86909C">自动校验课程与宿舍状态</div></div></div>
+              <div class="step-node" id="st-2"><div class="step-dot">2</div><div><strong>家长微信二次确认（防假条造假）</strong><div style="color:#86909C">微信服务通知直达家长手机一键确认</div></div></div>
+              <div class="step-node" id="st-3"><div class="step-dot">3</div><div><strong>班主任 / 学工处审批</strong><div style="color:#86909C">超 2 天自动升级至专业部/学工审批</div></div></div>
+              <div class="step-node" id="st-4"><div class="step-dot">4</div><div><strong>自动同步校门人脸 / 一卡通门禁</strong><div style="color:#86909C">核验离校时间并推送家长“已安全出校”</div></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子页3：实习定位与AI周记预警 -->
+        <div id="mp-intern" class="mp-subview">
+          <div class="mp-card">
+            <div class="mp-card-title">
+              <span>📍 岗位实习防作弊定位打卡</span>
+              <span class="tag-pill tag-green">小程序免APP</span>
+            </div>
+            <div style="font-size:12px;color:#4E5969;margin-bottom:8px">
+              当前定位：<strong>河源市国家高新区兴业大道 88 号（精密智造厂区）</strong><br/>
+              防作弊校验：<span style="color:#00B42A;font-weight:600">✔ 实时基站+GPS一致 · 非虚拟定位</span>
+            </div>
+            <button class="btn-full green" onclick="showToast('✅ 打卡成功！已同步至学校实习大数据平台与企业导师端')">立即定位签到（08:28）</button>
+          </div>
+
+          <div class="mp-card">
+            <div class="mp-card-title">
+              <span>🤖 实习周记 · AI 智能初审与风险预警</span>
+              <span class="tag-pill tag-purple">AI 护航</span>
+            </div>
+            <div class="field-group">
+              <label class="field-label">模拟学生提交周记内容（可切换测试）</label>
+              <select class="field-select" onchange="fillDiary(this.value)" style="margin-bottom:6px">
+                <option value="risk">示例 1：含安全隐患与情绪异常（触发 AI 预警）</option>
+                <option value="good">示例 2：正常优质数控实操周记</option>
+                <option value="copy">示例 3：敷衍凑字数周记（AI 识别打回）</option>
+              </select>
+              <textarea class="field-textarea" id="diary-text">这周车间赶货，班组长让我连续上了三个夜班，而且数控车床防护门开关坏了还没修，手差点被划伤。工资上个月也还没发，感觉压力特别大不想干了。</textarea>
+            </div>
+            <button class="btn-full purple" onclick="analyzeDiary()">运行 AI 智能初审与安全风控</button>
+            <div id="diary-result" style="display:none;margin-top:10px;padding:10px;border-radius:10px;font-size:12px;"></div>
+          </div>
+        </div>
+
+        <!-- 子页4：理工智慧实训 -->
+        <div id="mp-lab" class="mp-subview">
+          <div class="mp-card">
+            <div class="mp-card-title">
+              <span>⚙️ 理工特色 · 智慧实训室预约</span>
+              <span class="tag-pill tag-orange">实训亮点</span>
+            </div>
+            <div class="todo-row">
+              <div>
+                <strong>数控加工实训中心（B302）</strong>
+                <div style="color:#86909C;font-size:11px">空余工位 18/40 · 需通过安全准入考试</div>
+              </div>
+              <button class="btn-sm" onclick="showToast('✅ 已预约 B302 周四下午第 3-4 节实训工位')">预约</button>
+            </div>
+            <div class="todo-row">
+              <div>
+                <strong>新能源汽车检测实训室（C105）</strong>
+                <div style="color:#86909C;font-size:11px">高压电安全准入 · 扫码可查设备保养台账</div>
+              </div>
+              <button class="btn-sm" onclick="showToast('✅ 已预约 C105 新能源检测实训室')">预约</button>
+            </div>
+            <div class="todo-row">
+              <div>
+                <strong>工业机器人与自动化基地（A201）</strong>
+                <div style="color:#86909C;font-size:11px">今日利用率 92% · 耗材库存充足</div>
+              </div>
+              <button class="btn-sm outline" onclick="showToast('📷 已调起扫码：可申报实训设备故障或申领刀具耗材')">扫码报修</button>
+            </div>
+          </div>
+
+          <div class="mp-card">
+            <div class="mp-card-title"><span>🛡️ 实训安全准入在线考试（试答）</span></div>
+            <p style="font-size:12px;margin-bottom:8px"><strong>【单选】操作数控车床高速切削时，以下哪项属于严禁违规行为？</strong></p>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <button class="btn-sm outline" style="text-align:left;padding:8px" onclick="showToast('❌ 再想想：佩戴护目镜是必须的安全规范')">A. 佩戴合格防护眼镜并扎紧袖口</button>
+              <button class="btn-sm outline" style="text-align:left;padding:8px" onclick="showToast('🎉 回答正确！戴线手套操作旋转机床极易卷入致伤，安全准入已解锁！')">B. 戴棉线手套操作正在高速旋转的卡盘</button>
+              <button class="btn-sm outline" style="text-align:left;padding:8px" onclick="showToast('❌ 再想想：发现异常立即拍急停按钮是正确操作')">C. 发现异响立即按下急停按钮</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 子页5：AI 校园智能助手 -->
+        <div id="mp-ai" class="mp-subview">
+          <div class="mp-card" style="flex:1;display:flex;flex-direction:column;">
+            <div class="mp-card-title">
+              <span>🤖 河源理工 AI 智能助手</span>
+              <span class="tag-pill tag-purple">校本知识库</span>
+            </div>
+            <div class="chat-box" id="ai-chat-box">
+              <div class="msg ai">
+                你好！我是<strong>河源理工 AI 校园助手</strong>（基于国产大模型 + 校规/招生/实习知识库）。<br/>
+                您可以问我招生政策、助学金、请假流程、实习规定或实训室预约问题，我可以直接帮您直达办理入口！
+              </div>
+            </div>
+            <div class="chip-row">
+              <span class="chip" onclick="askAi('中职免学费和助学金怎么申请？')">💰 助学金政策</span>
+              <span class="chip" onclick="askAi('学生生病了请假怎么走流程？')">📝 请假流程</span>
+              <span class="chip" onclick="askAi('岗位实习必须签三方协议和买保险吗？')">📍 实习规定</span>
+              <span class="chip" onclick="askAi('数控和新能源专业升学就业怎么样？')">🎓 招生咨询</span>
+            </div>
+            <div class="chat-input-bar">
+              <input class="field-input" id="ai-input" placeholder="输入问题，例如：怎么查成绩..." onkeydown="if(event.key==='Enter')sendAiInput()" />
+              <button class="btn-sm" onclick="sendAiInput()">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部导航 -->
+      <div class="mp-tabbar">
+        <button class="mp-tab active" data-tab="home" onclick="switchMpTab('home')"><span class="ico">🏠</span><span>首页</span></button>
+        <button class="mp-tab" data-tab="leave" onclick="switchMpTab('leave')"><span class="ico">📝</span><span>假条安全</span></button>
+        <button class="mp-tab" data-tab="intern" onclick="switchMpTab('intern')"><span class="ico">📍</span><span>实习AI</span></button>
+        <button class="mp-tab" data-tab="lab" onclick="switchMpTab('lab')"><span class="ico">⚙️</span><span>实训</span></button>
+        <button class="mp-tab" data-tab="ai" onclick="switchMpTab('ai')"><span class="ico">🤖</span><span>AI助手</span></button>
+      </div>
+    </div>
+
+    <!-- 右侧给领导讲解的要点卡片 -->
+    <div class="mp-side-guide">
+      <div class="guide-card">
+        <h3>💡 为什么改用“微信小程序 + OA统一后台”？</h3>
+        <ul class="guide-list">
+          <li><span class="tag-pill tag-green">去APP化</span><span>中职学生、家长、企业导师极度抗拒下载独立 APP；小程序扫码即用，触达率提升 3 倍，省去双端上架审核与运维包袱。</span></li>
+          <li><span class="tag-pill tag-blue">一端多角</span><span>点击手机顶部角色栏即可演示：同一小程序自动适配<strong>学生、班主任、企业导师</strong>不同权限与待办。</span></li>
+          <li><span class="tag-pill tag-orange">PC收口OA</span><span>老师在电脑端依然只需登录现有 OA，点击菜单单点免密直达各管理后台，批量导入、排表、看大屏无障碍。</span></li>
+        </ul>
+      </div>
+
+      <div class="guide-card">
+        <h3>🎯 本次新增的 4 大高频亮点（点击左侧真机体验）</h3>
+        <ul class="guide-list">
+          <li><span class="tag-pill tag-red">亮点 1</span><span><strong>电子假条+门禁闭环</strong>：学生请假→家长微信二次确认→审批→下发校门门禁，彻底消除私自离校安全隐患。</span></li>
+          <li><span class="tag-pill tag-purple">亮点 2</span><span><strong>实习日志 AI 风控</strong>：自动审阅数百份实习周记，第一时间捕捉工伤隐患、欠薪纠纷与负面情绪并向校方预警。</span></li>
+          <li><span class="tag-pill tag-orange">亮点 3</span><span><strong>理工智慧实训</strong>：紧扣理工校特色，覆盖实训室预约、安全准入考试、设备扫码报修与耗材台账。</span></li>
+          <li><span class="tag-pill tag-blue">亮点 4</span><span><strong>AI 校园助手</strong>：7×24h 解答招生、资助与校规办事问题，把第 6 项“云计算与算力”真正用活。</span></li>
+        </ul>
+      </div>
+
+      <div class="guide-card" style="background:linear-gradient(135deg,#F0F7FF,#FFFFFF);border-color:#BEDAFF">
+        <h3>🔒 等保二级源码级合规内嵌</h3>
+        <p style="font-size:12px;color:#4E5969">
+          系统从底层架构落实<strong>三权分立</strong>（系统/安全/审计管理员分离）、身份证/手机号加密存储脱敏展示、全操作留痕审计日志，确保第 4 项等保二级测评一次顺利过关。
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 视图二：校领导智慧驾驶舱大屏 ==================== -->
+<section id="view-dash" class="view-section">
+  <div class="dash-wrap">
+    <div class="dash-inner">
+      <div class="dash-header">
+        <div>
+          <h2>河源理工学校 · 智慧校园数据驾驶舱（OA 统一入口）</h2>
+          <div style="font-size:12px;color:#94A3B8;margin-top:4px">统一身份认证(SSO)已对接 · 5大校园既有系统实时数据汇集 · 等保二级安全运行中</div>
+        </div>
+        <div class="dash-actions">
+          <button class="dash-btn" onclick="showToast('已模拟从 OA 办公平台单点免密跳转至【实习管理后台】')">🔗 OA 单点免密后台</button>
+          <button class="dash-btn primary" onclick="showToast('📦 已校验通过并一键生成《全国职业教育智慧大脑》标准状态数据上报包！')">📤 一键导出职教上报数据</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">在校学生总数（数据中台主数据）</div>
+          <div class="kpi-val">4,682<span>人</span></div>
+          <div class="kpi-delta">▲ 较去年招生增长 6.4% · 省学籍已核验</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">今日校园考勤 & 门禁安全率</div>
+          <div class="kpi-val">98.6<span>%</span></div>
+          <div class="kpi-delta">✔ 电子假条离校 23 人（家长100%已确认）</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">在岗实习学生（小程序实时定位）</div>
+          <div class="kpi-val">1,248<span>人</span></div>
+          <div class="kpi-delta">✔ 今日签到率 97.2% · 覆盖企业 164 家</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">实训室今日综合利用率</div>
+          <div class="kpi-val">86.5<span>%</span></div>
+          <div class="kpi-delta">✔ 38 间实训室正常运行 · 安全准入率 100%</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">AI 助手累计服务师生与招生咨询</div>
+          <div class="kpi-val">18,940<span>次</span></div>
+          <div class="kpi-delta">✔ 招生季人工电话减负 68%</div>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <!-- 左：重点专业与实习分布 -->
+        <div class="dash-panel">
+          <div class="panel-title">
+            <span>重点专业部在校生 & 实习对口率</span>
+            <span style="font-size:11px;color:#60A5FA">数据实时同步</span>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>智能制造与数控技术部</span><span>1,120人 · 对口率 94%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:94%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>新能源汽车运用与维修部</span><span>980人 · 对口率 96%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:96%;background:linear-gradient(90deg,#10B981,#06B6D4)"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>电子信息与计算机应用部</span><span>1,045人 · 对口率 91%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:91%"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>电子商务与现代服务部</span><span>865人 · 对口率 89%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:89%;background:linear-gradient(90deg,#8B5CF6,#3B82F6)"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-meta"><span>工业机器人与机电一体化部</span><span>672人 · 对口率 95%</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:95%;background:linear-gradient(90deg,#F59E0B,#EF4444)"></div></div>
+          </div>
+          <div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);font-size:12px;color:#94A3B8">
+            <strong style="color:#E2E8F0">2026 毕业生质量报告进度：</strong> 已自动汇总 1,248 名学生企业评价、考勤率、1+X 持证率与薪资去向，支持一键导出 Word/PDF 汇报版。
+          </div>
+        </div>
+
+        <!-- 中：5大既有校园系统数据汇集状态 -->
+        <div class="dash-panel">
+          <div class="panel-title">
+            <span>校园系统集成数据汇集（第 3 项底座）</span>
+            <span style="font-size:11px;color:#34D399">5/5 系统在线</span>
+          </div>
+          <div class="sys-grid">
+            <div class="sys-box">
+              <div><span class="dot-live"></span><strong>办公 OA 系统</strong></div>
+              <div style="color:#94A3B8;font-size:11px;margin-top:4px">SSO 单点登录已打通 · 今日待办同步 142 条</div>
+            </div>
+            <div class="sys-box">
+              <div><span class="dot-live"></span><strong>校园一卡通/门禁</strong></div>
+              <div style="color:#94A3B8;font-size:11px;margin-top:4px">电子假条放行联动 · 今日刷卡 9,310 次</div>
+            </div>
+            <div class="sys-box">
+              <div><span class="dot-live"></span><strong>后勤报修系统</strong></div>
+              <div style="color:#94A3B8;font-size:11px;margin-top:4px">联动安全随手拍 · 今日闭环率 96.8%</div>
+            </div>
+            <div class="sys-box">
+              <div><span class="dot-live"></span><strong>新生报名系统</strong></div>
+              <div style="color:#94A3B8;font-size:11px;margin-top:4px">自动转入在校生主数据 · 0 重复录入</div>
+            </div>
+            <div class="sys-box">
+              <div><span class="dot-live"></span><strong>智慧门户网站</strong></div>
+              <div style="color:#94A3B8;font-size:11px;margin-top:4px">AI 招生问答数据回流 · 日均访客 3,420</div>
+            </div>
+            <div class="sys-box">
+              <div><span class="dot-live"></span><strong>等保二级安全审计</strong></div>
+              <div style="color:#94A3B8;font-size:11px;margin-top:4px">三权分立正常 · 今日拦截异常扫描 37 次</div>
+            </div>
+          </div>
+          <div style="margin-top:14px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.3);border-radius:10px;padding:10px;font-size:12px;">
+            <strong style="color:#93C5FD">数据治理成效：</strong> 通过主数据中心清洗，消除一卡通、教务、实习间学号不一致脏数据 <strong>1,840 条</strong>，全校形成唯一“一人一档”数字画像。
+          </div>
+        </div>
+
+        <!-- 右：AI 安全与风险实时预警 -->
+        <div class="dash-panel">
+          <div class="panel-title">
+            <span>🚨 AI 安全与实习风控预警中心</span>
+            <span style="font-size:11px;color:#F87171">点击模拟处置</span>
+          </div>
+          <div class="alert-item" id="al-1">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <strong style="color:#FCA5A5">【高危】实习周记 AI 检出安全/欠薪风险</strong>
+              <span style="font-size:11px;color:#94A3B8">3分钟前</span>
+            </div>
+            <div style="color:#E2E8F0;margin-bottom:6px">24数控1班 陈某周记提及“车床防护门故障、连上夜班、欠薪”，AI 已自动标红推送就业办与班主任。</div>
+            <button class="dash-btn" style="padding:4px 10px" onclick="resolveAlert('al-1')">一键派单核查</button>
+          </div>
+
+          <div class="alert-item warn" id="al-2">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <strong style="color:#FDBA74">【中危】连续 2 日未实习定位打卡</strong>
+              <span style="font-size:11px;color:#94A3B8">25分钟前</span>
+            </div>
+            <div style="color:#E2E8F0;margin-bottom:6px">24机电2班 李某（深圳合作企业）未按时打卡，系统已自动向企业导师发微信提醒。</div>
+            <button class="dash-btn" style="padding:4px 10px" onclick="resolveAlert('al-2')">标记跟进中</button>
+          </div>
+
+          <div class="alert-item warn" id="al-3">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <strong style="color:#FDBA74">【校园安全】心理普测高关注预警</strong>
+              <span style="font-size:11px;color:#94A3B8">今日 09:15</span>
+            </div>
+            <div style="color:#E2E8F0;margin-bottom:6px">新增 1 名学生量表评分进入二级关注区间，已加密推送心理辅导室建档干预（仅授权人员可见）。</div>
+            <button class="dash-btn" style="padding:4px 10px" onclick="resolveAlert('al-3')">确认已建档</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 视图三：智慧融媒门户 ==================== -->
+<section id="view-portal" class="view-section">
+  <div class="portal-wrap">
+    <div class="portal-nav">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div class="brand-logo" style="color:#fff">理</div>
+        <div>
+          <div style="font-size:16px;font-weight:800;color:#0F2B6B">河源理工学校</div>
+          <div style="font-size:11px;color:#86909C">HEYUAN POLYTECHNIC SCHOOL · PC/手机自适应新版门户</div>
+        </div>
+      </div>
+      <div class="portal-links">
+        <span onclick="showToast('进入：学校概况')">学校概况</span>
+        <span onclick="showToast('进入：专业设置与实训基地')">专业实训</span>
+        <span onclick="showToast('进入：招生就业专栏')">招生就业</span>
+        <span onclick="showToast('进入：校企合作与工学结合')">校企合作</span>
+        <span style="color:var(--primary)" onclick="switchView('mp', document.querySelectorAll('.mode-tab')[0])">📱 小程序办事大厅</span>
+        <span style="color:var(--purple)" onclick="switchView('dash', document.querySelectorAll('.mode-tab')[1])">🔐 教工 OA 入口</span>
+      </div>
+    </div>
+
+    <div class="portal-hero">
+      <div>
+        <span class="tag-pill" style="background:rgba(255,255,255,0.2);color:#fff;margin-bottom:10px">国家中职示范校建设 · 智慧校园 2026 升级</span>
+        <h1>技能成才 · 强国有我<br/>河源理工 2026 招生预报名与智慧迎新开启</h1>
+        <p>全新响应式门户网站全面适配 PC 与手机浏览器，深度融合 7×24 小时 AI 招生顾问、VR 云看实训基地与微信小程序一站式报名录取服务。</p>
+        <div class="hero-btns">
+          <button class="hero-btn white" onclick="switchView('mp', document.querySelectorAll('.mode-tab')[0]);switchMpTab('ai')">🤖 咨询 AI 招生顾问</button>
+          <button class="hero-btn glass" onclick="showToast('🥽 正在打开【VR 720°全景看校】：数控中心、新能源实训楼、学生公寓实景漫游')">🥽 VR 云看校 / 实训基地</button>
+          <button class="hero-btn glass" onclick="showToast('📲 已弹出新生预报名小程序码，支持线上选宿舍与录取查询')">📝 在线预报名</button>
+        </div>
+      </div>
+      <div style="background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.25);border-radius:14px;padding:18px;font-size:13px;">
+        <div style="font-weight:700;margin-bottom:10px;font-size:15px">📢 校园快讯与公告</div>
+        <div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.15)">• 我校学子在广东省中职技能大赛数控赛项斩获一等奖</div>
+        <div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.15)">• 河源高新区 20 家重点制造企业进校开展订单班双选会</div>
+        <div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.15)">• 关于全面启用“河源理工智慧校园”微信小程序及电子假条的通知</div>
+        <div style="padding:7px 0;">• 2026 级新生免学费与国家助学金线上申领操作指南</div>
+      </div>
+    </div>
+
+    <div class="portal-cards">
+      <div class="p-card">
+        <h4>⚙️ 智能制造与数控技术</h4>
+        <p>配备高标准数控加工与工业机器人实训中心，深度对接河源高新区电子信息与先进制造产业集群，1+X 证书通过率 96%。</p>
+      </div>
+      <div class="p-card">
+        <h4>🚗 新能源汽车运用与维修</h4>
+        <p>校企共建新能源三电检测实训基地，打通“实训安全准入 → 岗位实习 → 头部车企就业”全流程数字培养。</p>
+      </div>
+      <div class="p-card">
+        <h4>💻 计算机应用与数字媒体</h4>
+        <p>紧跟人工智能与数字化趋势，开设 AI 应用开发、电商直播运营等特色方向，支持中高职贯通三二分段升学。</p>
+      </div>
+      <div class="p-card">
+        <h4>🛡️ 门户安全与 5 年运维保障</h4>
+        <p>全站 HTTPS 加密、防篡改与重保期 7×24 监测，内容审核三审三校留痕，完全符合等保二级安全规范。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  function switchView(viewId, btn) {
+    document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+    document.getElementById('view-' + viewId).classList.add('active');
+    document.querySelectorAll('.mode-tab').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+  }
+
+  function switchMpTab(tabId) {
+    document.querySelectorAll('.mp-subview').forEach(v => v.classList.remove('active'));
+    document.getElementById('mp-' + tabId).classList.add('active');
+    document.querySelectorAll('.mp-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tabId);
+    });
+  }
+
+  function setRole(role, btn) {
+    document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const title = document.getElementById('welcome-title');
+    const sub = document.getElementById('welcome-sub');
+    if (role === 'student') {
+      title.textContent = '你好，陈志远同学（24级数控1班）';
+      sub.textContent = '今日课程：数控编程与实训（实训楼B302） · 天气晴 24℃';
+      showToast('已切换为【学生视角】：请假、查分、实习打卡、实训预约');
+    } else if (role === 'teacher') {
+      title.textContent = '你好，林老师（24级数控1班班主任）';
+      sub.textContent = '待审批电子假条 2 条 · AI 推送实习异常预警 1 条';
+      showToast('已切换为【班主任/教师视角】：移动审批、查寝、AI 预警处置');
+    } else {
+      title.textContent = '你好，张工（精密智造 · 企业指导导师）';
+      sub.textContent = '当前带教河源理工实习生 12 名 · 待评阅本周考勤与表现';
+      showToast('已切换为【企业导师视角】：免装APP，微信内直接考评与沟通');
+    }
+  }
+
+  function runLeaveFlow() {
+    const badge = document.getElementById('leave-badge');
+    const steps = ['st-1', 'st-2', 'st-3', 'st-4'];
+    steps.forEach(id => {
+      document.getElementById(id).classList.remove('done', 'current');
+    });
+    badge.textContent = '流转中...';
+    badge.className = 'tag-pill tag-blue';
+
+    document.getElementById('st-1').classList.add('done');
+    document.getElementById('st-2').classList.add('current');
+    showToast('Step 1：假条已提交，正在推送微信消息给家长二次确认...');
+
+    setTimeout(() => {
+      document.getElementById('st-2').classList.remove('current');
+      document.getElementById('st-2').classList.add('done');
+      document.getElementById('st-3').classList.add('current');
+      showToast('Step 2：家长已在微信端点击【同意离校】！转班主任审批...');
+    }, 900);
+
+    setTimeout(() => {
+      document.getElementById('st-3').classList.remove('current');
+      document.getElementById('st-3').classList.add('done');
+      document.getElementById('st-4').classList.add('done');
+      badge.textContent = '门禁已放行';
+      badge.className = 'tag-pill tag-green';
+      showToast('🎉 Step 4：审批通过！已自动下发至校门人脸/一卡通门禁放行！');
+    }, 1800);
+  }
+
+  function fillDiary(type) {
+    const box = document.getElementById('diary-text');
+    document.getElementById('diary-result').style.display = 'none';
+    if (type === 'risk') {
+      box.value = '这周车间赶货，班组长让我连续上了三个夜班，而且数控车床防护门开关坏了还没修，手差点被划伤。工资上个月也还没发，感觉压力特别大不想干了。';
+    } else if (type === 'good') {
+      box.value = '本周在师傅指导下独立完成了 12 套精密轴类零件的数控车削加工，尺寸公差全部控制在 0.02mm 以内，熟练掌握了 G71 粗车循环编程与刀具磨损补偿。';
+    } else {
+      box.value = '这周上班很开心，学到了很多东西，同事们对我都很好，下周继续努力加油干！';
+    }
+  }
+
+  function analyzeDiary() {
+    const txt = document.getElementById('diary-text').value;
+    const res = document.getElementById('diary-result');
+    res.style.display = 'block';
+    if (txt.includes('夜班') || txt.includes('划伤') || txt.includes('没发')) {
+      res.style.background = '#FFECE8';
+      res.style.border = '1px solid #F53F3F';
+      res.innerHTML = '<strong style="color:#CB2634">🚨 AI 触发【高危安全与合规预警】</strong><br/>1. <strong>疑似违规安排夜班</strong>（违反教育部中职生实习管理规定）<br/>2. <strong>设备安全隐患</strong>（车床防护门故障致险情）<br/>3. <strong>疑似欠薪与负面情绪波动</strong><br/>👉 <em>已自动标红推送至班主任、就业办及校领导驾驶舱！</em>';
+    } else if (txt.length < 45) {
+      res.style.background = '#FFF7E8';
+      res.style.border = '1px solid #FF7D00';
+      res.innerHTML = '<strong style="color:#D25F00">⚠️ AI 初审建议：内容敷衍/字数不足</strong><br/>未包含具体岗位操作技能或学习收获，建议打回补充本周实操内容。';
+    } else {
+      res.style.background = '#E8FFEA';
+      res.style.border = '1px solid #00B42A';
+      res.innerHTML = '<strong style="color:#009A29">✅ AI 初审通过（优质周记 · 评分 94）</strong><br/>摘要：独立完成 12 套精密轴类零件数控加工，掌握 G71 编程与刀具补偿，无安全与情绪异常，建议指导教师一键审阅通过。';
+    }
+  }
+
+  const aiAnswers = {
+    '中职免学费和助学金怎么申请？': '河源理工学校全日制中职农村（含县镇）及城市家庭经济困难学生享受<strong>国家免学费政策</strong>；一、二年级涉农专业及困难家庭学生可申请<strong>国家助学金（2000元/年）</strong>。<br/><br/>👉 您可在小程序【资助申请】直接拍照上传材料，无需线下排队。',
+    '学生生病了请假怎么走流程？': '我校已全面启用<strong>电子假条安全闭环</strong>：<br/>1. 小程序提交请假申请<br/>2. 系统自动发微信请<strong>家长确认</strong><br/>3. 班主任在线审批<br/>4. 审批通过后<strong>自动同步校门人脸/一卡通门禁放行</strong>。<br/><br/><button class="btn-sm" style="margin-top:4px" onclick="switchMpTab(\'leave\')">立即前往电子假条 →</button>',
+    '岗位实习必须签三方协议和买保险吗？': '是的！根据教育部《职业学校学生实习管理规定》，岗位实习必须落实<strong>校、企、生三方实习协议</strong>及<strong>实习责任保险</strong>，严禁安排夜班、超时加班及危险岗位。<br/><br/><button class="btn-sm" style="margin-top:4px" onclick="switchMpTab(\'intern\')">查看我的实习档案 →</button>',
+    '数控和新能源专业升学就业怎么样？': '<strong>数控技术应用</strong>与<strong>新能源汽车运用与维修</strong>为我校重点王牌专业：<br/>• <strong>就业</strong>：深度对接河源高新区及珠三角制造龙头企业，对口率超 94%；<br/>• <strong>升学</strong>：支持“3+证书”高职高考及三二分段中高职贯通培养！'
+  };
+
+  function askAi(q) {
+    const box = document.getElementById('ai-chat-box');
+    box.innerHTML += `<div class="msg user">${q}</div>`;
+    const ans = aiAnswers[q] || `已从<strong>河源理工校本知识库</strong>为您检索到“${q}”的相关办事指引：建议通过微信小程序对应模块一键办理，或联系学校信息中心/班主任进一步核实。`;
+    setTimeout(() => {
+      box.innerHTML += `<div class="msg ai">${ans}</div>`;
+      box.scrollTop = box.scrollHeight;
+    }, 260);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function sendAiInput() {
+    const inp = document.getElementById('ai-input');
+    const val = inp.value.trim();
+    if (!val) return;
+    inp.value = '';
+    askAi(val);
+  }
+
+  function resolveAlert(id) {
+    const el = document.getElementById(id);
+    el.classList.add('resolved');
+    el.querySelector('button').textContent = '✔ 已派单处置留痕';
+    el.querySelector('button').disabled = true;
+    showToast('已派单至责任科室及班主任微信小程序，全流程闭环留痕');
+  }
+</script>
+</body>
+</html>
