@@ -365,6 +365,7 @@
       <button class="mode-tab active" onclick="switchView('mp', this)">📱 小程序</button>
       <button class="mode-tab" onclick="switchView('oa', this)">💻 OA与驾驶舱</button>
       <button class="mode-tab" onclick="switchView('portal', this)">🌐 智慧门户</button>
+      <button class="mode-tab" onclick="switchView('tech', this)">🛠️ 技术方案</button>
       <button class="mode-tab" onclick="switchView('ppt', this)">📑 方案PPT</button>
     </div>
     <a class="dl-ppt-btn" href="./heyuan-proposal.pptx" download="河源理工学校智慧校园信息化升级功能方案.pptx">📥 PPTX</a>
@@ -1293,7 +1294,76 @@
   </div>
 </div>
 
-<!-- ==================== 视图四：在线 12 页方案 PPT ==================== -->
+<!-- ==================== 视图四：技术架构与开发方案（标准升级版） ==================== -->
+<section id="view-tech" class="view-section">
+  <div class="ppt-viewer-wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+      <div>
+        <h2 style="font-size:19px;color:#0B1F4D">🛠️ 河源理工智慧校园 · 标准升级版技术架构与开发方案</h2>
+        <div style="font-size:12px;color:#86909C">采用“前后端分离 + 现代开源企业底座 + 国产大模型 RAG 引擎 + 源码级等保二级”全栈成熟技术路线</div>
+      </div>
+      <span class="tag-pill tag-green">高可扩展 · 支持平滑演进至数字孪生旗舰版</span>
+    </div>
+
+    <div class="portal-cards" style="margin-bottom:16px">
+      <div class="p-card" style="cursor:default">
+        <h4>📱 多端前端与可视化框架</h4>
+        <div class="todo-row"><span>微信小程序（一端三角色）</span><strong>UniApp (Vue 3 + TS + Pinia)</strong></div>
+        <div class="todo-row"><span>OA 内嵌管理端 / 驾驶舱</span><strong>Vue 3 + Element Plus + ECharts 5</strong></div>
+        <div class="todo-row"><span>智慧融媒门户与 VR 看校</span><strong>Nuxt 3 (SSR) + Pannellum / Three.js</strong></div>
+        <div class="todo-row"><span>家长喜报海报 / PDF报告</span><strong>HTML5 Canvas + Apache POI</strong></div>
+      </div>
+
+      <div class="p-card" style="cursor:default">
+        <h4>⚙️ 后端语言与微服务架构</h4>
+        <div class="todo-row"><span>主业务开发语言</span><strong>Java 17 (LTS)</strong></div>
+        <div class="todo-row"><span>核心业务框架</span><strong>Spring Boot 3 + MyBatis-Plus</strong></div>
+        <div class="todo-row"><span>AI 微服务语言</span><strong>Python 3.11 + FastAPI</strong></div>
+        <div class="todo-row"><span>统一认证与单点登录</span><strong>OAuth 2.0 / OIDC / CAS (无缝嵌OA)</strong></div>
+      </div>
+
+      <div class="p-card" style="cursor:default">
+        <h4>🤖 AI 校园大脑与知识库栈</h4>
+        <div class="todo-row"><span>大模型编排框架</span><strong>Dify / FastGPT (校本私有编排)</strong></div>
+        <div class="todo-row"><span>国产合规基座模型</span><strong>DeepSeek-V3 / 通义千问 Qwen2.5</strong></div>
+        <div class="todo-row"><span>RAG 向量检索库</span><strong>BGE-M3 Embedding + pgvector / Milvus</strong></div>
+        <div class="todo-row"><span>AI 业务落地点</span><strong>招生问答 · 实习风控 · 直播合规 · AI评语</strong></div>
+      </div>
+
+      <div class="p-card" style="cursor:default">
+        <h4>🗄️ 数据底座与 5 大系统集成</h4>
+        <div class="todo-row"><span>关系型主数据库</span><strong>MySQL 8.0 / PostgreSQL 16 (主从)</strong></div>
+        <div class="todo-row"><span>高速缓存与消息</span><strong>Redis 7 + RabbitMQ / WebSocket</strong></div>
+        <div class="todo-row"><span>异构数据清洗 ETL</span><strong>SeaTunnel / DataX + XXL-Job 调度</strong></div>
+        <div class="todo-row"><span>实时通讯与通知</span><strong>微信模板消息 + 腾讯云 IM SDK</strong></div>
+      </div>
+    </div>
+
+    <div class="admin-card">
+      <h3 style="font-size:15px;color:#0B1F4D;margin-bottom:10px">🔒 网络安全等保二级 & 云原生部署保障体系</h3>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;font-size:12px">
+        <div style="background:#F4F7FC;padding:11px;border-radius:10px;border:1px solid #DCE5F2">
+          <strong style="color:#165DFF">国密与数据安全</strong>
+          <div style="color:#4E5969;margin-top:4px">身份证/手机号/心理档案采用国密 <strong>SM4 / AES-256</strong> 加密入库，前端统一脱敏展示，全站 <strong>HTTPS (TLS 1.3)</strong>。</div>
+        </div>
+        <div style="background:#F4F7FC;padding:11px;border-radius:10px;border:1px solid #DCE5F2">
+          <strong style="color:#00B42A">三权分立与防越权</strong>
+          <div style="color:#4E5969;margin-top:4px">源码内置系统/安全/审计管理员权限互斥、5次爆破锁定；所有师生接口强制数据范围权限拦截（防水平越权）。</div>
+        </div>
+        <div style="background:#F4F7FC;padding:11px;border-radius:10px;border:1px solid #DCE5F2">
+          <strong style="color:#722ED1">自动化容器部署与监控</strong>
+          <div style="color:#4E5969;margin-top:4px"><strong>Docker + Nginx</strong> 容器化交付，配合 <strong>Prometheus + Grafana</strong> 异常告警与数据库每日异地冷备，保障 5 年低成本稳定运维。</div>
+        </div>
+        <div style="background:#F4F7FC;padding:11px;border-radius:10px;border:1px solid #DCE5F2">
+          <strong style="color:#FF7D00">国产信创平滑兼容</strong>
+          <div style="color:#4E5969;margin-top:4px">遵循标准 JDBC 与容器规范，可按需无缝适配国产<strong>麒麟 OS、达梦 DM8 数据库</strong>及政务云合规部署环境。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 视图五：在线 13 页方案 PPT ==================== -->
 <section id="view-ppt" class="view-section">
   <div class="ppt-viewer-wrap">
     <div class="ppt-topbar">
