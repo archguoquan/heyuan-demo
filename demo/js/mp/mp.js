@@ -2024,16 +2024,43 @@
     }
   });
   page("t-adjust", {
-    title: "调停课申请", deps: /^course:adjust/,
+    title: "调停课申请", deps: /^course:adjust|^room:/,
     render() {
-      const myCourses = []; TTT.forEach((d, di) => d.forEach((c, bi) => { if (c && c.n !== "教研活动" && c.n !== "班会") myCourses.push([`${di}-${bi}`, `周${"一二三四五"[di]} ${BLOCKS[bi][0]} · ${c.n} · ${c.t}`]); }));
-      const subOpts = [["", "不指定（调课 / 停课无需选择）"], ...(D.IM && D.IM.allTeachers ? D.IM.allTeachers().filter(t => t.name !== HT.name).slice(0, 12).map(t => [t.name, `${t.name}（${t.dept}）`]) : [["陈*强", "陈*强（智能制造专业部）"], ["罗*辉", "罗*辉（智能制造专业部）"]])];
+      const courses = (D.COURSES && D.COURSES.length) ? D.COURSES : [
+        { name: "数控车削编程与加工", dept: "智能制造专业部", teachers: [HT.name, "陈*强", "罗*辉"] },
+        { name: "CAD/CAM 应用", dept: "智能制造专业部", teachers: ["罗*辉", "陈*强"] },
+        { name: "机械制图", dept: "智能制造专业部", teachers: ["李*文", "陈*强"] },
+        { name: "语文", dept: "全校公共", teachers: ["黄*婷", HT.name] }
+      ];
+      const getCT = cn => (D.courseTeachers ? D.courseTeachers(cn) : ((courses.find(x => x.name === cn) || {}).teachers || [HT.name]));
+      const initCourse = courses.find(c => c.name === "数控车削编程与加工") ? "数控车削编程与加工" : courses[0].name;
+      const initTeachers = getCT(initCourse);
+      const initTeacher = initTeachers[0] || HT.name;
+      const allT = D.IM && D.IM.allTeachers ? D.IM.allTeachers() : [];
+      const buildSubOpts = (cn, excl) => {
+        const bound = getCT(cn).filter(n => n !== excl);
+        const out = [["", "不指定（调课 / 停课无需选择）"]];
+        const seen = new Set([excl]);
+        bound.forEach(n => { seen.add(n); out.push([n, `【同课程推荐】${n}`]); });
+        allT.filter(t => !seen.has(t.name)).slice(0, 14).forEach(t => { seen.add(t.name); out.push([t.name, `${t.name}（${t.dept}）`]); });
+        return out;
+      };
+      const availRooms = (D.CLASSROOMS || []).filter(r => r.status === "可用");
+      const roomOpts = availRooms.length
+        ? availRooms.map(r => [r.name, `${r.name} · ${r.type} · ${r.capacity}座`])
+        : [["崇德楼 305", "崇德楼 305 · 多媒体教室 · 50座"], ["数控实训室 E101", "数控实训室 E101 · 45座"]];
+      const clsOpts = DATA.CLASSES.filter(c => c.dept === HT.dept).slice(0, 8).map(c => [c.name, `${c.name}（${c.deptShort}）`]);
+      const dayOpts = ["周一", "周二", "周三", "周四", "周五"].map((d, i) => [String(i), d]);
+      const blkOpts = BLOCKS.slice(0, 4).map((b, i) => [String(i), b[0]]);
       const list = myAdjusts();
       return `<div class="mp-form card">
           ${field("类型", chips("type", ["调课", "停课", "代课"], "调课"), true)}
-          ${field("原课程", sel("from", myCourses, myCourses[0][0]), true)}
+          ${field("搜索并选择课程", `<input class="mp-input" name="courseQ" placeholder="输入课程名 / 专业部关键词实时筛选..." style="margin-bottom:6px;">${sel("course", courses.map(c => [c.name, `${c.name}（${c.dept === "全校公共" ? "公共课" : c.dept.replace("专业部", "")}）`]), initCourse)}`, true, "选定课程后自动按该课程筛选授课老师")}
+          ${field("原授课教师（按课程联动）", sel("teacher", initTeachers.map(n => [n, `【本课授课】${n}`]), initTeacher), true, `已匹配「${esc(initCourse)}」${initTeachers.length} 位授课老师`)}
+          ${field("涉及班级与原时段", `<div class="mp-dt">${sel("cls", clsOpts, HT.cls)}${sel("fromDay", dayOpts, "0")}${sel("fromBlk", blkOpts, "0")}</div>`, true)}
           ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课可填写拟补课时间")}
-          ${field("代课教师", sel("sub", subOpts, ""), false, "选择「代课」时必填")}
+          ${field("代课教师（优先同课程）", sel("sub", buildSubOpts(initCourse, initTeacher), ""), false, "选择「代课」时必填")}
+          ${field("上课地点（同步后台场地库）", `<input class="mp-input" name="roomQ" placeholder="搜索楼栋 / 教室名称 / 类型..." style="margin-bottom:6px;">${sel("room", roomOpts, roomOpts[0][0])}`, true, `仅展示后台「上课地点管理」中可用场地（${roomOpts.length} 间）`)}
           ${field("原因", `<textarea class="mp-input ta" name="reason" placeholder="请填写调停课原因"></textarea>`, true)}
         </div>
         ${sec(`申请记录（${list.length} 条 · 与 PC 后台实时同步）`, list.length ? cells(list.map(a => {
@@ -2046,34 +2073,95 @@
           };
         })) : empty("暂无调停课记录"), "", "card")}`;
     },
+    after(body) {
+      const courses = (D.COURSES && D.COURSES.length) ? D.COURSES : [];
+      const getCT = cn => (D.courseTeachers ? D.courseTeachers(cn) : [HT.name]);
+      const allT = D.IM && D.IM.allTeachers ? D.IM.allTeachers() : [];
+      const cQ = body.querySelector("input[name='courseQ']");
+      const cSel = body.querySelector("select[name='course']");
+      const tSel = body.querySelector("select[name='teacher']");
+      const subSel = body.querySelector("select[name='sub']");
+      const rQ = body.querySelector("input[name='roomQ']");
+      const rSel = body.querySelector("select[name='room']");
+      const tHint = tSel && tSel.closest(".mp-field") && tSel.closest(".mp-field").querySelector(".mp-hint");
+
+      const syncTeachersByCourse = () => {
+        if (!cSel || !tSel) return;
+        const cn = cSel.value;
+        const ts = getCT(cn);
+        tSel.innerHTML = ts.map(n => `<option value="${esc(n)}">【本课授课】${esc(n)}</option>`).join("");
+        if (ts.length) tSel.value = ts[0];
+        if (tHint) tHint.textContent = `已匹配「${cn}」${ts.length} 位授课老师`;
+        syncSubByTeacher();
+      };
+      const syncSubByTeacher = () => {
+        if (!cSel || !tSel || !subSel) return;
+        const cn = cSel.value, excl = tSel.value;
+        const bound = getCT(cn).filter(n => n !== excl);
+        const seen = new Set([excl]);
+        const opts = [["", "不指定（调课 / 停课无需选择）"]];
+        bound.forEach(n => { seen.add(n); opts.push([n, `【同课程推荐】${n}`]); });
+        allT.filter(t => !seen.has(t.name)).slice(0, 14).forEach(t => { seen.add(t.name); opts.push([t.name, `${t.name}（${t.dept}）`]); });
+        subSel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+      };
+      if (cQ && cSel && courses.length) {
+        cQ.addEventListener("input", () => {
+          const kw = cQ.value.trim().toLowerCase();
+          const matched = kw ? courses.filter(c => (c.name + c.dept + (c.teachers || []).join("")).toLowerCase().includes(kw)) : courses;
+          const prev = cSel.value;
+          cSel.innerHTML = matched.length
+            ? matched.map(c => `<option value="${esc(c.name)}">${esc(c.name)}（${esc(c.dept === "全校公共" ? "公共课" : c.dept.replace("专业部", ""))}）</option>`).join("")
+            : `<option value="">未匹配到课程</option>`;
+          if (matched.some(c => c.name === prev)) cSel.value = prev;
+          if (matched.length) syncTeachersByCourse();
+        });
+      }
+      if (cSel) cSel.addEventListener("change", syncTeachersByCourse);
+      if (tSel) tSel.addEventListener("change", syncSubByTeacher);
+      if (rQ && rSel) {
+        rQ.addEventListener("input", () => {
+          const kw = rQ.value.trim().toLowerCase();
+          const avail = (D.CLASSROOMS || []).filter(r => r.status === "可用");
+          const matched = kw ? avail.filter(r => (r.name + r.building + r.type + r.code).toLowerCase().includes(kw)) : avail;
+          rSel.innerHTML = matched.length
+            ? matched.map(r => `<option value="${esc(r.name)}">${esc(r.name)} · ${esc(r.type)} · ${r.capacity}座</option>`).join("")
+            : `<option value="">未找到匹配场地</option>`;
+        });
+      }
+    },
     foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交专业部 / 教务科审核</button>`,
     acts: {
       submit(el, p, body) {
+        const courseName = val(body, "course"); if (!courseName) return toast("请选择课程", "warn");
+        const teacherName = val(body, "teacher") || HT.name;
+        const roomName = val(body, "room");
         const reason = val(body, "reason"); if (!reason) return toast("请填写原因", "warn");
-        const [di, bi] = val(body, "from").split("-").map(Number); const c = TTT[di][bi]; const type = chipVal(body, "type");
+        const type = chipVal(body, "type");
         const subT = val(body, "sub");
         if (type === "代课" && !subT) return toast("请选择代课教师", "warn");
+        if (type !== "停课" && !roomName) return toast("请选择上课地点", "warn");
+        const di = +(val(body, "fromDay") || 0), bi = +(val(body, "fromBlk") || 0);
+        const clsName = val(body, "cls") || HT.cls;
+        const clsObj = DATA.CLASSES.find(x => x.name === clsName);
         const dStr = val(body, "d"), bStr = val(body, "b");
         const toDi = Math.max(0, Math.min(4, new Date(dStr).getDay() - 1));
         const toBi = Math.max(0, PERIODS.indexOf(bStr));
-        const clsName = c.t || HT.cls;
-        const clsObj = DATA.CLASSES.find(x => x.name === clsName);
         const nowT = now();
         const toTxt = type === "停课"
           ? `停课（拟 ${dStr.slice(5)} ${bStr} 补课）`
           : type === "代课"
-            ? `代课教师：${subT} · ${c.r || "本班教室"}`
-            : `${dStr.slice(5)} 周${WD(dStr)} ${bStr}`;
+            ? `代课教师：${subT} · ${roomName}`
+            : `${dStr.slice(5)} 周${WD(dStr)} ${bStr} · ${roomName}`;
         const a = {
           id: "TK2026" + seq(), type, cls: clsName, dept: (clsObj && clsObj.dept) || HT.dept,
-          course: c.n, teacher: HT.name, applicant: HT.name,
+          course: courseName, teacher: teacherName, applicant: HT.name,
           week: SC.week, day: di, block: bi,
           from: `第 ${SC.week} 周 周${"一二三四五"[di]} ${BLOCKS[bi][0]}`,
-          toWeek: SC.week, toDay: toDi, toBlock: toBi, toRoom: c.r || "崇德楼 305", subTeacher: subT || "",
+          toWeek: SC.week, toDay: toDi, toBlock: toBi, toRoom: roomName || "", subTeacher: subT || "",
           to: toTxt, reason, makeupPlan: type === "停课" ? `拟 ${dStr.slice(5)} ${bStr} 补课` : "",
           source: "微信小程序", status: "dept_pending",
           deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: nowT,
-          logs: [{ time: nowT, text: `${HT.name} 通过微信小程序提交${type}申请（${clsName} · ${c.n}）` }]
+          logs: [{ time: nowT, text: `${HT.name} 通过微信小程序提交${type}申请（${clsName} · ${courseName} · ${roomName || "停课"}）` }]
         };
         D.ADJUSTS.unshift(a); audit("提交调停课申请", `${a.cls} ${a.course}`);
         emit("course:adjust", { adjust: a, action: "submit", teacher: HT.name }, "调停课申请", `${a.type} · ${a.cls} ${a.course} · ${a.from} → ${a.to}`, [pcT("教学教务 / 调停课管理", "edu/adjust")]);
@@ -3067,6 +3155,7 @@
   });
   const EXT = {
     "course:adjust": p => p.adjust && [`调停课状态更新`, `${p.adjust.id} · ${p.adjust.cls || ""} ${p.adjust.course} · ${(ADJ_ST_MP[p.adjust.status] || [p.adjust.status])[0]}`],
+    "room:update": p => p.room && [`上课地点同步`, `${p.room.name}（${p.room.status}）已同步至调停课选单`],
     "leave:update": p => p.leave && [`假条状态更新`, `${p.leave.id} · ${p.leave.name} · ${leaveState(p.leave)[0]}`],
     "risk:update": p => p.risk && [`实习风险处置`, `${p.risk.name} · ${p.risk.status === "closed" ? "已结案" : p.risk.status === "doing" ? "跟进中" : "待处置"}`],
     "repair:update": p => p.order && [`报修工单更新`, `${p.order.id} · ${p.order.status}`],

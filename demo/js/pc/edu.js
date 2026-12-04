@@ -188,6 +188,79 @@
     syncCoursesToTeachers();
   }
   syncCoursesToTeachers();
+  DOMAIN.COURSES = COURSES;
+  DOMAIN.courseTeachers = courseTeachers;
+
+  // ---------- 上课地点与课程联动选单工具（课程 → 授课教师 → 代课教师 → 上课地点） ----------
+  const ROOM_ST = { "可用": "ok", "维护中": "warn", "停用": "danger" };
+  const ROOM_TYPES = ["多媒体教室", "智慧教室", "专业机房", "专业技能教室", "阶梯教室", "体育场馆"];
+  const ROOM_BUILDINGS = ["崇德楼", "明德楼", "尚技楼", "信息楼", "运动场馆"];
+  function classroomList() { return DOMAIN.CLASSROOMS || []; }
+  function classroomOptions(onlyAvail = true, extraRoom = "") {
+    const rows = classroomList().filter(r => !onlyAvail || r.status === "可用");
+    const opts = rows.map(r => ({ value: r.name, label: `${r.name} · ${r.type} · ${r.capacity}座（${r.building}）` }));
+    if (extraRoom && extraRoom !== "—" && !opts.some(o => o.value === extraRoom)) {
+      const hit = classroomList().find(r => r.name === extraRoom);
+      opts.unshift({ value: extraRoom, label: hit ? `${hit.name}（${hit.status}）` : `${extraRoom}（当前排课地点）` });
+    }
+    return opts;
+  }
+  function courseSelectOptions(dept) {
+    const list = COURSES.slice().sort((a, b) => {
+      const sa = (!dept || a.dept === dept) ? 0 : a.dept === "全校公共" ? 1 : 2;
+      const sb = (!dept || b.dept === dept) ? 0 : b.dept === "全校公共" ? 1 : 2;
+      return sa - sb;
+    });
+    return list.map(c => ({
+      value: c.name,
+      label: `${c.name} · ${c.dept === "全校公共" ? "公共课" : c.dept.replace("专业部", "")}（师：${(c.teachers || []).slice(0, 3).join("、")}）`
+    }));
+  }
+  function teacherMetaOf(name) {
+    return TEACHER_ROWS.find(t => t.name === name);
+  }
+  function courseBoundTeacherOptions(courseName, extraTeacher = "") {
+    const bound = courseTeachers(courseName);
+    const names = [...bound];
+    if (extraTeacher && !names.includes(extraTeacher)) names.unshift(extraTeacher);
+    return names.map(n => {
+      const t = teacherMetaOf(n);
+      const badge = bound.includes(n) ? "【本课授课】" : "【当前教师】";
+      return { value: n, label: `${badge}${n}${t ? ` · ${t.dept} · ${t.title}` : ""}` };
+    });
+  }
+  function subTeacherOptionsForCourse(courseName, excludeTeacher = "") {
+    const bound = courseTeachers(courseName).filter(n => n !== excludeTeacher);
+    const cObj = COURSES.find(x => x.name === courseName);
+    const cDept = cObj ? cObj.dept : "";
+    const out = [{ value: "", label: "无（非代课）" }];
+    const added = new Set([excludeTeacher]);
+    bound.forEach(n => {
+      added.add(n);
+      const t = teacherMetaOf(n);
+      out.push({ value: n, label: `【同课程推荐】${n}${t ? ` · ${t.dept} · ${t.title}` : ""}` });
+    });
+    TEACHER_ROWS.filter(t => !added.has(t.name) && (cDept === "全校公共" || t.dept === cDept || t.teachDept === cDept)).forEach(t => {
+      added.add(t.name);
+      out.push({ value: t.name, label: `【同专业部】${t.name} · ${t.dept} · ${t.title}` });
+    });
+    TEACHER_ROWS.filter(t => !added.has(t.name)).forEach(t => {
+      added.add(t.name);
+      out.push({ value: t.name, label: `${t.name} · ${t.dept} · ${t.title}` });
+    });
+    return out;
+  }
+  function setSelectOptions(sel, opts, values) {
+    if (!sel) return;
+    sel.innerHTML = opts.map(op => {
+      const v = typeof op === "object" ? op.value : op;
+      const l = typeof op === "object" ? op.label : op;
+      return `<option value="${esc(v)}">${esc(l)}</option>`;
+    }).join("");
+    const vals = Array.isArray(values) ? values : (values != null && values !== "" ? [values] : []);
+    UI.setValues(sel, vals, true);
+    if (UI.syncCombo) UI.syncCombo(sel);
+  }
 
   // ---------- 课表 ----------
   const TT_CACHE = {}, TT_OVERRIDE = {};
@@ -258,6 +331,12 @@
     }
     if (a.type === "停课" && !a.makeupPlan) {
       notes.push("停课申请尚未填写补课计划，建议提醒教师补充补课时间或改派代课");
+    }
+    if (a.toRoom && a.type !== "停课") {
+      const rm = classroomList().find(r => r.name === a.toRoom);
+      if (rm && rm.status !== "可用") {
+        notes.push(`目标上课地点「${rm.name}」当前状态为【${rm.status}】${rm.note ? `（${rm.note}）` : ""}，请更换其他可用地点`);
+      }
     }
     return notes;
   }
@@ -384,38 +463,47 @@
     const allowCls = PC.perm.allowedClasses().map(c => c.name);
     const initCls = (preset.cls && allowCls.includes(preset.cls)) ? preset.cls : (allowCls[0] || CLASSES[0].name);
     const curDept = clsDept(initCls);
-    const courseOpts = [...new Set(COURSES.filter(c => c.dept === "全校公共" || !curDept || c.dept === curDept).map(c => c.name))];
-    const initCourse = preset.course || courseOpts[0] || "数控车削编程与加工";
-    if (!courseOpts.includes(initCourse)) courseOpts.unshift(initCourse);
-    const initTeacher = preset.teacher || courseTeachers(initCourse)[0] || PERSONS.headTeacher.name;
-    const tOpts = teacherOptions();
+    const cOpts = courseSelectOptions(curDept);
+    const initCourse = preset.course && COURSES.some(c => c.name === preset.course) ? preset.course : (cOpts[0] ? cOpts[0].value : "数控车削编程与加工");
+    if (preset.course && !cOpts.some(o => o.value === preset.course)) cOpts.unshift({ value: preset.course, label: preset.course });
+    const boundTeachers = courseTeachers(initCourse);
+    const initTeacher = preset.teacher && boundTeachers.includes(preset.teacher) ? preset.teacher : (boundTeachers[0] || preset.teacher || PERSONS.headTeacher.name);
+    const initTeacherOpts = courseBoundTeacherOptions(initCourse, initTeacher);
+    const initSubOpts = subTeacherOptionsForCourse(initCourse, initTeacher);
+    const roomOpts = classroomOptions(true, preset.room || "");
+    const initRoom = (preset.room && roomOpts.some(o => o.value === preset.room)) ? preset.room : (roomOpts[0] ? roomOpts[0].value : "崇德楼 305");
     const isFinal = PC.perm.canFinalApproveAdjust();
     const actor = (PC.persona && PC.persona().user) || ME;
     const weekOpts = [...Array(20)].map((_, i) => ({ value: String(i + 1), label: `第 ${i + 1} 周` }));
     const f = [
       { key: "type", label: "调整方式", type: "radio", required: true, options: ["调课", "代课", "停课"], value: preset.type || "调课" },
       { key: "cls", label: "涉及班级", type: "select", required: true, options: allowCls, value: initCls },
-      { key: "course", label: "调整课程（选课自动带出教师）", type: "select", required: true, options: courseOpts, value: initCourse },
-      { key: "teacher", label: "原授课教师", type: "select", required: true, options: tOpts, value: initTeacher },
+      { key: "course", label: "选择 / 搜索课程（选课后自动筛选对应授课教师）", type: "select", required: true, options: cOpts, value: initCourse },
+      { key: "teacher", label: "原授课教师（按所选课程自动筛选）", type: "select", required: true, options: initTeacherOpts, value: initTeacher, hint: `已关联「${initCourse}」的 ${boundTeachers.length} 位授课教师` },
       { key: "week", label: "原周次", type: "select", required: true, options: weekOpts, value: String(preset.week || SCHOOL.week) },
       { key: "day", label: "原星期", type: "select", required: true, options: DAYS, value: preset.day != null ? DAYS[preset.day] : "周三" },
       { key: "block", label: "原节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: preset.block != null ? BLOCKS[preset.block][0] : BLOCKS[0][0] },
-      { key: "subTeacher", label: "代课教师（代课必填）", type: "select", options: [{ value: "", label: "无（非代课）" }, ...tOpts], value: "" },
+      { key: "subTeacher", label: "代课教师（优先推荐同课程授课教师）", type: "select", options: initSubOpts, value: "" },
       { key: "toDay", label: "调至星期（调课填写）", type: "select", options: DAYS, value: preset.day != null ? DAYS[(preset.day + 1) % 5] : "周四" },
       { key: "toBlock", label: "调至节次（调课填写）", type: "select", options: BLOCKS.map(b => b[0]), value: BLOCKS[2][0] },
-      { key: "toRoom", label: "上课地点", type: "input", value: preset.room || "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 E101" },
+      { key: "toRoom", label: "上课地点（从「上课地点管理」可用场地选择）", type: "select", required: true, options: roomOpts, value: initRoom, hint: `仅展示状态为「可用」的场地（当前共 ${classroomList().filter(r => r.status === "可用").length} 间可用）` },
       { key: "makeupPlan", label: "补课计划（停课建议填写）", type: "input", placeholder: "例：第 15 周周三 7-8 节补课" },
       ...(isFinal ? [{ key: "mode", label: "登记方式", type: "radio", options: ["教务直接生效", "提交审批流转"], value: "教务直接生效" }] : []),
       { key: "reason", label: "调停课原因", type: "textarea", full: true, required: true, placeholder: "请填写外出教研、竞赛指导、病事假或场地调整等具体原因" }
     ];
     const mRef = modal({
       title: isFinal ? "教务调停课登记 / 发起申请" : "发起调停课申请",
-      width: 760,
+      width: 780,
       body: form(f),
       footer: [{ text: "取消" }, { text: isFinal ? "提交保存" : "提交审核", type: "primary", onClick: m => {
         const v = readForm(m.body, f); if (!v) return false;
         const ce = PC.perm.allowClass(v.cls); if (ce) { toast(ce, "danger"); return false; }
         if (v.type === "代课" && !v.subTeacher) { toast("选择「代课」时请选择代课教师", "warn"); return false; }
+        const rmCheck = classroomList().find(r => r.name === v.toRoom);
+        if (v.type !== "停课" && rmCheck && rmCheck.status !== "可用") {
+          toast(`上课地点「${rmCheck.name}」当前${rmCheck.status}，请重新选择可用场地`, "warn");
+          return false;
+        }
         const di = DAYS.indexOf(v.day);
         const bi = BLOCKS.findIndex(b => b[0] === v.block);
         const toDi = DAYS.indexOf(v.toDay);
@@ -462,10 +550,28 @@
     });
     const cSel = mRef.body.querySelector("select[name='course']");
     const tSel = mRef.body.querySelector("select[name='teacher']");
+    const subSel = mRef.body.querySelector("select[name='subTeacher']");
+    const tHint = tSel && tSel.closest(".field") && tSel.closest(".field").querySelector(".hint");
     if (cSel && tSel) {
       cSel.addEventListener("change", () => {
-        const linked = courseTeachers(cSel.value);
-        if (linked.length) UI.setValues(tSel, [linked[0]], false);
+        const cn = cSel.value;
+        const linked = courseTeachers(cn);
+        const newTOpts = courseBoundTeacherOptions(cn);
+        const pickT = linked[0] || "";
+        setSelectOptions(tSel, newTOpts, pickT);
+        if (tHint) tHint.textContent = `已按「${cn}」自动筛选 ${linked.length} 位对应授课教师`;
+        if (subSel) {
+          const newSubOpts = subTeacherOptionsForCourse(cn, pickT);
+          setSelectOptions(subSel, newSubOpts, "");
+        }
+        toast(`已按「${cn}」筛选授课教师：${linked.join("、")}`, "info");
+      });
+      tSel.addEventListener("change", () => {
+        if (subSel) {
+          const curSub = UI.getValues(subSel)[0] || "";
+          const newSubOpts = subTeacherOptionsForCourse(cSel.value, tSel.value);
+          setSelectOptions(subSel, newSubOpts, curSub === tSel.value ? "" : curSub);
+        }
       });
     }
   }
@@ -528,9 +634,9 @@
           { key: "cls", label: "排课班级", type: "select", multiple: true, required: true, options: allowCls, value: [allowCls.includes(st.cls) ? st.cls : allowCls[0]], placeholder: "搜索班级（支持合班多选）" },
           { key: "day", label: "星期", type: "select", required: true, options: DAYS, value: presetDi != null ? DAYS[presetDi] : "周一" },
           { key: "block", label: "节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: presetBi != null ? BLOCKS[presetBi][0] : BLOCKS[0][0] },
-          { key: "course", label: "课程（选课自动带出关联授课教师）", type: "select", required: true, options: courseOpts, value: defCourse },
+          { key: "course", label: "课程（选课自动带出关联授课教师）", type: "select", required: true, options: courseSelectOptions(curDept), value: defCourse },
           { key: "teacher", label: "授课教师（自动关联 · 可调整）", type: "select", multiple: true, joinSep: "、", required: true, options: tOpts, value: defTeachers, placeholder: "搜索教师姓名 / 部门（支持多选双师）" },
-          { key: "room", label: "授课地点", type: "input", required: true, value: "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 201" }
+          { key: "room", label: "上课地点（从「上课地点管理」选择）", type: "select", required: true, options: classroomOptions(true), value: classroomOptions(true)[0] ? classroomOptions(true)[0].value : "崇德楼 305" }
         ];
         const mRef = modal({ title: `排入班级课程 · ${st.cls}`, width: 700, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
           const v = readForm(m.body, f); if (!v) return false;
@@ -684,8 +790,8 @@
 
       el.innerHTML = `${PC.header({
         title: "调停课管理",
-        desc: "打通微信小程序教师端与 PC 教务端：教师申请 → 专业部初审 → 教务科终审（自动冲突核验）→ 课表自动更新并推送师生通知",
-        actions: `<button class="btn" data-go-tt>${icon("calendar-schedule-line")}查看课表</button><button class="btn" data-exp>${icon("download-2-line")}导出台账</button><button class="btn primary" data-new>${icon("add-line")}${isFinal ? "登记 / 发起调停课" : "发起调停课申请"}</button>`
+        desc: "打通微信小程序教师端与 PC 教务端：选课自动联动授课教师 → 可选管理上课地点 → 专业部初审 / 教务科终审 → 自动回写课表",
+        actions: `<button class="btn" data-go-rooms>${icon("building-2-line")}上课地点管理</button><button class="btn" data-go-tt>${icon("calendar-schedule-line")}查看课表</button><button class="btn" data-exp>${icon("download-2-line")}导出台账</button><button class="btn primary" data-new>${icon("add-line")}${isFinal ? "登记 / 发起调停课" : "发起调停课申请"}</button>`
       })}
         ${roleTip}
         <div data-kpi></div>
@@ -828,6 +934,7 @@
         { key: "stat", label: "统计分析", render: renderStatTab }
       ]);
 
+      UI.on(el, "click", "[data-go-rooms]", () => PC.go("edu/rooms"));
       UI.on(el, "click", "[data-go-tt]", () => PC.go("edu/timetable"));
       UI.on(el, "click", "[data-exp]", () => exp("调停课审批台账"));
       UI.on(el, "click", "[data-new]", () => openAdjustModal({}, () => { tabs.show("list"); refreshAll(); }));
@@ -841,6 +948,312 @@
         if (el.isConnected) refreshAll();
       });
       if (ctx.onDestroy) ctx.onDestroy(offAdj);
+    }
+  });
+
+  // ---------- 上课地点管理（教室 / 机房 / 技能教室 / 阶梯教室 / 运动场馆档案 + 周占用矩阵 + 统计） ----------
+  PC.page("edu/rooms", {
+    render(el) {
+      const canManageAny = PC.perm.canManageClassrooms();
+      const isTeacher = PC.perm.isTeacher();
+      const isHT = PC.perm.isHeadTeacher();
+      const pKey = (PC.persona && PC.persona().key) || "all";
+      const actor = (PC.persona && PC.persona().user) || ME;
+
+      const roleTip = (isTeacher || isHT)
+        ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("information-line")}<span><b>只读查询视角：</b>可按楼栋、场地类型与周占用矩阵快速查找空教室，并在发起调停课时直接选择「可用」上课地点；场地档案维护由教务科、总务科或专业部负责。</span></div>`
+        : pKey.startsWith("dept_")
+          ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("shield-check-line")}<span><b>专业部视角（${esc(PC.scope.dept)}）：</b>可查看全校上课地点排期，并维护归属本专业部的教室与技能场地档案。</span></div>`
+          : "";
+
+      el.innerHTML = `${PC.header({
+        title: "上课地点管理",
+        desc: "统一维护全校教学楼教室、智慧教室、专业机房、技能教室及体育场馆档案，实时联动课表排课、PC 调停课与微信小程序调停课可选地点",
+        actions: `<button class="btn" data-go-adj>${icon("exchange-line")}去调停课管理</button><button class="btn" data-exp>${icon("download-2-line")}导出场地台账</button>${canManageAny ? `<button class="btn primary" data-add>${icon("add-line")}新增上课地点</button>` : ""}`
+      })}
+        ${roleTip}
+        <div data-kpi></div>
+        <div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+
+      // 统计每个上课地点在指定周次的排课占用
+      function roomUsageMap(week) {
+        const map = new Map();
+        const addSlot = (roomName, di, bi, info) => {
+          if (!roomName) return;
+          if (!map.has(roomName)) map.set(roomName, {});
+          map.get(roomName)[`${di}-${bi}`] = info;
+        };
+        CLASSES.slice(0, 16).forEach(c => {
+          for (let di = 0; di < 5; di++) {
+            for (let bi = 0; bi < 4; bi++) {
+              const cell = cellOf(c.name, week, di, bi);
+              if (cell && cell.room) {
+                const matched = classroomList().find(r => cell.room.includes(r.name) || r.name.includes(cell.room.replace(/ 实训室$/, "")));
+                if (matched) addSlot(matched.name, di, bi, { cls: c.name, course: cell.course, teacher: cell.teacher });
+              }
+            }
+          }
+        });
+        adjustList().filter(a => a.status === "approved" && a.type !== "停课" && a.toRoom && (a.toWeek || a.week) === week).forEach(a => {
+          addSlot(a.toRoom, a.toDay != null ? a.toDay : a.day, a.toBlock != null ? a.toBlock : a.block, { cls: a.cls, course: `${a.course}（${a.type}）`, teacher: a.subTeacher || a.teacher, adj: true });
+        });
+        return map;
+      }
+
+      const renderKpi = () => {
+        const rows = classroomList();
+        const avail = rows.filter(r => r.status === "可用");
+        const maint = rows.filter(r => r.status !== "可用");
+        const seats = rows.reduce((s, r) => s + (+r.capacity || 0), 0);
+        const uMap = roomUsageMap(SCHOOL.week);
+        let usedSlots = 0;
+        avail.forEach(r => { usedSlots += Object.keys(uMap.get(r.name) || {}).length; });
+        const utilPct = avail.length ? ((usedSlots / (avail.length * 20)) * 100).toFixed(1) : "0.0";
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "上课地点总数", value: rows.length, unit: "间", icon: "building-2-line", foot: `覆盖 ${new Set(rows.map(r => r.building)).size} 个教学区域` },
+          { label: "当前可用场地", value: avail.length, unit: "间", icon: "checkbox-circle-line", foot: "已同步至课表与调停课选单" },
+          { label: "维护 / 停用中", value: maint.length, unit: "间", icon: "tools-line", tone: maint.length ? "warn" : "", foot: "自动拦截不可用地点排课" },
+          { label: "累计可容纳座位", value: fmt(seats), unit: "座", icon: "team-line", foot: `均值 ${Math.round(seats / Math.max(1, rows.length))} 座/间` },
+          { label: "本周排课占用率", value: utilPct, unit: "%", icon: "calendar-schedule-line", foot: `第 ${SCHOOL.week} 周 · ${usedSlots} 节次占用` }
+        ], 5);
+      };
+      renderKpi();
+
+      let tblApi = null;
+      const refreshAll = () => {
+        renderKpi();
+        if (tblApi) tblApi.reload();
+      };
+
+      function openRoomModal(r) {
+        if (!PC.perm.canManageClassrooms(r)) { toast("当前角色仅可维护归属本专业部的上课地点", "warn"); return; }
+        const isEdit = !!r;
+        const allowDepts = pKey.startsWith("dept_") ? [PC.scope.dept] : ["全校公共", ...deptOpts];
+        const facOpts = (DOMAIN.CLASSROOM_FACILITIES || ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端", "学生电脑", "实验操作台", "千兆网络"]);
+        const f = [
+          { key: "code", label: "场地编号", type: "input", required: true, value: isEdit ? r.code : `CD-${310 + classroomList().length}`, placeholder: "例：CD-306" },
+          { key: "name", label: "上课地点名称", type: "input", required: true, value: isEdit ? r.name : "", placeholder: "例：崇德楼 306 / 信息楼 501 机房" },
+          { key: "building", label: "所在楼栋 / 区域", type: "select", required: true, options: ROOM_BUILDINGS, value: isEdit ? r.building : "崇德楼" },
+          { key: "floor", label: "楼层", type: "input", required: true, value: isEdit ? r.floor : "3F", placeholder: "例：3F / 室外" },
+          { key: "type", label: "场地类型", type: "select", required: true, options: ROOM_TYPES, value: isEdit ? r.type : "多媒体教室" },
+          { key: "dept", label: "归属部门 / 专业部", type: "select", required: true, options: allowDepts, value: isEdit ? r.dept : allowDepts[0] },
+          { key: "capacity", label: "容纳座位数", type: "number", required: true, value: isEdit ? r.capacity : 50 },
+          { key: "status", label: "当前状态", type: "radio", required: true, options: ["可用", "维护中", "停用"], value: isEdit ? r.status : "可用" },
+          { key: "facilities", label: "配套教学设施（可搜索多选）", type: "select", multiple: true, options: facOpts, value: isEdit ? (r.facilities || []) : ["智慧黑板", "投影仪", "空调"] },
+          { key: "manager", label: "场地负责人", type: "select", required: true, options: [{ value: "教务科 · 钟*", label: "教务科 · 钟*" }, { value: "总务科 · 张师傅", label: "总务科 · 张师傅" }, ...teacherOptions()], value: isEdit ? r.manager : "教务科 · 钟*" },
+          { key: "note", label: "备注说明", type: "textarea", full: true, value: isEdit ? (r.note || "") : "", placeholder: "例：支持合班教学 / 设备维护说明" }
+        ];
+        modal({
+          title: isEdit ? `编辑上课地点 · ${r.name}` : "新增上课地点",
+          width: 740,
+          body: form(f),
+          footer: [{ text: "取消" }, { text: isEdit ? "保存修改" : "确认新增", type: "primary", onClick: m => {
+            const v = readForm(m.body, f); if (!v) return false;
+            const dup = classroomList().find(x => x.name === v.name.trim() && (!isEdit || x.id !== r.id));
+            if (dup) { toast(`上课地点「${v.name}」已存在，请勿重复添加`, "warn"); return false; }
+            const facs = Array.isArray(v.facilities) ? v.facilities : (v.facilities ? [v.facilities] : []);
+            if (isEdit) {
+              Object.assign(r, { code: v.code.trim(), name: v.name.trim(), building: v.building, floor: v.floor.trim(), type: v.type, dept: v.dept, capacity: Math.max(10, +v.capacity || 50), status: v.status, facilities: facs, manager: v.manager, note: v.note || "" });
+              STORE.log(actor, "编辑上课地点", `${r.code} ${r.name}（${r.status}）`);
+              STORE.emit("room:update", { room: r, action: "edit" });
+              toast(`已更新上课地点「${r.name}」，调停课与课表选单已同步`, "ok");
+            } else {
+              const nr = { id: STORE.seq("JS"), code: v.code.trim(), name: v.name.trim(), building: v.building, floor: v.floor.trim(), type: v.type, dept: v.dept, capacity: Math.max(10, +v.capacity || 50), status: v.status, facilities: facs, manager: v.manager, note: v.note || "" };
+              classroomList().unshift(nr);
+              STORE.log(actor, "新增上课地点", `${nr.code} ${nr.name}（${nr.type} · ${nr.capacity}座）`);
+              STORE.emit("room:update", { room: nr, action: "add" });
+              toast(`已新增上课地点「${nr.name}」，PC 课表、调停课与小程序已立即可选`, "ok");
+            }
+            refreshAll();
+          } }]
+        });
+      }
+
+      function openRoomDrawer(r) {
+        const uMap = roomUsageMap(SCHOOL.week);
+        const slots = uMap.get(r.name) || {};
+        const usedCnt = Object.keys(slots).length;
+        const canEditThis = PC.perm.canManageClassrooms(r);
+        const gridHtml = `<div class="ed-tt mt8" style="font-size:11.5px;">
+          <div class="th">节次</div>${DAYS.map(d => `<div class="th">${d}</div>`).join("")}
+          ${BLOCKS.slice(0, 4).map((b, bi) => `<div class="tl"><b>${b[0]}</b></div>${DAYS.map((_, di) => {
+            const occ = slots[`${di}-${bi}`];
+            return `<div>${occ ? `<div class="ed-c ${occ.adj ? "chg" : ""}" style="cursor:default;"><b>${esc(occ.cls)}</b><span>${esc(occ.course)}</span><span>${esc(occ.teacher)}</span></div>` : `<div class="ed-blank" style="cursor:default;"><span class="muted">空闲</span></div>`}</div>`;
+          }).join("")}`).join("")}
+        </div>`;
+        const footer = [{ text: "关闭" }];
+        if (r.status === "可用") {
+          footer.push({ text: "用此地点发起调停课", onClick: d => { d.close(); openAdjustModal({ room: r.name, source: "PC 申请" }, () => PC.go("edu/adjust")); } });
+        }
+        if (canEditThis) {
+          footer.push({ text: "编辑场地", type: "primary", onClick: d => { d.close(); openRoomModal(r); } });
+        }
+        drawer({
+          title: `上课地点详情 · ${r.name}`, width: 760,
+          body: `
+            <div class="row wrap" style="gap:8px;margin-bottom:12px;">
+              ${tag(r.status, ROOM_ST[r.status] || "")}
+              ${tag(r.type, "brand")}
+              <span class="muted num">${esc(r.code)} · ${esc(r.building)} ${esc(r.floor)} · ${r.capacity} 座</span>
+            </div>
+            ${desc([
+              ["场地名称", `<b>${esc(r.name)}</b>`],
+              ["归属部门", esc(r.dept)],
+              ["管理员", esc(r.manager)],
+              ["本周占用", `<span class="num">${usedCnt} / 20 节</span>`],
+              ["配套设施", (r.facilities || []).map(x => tag(x)).join(" ") || "—"],
+              ["备注说明", esc(r.note || "—")]
+            ])}
+            <div class="card mt12"><div class="card-hd"><h3>第 ${SCHOOL.week} 周排课占用情况</h3></div><div class="card-bd">${gridHtml}</div></div>`,
+          footer
+        });
+      }
+
+      const renderListTab = bd => {
+        tblApi = table(bd, {
+          rowKey: "id",
+          dataFn: classroomList,
+          pageSize: 10,
+          filters: [
+            { key: "building", label: "楼栋", type: "select", options: ROOM_BUILDINGS, width: 120 },
+            { key: "type", label: "类型", type: "select", options: ROOM_TYPES, width: 130 },
+            { key: "dept", label: "归属", type: "select", options: ["全校公共", ...deptOpts], width: 145 },
+            { key: "status", label: "状态", type: "select", options: ["可用", "维护中", "停用"], width: 105 },
+            { key: "q", placeholder: "编号 / 名称 / 设施 / 负责人", match: (r, v) => (r.code + r.name + r.building + r.type + r.manager + (r.facilities || []).join("") + (r.note || "")).includes(v), width: 200 }
+          ],
+          columns: [
+            { title: "编号与地点名称", width: 176, render: r => `<b>${esc(r.name)}</b><div class="muted num" style="font-size:12px;">${esc(r.code)} · ${esc(r.building)} ${esc(r.floor)}</div>` },
+            { title: "场地类型", width: 104, render: r => tag(r.type, r.type === "智慧教室" ? "brand" : r.type === "专业技能教室" ? "accent" : "") },
+            { title: "归属部门", width: 128, render: r => esc(r.dept) },
+            { title: "容量", width: 68, align: "center", render: r => `<span class="num">${r.capacity} 座</span>` },
+            { title: "配套设施", render: r => `<div class="row wrap" style="gap:4px;">${(r.facilities || []).slice(0, 4).map(x => tag(x)).join("")}${(r.facilities || []).length > 4 ? `<span class="muted" style="font-size:11px;">+${r.facilities.length - 4}</span>` : ""}</div>` },
+            { title: "负责人", width: 104, key: "manager" },
+            { title: "状态", width: 76, render: r => tag(r.status, ROOM_ST[r.status] || "") },
+            { title: "操作", width: 152, render: r => {
+              const canEdit = PC.perm.canManageClassrooms(r);
+              const list = [{ op: "view", text: "排期" }];
+              if (canEdit) {
+                list.push({ op: "edit", text: "编辑" });
+                list.push({ op: "toggle", text: r.status === "可用" ? "维护" : "启用" });
+                list.push({ op: "del", text: "删除", danger: true });
+              }
+              return `<div class="row" style="gap:2px;white-space:nowrap;">${ops(list)}</div>`;
+            } }
+          ],
+          onRowClick: r => openRoomDrawer(r),
+          onOp: (op, r) => {
+            if (op === "view") return openRoomDrawer(r);
+            if (op === "edit") return openRoomModal(r);
+            if (op === "toggle") {
+              r.status = r.status === "可用" ? "维护中" : "可用";
+              STORE.log(actor, "切换上课地点状态", `${r.name} → ${r.status}`);
+              STORE.emit("room:update", { room: r, action: "status" });
+              toast(`「${r.name}」已切换为【${r.status}】`, r.status === "可用" ? "ok" : "warn");
+              refreshAll();
+              return;
+            }
+            if (op === "del") {
+              const inUse = adjustList().some(a => a.status !== "rejected" && a.status !== "cancelled" && a.toRoom === r.name);
+              if (inUse) { toast(`「${r.name}」存在关联调停课记录，建议改为「停用」而非删除`, "warn"); return; }
+              confirm({ title: "删除上课地点", text: `确认删除「${r.name}（${r.code}）」？删除后调停课与课表排课将不再显示该地点。`, onOk: () => {
+                const idx = classroomList().findIndex(x => x.id === r.id);
+                if (idx >= 0) classroomList().splice(idx, 1);
+                STORE.log(actor, "删除上课地点", `${r.code} ${r.name}`);
+                STORE.emit("room:update", { room: r, action: "delete" });
+                toast(`已删除上课地点「${r.name}」`, "ok");
+                refreshAll();
+              } });
+            }
+          }
+        });
+      };
+
+      const renderMatrixTab = bd => {
+        let selWeek = SCHOOL.week, selBld = "";
+        const drawMatrix = () => {
+          const uMap = roomUsageMap(selWeek);
+          const list = classroomList().filter(r => !selBld || r.building === selBld);
+          bd.innerHTML = `
+            <div class="row between mt12" style="margin-bottom:10px;">
+              <div class="row" style="gap:8px;">
+                <select class="select" data-m-bld data-single-only="1" style="width:140px;"><option value="">全部楼栋</option>${ROOM_BUILDINGS.map(b => `<option ${b === selBld ? "selected" : ""}>${b}</option>`).join("")}</select>
+                <select class="select" data-m-wk data-single-only="1" style="width:110px;">${[...Array(20)].map((_, i) => `<option value="${i + 1}" ${i + 1 === selWeek ? "selected" : ""}>第 ${i + 1} 周</option>`).join("")}</select>
+              </div>
+              <div class="row" style="gap:12px;font-size:12px;color:var(--fg-3);">
+                <span><i class="dot" style="background:var(--brand)"></i> 已排课</span>
+                <span><i class="dot" style="background:var(--accent)"></i> 调停课占用</span>
+                <span><i class="dot" style="background:#cbd5e1"></i> 空闲可选</span>
+              </div>
+            </div>
+            <div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:165px;">上课地点</th><th style="width:74px;">状态</th>${DAYS.map(d => `<th style="text-align:center;">${d}（1–8节）</th>`).join("")}</tr></thead><tbody>
+              ${list.map(r => {
+                const slots = uMap.get(r.name) || {};
+                return `<tr>
+                  <td><b class="ed-link" data-rm-open="${esc(r.id)}">${esc(r.name)}</b><div class="muted" style="font-size:11.5px;">${esc(r.type)} · ${r.capacity}座</div></td>
+                  <td>${tag(r.status, ROOM_ST[r.status] || "")}</td>
+                  ${DAYS.map((_, di) => `<td style="padding:6px;"><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">${[0, 1, 2, 3].map(bi => {
+                    const occ = slots[`${di}-${bi}`];
+                    const bg = r.status !== "可用" ? "#fee2e2" : occ ? (occ.adj ? "var(--accent-50,#fff7ed)" : "var(--brand-50,#eff6ff)") : "#f8fafc";
+                    const bdC = r.status !== "可用" ? "#fca5a5" : occ ? (occ.adj ? "var(--accent)" : "var(--brand)") : "#e2e8f0";
+                    const tip = r.status !== "可用" ? `${r.name} ${r.status}` : occ ? `${DAYS[di]} ${BLOCKS[bi][0]}：${occ.cls} ${occ.course}（${occ.teacher}）` : `${DAYS[di]} ${BLOCKS[bi][0]} 空闲`;
+                    return `<div title="${esc(tip)}" style="height:24px;border-radius:3px;background:${bg};border:1px solid ${bdC};display:grid;place-items:center;font-size:10.5px;color:${occ ? "var(--fg)" : "var(--fg-4)"};">${occ ? (bi * 2 + 1) + "-" + (bi * 2 + 2) : "空"}</div>`;
+                  }).join("")}</div></td>`).join("")}
+                </tr>`;
+              }).join("")}
+            </tbody></table></div>`;
+        };
+        drawMatrix();
+        UI.on(bd, "change", "[data-m-bld]", (e, s) => { selBld = s.value; drawMatrix(); });
+        UI.on(bd, "change", "[data-m-wk]", (e, s) => { selWeek = +s.value; drawMatrix(); });
+        UI.on(bd, "click", "[data-rm-open]", (e, b) => {
+          const hit = classroomList().find(x => x.id === b.dataset.rmOpen);
+          if (hit) openRoomDrawer(hit);
+        });
+      };
+
+      const renderStatTab = bd => {
+        const rows = classroomList();
+        const bldCounts = ROOM_BUILDINGS.map(b => rows.filter(r => r.building === b).length);
+        const bldSeats = ROOM_BUILDINGS.map(b => Math.round(rows.filter(r => r.building === b).reduce((s, r) => s + (+r.capacity || 0), 0) / 10));
+        const typeColors = ["#1B4B8A", "#4EA8FF", "#3AD1C5", "#E8710A", "#2F8F5B", "#F0B94A"];
+        const typeItems = ROOM_TYPES.map((tp, i) => ({ label: tp, value: rows.filter(r => r.type === tp).length, color: typeColors[i % typeColors.length] })).filter(x => x.value > 0);
+        const stItems = [
+          { label: "可用", value: rows.filter(r => r.status === "可用").length, color: "#2F8F5B" },
+          { label: "维护中", value: rows.filter(r => r.status === "维护中").length, color: "#E89A14" },
+          { label: "停用", value: rows.filter(r => r.status === "停用").length, color: "#C23B30" }
+        ].filter(x => x.value > 0);
+        bd.innerHTML = `<div class="grid g2 mt12">
+          ${card("各教学楼栋场地数与座位规模（柱形图）", `
+            ${chart.bar({ labels: ROOM_BUILDINGS, height: 220, showVal: true, series: [
+              { name: "教室间数", data: bldCounts, color: "#1B4B8A" },
+              { name: "座位数(×10)", data: bldSeats, color: "#3AD1C5" }
+            ] })}
+            ${chart.legend([{ label: "教室间数", color: "#1B4B8A" }, { label: "座位数（每格代表 10 座）", color: "#3AD1C5" }])}`)}
+          ${card("场地类型与可用状态占比（扇形图）", `
+            <div class="grid g2" style="align-items:center;gap:16px;padding:10px 0;">
+              <div class="col" style="align-items:center;gap:10px;">
+                <div style="font-size:12.5px;color:var(--fg-2);font-weight:600;">按场地类型分布</div>
+                ${chart.pie({ items: typeItems, size: 150 })}
+                ${chart.legend(typeItems)}
+              </div>
+              <div class="col" style="align-items:center;gap:10px;">
+                <div style="font-size:12.5px;color:var(--fg-2);font-weight:600;">按使用状态分布</div>
+                ${chart.pie({ items: stItems, size: 150 })}
+                ${chart.legend(stItems)}
+              </div>
+            </div>`)}
+        </div>`;
+      };
+
+      const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "list", label: "上课地点档案", render: renderListTab },
+        { key: "matrix", label: "周排课占用矩阵", render: renderMatrixTab },
+        { key: "stat", label: "场地统计分析", render: renderStatTab }
+      ]);
+
+      UI.on(el, "click", "[data-go-adj]", () => PC.go("edu/adjust"));
+      UI.on(el, "click", "[data-exp]", () => exp("全校上课地点档案表"));
+      UI.on(el, "click", "[data-add]", () => openRoomModal(null));
     }
   });
 

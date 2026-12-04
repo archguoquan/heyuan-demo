@@ -29,7 +29,7 @@
       { path: "xg/leave", title: "请假审批" }, { path: "xg/leave-stat", title: "请假统计" },
       { path: "xg/moral", title: "德育量化" }, { path: "xg/moral-stat", title: "德育统计" }, { path: "xg/reward", title: "奖惩处分" }] },
     { key: "edu", domain: "二、学生综合管理（第1项）", owner: "教务科×系部", title: "教学与师资", icon: "book-open-line", children: [
-      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/score", title: "成绩管理" },
+      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/rooms", title: "上课地点管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" }] },
 
     { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
@@ -80,7 +80,7 @@
       { path: "dorm/return", title: "归寝考勤" }, { path: "dorm/best", title: "优秀宿舍" }] },
 
     { key: "edu", domain: "三、教学教务与实训", owner: "教务科×系部", title: "教学教务", icon: "book-open-line", children: [
-      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/score", title: "成绩管理" },
+      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/rooms", title: "上课地点管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" },
       { path: "edu/cert", title: "1+X 证书", ext: true }, { path: "edu/contest", title: "技能竞赛", ext: true }] },
     { key: "lab", domain: "三、教学教务与实训", owner: "实训中心×系部", title: "实训管理", icon: "settings-5-line", ext: true, children: [
@@ -225,6 +225,13 @@
     },
     canManageRooms() {
       return !curPersona || ["all", "office", "it", "zw"].includes(curPersona.key);
+    },
+    canManageClassrooms(room) {
+      if (!curPersona) return true;
+      const k = curPersona.key;
+      if (["all", "edu", "zw", "it"].includes(k)) return true;
+      if (k.startsWith("dept_")) return !room || room.dept === scope.dept;
+      return false;
     },
     allowedClasses() {
       if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);

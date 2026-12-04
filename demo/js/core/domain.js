@@ -145,6 +145,29 @@
 
   const INTERN_SCORES = []; // 实习考评一键回写教务成绩库
 
+  // ---------- 上课地点 / 教室场地共享目录（PC 上课地点管理 ↔ 课表管理 ↔ 调停课 ↔ 小程序调停课实时同步） ----------
+  const CLASSROOM_FACILITIES = ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端", "学生电脑", "实验操作台", "千兆网络"];
+  const CLASSROOMS = [
+    { id: "JS01", code: "CD-201", name: "崇德楼 201", building: "崇德楼", floor: "2F", type: "多媒体教室", dept: "全校公共", capacity: 52, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "教务科 · 钟*", status: "可用", note: "常规文化基础课教室" },
+    { id: "JS02", code: "CD-204", name: "崇德楼 204", building: "崇德楼", floor: "2F", type: "多媒体教室", dept: "全校公共", capacity: 50, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "教务科 · 钟*", status: "可用", note: "24数控1班常用公共课教室" },
+    { id: "JS03", code: "CD-305", name: "崇德楼 305", building: "崇德楼", floor: "3F", type: "智慧教室", dept: "智能制造专业部", capacity: 50, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端"], manager: "陈*国", status: "可用", note: "配备交互一体机与常态化录播" },
+    { id: "JS04", code: "CD-408", name: "崇德楼 408", building: "崇德楼", floor: "4F", type: "多媒体教室", dept: "电子信息专业部", capacity: 54, facilities: ["智慧黑板", "投影仪", "空调", "千兆网络"], manager: "温*", status: "可用", note: "电子信息专业部理论教室" },
+    { id: "JS05", code: "CD-C105", name: "崇德楼 C105", building: "崇德楼", floor: "1F", type: "专业技能教室", dept: "商务管理专业部", capacity: 45, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "罗*芬", status: "可用", note: "电商运营与直播模拟教室" },
+    { id: "JS06", code: "CD-C201", name: "崇德楼 C201", building: "崇德楼", floor: "2F", type: "专业技能教室", dept: "交通旅游专业部", capacity: 40, facilities: ["投影仪", "空调", "实验操作台"], manager: "邓*勇", status: "可用", note: "烹饪与食品工艺技能教室" },
+    { id: "JS07", code: "CD-101", name: "崇德楼 阶梯教室 101", building: "崇德楼", floor: "1F", type: "阶梯教室", dept: "全校公共", capacity: 160, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端"], manager: "教务科 · 吴*平", status: "可用", note: "支持合班公开课与思政大课" },
+    { id: "JS08", code: "CD-502", name: "崇德楼 502", building: "崇德楼", floor: "5F", type: "多媒体教室", dept: "全校公共", capacity: 50, facilities: ["投影仪", "空调"], manager: "总务科 · 张师傅", status: "维护中", note: "投影灯泡更换与幕布检修中，暂不安排排课" },
+    { id: "JS09", code: "MD-A306", name: "明德楼 A306", building: "明德楼", floor: "3F", type: "专业技能教室", dept: "艺术教育专业部", capacity: 40, facilities: ["智慧黑板", "空调", "实验操作台"], manager: "艺术教育专业部", status: "可用", note: "服装制图与工艺技能教室" },
+    { id: "JS10", code: "MD-A402", name: "明德楼 A402", building: "明德楼", floor: "4F", type: "专业技能教室", dept: "艺术教育专业部", capacity: 48, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "艺术教育专业部", status: "可用", note: "幼儿保育与音乐视唱专用教室" },
+    { id: "JS11", code: "MD-203", name: "明德楼 203", building: "明德楼", floor: "2F", type: "多媒体教室", dept: "商务管理专业部", capacity: 52, facilities: ["智慧黑板", "投影仪", "空调"], manager: "罗*芬", status: "可用", note: "商务与会计理论教室" },
+    { id: "JS12", code: "SJ-E101", name: "数控实训室 E101", building: "尚技楼", floor: "1F", type: "专业技能教室", dept: "智能制造专业部", capacity: 45, facilities: ["投影仪", "扩音设备", "实验操作台"], manager: "钟*明", status: "可用", note: "数控车削编程与加工工位 45 个" },
+    { id: "JS13", code: "SJ-E204", name: "尚技楼 E204", building: "尚技楼", floor: "2F", type: "专业技能教室", dept: "智能制造专业部", capacity: 36, facilities: ["智慧黑板", "空调", "实验操作台", "学生电脑"], manager: "罗*辉", status: "可用", note: "工业机器人与机电一体化技能教室" },
+    { id: "JS14", code: "SJ-G103", name: "尚技楼 G103", building: "尚技楼", floor: "1F", type: "专业技能教室", dept: "交通旅游专业部", capacity: 42, facilities: ["投影仪", "扩音设备", "实验操作台"], manager: "邓*勇", status: "可用", note: "汽车发动机与底盘检修教学区" },
+    { id: "JS15", code: "SJ-G303", name: "尚技楼 G303", building: "尚技楼", floor: "3F", type: "专业技能教室", dept: "交通旅游专业部", capacity: 44, facilities: ["智慧黑板", "空调", "实验操作台"], manager: "邓*勇", status: "可用", note: "新能源汽车三电教学工坊" },
+    { id: "JS16", code: "XX-T301", name: "信息楼 T301 机房", building: "信息楼", floor: "3F", type: "专业机房", dept: "电子信息专业部", capacity: 56, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "温*", status: "可用", note: "配备 56 台教学机与网络实验机柜" },
+    { id: "JS17", code: "XX-402", name: "信息楼 402 CAD 机房", building: "信息楼", floor: "4F", type: "专业机房", dept: "智能制造专业部", capacity: 54, facilities: ["投影仪", "空调", "学生电脑", "千兆网络"], manager: "罗*辉", status: "可用", note: "预装 CAD/CAM 与数控仿真软件" },
+    { id: "JS18", code: "TY-01", name: "标准田径运动场", building: "运动场馆", floor: "室外", type: "体育场馆", dept: "全校公共", capacity: 200, facilities: ["扩音设备"], manager: "曾*强", status: "可用", note: "400 米标准塑胶跑道，可同时容纳 4 个班体育课" }
+  ];
+
   // ---------- 调停课管理共享数据（小程序 t-adjust ↔ PC edu/adjust ↔ 课表管理双向实时同步） ----------
   // status: dept_pending(待专业部审核) | edu_pending(待教务科审核) | approved(已通过) | rejected(已驳回) | cancelled(已撤回)
   const ADJ_DAYS = ["周一", "周二", "周三", "周四", "周五"];
@@ -782,6 +805,6 @@
     }
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, ADJUSTS, PORTAL, SCREEN, IM };
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ADJUSTS, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();
