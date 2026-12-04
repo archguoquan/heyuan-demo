@@ -18088,7 +18088,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 (function () {
   "use strict";
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, steps, form, readForm, toast, chart, tabs } = UI;
-  const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, fmtDate, daysAgo, pad, STUDENTS, CLASSES } = DATA;
+  const { SCHOOL, DEPTS, OFFICES, TEACHERS, fmt, PERSONS, makeRng, fmtDate, daysAgo, pad, STUDENTS, CLASSES } = DATA;
   const OP = "财务室 · 李*梅";
   const extTag = () => "";
   const yuan = n => "¥" + Number(n).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -18123,39 +18123,46 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     .fe-stat-tbl-wrap .tbl th, .fe-stat-tbl-wrap .tbl td { padding: 7px 8px; font-size: 12px; white-space: nowrap; }
   `);
 
-  // ---------- 收费项目 ----------
+  // ---------- 收费项目（覆盖：学生 / 教职工 / 科室管理人员 / 师生通用） ----------
+  const TARGET_TONE = { "学生": "", "教职工": "brand", "科室管理人员": "accent", "师生通用": "ok" };
   const ITEMS = [
-    ["FY01", "学费", "政策免收", 0, "元/学期", "全日制中职在校生", "《关于中等职业教育免学费政策的通知》", "每学期", "—"],
-    ["FY02", "住宿费", "行政事业性收费", 500, "元/学期", "住校生", "河源市发改局住宿费收费标准批复", "每学期", "财政非税（校方代收）"],
-    ["FY03", "教材费", "代收代管", 380, "元/学期", "全体在校生", "据实结算，学期末多退少补", "每学期", "学校自有商户"],
-    ["FY04", "作业本费", "代收代管", 60, "元/学期", "全体在校生", "据实结算", "每学期", "学校自有商户"],
-    ["FY05", "校服费", "代收代管（自愿）", 420, "元/套", "新生", "家长委员会议价确认", "一次性", "学校自有商户"],
-    ["FY06", "学生意外伤害保险", "代收代管（自愿）", 80, "元/学年", "自愿参保学生", "保险公司统一承保", "每学年", "学校自有商户"],
-    ["FY07", "新生体检费", "代收代管", 45, "元/人", "新生", "定点医院体检协议", "一次性", "学校自有商户"],
-    ["FY08", "1+X 证书考核费", "代收代管", 360, "元/次", "报考学生", "评价组织收费标准（按证书）", "按次", "学校自有商户"],
-    ["FY09", "职业技能等级认定费", "代收代管", 150, "元/次", "报考学生", "人社部门备案收费标准", "按次", "学校自有商户"],
-    ["FY10", "实训耗材费", "代收代管", 300, "元/学期", "烹饪、服装、钣喷等专业", "据实结算", "每学期", "学校自有商户"],
-    ["FY11", "军训服装及用品", "代收代管", 120, "元/套", "新生", "据实结算", "一次性", "学校自有商户"],
-    ["FY12", "一卡通补卡费", "服务性收费", 20, "元/张", "补卡学生", "工本费", "按次", "学校自有商户"],
-    ["FY13", "补考重修费", "行政事业性收费", 30, "元/科", "补考重修学生", "学校收费公示", "按次", "财政非税（校方代收）"]
-  ].map(([code, name, type, std, unit, scope, basis, cycle, merchant]) => ({ code, name, type, std, unit, scope, basis, cycle, merchant, enabled: true, logs: [] }));
+    ["FY01", "学费", "政策免收", 0, "元/学期", "学生", "全日制中职在校生", "《关于中等职业教育免学费政策的通知》", "每学期", "—"],
+    ["FY02", "住宿费", "行政事业性收费", 500, "元/学期", "学生", "住校生", "河源市发改局住宿费收费标准批复", "每学期", "财政非税（校方代收）"],
+    ["FY03", "教材费", "代收代管", 380, "元/学期", "学生", "全体在校生", "据实结算，学期末多退少补", "每学期", "学校自有商户"],
+    ["FY04", "作业本费", "代收代管", 60, "元/学期", "学生", "全体在校生", "据实结算", "每学期", "学校自有商户"],
+    ["FY05", "校服费", "代收代管（自愿）", 420, "元/套", "学生", "新生", "家长委员会议价确认", "一次性", "学校自有商户"],
+    ["FY06", "学生意外伤害保险", "代收代管（自愿）", 80, "元/学年", "学生", "自愿参保学生", "保险公司统一承保", "每学年", "学校自有商户"],
+    ["FY07", "新生体检费", "代收代管", 45, "元/人", "学生", "新生", "定点医院体检协议", "一次性", "学校自有商户"],
+    ["FY08", "1+X 证书考核费", "代收代管", 360, "元/次", "学生", "报考学生", "评价组织收费标准（按证书）", "按次", "学校自有商户"],
+    ["FY09", "职业技能等级认定费", "代收代管", 150, "元/次", "学生", "报考学生", "人社部门备案收费标准", "按次", "学校自有商户"],
+    ["FY10", "实训耗材费", "代收代管", 300, "元/学期", "学生", "烹饪、服装、钣喷等专业", "据实结算", "每学期", "学校自有商户"],
+    ["FY11", "军训服装及用品", "代收代管", 120, "元/套", "学生", "新生", "据实结算", "一次性", "学校自有商户"],
+    ["FY12", "一卡通补卡费", "服务性收费", 20, "元/张", "师生通用", "补卡学生与教职工", "工本费", "按次", "学校自有商户"],
+    ["FY13", "补考重修费", "行政事业性收费", 30, "元/科", "学生", "补考重修学生", "学校收费公示", "按次", "财政非税（校方代收）"],
+    ["FY14", "教职工工会会费", "代收代管", 120, "元/学年", "教职工", "全校工会会员教职工", "《基层工会经费收支管理办法》", "每学年", "学校工会专户"],
+    ["FY15", "教职工周转房水电物业费", "服务性收费", 180, "元/月", "教职工", "入住校内教师周转房教职工", "学校后勤周转房水电分摊办法", "按月", "学校自有商户"],
+    ["FY16", "科室专项培训与考评员认证费", "代收代管", 600, "元/次", "科室管理人员", "各行政科室与专业部参训/归口管理人员", "省职教考评员与专项管理培训通知", "按次", "学校自有商户"]
+  ].map(([code, name, type, std, unit, targetType, scope, basis, cycle, merchant]) => ({ code, name, type, std, unit, targetType, scope, basis, cycle, merchant, enabled: true, logs: [] }));
 
   // ---------- 批次 ----------
   const newStudents = CLASSES.filter(c => c.grade === "2026级").reduce((s, c) => s + c.size, 0);
   const BATCHES = [
-    { id: "PC202612B", name: "2026 年 12 月补考与工本费补录批次", item: "FY13", month: "2026-12", importDate: "2026-12-04", cover: 146, std: 30, rate: 78.1, deadline: "2026-12-18", remind: "已推送", reminds: 1 },
-    { id: "PC202612A", name: "2026 年 12 月 1+X 证书考核费", item: "FY08", month: "2026-12", importDate: "2026-12-02", cover: 486, std: 360, rate: 64.2, deadline: "2026-12-15", remind: "已推送", reminds: 1 },
-    { id: "PC202611A", name: "2026 年 11 月实训耗材补充批次", item: "FY10", month: "2026-11", importDate: "2026-11-28", cover: 312, std: 300, rate: 91.7, deadline: "2026-12-10", remind: "已推送", reminds: 2 },
-    { id: "PC202610A", name: "2026–2027 学年学生意外伤害保险", item: "FY06", month: "2026-10", importDate: "2026-10-08", cover: 4960, std: 80, rate: 95.2, deadline: "2026-10-31", remind: "已推送", reminds: 2 },
-    { id: "PC202609C", name: "2026 级新生校服及体检费", item: "FY05", month: "2026-09", importDate: "2026-09-05", cover: newStudents, std: 465, rate: 99.3, deadline: "2026-09-15", remind: "已推送", reminds: 1 },
-    { id: "PC202609B", name: "2026 秋季学期教材及作业本费", item: "FY03", month: "2026-09", importDate: "2026-09-03", cover: SCHOOL.students, std: 440, rate: 97.6, deadline: "2026-09-30", remind: "已推送", reminds: 2 },
-    { id: "PC202609A", name: "2026 秋季学期住宿费", item: "FY02", month: "2026-09", importDate: "2026-09-01", cover: SCHOOL.boarders, std: 500, rate: 98.9, deadline: "2026-09-30", remind: "已推送", reminds: 3 }
+    { id: "PC202612C", name: "2026 年 12 月教职工周转房水电物业费", item: "FY15", targetType: "教职工", month: "2026-12", importDate: "2026-12-03", cover: 68, std: 180, rate: 91.2, deadline: "2026-12-15", remind: "已推送", reminds: 1 },
+    { id: "PC202612B", name: "2026 年 12 月补考与工本费补录批次", item: "FY13", targetType: "学生", month: "2026-12", importDate: "2026-12-04", cover: 146, std: 30, rate: 78.1, deadline: "2026-12-18", remind: "已推送", reminds: 1 },
+    { id: "PC202612A", name: "2026 年 12 月 1+X 证书考核费", item: "FY08", targetType: "学生", month: "2026-12", importDate: "2026-12-02", cover: 486, std: 360, rate: 64.2, deadline: "2026-12-15", remind: "已推送", reminds: 1 },
+    { id: "PC202611B", name: "2026 年冬季各科室考评员培训费（归口）", item: "FY16", targetType: "科室管理人员", month: "2026-11", importDate: "2026-11-26", cover: 28, std: 600, rate: 89.3, deadline: "2026-12-12", remind: "已推送", reminds: 1 },
+    { id: "PC202611A", name: "2026 年 11 月实训耗材补充批次", item: "FY10", targetType: "学生", month: "2026-11", importDate: "2026-11-28", cover: 312, std: 300, rate: 91.7, deadline: "2026-12-10", remind: "已推送", reminds: 2 },
+    { id: "PC202610B", name: "2026 年度教职工工会会费集中收缴", item: "FY14", targetType: "教职工", month: "2026-10", importDate: "2026-10-15", cover: SCHOOL.teachers, std: 120, rate: 99.5, deadline: "2026-11-05", remind: "已推送", reminds: 2 },
+    { id: "PC202610A", name: "2026–2027 学年学生意外伤害保险", item: "FY06", targetType: "学生", month: "2026-10", importDate: "2026-10-08", cover: 4960, std: 80, rate: 95.2, deadline: "2026-10-31", remind: "已推送", reminds: 2 },
+    { id: "PC202609C", name: "2026 级新生校服及体检费", item: "FY05", targetType: "学生", month: "2026-09", importDate: "2026-09-05", cover: newStudents, std: 465, rate: 99.3, deadline: "2026-09-15", remind: "已推送", reminds: 1 },
+    { id: "PC202609B", name: "2026 秋季学期教材及作业本费", item: "FY03", targetType: "学生", month: "2026-09", importDate: "2026-09-03", cover: SCHOOL.students, std: 440, rate: 97.6, deadline: "2026-09-30", remind: "已推送", reminds: 2 },
+    { id: "PC202609A", name: "2026 秋季学期住宿费", item: "FY02", targetType: "学生", month: "2026-09", importDate: "2026-09-01", cover: SCHOOL.boarders, std: 500, rate: 98.9, deadline: "2026-09-30", remind: "已推送", reminds: 3 }
   ];
   [["PC202606B", "2026 届毕业生一卡通补卡及清算", "FY12", "2026-06", "2026-06-15", 58, 20, 100], ["PC202606A", "2026 年 6 月职业技能等级认定费", "FY09", "2026-06", "2026-06-03", 1126, 150, 99.7], ["PC202605A", "2026 年 5 月 1+X 证书考核费", "FY08", "2026-05", "2026-05-06", 734, 360, 99.9], ["PC202604A", "2026 年 4 月补考重修费", "FY13", "2026-04", "2026-04-08", 312, 30, 100], ["PC202603C", "2026 春季学期实训耗材费", "FY10", "2026-03", "2026-03-06", 868, 300, 99.8], ["PC202603B", "2026 春季学期教材及作业本费", "FY03", "2026-03", "2026-03-03", SCHOOL.students - 120, 440, 99.4], ["PC202603A", "2026 春季学期住宿费", "FY02", "2026-03", "2026-03-02", SCHOOL.boarders - 46, 500, 99.6]]
-    .forEach(([id, name, item, month, importDate, cover, std, rate]) => BATCHES.push({ id, name, item, month, importDate, cover, std, rate, deadline: month + "-28", remind: "已推送", reminds: 2, archived: true }));
+    .forEach(([id, name, item, month, importDate, cover, std, rate]) => BATCHES.push({ id, name, item, targetType: (ITEMS.find(x => x.code === item) || {}).targetType || "学生", month, importDate, cover, std, rate, deadline: month + "-28", remind: "已推送", reminds: 2, archived: true }));
   const TERM = b => b.month >= "2026-09";
-  BATCHES.forEach(b => { b.due = b.cover * b.std; b.paidN = Math.round(b.cover * b.rate / 100); b.paid = b.paidN * b.std; b.createdAt = `${b.importDate} 10:20`; b.by = OP; });
   const itemOf = code => ITEMS.find(i => i.code === code) || {};
+  BATCHES.forEach(b => { b.targetType = b.targetType || itemOf(b.item).targetType || "学生"; b.due = b.cover * b.std; b.paidN = Math.round(b.cover * b.rate / 100); b.paid = b.paidN * b.std; b.createdAt = `${b.importDate} 10:20`; b.by = OP; });
 
   // ---------- 每日收缴与导入统计聚合（按日期范围 + 粒度实时重算） ----------
   const DAILY_LEDGER = (() => {
@@ -18199,7 +18206,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     return dateStr;
   }
 
-  // ---------- 缴费明细（学生样本） ----------
+  // ---------- 缴费明细（涵盖学生、教职工、科室管理人员） ----------
   const orr = makeRng(7070);
   const ORDERS = [];
   const bMap = id => BATCHES.find(x => x.id === id) || BATCHES[0];
@@ -18208,12 +18215,31 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     list.forEach(b => {
       const paid = orr.next() * 100 < b.rate || (s.no === PERSONS.student.no);
       const d = b.id === "PC202612A" ? orr.int(0, 2) : b.id === "PC202611A" ? orr.int(1, 6) : orr.int(30, 90);
-      ORDERS.push({ id: `${paid ? "WX" : "DD"}${fmtDate(daysAgo(d)).replace(/-/g, "")}${String(orr.int(100000, 999999))}`, batch: b.id, batchName: b.name, itemCode: b.item, item: itemOf(b.item).name, no: s.no, name: s.name, cls: s.cls, dept: s.dept, amount: b.std, status: paid ? "已缴" : "未缴", channel: paid ? orr.weighted([["微信小程序", 86], ["现场POS", 9], ["银行转账", 5]]) : "", payDate: paid ? fmtDate(daysAgo(d)) : b.importDate, payAt: paid ? fmtDate(daysAgo(d, orr.int(8, 22), orr.int(0, 59)), true) : "", payer: paid ? orr.weighted([["家长", 74], ["学生本人", 26]]) : "", recon: paid ? (d < 1 ? "待对账" : "已对账") : "", reminds: paid ? 0 : b.reminds });
+      ORDERS.push({ id: `${paid ? "WX" : "DD"}${fmtDate(daysAgo(d)).replace(/-/g, "")}${String(orr.int(100000, 999999))}`, targetType: "学生", batch: b.id, batchName: b.name, itemCode: b.item, item: itemOf(b.item).name, no: s.no, name: s.name, cls: s.cls, dept: s.dept, amount: b.std, status: paid ? "已缴" : "未缴", channel: paid ? orr.weighted([["微信小程序", 86], ["现场POS", 9], ["银行转账", 5]]) : "", payDate: paid ? fmtDate(daysAgo(d)) : b.importDate, payAt: paid ? fmtDate(daysAgo(d, orr.int(8, 22), orr.int(0, 59)), true) : "", payer: paid ? orr.weighted([["家长", 74], ["学生本人", 26]]) : "", recon: paid ? (d < 1 ? "待对账" : "已对账") : "", reminds: paid ? 0 : b.reminds });
     });
+  });
+  // 补充教职工与科室管理人员缴费明细样本
+  const bT1 = bMap("PC202612C"), bT2 = bMap("PC202610B"), bAdm = bMap("PC202611B");
+  (TEACHERS || []).slice(0, 22).forEach((t, i) => {
+    [bT1, bT2].forEach((b, k) => {
+      if (k === 0 && i >= 12) return;
+      const paid = i % 5 !== 0;
+      const d = k === 0 ? (i % 2) : (25 + i % 15);
+      ORDERS.push({ id: `${paid ? "WX" : "DD"}${fmtDate(daysAgo(d)).replace(/-/g, "")}${String(800000 + i * 31 + k)}`, targetType: "教职工", batch: b.id, batchName: b.name, itemCode: b.item, item: itemOf(b.item).name, no: t.no, name: t.name, cls: t.org, dept: t.org, amount: b.std, status: paid ? "已缴" : "未缴", channel: paid ? (i % 3 === 0 ? "银行转账" : "微信小程序") : "", payDate: paid ? fmtDate(daysAgo(d)) : b.importDate, payAt: paid ? fmtDate(daysAgo(d, 10 + (i % 8), (i * 11) % 60), true) : "", payer: paid ? "教职工本人" : "", recon: paid ? (d < 1 ? "待对账" : "已对账") : "", reminds: paid ? 0 : 1 });
+    });
+  });
+  [
+    ["T2018001", "刘*明", "党政办公室"], ["T2018002", "吴*平", "教务科"], ["T2018003", "周*敏", "学生科"],
+    ["T2018004", "谢*军", "招生与就业指导科"], ["T2018005", "张*华", "总务科"], ["T2018006", "王*强", "实训中心"],
+    ["T2018007", "陈*国", "智能制造专业部"], ["T2018008", "邓*勇", "交通旅游专业部"], ["T2018009", "罗*芬", "商务管理专业部"]
+  ].forEach(([no, name, org], i) => {
+    const paid = i !== 2 && i !== 7;
+    const d = 3 + (i % 5);
+    ORDERS.push({ id: `${paid ? "WX" : "DD"}${fmtDate(daysAgo(d)).replace(/-/g, "")}${String(910000 + i * 29)}`, targetType: "科室管理人员", batch: bAdm.id, batchName: bAdm.name, itemCode: bAdm.item, item: itemOf(bAdm.item).name, no, name, cls: org, dept: org, amount: bAdm.std, status: paid ? "已缴" : "未缴", channel: paid ? "银行转账" : "", payDate: paid ? fmtDate(daysAgo(d)) : bAdm.importDate, payAt: paid ? fmtDate(daysAgo(d, 14, 15 + i * 4), true) : "", payer: paid ? "科室归口代缴" : "", recon: paid ? "已对账" : "", reminds: paid ? 0 : 1 });
   });
   const pickOne = ORDERS.find(o => o.status === "已缴" && o.batch === "PC202609B"); if (pickOne) pickOne.status = "已退费", pickOne.refund = "转学退费（教材未领取）";
   ORDERS.sort((a, b) => (b.payAt || "0").localeCompare(a.payAt || "0"));
-  const scoped = rows => PC.scopeFilter(rows);
+  const scoped = rows => PC.scope.level === "school" ? rows : rows.filter(r => r.targetType === "学生" ? (PC.scope.level === "class" ? r.cls === PC.scope.cls : r.dept === PC.scope.dept) : (PC.scope.level === "dept" ? r.dept === PC.scope.dept : false));
   const OST = { "已缴": "ok", "未缴": "accent", "已退费": "" };
   let tick = 0; const nowStr = () => `${fmtDate(DATA.TODAY)} 16:${pad(30 + (tick++ % 29))}`;
 
@@ -18221,24 +18247,26 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   PC.page("fee/items", {
     render(el) {
       el.innerHTML = `
-        ${PC.header({ title: "收费项目", tags: extTag(), desc: "收费项目与标准统一维护，按文件依据公示；代收代管项目资金经学校自有商户直达学校账户（学校会计核算对接财务软件）", actions: `<button class="btn" data-pub>${icon("megaphone-line")}收费公示</button><button class="btn primary" data-add>${icon("add-line")}新增项目</button>` })}
+        ${PC.header({ title: "收费项目", tags: extTag(), desc: "统一维护面向学生、教职工及科室管理人员的全部收费项目与标准；代收代管与服务性收费资金直达学校自有商户", actions: `<button class="btn" data-pub>${icon("megaphone-line")}收费公示</button><button class="btn primary" data-add>${icon("add-line")}新增项目</button>` })}
         ${kpis([
           { label: "收费项目", value: ITEMS.length, unit: "项", icon: "price-tag-3-line", foot: `启用 ${ITEMS.filter(i => i.enabled).length} 项` },
-          { label: "行政事业性收费", value: ITEMS.filter(i => i.type.startsWith("行政")).length, unit: "项", icon: "government-line" },
-          { label: "代收代管", value: ITEMS.filter(i => i.type.startsWith("代收")).length, unit: "项", icon: "wallet-3-line", foot: "含自愿项目 2 项" },
+          { label: "面向学生项目", value: ITEMS.filter(i => i.targetType === "学生" || i.targetType === "师生通用").length, unit: "项", icon: "user-3-line" },
+          { label: "面向教职工 / 科室", value: ITEMS.filter(i => i.targetType === "教职工" || i.targetType === "科室管理人员" || i.targetType === "师生通用").length, unit: "项", icon: "user-star-line", foot: "工会/周转房/科室培训" },
           { label: "政策免收", value: ITEMS.filter(i => i.type === "政策免收").length, unit: "项", icon: "shield-check-line", foot: "全日制中职免学费" }
         ], 4)}
         <div class="card" data-tbl></div>`;
       const t = table(el.querySelector("[data-tbl]"), {
-        rowKey: "code", pageSize: 10, data: ITEMS,
+        rowKey: "code", pageSize: 20, data: ITEMS,
         filters: [
           { key: "q", placeholder: "项目名称", width: 150, match: (r, v) => r.name.includes(v) },
-          { key: "type", label: "性质", type: "select", options: [...new Set(ITEMS.map(i => i.type))], width: 150 },
-          { key: "cycle", label: "周期", type: "select", options: ["每学期", "每学年", "一次性", "按次"], width: 100 }
+          { key: "targetType", label: "收费对象", type: "select", options: ["学生", "教职工", "科室管理人员", "师生通用"], width: 130 },
+          { key: "type", label: "性质", type: "select", options: [...new Set(ITEMS.map(i => i.type))], width: 145 },
+          { key: "cycle", label: "周期", type: "select", options: ["每学期", "每学年", "按月", "一次性", "按次"], width: 95 }
         ],
         columns: [
           { title: "编码", width: 64, render: r => `<span class="num">${r.code}</span>` },
           { title: "项目名称", render: r => esc(r.name) },
+          { title: "收费对象", width: 112, render: r => tag(r.targetType, TARGET_TONE[r.targetType] || "") },
           { title: "性质", render: r => tag(r.type, r.type === "政策免收" ? "ok" : r.type.startsWith("行政") ? "brand" : "") },
           { title: "收费标准", align: "right", render: r => r.std ? `<span class="num">${r.std}</span> <span class="muted">${r.unit}</span>` : `<span class="muted">免收</span>` },
           { title: "适用范围", render: r => esc(r.scope) },
@@ -18256,11 +18284,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   });
   const itemFields = [
     { key: "name", label: "项目名称", type: "input", required: true },
+    { key: "targetType", label: "收费对象", type: "select", required: true, options: ["学生", "教职工", "科室管理人员", "师生通用"], value: "学生" },
     { key: "type", label: "收费性质", type: "select", required: true, options: ["行政事业性收费", "代收代管", "代收代管（自愿）", "服务性收费", "政策免收"] },
     { key: "std", label: "收费标准（元）", type: "number", required: true },
-    { key: "unit", label: "计费单位", type: "select", options: ["元/学期", "元/学年", "元/人", "元/套", "元/次", "元/科", "元/张"] },
-    { key: "cycle", label: "收费周期", type: "select", options: ["每学期", "每学年", "一次性", "按次"] },
-    { key: "merchant", label: "收款账户", type: "select", options: ["学校自有商户", "财政非税（校方代收）", "—"] },
+    { key: "unit", label: "计费单位", type: "select", options: ["元/学期", "元/学年", "元/月", "元/人", "元/套", "元/次", "元/科", "元/张"] },
+    { key: "cycle", label: "收费周期", type: "select", options: ["每学期", "每学年", "按月", "一次性", "按次"] },
+    { key: "merchant", label: "收款账户", type: "select", options: ["学校自有商户", "学校工会专户", "财政非税（校方代收）", "—"] },
     { key: "scope", label: "适用范围", type: "input", required: true, full: true },
     { key: "basis", label: "收费依据", type: "textarea", required: true, full: true, placeholder: "文件名称及文号" }
   ];
@@ -18291,6 +18320,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         preset: "term",
         start: "2026-09-01",
         end: todayStr,
+        targetType: "",
         item: "",
         status: "",
         q: "",
@@ -18324,8 +18354,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             </div>
           </div>
           <div class="fe-filter-row">
+            <span class="ff"><span>收费对象</span>
+              <select class="select" data-f-target style="width:130px;"><option value="">全部对象</option><option>学生</option><option>教职工</option><option>科室管理人员</option><option>师生通用</option></select>
+            </span>
             <span class="ff"><span>收费项目</span>
-              <select class="select" data-f-item style="width:170px;"><option value="">全部收费项目</option>${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}</option>`).join("")}</select>
+              <select class="select" data-f-item style="width:170px;"><option value="">全部收费项目</option>${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}（${esc(i.targetType)}）</option>`).join("")}</select>
             </span>
             <span class="ff"><span>批次状态</span>
               <select class="select" data-f-status style="width:120px;"><option value="">全部状态</option><option value="active">进行中</option><option value="done">已完成(≥95%)</option><option value="archived">已归档</option></select>
@@ -18354,6 +18387,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const matchBatch = b => {
         if (qst.start && b.importDate < qst.start) return false;
         if (qst.end && b.importDate > qst.end) return false;
+        if (qst.targetType && b.targetType !== qst.targetType) return false;
         if (qst.item && b.item !== qst.item) return false;
         if (qst.status === "archived" && !b.archived) return false;
         if (qst.status === "active" && (b.archived || b.rate >= 95)) return false;
@@ -18370,7 +18404,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           if (qst.start && row.date < qst.start) return;
           if (qst.end && row.date > qst.end) return;
           if (qst.item && row.item !== qst.item) return;
-          if (qst.status || qst.q) { if (!allowIds.has(row.batchId)) return; }
+          if (qst.targetType || qst.status || qst.q) { if (!allowIds.has(row.batchId)) return; }
           const k = groupKey(row.date, qst.gran);
           if (!map[k]) map[k] = { key: k, batches: 0, importRows: 0, dueAmt: 0, paidN: 0, paidAmt: 0, refundN: 0, refundAmt: 0 };
           map[k].batches += row.importedBatches;
@@ -18459,15 +18493,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: () => BATCHES.filter(matchBatch),
         columns: [
-          { title: "导入日期", render: r => `<span class="num">${r.importDate}</span>` },
-          { title: "批次号", render: r => `<span class="num">${r.id}</span>` },
-          { title: "批次名称", render: r => esc(r.name) },
+          { title: "导入日期", width: 98, render: r => `<span class="num" style="white-space:nowrap;">${r.importDate}</span>` },
+          { title: "批次号", width: 100, render: r => `<span class="num" style="white-space:nowrap;">${r.id}</span>` },
+          { title: "收费对象", width: 108, render: r => tag(r.targetType, TARGET_TONE[r.targetType] || "") },
+          { title: "批次名称", render: r => `<div class="ellipsis" style="max-width:210px;" title="${esc(r.name)}">${esc(r.name)}</div>` },
           { title: "覆盖人数", align: "right", render: r => `<span class="num">${fmt(r.cover)}</span>` },
-          { title: "应收", align: "right", render: r => `<span class="num">${yuan(r.due)}</span>` },
-          { title: "实收", align: "right", render: r => `<span class="num">${yuan(r.paid)}</span>` },
-          { title: "缴费进度", width: 150, render: r => UI.progress(r.rate, r.rate >= 95 ? "ok" : r.rate < 80 ? "warn" : "") },
-          { title: "截止", render: r => `<span class="num">${r.deadline}</span>` },
-          { title: "状态", render: r => r.archived ? tag("已归档", "") : tag(`${r.remind} ${r.reminds} 次`, r.remind === "已推送" ? "brand" : "accent") },
+          { title: "应收", align: "right", render: r => `<span class="num" style="white-space:nowrap;">${yuan(r.due)}</span>` },
+          { title: "实收", align: "right", render: r => `<span class="num" style="white-space:nowrap;">${yuan(r.paid)}</span>` },
+          { title: "缴费进度", width: 136, render: r => UI.progress(r.rate, r.rate >= 95 ? "ok" : r.rate < 80 ? "warn" : "") },
+          { title: "截止", width: 96, render: r => `<span class="num" style="white-space:nowrap;">${r.deadline}</span>` },
+          { title: "状态", width: 94, render: r => r.archived ? tag("已归档", "") : tag(`${r.remind} ${r.reminds} 次`, r.remind === "已推送" ? "brand" : "accent") },
           { title: "操作", cls: "c-ops", render: r => ops([r.archived ? null : { op: "remind", text: "催缴" }, { op: "view", text: "详情" }]) }
         ],
         onRowClick: r => openBatch(r, refreshAll),
@@ -18493,6 +18528,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "change", "[data-f-start]", (e, i) => { qst.start = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
       UI.on(el, "change", "[data-f-end]", (e, i) => { qst.end = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
+      UI.on(el, "change", "[data-f-target]", (e, s) => { qst.targetType = s.value; qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "change", "[data-f-item]", (e, s) => { qst.item = s.value; qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "change", "[data-f-status]", (e, s) => { qst.status = s.value; qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "input", "[data-f-q]", (e, i) => { qst.q = i.value.trim(); refreshAll(); });
@@ -18509,7 +18545,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "click", "[data-clear-pick]", () => { qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "click", "[data-f-reset]", () => {
-        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, item: "", status: "", q: "", gran: "day", pickedBucket: "" });
+        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, targetType: "", item: "", status: "", q: "", gran: "day", pickedBucket: "" });
+        el.querySelector("[data-f-target]").value = "";
         el.querySelector("[data-f-item]").value = "";
         el.querySelector("[data-f-status]").value = "";
         el.querySelector("[data-f-q]").value = "";
@@ -18521,18 +18558,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-tpl]", () => {
         UI.downloadExcelTemplate({
           fileName: "财务缴费名单导入模板",
-          sheetTitle: "河源理工学校财务管理系统 · 学生缴费名单导入模板（请从第 3 行起填写）",
+          sheetTitle: "河源理工学校财务管理系统 · 缴费名单导入模板（支持学生 / 教职工 / 科室管理人员，请从第 3 行起填写）",
           columns: [
-            { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: "2024010315" },
-            { key: "name", label: "姓名", required: true, width: 90, note: "学生姓名", example: "黄*明" },
-            { key: "cls", label: "班级", required: true, width: 115, note: "所在班级名称", example: "24数控1班" },
-            { key: "itemCode", label: "收费项目编码", required: true, width: 110, note: "如 SF01(住宿费)/SF02(教材费)/SF05(技能认定)", example: "SF02" },
+            { key: "targetType", label: "对象类型", required: true, width: 105, note: "学生 / 教职工 / 科室管理人员", example: "学生" },
+            { key: "no", label: "学号或工号", required: true, width: 120, note: "学生填学号，教职工/科室管理人员填工号", example: "2024010315" },
+            { key: "name", label: "姓名", required: true, width: 90, note: "缴费人姓名", example: "黄*明" },
+            { key: "cls", label: "班级或所属科室", required: true, width: 130, note: "学生填班级，教职工/管理人员填科室或专业部", example: "24数控1班" },
+            { key: "itemCode", label: "收费项目编码", required: true, width: 115, note: "学生如FY02/FY03；教职工如FY14/FY15；科室如FY16", example: "FY03" },
             { key: "amount", label: "应缴金额", required: true, width: 90, note: "正数（元）", example: "380" },
-            { key: "remark", label: "减免说明", width: 160, note: "选填，如困难资助减免说明", example: "" }
+            { key: "remark", label: "减免或备注说明", width: 160, note: "选填，如困难减免或科室归口说明", example: "" }
           ],
           samples: [
-            { no: "2024010315", name: "黄*明", cls: "24数控1班", itemCode: "SF02", amount: "380", remark: "" },
-            { no: "2024030108", name: "陈*杰", cls: "24汽修2班", itemCode: "SF02", amount: "380", remark: "家庭经济困难建档立卡" }
+            { targetType: "学生", no: "2024010315", name: "黄*明", cls: "24数控1班", itemCode: "FY03", amount: "380", remark: "" },
+            { targetType: "教职工", no: "T2019028", name: "陈*华", cls: "智能制造专业部", itemCode: "FY15", amount: "180", remark: "12月周转房水电费" },
+            { targetType: "科室管理人员", no: "T2018004", name: "谢*军", cls: "招生与就业指导科", itemCode: "FY16", amount: "600", remark: "考评员专项培训费" }
           ],
           onDownload: fn => STORE.log(OP, "下载财务缴费导入模板", fn)
         });
@@ -18542,45 +18581,75 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   });
   function remindBatch(b, done) {
     const un = b.cover - b.paidN;
-    UI.confirm(`将向「${esc(b.name)}」未缴的 <b class="num">${fmt(un)}</b> 名学生及家长推送缴费提醒（小程序订阅消息 + 短信），并同步班主任。`, () => { b.reminds++; b.remind = "已推送"; ORDERS.filter(o => o.batch === b.id && o.status === "未缴").forEach(o => o.reminds++); STORE.log(OP, "批次催缴", `${b.id} ${un} 人`); toast(`已推送 ${fmt(un)} 条缴费提醒`, "ok"); done(); }, { okText: "推送提醒" });
+    const isStu = !b.targetType || b.targetType === "学生";
+    const tip = isStu
+      ? `将向「${esc(b.name)}」未缴的 <b class="num">${fmt(un)}</b> 名学生及家长推送缴费提醒（小程序订阅消息 + 短信），并同步班主任。`
+      : `将向「${esc(b.name)}」未缴的 <b class="num">${fmt(un)}</b> 名${esc(b.targetType)}推送缴费提醒（教职工小程序 + OA 待办 + 短信）。`;
+    UI.confirm(tip, () => { b.reminds++; b.remind = "已推送"; ORDERS.filter(o => o.batch === b.id && o.status === "未缴").forEach(o => o.reminds++); STORE.log(OP, "批次催缴", `${b.id} ${un} 人`); toast(`已推送 ${fmt(un)} 条缴费提醒`, "ok"); done(); }, { okText: "推送提醒" });
   }
   function openBatch(b, done) {
     const r = makeRng(b.id.charCodeAt(7) * 13 + b.cover);
-    const byDept = DEPTS.map(d => ({ label: d.short, value: Math.min(100, +(b.rate + (r.next() - 0.5) * 6).toFixed(1)) }));
+    const isStu = !b.targetType || b.targetType === "学生";
+    const byDept = isStu
+      ? DEPTS.map(d => ({ label: d.short, value: Math.min(100, +(b.rate + (r.next() - 0.5) * 6).toFixed(1)) }))
+      : ["党政办/教务/学生科", "招就/实训/总务科", "智能制造/电子信息部", "交通旅游/商管/艺教部"].map(lbl => ({ label: lbl, value: Math.min(100, +(b.rate + (r.next() - 0.5) * 5).toFixed(1)) }));
     const os = ORDERS.filter(o => o.batch === b.id);
     drawer({ title: `缴费批次 · ${esc(b.name)}`, width: 760, footer: [{ text: "关闭" }, { text: "导出未缴名单", onClick: () => { STORE.log(OP, "导出未缴名单", b.id, "成功", "姓名已脱敏"); toast("已导出未缴名单", "ok"); return false; } }, { text: "推送催缴", type: "primary", onClick: () => remindBatch(b, done) }], body: el => {
       el.innerHTML = `${steps([{ label: "导入名单", meta: b.createdAt.slice(5), state: "done" }, { label: "校验匹配", meta: "通过", state: "done" }, { label: "推送提醒", meta: `${b.reminds} 次`, state: "done" }, { label: "缴费中", meta: b.rate + "%", state: b.rate >= 99 ? "done" : "cur" }, { label: "对账归档", state: b.rate >= 99 ? "cur" : "" }])}
-        <div class="mt16">${desc([["批次号", b.id], ["收费项目", esc(itemOf(b.item).name)], ["覆盖人数", fmt(b.cover)], ["收费标准", b.std + " 元/人"], ["应收", yuan(b.due)], ["实收", yuan(b.paid)], ["已缴 / 未缴", `${fmt(b.paidN)} / ${fmt(b.cover - b.paidN)}`], ["截止日期", b.deadline], ["导入人", esc(b.by)], ["导入时间", b.createdAt]])}</div><div class="mt12" data-t></div>`;
+        <div class="mt16">${desc([["批次号", b.id], ["收费对象", tag(b.targetType || "学生", TARGET_TONE[b.targetType] || "")], ["收费项目", esc(itemOf(b.item).name)], ["覆盖人数", fmt(b.cover)], ["收费标准", b.std + " 元/人"], ["应收", yuan(b.due)], ["实收", yuan(b.paid)], ["已缴 / 未缴", `${fmt(b.paidN)} / ${fmt(b.cover - b.paidN)}`], ["截止日期", b.deadline], ["导入人", esc(b.by)], ["导入时间", b.createdAt]])}</div><div class="mt12" data-t></div>`;
       tabs(el.querySelector("[data-t]"), [
-        { key: "d", label: "专业部缴费率", render: x => (x.innerHTML = `<div class="mt12">${chart.hbar({ items: byDept, unit: "%", max: 100 })}</div>`) },
-        { key: "o", label: `样本明细（${os.length}）`, render: x => (x.innerHTML = `<table class="tbl mt8"><thead><tr><th>学生</th><th>班级</th><th>金额</th><th>状态</th><th>缴费时间</th></tr></thead><tbody>${os.slice(0, 10).map(o => `<tr><td>${esc(o.name)}</td><td>${esc(o.cls)}</td><td class="num">${o.amount}</td><td>${tag(o.status, OST[o.status])}</td><td class="num">${o.payAt ? o.payAt.slice(5) : "—"}</td></tr>`).join("")}</tbody></table>`) },
-        { key: "l", label: "操作日志", render: x => (x.innerHTML = `<div class="mt12">${timeline([{ time: b.createdAt, text: `${esc(b.by)} 导入名单 ${fmt(b.cover)} 行，校验通过` }, { time: b.createdAt.replace("10:20", "10:32"), text: "推送缴费提醒（小程序订阅消息 + 短信）" }].concat((b.logs || [])).reverse())}</div>`) }
+        { key: "d", label: isStu ? "专业部缴费率" : "科室 / 部门缴费率", render: x => (x.innerHTML = `<div class="mt12">${chart.hbar({ items: byDept, unit: "%", max: 100 })}</div>`) },
+        { key: "o", label: `样本明细（${os.length}）`, render: x => (x.innerHTML = `<table class="tbl mt8"><thead><tr><th>对象</th><th>缴费人</th><th>班级 / 科室</th><th>金额</th><th>状态</th><th>缴费时间</th></tr></thead><tbody>${os.slice(0, 10).map(o => `<tr><td>${tag(o.targetType || "学生", TARGET_TONE[o.targetType] || "")}</td><td>${esc(o.name)}</td><td>${esc(o.cls)}</td><td class="num">${o.amount}</td><td>${tag(o.status, OST[o.status])}</td><td class="num">${o.payAt ? o.payAt.slice(5) : "—"}</td></tr>`).join("")}</tbody></table>`) },
+        { key: "l", label: "操作日志", render: x => (x.innerHTML = `<div class="mt12">${timeline([{ time: b.createdAt, text: `${esc(b.by)} 导入${b.targetType || "学生"}名单 ${fmt(b.cover)} 行，校验通过` }, { time: b.createdAt.replace("10:20", "10:32"), text: isStu ? "推送缴费提醒（小程序订阅消息 + 短信）" : "推送缴费提醒（教职工小程序 + OA 待办）" }].concat((b.logs || [])).reverse())}</div>`) }
       ]);
     } });
   }
-  // 导入向导：上传 → 校验 → 确认 → 推送提醒
+  // 导入向导：上传 → 校验 → 确认 → 推送提醒（支持学生 / 教职工 / 科室管理人员）
   function wizard(done) {
     const st = { step: 0, item: "FY08", name: "2026 年 12 月职业技能等级认定费", deadline: "2026-12-20", file: "", rows: 0, errs: [], drop: true, ch: ["小程序订阅消息", "短信"] };
     const pool = STUDENTS.slice(2, 40);
     const d = drawer({ title: "导入缴费名单", width: 760, body: el => render(el) });
     function render(el) {
+      const itCur = itemOf(st.item);
+      const tgt = itCur.targetType || "学生";
+      const isStu = tgt === "学生";
       const S = ["上传名单", "数据校验", "确认批次", "推送提醒"].map((l, i) => ({ label: l, state: i < st.step ? "done" : i === st.step ? "cur" : "" }));
       let body = "";
-      if (st.step === 0) body = `${form([{ key: "item", label: "收费项目", type: "select", required: true, options: ITEMS.filter(i => i.enabled && i.std).map(i => ({ value: i.code, label: `${i.name}（${i.std} ${i.unit}）` })) }, { key: "deadline", label: "缴费截止", type: "date", required: true }, { key: "name", label: "批次名称", type: "input", required: true, full: true }], st)}
+      if (st.step === 0) body = `${form([{ key: "item", label: "收费项目", type: "select", required: true, options: ITEMS.filter(i => i.enabled && i.std).map(i => ({ value: i.code, label: `[${i.targetType || "学生"}] ${i.name}（${i.std} ${i.unit}）` })) }, { key: "deadline", label: "缴费截止", type: "date", required: true }, { key: "name", label: "批次名称", type: "input", required: true, full: true }], st)}
         <div class="mt16 fe-upload ${st.file ? "done" : ""}" data-up>${icon(st.file ? "file-excel-2-line" : "upload-2-line")}${st.file ? `${esc(st.file)} · ${st.rows} 行` : "点击选择 Excel 文件（.xlsx，单次不超过 10,000 行）"}</div>
-        <div class="fe-tpl">模板字段：学号、姓名、班级、收费项目编码、金额、减免说明（选填）。系统按学号匹配学籍库与家长绑定关系。</div>`;
-      if (st.step === 1) { const ok = st.rows - st.errs.length; body = `<div class="fe-check"><div><span class="muted">名单行数</span><b>${st.rows}</b></div><div><span class="muted">校验通过</span><b style="color:var(--ok)">${ok}</b></div><div><span class="muted">异常行</span><b style="color:var(--danger)">${st.errs.length}</b></div><div><span class="muted">已绑定家长</span><b>${Math.round(ok * 0.94)}</b></div></div>
-        <div class="card mt12"><div class="card-hd"><h3>异常明细</h3><div class="row"><button class="btn sm" data-dl>${icon("download-2-line")}下载异常明细</button></div></div><div class="card-bd flush"><table class="tbl"><thead><tr><th>行号</th><th>学号</th><th>姓名</th><th>问题</th></tr></thead><tbody>${st.errs.map(e => `<tr><td class="num">${e.row}</td><td class="num">${e.no}</td><td>${esc(e.name)}</td><td>${tag(e.type, "danger")} <span class="muted">${esc(e.msg)}</span></td></tr>`).join("")}</tbody></table></div></div>
+        <div class="fe-tpl">模板字段：对象类型（学生/教职工/科室管理人员）、学号或工号、姓名、班级或所属科室、收费项目编码、金额、备注说明（选填）。系统自动按学籍库或教职工 OA 编制库校验匹配。</div>`;
+      if (st.step === 1) { const ok = st.rows - st.errs.length; body = `<div class="fe-check"><div><span class="muted">名单行数</span><b>${st.rows}</b></div><div><span class="muted">校验通过</span><b style="color:var(--ok)">${ok}</b></div><div><span class="muted">异常行</span><b style="color:var(--danger)">${st.errs.length}</b></div><div><span class="muted">${isStu ? "已绑定家长" : "已打通 OA / 小程序"}</span><b>${isStu ? Math.round(ok * 0.94) : ok}</b></div></div>
+        <div class="card mt12"><div class="card-hd"><h3>异常明细</h3><div class="row"><button class="btn sm" data-dl>${icon("download-2-line")}下载异常明细</button></div></div><div class="card-bd flush"><table class="tbl"><thead><tr><th>行号</th><th>${isStu ? "学号" : "工号"}</th><th>姓名</th><th>问题</th></tr></thead><tbody>${st.errs.map(e => `<tr><td class="num">${e.row}</td><td class="num">${e.no}</td><td>${esc(e.name)}</td><td>${tag(e.type, "danger")} <span class="muted">${esc(e.msg)}</span></td></tr>`).join("")}</tbody></table></div></div>
         <label class="chk mt12"><input type="checkbox" data-drop ${st.drop ? "checked" : ""}>剔除异常行，其余 ${ok} 行继续导入（异常行修正后可追加导入）</label>`; }
-      if (st.step === 2) { const ok = st.rows - (st.drop ? st.errs.length : 0); const it = itemOf(st.item); body = desc([["批次名称", esc(st.name)], ["收费项目", `${esc(it.name)}（${esc(it.type)}）`], ["导入人数", ok], ["收费标准", `${it.std} ${it.unit}`], ["应收总额", yuan(ok * it.std)], ["缴费截止", st.deadline], ["收款账户", esc(it.merchant)], ["缴费入口", "家长 / 学生小程序“缴费”"], ["收费依据", esc(it.basis), true]]) + `<div class="mt12 muted" style="font-size:12px;">${icon("information-line")} 确认后生成缴费订单；资金经学校自有商户直达学校账户，T+1 自动生成对账单。</div>`; }
-      if (st.step === 3) body = st.pushed ? `<div class="empty" style="padding:30px 0;">${icon("checkbox-circle-line")}<div>批次已生成，已推送 ${st.pushed} 条缴费提醒</div></div>` : `<div class="col" style="gap:10px;"><div>选择提醒渠道：</div><div class="row gap16">${["小程序订阅消息", "短信", "同步班主任"].map(c => `<label class="chk"><input type="checkbox" data-ch value="${c}" ${st.ch.includes(c) ? "checked" : ""}>${c}</label>`).join("")}</div>${form([{ key: "msg", label: "提醒内容", type: "textarea", full: true, value: `【河源理工学校】您的孩子有一笔「${itemOf(st.item).name}」待缴，金额 ${itemOf(st.item).std} 元，请于 ${st.deadline} 前在小程序“缴费”中完成支付。` }])}</div>`;
+      if (st.step === 2) { const ok = st.rows - (st.drop ? st.errs.length : 0); const it = itemOf(st.item); const itTgt = it.targetType || "学生"; body = desc([["批次名称", esc(st.name)], ["收费对象", tag(itTgt, TARGET_TONE[itTgt] || "")], ["收费项目", `${esc(it.name)}（${esc(it.type)}）`], ["导入人数", ok], ["收费标准", `${it.std} ${it.unit}`], ["应收总额", yuan(ok * it.std)], ["缴费截止", st.deadline], ["收款账户", esc(it.merchant)], ["缴费入口", itTgt === "学生" ? "家长 / 学生小程序“缴费”" : itTgt === "师生通用" ? "家长/学生及教职工小程序“缴费”" : "教职工小程序“缴费” + OA 待办"], ["收费依据", esc(it.basis), true]]) + `<div class="mt12 muted" style="font-size:12px;">${icon("information-line")} 确认后生成缴费订单；资金经学校自有商户直达学校账户，T+1 自动生成对账单。</div>`; }
+      if (st.step === 3) {
+        const chOpts = isStu ? ["小程序订阅消息", "短信", "同步班主任"] : ["教职工小程序消息", "OA 待办提醒", "短信"];
+        const defaultMsg = isStu
+          ? `【河源理工学校】您的孩子有一笔「${itCur.name}」待缴，金额 ${itCur.std} 元，请于 ${st.deadline} 前在小程序“缴费”中完成支付。`
+          : `【河源理工学校】您有一笔「${itCur.name}」（${tgt}）待缴，金额 ${itCur.std} 元，请于 ${st.deadline} 前在教职工小程序“缴费”中完成支付。`;
+        body = st.pushed ? `<div class="empty" style="padding:30px 0;">${icon("checkbox-circle-line")}<div>批次已生成，已推送 ${st.pushed} 条缴费提醒</div></div>` : `<div class="col" style="gap:10px;"><div>选择提醒渠道（对象：${tag(tgt, TARGET_TONE[tgt] || "")}）：</div><div class="row gap16">${chOpts.map(c => `<label class="chk"><input type="checkbox" data-ch value="${c}" ${st.ch.includes(c) || chOpts.indexOf(c) < 2 ? "checked" : ""}>${c}</label>`).join("")}</div>${form([{ key: "msg", label: "提醒内容", type: "textarea", full: true, value: defaultMsg }])}</div>`;
+      }
       const btns = st.step === 3 && st.pushed ? `<button class="btn primary" data-close>完成</button>` : `${st.step > 0 && !st.pushed ? `<button class="btn" data-prev>上一步</button>` : `<button class="btn" data-close>取消</button>`}<button class="btn primary" data-next>${["开始校验", "下一步", "确认生成批次", "推送提醒"][st.step]}</button>`;
       el.innerHTML = `${steps(S)}<div class="mt16">${body}</div><div class="fe-wiz-ft">${btns}</div>`;
     }
     const el = d.body;
-    el.addEventListener("change", e => { if (e.target.matches("[data-drop]")) { st.drop = e.target.checked; render(el); } });
+    el.addEventListener("change", e => {
+      if (e.target.matches("[data-drop]")) { st.drop = e.target.checked; render(el); return; }
+      if (e.target.name === "item") {
+        st.item = e.target.value;
+        const it = itemOf(st.item);
+        const nameInp = el.querySelector('[name="name"]');
+        if (nameInp && it) { st.name = `2026 年 12 月${it.name}`; nameInp.value = st.name; }
+      }
+    });
     el.addEventListener("click", e => {
-      if (e.target.closest("[data-up]")) { st.file = "2026年12月职业技能等级认定名单.xlsx"; st.rows = 212; render(el); return; }
+      if (e.target.closest("[data-up]")) {
+        const it = itemOf(st.item);
+        const isStu = !it.targetType || it.targetType === "学生";
+        st.file = isStu ? "2026年12月职业技能等级认定名单.xlsx" : `2026年12月${it.targetType}${it.name}名单.xlsx`;
+        st.rows = isStu ? 212 : it.targetType === "科室管理人员" ? 36 : 96;
+        render(el); return;
+      }
       if (e.target.closest("[data-dl]")) { toast("已下载异常明细", "ok"); return; }
       if (e.target.closest("[data-close]")) { d.close(); return; }
       if (e.target.closest("[data-prev]")) { st.step--; render(el); return; }
@@ -18590,14 +18659,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const v = readForm(el, f); if (!v) return;
         if (!st.file) { toast("请先选择 Excel 文件", "warn"); return; }
         Object.assign(st, v);
-        st.errs = [{ type: "学号不存在", msg: "学籍库中无此学号" }, { type: "金额异常", msg: "与收费标准不符" }, { type: "重复记录", msg: "与第 37 行重复" }, { type: "学籍状态", msg: "学生已休学" }, { type: "学号不存在", msg: "疑似录入错位" }, { type: "金额异常", msg: "金额为空" }].map((x, i) => ({ ...x, row: [12, 37, 58, 101, 146, 190][i], no: pool[i * 5].no.slice(0, 8) + (i % 2 ? "XX" : String(i) + "9"), name: pool[i * 5].name }));
+        const it = itemOf(st.item);
+        const isStu = !it.targetType || it.targetType === "学生";
+        st.errs = isStu
+          ? [{ type: "学号不存在", msg: "学籍库中无此学号" }, { type: "金额异常", msg: "与收费标准不符" }, { type: "重复记录", msg: "与第 37 行重复" }, { type: "学籍状态", msg: "学生已休学" }, { type: "学号不存在", msg: "疑似录入错位" }, { type: "金额异常", msg: "金额为空" }].map((x, i) => ({ ...x, row: [12, 37, 58, 101, 146, 190][i], no: pool[i * 5].no.slice(0, 8) + (i % 2 ? "XX" : String(i) + "9"), name: pool[i * 5].name }))
+          : [{ type: "工号不存在", msg: "OA 教职工库未匹配到该工号" }, { type: "金额异常", msg: "与项目收费标准不一致" }].map((x, i) => ({ ...x, row: [9, 24][i], no: "T20990" + (i + 1), name: i === 0 ? "林*测" : "张*误" }));
       }
       if (st.step === 2) {
         const it = itemOf(st.item); const n = st.rows - (st.drop ? st.errs.length : 0);
         const impDate = fmtDate(DATA.TODAY);
-        const b = { id: "PC202612" + String.fromCharCode(66 + BATCHES.filter(x => x.month === "2026-12").length), name: st.name, item: st.item, month: impDate.slice(0, 7), importDate: impDate, cover: n, std: it.std, rate: 0, deadline: st.deadline, remind: "待推送", reminds: 0, due: n * it.std, paidN: 0, paid: 0, createdAt: nowStr(), by: OP, logs: [], _fresh: true };
+        const b = { id: "PC202612" + String.fromCharCode(66 + BATCHES.filter(x => x.month === "2026-12").length), name: st.name, item: st.item, targetType: it.targetType || "学生", month: impDate.slice(0, 7), importDate: impDate, cover: n, std: it.std, rate: 0, deadline: st.deadline, remind: "待推送", reminds: 0, due: n * it.std, paidN: 0, paid: 0, createdAt: nowStr(), by: OP, logs: [], _fresh: true };
         BATCHES.unshift(b); st.batch = b;
-        STORE.log(OP, "导入缴费名单", `${b.id} ${b.name} ${n} 行（剔除异常 ${st.drop ? st.errs.length : 0} 行）`);
+        STORE.log(OP, "导入缴费名单", `${b.id} [${b.targetType}] ${b.name} ${n} 行（剔除异常 ${st.drop ? st.errs.length : 0} 行）`);
         done();
       }
       if (st.step === 3) {
@@ -18616,18 +18689,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   PC.page("fee/detail", {
     render(el, ctx) {
       const todayStr = fmtDate(DATA.TODAY);
-      const qf = { start: "2026-09-01", end: todayStr, batch: "", status: "", channel: "", q: "" };
+      const qf = { start: "2026-09-01", end: todayStr, targetType: "", batch: "", status: "", channel: "", q: "" };
       const rows = () => scoped(ORDERS).filter(o => {
         if (qf.start && o.payDate < qf.start) return false;
         if (qf.end && o.payDate > qf.end) return false;
+        if (qf.targetType && o.targetType !== qf.targetType) return false;
         if (qf.batch && o.batch !== qf.batch) return false;
         if (qf.status && o.status !== qf.status) return false;
         if (qf.channel && o.channel !== qf.channel) return false;
-        if (qf.q && !(o.id + o.no + o.name).includes(qf.q)) return false;
+        if (qf.q && !(o.id + o.no + o.name + o.cls).includes(qf.q)) return false;
         return true;
       });
       el.innerHTML = `
-        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `按日期与批次筛选缴费订单，上方筛选条件实时联动统计卡片与明细表。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `支持按对象类型（学生 / 教职工 / 科室管理人员）、日期与批次筛选全部缴费订单。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
         <div class="fe-top-filter">
           <div class="fe-filter-row">
             <span class="ff">${icon("calendar-check-line")}<span>日期</span>
@@ -18635,10 +18709,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               <span class="muted">至</span>
               <input class="input" type="date" data-d-end value="${qf.end}" style="width:136px;">
             </span>
-            <span class="ff"><span>批次</span><select class="select" data-d-batch style="width:200px;"><option value="">全部批次</option>${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
-            <span class="ff"><span>状态</span><select class="select" data-d-status style="width:96px;"><option value="">全部</option>${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
-            <span class="ff"><span>渠道</span><select class="select" data-d-channel style="width:116px;"><option value="">全部</option><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
-            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-d-q placeholder="订单号 / 学号 / 姓名" style="width:170px;"></span></span>
+            <span class="ff"><span>对象</span><select class="select" data-d-target style="width:120px;"><option value="">全部对象</option><option>学生</option><option>教职工</option><option>科室管理人员</option></select></span>
+            <span class="ff"><span>批次</span><select class="select" data-d-batch style="width:190px;"><option value="">全部批次</option>${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
+            <span class="ff"><span>状态</span><select class="select" data-d-status style="width:92px;"><option value="">全部</option>${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
+            <span class="ff"><span>渠道</span><select class="select" data-d-channel style="width:110px;"><option value="">全部</option><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-d-q placeholder="订单号 / 学号工号 / 姓名" style="width:170px;"></span></span>
             <button class="btn sm" data-d-reset>${icon("refresh-line")}重置</button>
           </div>
         </div>
@@ -18659,12 +18734,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: rows, selectable: true,
-        batchActions: [{ text: "催缴所选未缴", icon: "notification-3-line", onClick: (rs, api) => { const u = rs.filter(o => o.status === "未缴"); u.forEach(o => o.reminds++); STORE.log(OP, "催缴未缴订单", `${u.length} 条`); toast(u.length ? `已向 ${u.length} 名学生及家长推送提醒` : "所选订单均已缴费", u.length ? "ok" : "info"); api.clearSelection(); } }],
+        batchActions: [{ text: "催缴所选未缴", icon: "notification-3-line", onClick: (rs, api) => { const u = rs.filter(o => o.status === "未缴"); u.forEach(o => o.reminds++); STORE.log(OP, "催缴未缴订单", `${u.length} 条`); toast(u.length ? `已向 ${u.length} 名待缴人员按对应端推送缴费提醒` : "所选订单均已缴费", u.length ? "ok" : "info"); api.clearSelection(); } }],
         columns: [
           { title: "订单号", render: r => `<span class="num">${r.id}</span>` },
-          { title: "缴费项目", render: r => `<div class="ellipsis" style="max-width:200px;">${esc(r.batchName)}</div>` },
-          { title: "学生", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>` },
-          { title: "班级", render: r => esc(r.cls) },
+          { title: "缴费项目", render: r => `<div class="ellipsis" style="max-width:190px;">${esc(r.batchName)}</div>` },
+          { title: "对象", width: 92, render: r => tag(r.targetType || "学生", TARGET_TONE[r.targetType] || "") },
+          { title: "缴费人", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>` },
+          { title: "班级 / 科室", render: r => esc(r.cls) },
           { title: "金额", align: "right", render: r => `<span class="num">${r.amount.toFixed(2)}</span>` },
           { title: "渠道", render: r => r.channel ? `<span class="muted">${r.channel}</span>` : "—" },
           { title: "日期/时间", render: r => `<span class="num">${r.payAt ? r.payAt.slice(5) : r.payDate}</span>` },
@@ -18673,19 +18749,21 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { title: "操作", cls: "c-ops", render: r => ops([r.status === "未缴" ? { op: "remind", text: "催缴" } : null, { op: "view", text: "详情" }]) }
         ],
         onRowClick: r => openOrder(r, () => { t.reload(); renderKpi(); }),
-        onOp: (op, r) => { if (op === "remind") { r.reminds++; STORE.log(OP, "单笔催缴", `${r.id} ${r.name}`); toast(`已提醒 ${r.name} 及家长`, "ok"); t.reload(); } else openOrder(r, () => { t.reload(); renderKpi(); }); }
+        onOp: (op, r) => { if (op === "remind") { r.reminds++; STORE.log(OP, "单笔催缴", `${r.id} ${r.name}`); toast(`已向 ${r.name}（${r.targetType || "学生"}）推送缴费提醒`, "ok"); t.reload(); } else openOrder(r, () => { t.reload(); renderKpi(); }); }
       });
       const upd = () => { renderKpi(); t.reload(); };
       UI.on(el, "change", "[data-d-start]", (e, i) => { qf.start = i.value; upd(); });
       UI.on(el, "change", "[data-d-end]", (e, i) => { qf.end = i.value; upd(); });
+      UI.on(el, "change", "[data-d-target]", (e, s) => { qf.targetType = s.value; upd(); });
       UI.on(el, "change", "[data-d-batch]", (e, s) => { qf.batch = s.value; upd(); });
       UI.on(el, "change", "[data-d-status]", (e, s) => { qf.status = s.value; upd(); });
       UI.on(el, "change", "[data-d-channel]", (e, s) => { qf.channel = s.value; upd(); });
       UI.on(el, "input", "[data-d-q]", (e, i) => { qf.q = i.value.trim(); upd(); });
       UI.on(el, "click", "[data-d-reset]", () => {
-        Object.assign(qf, { start: "2026-09-01", end: todayStr, batch: "", status: "", channel: "", q: "" });
+        Object.assign(qf, { start: "2026-09-01", end: todayStr, targetType: "", batch: "", status: "", channel: "", q: "" });
         el.querySelector("[data-d-start]").value = qf.start;
         el.querySelector("[data-d-end]").value = qf.end;
+        el.querySelector("[data-d-target]").value = "";
         el.querySelector("[data-d-batch]").value = "";
         el.querySelector("[data-d-status]").value = "";
         el.querySelector("[data-d-channel]").value = "";
@@ -18696,10 +18774,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
   function openOrder(o, done) {
-    const footer = o.status === "已缴" ? [{ text: "关闭" }, { text: "打印电子票据", onClick: () => { STORE.log(OP, "打印电子票据", o.id); toast("已生成电子票据 PDF", "ok"); return false; } }, { text: "退费登记", type: "danger", onClick: () => refund(o, done) }] : o.status === "未缴" ? [{ text: "关闭" }, { text: "线下收款登记", onClick: () => offline(o, done) }, { text: "催缴", type: "primary", onClick: () => { o.reminds++; STORE.log(OP, "单笔催缴", o.id); toast("已推送提醒", "ok"); done(); } }] : [{ text: "关闭" }];
+    const tgt = o.targetType || "学生";
+    const footer = o.status === "已缴" ? [{ text: "关闭" }, { text: "打印电子票据", onClick: () => { STORE.log(OP, "打印电子票据", o.id); toast("已生成电子票据 PDF", "ok"); return false; } }, { text: "退费登记", type: "danger", onClick: () => refund(o, done) }] : o.status === "未缴" ? [{ text: "关闭" }, { text: "线下收款登记", onClick: () => offline(o, done) }, { text: "催缴", type: "primary", onClick: () => { o.reminds++; STORE.log(OP, "单笔催缴", o.id); toast(`已向 ${o.name}（${tgt}）推送提醒`, "ok"); done(); } }] : [{ text: "关闭" }];
     drawer({ title: `缴费订单 · ${o.id}`, width: 760, footer, body: `
-      <div class="row" style="gap:8px;margin-bottom:12px;">${tag(o.status, OST[o.status])}${o.recon ? tag(o.recon, o.recon === "已对账" ? "" : "warn") : ""}<b style="font-size:15px;">${esc(o.batchName)} · ${yuan(o.amount)}</b></div>
-      ${desc([["订单号", o.id], ["缴费批次", o.batch], ["收费项目", esc(o.item)], ["金额", yuan(o.amount)], ["学生", `${esc(o.name)}（${o.no}）`], ["班级", esc(o.cls)], ["专业部", esc(o.dept)], ["付款人", o.payer], ["缴费渠道", o.channel], ["缴费时间", o.payAt], ["商户流水号", o.status !== "未缴" ? "4200" + o.id.slice(2, 16) : ""], ["已提醒次数", o.reminds], ["退费说明", esc(o.refund || ""), true]])}
+      <div class="row" style="gap:8px;margin-bottom:12px;">${tag(o.status, OST[o.status])}${tag(tgt, TARGET_TONE[tgt] || "")}${o.recon ? tag(o.recon, o.recon === "已对账" ? "" : "warn") : ""}<b style="font-size:15px;">${esc(o.batchName)} · ${yuan(o.amount)}</b></div>
+      ${desc([["订单号", o.id], ["缴费批次", o.batch], ["收费对象", tag(tgt, TARGET_TONE[tgt] || "")], ["收费项目", esc(o.item)], ["金额", yuan(o.amount)], ["缴费人", `${esc(o.name)}（${o.no}）`], ["班级 / 所属科室", esc(o.cls)], ["归属部门", esc(o.dept)], ["付款人", o.payer], ["缴费渠道", o.channel], ["缴费时间", o.payAt], ["商户流水号", o.status !== "未缴" ? "4200" + o.id.slice(2, 16) : ""], ["已提醒次数", o.reminds], ["退费说明", esc(o.refund || ""), true]])}
       <div class="card mt12"><div class="card-hd"><h3>流转记录</h3></div><div class="card-bd">${timeline([{ time: BATCHES.find(b => b.id === o.batch).createdAt, text: "批次导入生成待缴订单" }].concat(o.payAt ? [{ time: o.payAt, text: `${o.payer}通过${o.channel}完成支付`, tone: "ok" }] : []).concat(o.recon === "已对账" ? [{ time: o.payAt.slice(0, 10) + " 次日 06:00", text: "T+1 自动对账一致" }] : []).concat(o.refund ? [{ time: "2026-10-12 15:00", text: `退费：${esc(o.refund)}`, tone: "warn" }] : []).reverse())}</div></div>` });
   }
   function refund(o, done) {
@@ -18708,7 +18787,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
   function offline(o, done) {
     const f = [{ key: "channel", label: "收款方式", type: "select", required: true, options: ["现场POS", "银行转账"] }, { key: "voucher", label: "凭证号", type: "input", required: true }];
-    modal({ title: `线下收款登记 · ${o.id}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; o.status = "已缴"; o.channel = v.channel; o.payAt = nowStr(); o.payer = "家长"; o.recon = "待对账"; o.id = "WX" + o.id.slice(2); STORE.log(OP, "线下收款登记", `${o.id} ${v.voucher}`); toast("已登记收款", "ok"); done(); } }] });
+    modal({ title: `线下收款登记 · ${o.id}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; o.status = "已缴"; o.channel = v.channel; o.payAt = nowStr(); o.payer = !o.targetType || o.targetType === "学生" ? "家长" : "本人"; o.recon = "待对账"; o.id = "WX" + o.id.slice(2); STORE.log(OP, "线下收款登记", `${o.id} ${v.voucher}`); toast("已登记收款", "ok"); done(); } }] });
   }
 
   // ---------- 对账催缴 ----------
@@ -18728,7 +18807,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { label: "近 20 日对账", value: RECON.length, unit: "天", icon: "calendar-check-line" },
         { label: "平账", value: RECON.filter(r => r.status !== "有差异").length, unit: "天", icon: "checkbox-circle-line" },
         { label: "待处理差异", value: RECON.filter(r => r.status === "有差异").reduce((s, r) => s + r.diff, 0), unit: "笔", icon: "error-warning-line", tone: RECON.some(r => r.status === "有差异") ? "danger" : "" },
-        { label: "未缴订单", value: scoped(ORDERS).filter(o => o.status === "未缴").length, unit: "笔", icon: "notification-3-line", foot: "学生样本", tone: "warn" }
+        { label: "未缴订单", value: scoped(ORDERS).filter(o => o.status === "未缴").length, unit: "笔", icon: "notification-3-line", foot: "含学生 / 教职工 / 科室人员", tone: "warn" }
       ], 4);
       renderKpi();
       tabs(el.querySelector("[data-tabs]"), [
@@ -18753,19 +18832,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { key: "u", label: "未缴催缴", render: b => {
           const un = () => scoped(ORDERS).filter(o => o.status === "未缴");
           const t = table(b, { rowKey: "id", pageSize: 10, dataFn: un, selectable: true,
-            filters: [{ key: "batch", label: "批次", type: "select", options: BATCHES.map(x => ({ value: x.id, label: x.name })), width: 220 }, { key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 140 }],
-            batchActions: [{ text: "一键催缴", icon: "send-plane-line", onClick: (rs, api) => { rs.forEach(o => (o.reminds++, o.lastRemind = nowStr())); STORE.log(OP, "一键催缴", `${rs.length} 笔`); toast(`已向 ${rs.length} 名学生及家长推送缴费提醒，并同步班主任`, "ok"); api.clearSelection(); } }],
+            filters: [{ key: "targetType", label: "对象", type: "select", options: ["学生", "教职工", "科室管理人员"], width: 120 }, { key: "batch", label: "批次", type: "select", options: BATCHES.map(x => ({ value: x.id, label: x.name })), width: 210 }, { key: "dept", label: "部门", type: "select", options: [...DEPTS.map(d => d.name), "教职工归口", "行政科室归口"], width: 140 }],
+            batchActions: [{ text: "一键催缴", icon: "send-plane-line", onClick: (rs, api) => { rs.forEach(o => (o.reminds++, o.lastRemind = nowStr())); STORE.log(OP, "一键催缴", `${rs.length} 笔`); toast(`已向 ${rs.length} 名待缴人员按对应端（小程序 / OA 待办）推送提醒`, "ok"); api.clearSelection(); } }],
             columns: [
-              { title: "学生", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>` },
-              { title: "班级", render: r => esc(r.cls) },
-              { title: "批次", render: r => `<div class="ellipsis" style="max-width:220px;">${esc(r.batchName)}</div>` },
+              { title: "对象", width: 92, render: r => tag(r.targetType || "学生", TARGET_TONE[r.targetType] || "") },
+              { title: "缴费人", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>` },
+              { title: "班级 / 科室", render: r => esc(r.cls) },
+              { title: "批次", render: r => `<div class="ellipsis" style="max-width:210px;">${esc(r.batchName)}</div>` },
               { title: "金额", align: "right", render: r => `<span class="num">${r.amount.toFixed(2)}</span>` },
               { title: "已提醒", align: "right", render: r => `<span class="num">${r.reminds}</span> 次` },
               { title: "最近提醒", render: r => `<span class="num muted">${r.lastRemind ? r.lastRemind.slice(5) : "—"}</span>` },
               { title: "操作", cls: "c-ops", render: () => ops([{ op: "remind", text: "催缴" }, { op: "view", text: "订单" }]) }
             ],
             onRowClick: r => openOrder(r, () => t.reload()),
-            onOp: (op, r) => { if (op === "remind") { r.reminds++; r.lastRemind = nowStr(); STORE.log(OP, "单笔催缴", `${r.id} ${r.name}`); toast(`已提醒 ${r.name} 及家长`, "ok"); t.reload(); } else openOrder(r, () => t.reload()); }
+            onOp: (op, r) => { if (op === "remind") { r.reminds++; r.lastRemind = nowStr(); STORE.log(OP, "单笔催缴", `${r.id} ${r.name}`); toast(`已向 ${r.name}（${r.targetType || "学生"}）推送缴费提醒`, "ok"); t.reload(); } else openOrder(r, () => t.reload()); }
           });
         } }
       ]);
@@ -23333,6 +23413,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "个人课表查询、成绩录入、评教查看与教室报修", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
     { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、按日统计、催缴与 T+1 对账", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] },
+    { id: "R_ENROLL_EXT", name: "招生专项专员（非科室）", code: "enroll_ext", builtin: false, count: 4, desc: "面向招生办外聘临聘人员、驻县片区招生联络员及跨部借调招生人员；独立手机号/账号登录、不占 OA 行政科室编制、支持按负责县区/本人招录生源隔离与有效期自动停用", scope: "area", scopeVal: "龙川县片区", mask: true, mp: ["新生报名跟进"] },
     { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
   ];
 
@@ -23358,6 +23439,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       R_TEACHER: { keys: ["wb", "edu", "lab", "svc"], acts: ["查看", "新增"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
       R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] },
+      R_ENROLL_EXT: { keys: ["wb", "enroll"], acts: ["查看", "新增", "编辑"] },
       R_ENT_COOP: { keys: ["intern"], acts: ["查看", "新增", "编辑"] }
     };
     ROLES.forEach(r => {
@@ -23392,26 +23474,41 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { id: "T2020063", no: "T2020063", fullName: "王志强", name: "王*强", gender: "男", org: "实训中心", title: "高级工程师", post: "行政", phone: "139****6308", oa: true, role: "实训中心管理员", dual: true, enabled: true }
   ].reverse().forEach(x => { if (!STAFF.some(s => s.no === x.no)) STAFF.unshift(x); });
 
+  // 非 OA 科室编制的专项工作组 & 外聘/借调/专项人员台账（如招生办非科室人员）
+  const SPECIAL_GROUPS = [
+    { name: "招生办专项组（非科室）", code: "SP-ENROLL-01", leader: "谢*军（招就科兼管）", desc: "归口管理招生办外聘临聘专员、驻县片区招生联络员及跨专业部借调兼职招生员；独立于 OA 行政科室编制，OA 同步不覆盖。" },
+    { name: "后勤外包运维组（非科室）", code: "SP-SVC-02", leader: "张*华（总务科兼管）", desc: "归口管理外聘宿管、驻校安保及弱电外包运维专员，按合同有效期自动停权。" }
+  ];
+  const USER_EXTERNAL = [
+    { id: "EXT202601", no: "EXT202601", acct: "139****6611", fullName: "廖志明", name: "廖*明", group: "招生办专项组（非科室）", source: "外聘临聘", role: "招生专项专员（非科室）", area: "源城区 / 江东新区", expire: "2027-09-30", oa: false, enabled: true, lastLogin: "2026-12-04 15:20" },
+    { id: "EXT202602", no: "EXT202602", acct: "138****4218", fullName: "骆建伟", name: "骆*伟", group: "招生办专项组（非科室）", source: "驻县片区招生员", role: "招生专项专员（非科室）", area: "龙川县片区", expire: "2027-08-31", oa: false, enabled: true, lastLogin: "2026-12-04 11:45" },
+    { id: "EXT202603", no: "EXT202603", acct: "137****8932", fullName: "邹丽芳", name: "邹*芳", group: "招生办专项组（非科室）", source: "驻县片区招生员", role: "招生专项专员（非科室）", area: "紫金县片区", expire: "2027-08-31", oa: false, enabled: true, lastLogin: "2026-12-03 18:10" },
+    { id: "EXT202604", no: "EXT202604", acct: "136****5509", fullName: "彭俊辉", name: "彭*辉", group: "招生办专项组（非科室）", source: "跨部借调兼职", role: "招生专项专员（非科室）", area: "智能制造对口生源", expire: "2027-07-15", oa: true, enabled: true, lastLogin: "2026-12-04 09:30" },
+    { id: "EXT202605", no: "EXT202605", acct: "135****7741", fullName: "赖国强", name: "赖*强", group: "后勤外包运维组（非科室）", source: "外包驻校人员", role: "总务后勤管理员", area: "实训楼 / 宿舍区运维", expire: "2027-06-30", oa: false, enabled: true, lastLogin: "2026-12-04 08:15" }
+  ];
+  const EXT_SOURCE_TONE = { "外聘临聘": "accent", "驻县片区招生员": "brand", "跨部借调兼职": "ok", "外包驻校人员": "warn" };
+
   PC.page("sys/org", {
     render(el) {
       let selOrg = "ALL";
       const allOrgs = () => [...OFFICES, ...DEPTS.map(d => d.name), ...Object.keys(ORG_EXTRA)];
-      const cntOf = name => name === "ALL" ? SCHOOL.teachers : STAFF.filter(s => s.org === name).length;
+      const isSpecial = name => SPECIAL_GROUPS.some(g => g.name === name);
+      const cntOf = name => name === "ALL" ? SCHOOL.teachers : isSpecial(name) ? USER_EXTERNAL.filter(u => u.group === name).length : STAFF.filter(s => s.org === name).length;
 
       el.innerHTML = `
         ${PC.header({
           title: "组织架构",
-          desc: `对接学校 OA 组织树，统一维护行政科室、专业部及教职工编制 · 上次同步：<span class="num" data-sync-t>${lastOaSync}</span>`,
-          actions: `<button class="btn" data-sync>${icon("refresh-line")}同步 OA 组织树</button><button class="btn" data-add-org>${icon("organization-chart")}新增部门</button><button class="btn primary" data-add-staff>${icon("user-add-line")}新增教职工</button>`
+          desc: `对接学校 OA 组织树维护行政科室与专业部，并单设「专项工作组（非科室）」管理招生办外聘/借调等非编制人员 · 上次同步：<span class="num" data-sync-t>${lastOaSync}</span>`,
+          actions: `<button class="btn" data-sync>${icon("refresh-line")}同步 OA 组织树</button><button class="btn" data-add-org>${icon("organization-chart")}新增部门 / 专项组</button><button class="btn primary" data-add-staff>${icon("user-add-line")}新增教职工</button>`
         })}
         ${kpis([
           { label: "教职工总数", value: fmt(SCHOOL.teachers), unit: "人", icon: "team-line", foot: "含专任教师 / 行政 / 实训 / 后勤" },
-          { label: "行政科室 / 专业部", value: `${OFFICES.length} / ${DEPTS.length}`, icon: "government-line", foot: `下辖 ${SCHOOL.classes} 个教学班` },
+          { label: "科室 / 专业部 / 专项组", value: `${OFFICES.length} / ${DEPTS.length} / ${SPECIAL_GROUPS.length}`, icon: "government-line", foot: `专项组非科室 ${USER_EXTERNAL.length} 人（OA同步不覆盖）` },
           { label: "在岗班主任", value: SCHOOL.headTeachers, unit: "人", icon: "user-star-line", foot: "已绑定班级数据权限" },
-          { label: "OA 单点映射率", value: "100", unit: "%", icon: "link-m", foot: "统一工号免密进入各模块" }
-        ])}
+          { label: "OA 单点映射率", value: "100", unit: "%", icon: "link-m", foot: "非科室人员支持独立手机登录" }
+        ], 4)}
         <div class="sys-split">
-          <div class="card"><div class="card-hd"><h3>组织树（同步 OA）</h3></div><div class="tree" data-tree></div></div>
+          <div class="card"><div class="card-hd"><h3>组织树（OA 编制 + 专项组）</h3></div><div class="tree" data-tree></div></div>
           <div class="col" style="gap:12px;">
             <div class="card" data-org-info></div>
             <div class="card" data-tbl></div>
@@ -23426,7 +23523,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           ...OFFICES.map(o => node(o, o, "building-2-line", 1, cntOf(o))),
           `<div class="tn muted" style="padding-left:24px;font-size:12px;cursor:default;margin-top:4px;">专业部（${DEPTS.length}）</div>`,
           ...DEPTS.map(d => node(d.name, d.short + "部", "graduation-cap-line", 1, `${cntOf(d.name)}师 · ${CLASSES.filter(c => c.dept === d.name).length}班`)),
-          ...Object.keys(ORG_EXTRA).map(o => node(o, o, "building-2-line", 1, cntOf(o)))
+          ...Object.keys(ORG_EXTRA).map(o => node(o, o, "building-2-line", 1, cntOf(o))),
+          `<div class="tn muted" style="padding-left:24px;font-size:12px;cursor:default;margin-top:6px;">专项工作组（非科室 · ${SPECIAL_GROUPS.length}）</div>`,
+          ...SPECIAL_GROUPS.map(g => node(g.name, g.name, "flag-line", 1, `${cntOf(g.name)}人`))
         ];
         el.querySelector("[data-tree]").innerHTML = h.join("");
       }
@@ -23434,7 +23533,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       function renderOrgInfo() {
         const box = el.querySelector("[data-org-info]");
         if (selOrg === "ALL") {
-          box.innerHTML = `<div class="card-bd">${desc([["单位名称", SCHOOL.name], ["学校标识码", "4144012601"], ["举办者类型", "地方教育部门"], ["办学定位", SCHOOL.title], ["OA 对接方式", tag("定时增量同步 + SSO 单点", "ok")], ["上次同步时间", `<span class="num">${lastOaSync}</span>`]], 3)}</div>`;
+          box.innerHTML = `<div class="card-bd">${desc([["单位名称", SCHOOL.name], ["学校标识码", "4144012601"], ["举办者类型", "地方教育部门"], ["办学定位", SCHOOL.title], ["OA 对接方式", tag("定时增量同步 + SSO 单点", "ok")], ["非科室人员机制", tag(`专项工作组独立维护（${USER_EXTERNAL.length}人）`, "accent")]], 3)}</div>`;
+        } else if (isSpecial(selOrg)) {
+          const g = SPECIAL_GROUPS.find(x => x.name === selOrg);
+          box.innerHTML = `<div class="card-bd">
+            <div class="row between wrap" style="gap:10px;margin-bottom:10px;">
+              <div class="row" style="gap:8px;"><b>${esc(g.name)}</b> ${tag("非 OA 科室编制 · 同步不覆盖", "accent")}</div>
+              <button class="btn sm primary" data-go-ext>${icon("user-add-line")}前往「用户管理 · 外聘/专项人员」维护账号</button>
+            </div>
+            ${desc([["专项组编码", `<span class="num">${esc(g.code)}</span>`], ["归口管理人", esc(g.leader)], ["组内人员", `<span class="num">${cntOf(g.name)}</span> 人`], ["登录与控权", "独立手机号/账号登录，支持有效期自动停用"], ["职责与边界", esc(g.desc), true]])}
+          </div>`;
         } else {
           const isDept = DEPTS.some(d => d.name === selOrg);
           const deptObj = DEPTS.find(d => d.name === selOrg);
@@ -23449,14 +23557,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
       const tbl = table(el.querySelector("[data-tbl]"), {
         rowKey: "no", pageSize: 10, selectable: true,
-        dataFn: () => selOrg === "ALL" ? STAFF : STAFF.filter(s => s.org === selOrg),
+        dataFn: () => selOrg === "ALL" ? STAFF : isSpecial(selOrg) ? USER_EXTERNAL.filter(u => u.group === selOrg) : STAFF.filter(s => s.org === selOrg),
         totalOverride: n => selOrg === "ALL" ? SCHOOL.teachers : n,
         filters: [
-          { key: "q", placeholder: "搜索工号 / 姓名 / 手机", match: (r, v) => (r.no + r.name + r.fullName + r.phone).includes(v) },
-          { key: "post", label: "岗位", type: "select", options: ["专任教师", "班主任", "行政", "后勤"], width: 110 },
+          { key: "q", placeholder: "搜索工号 / 账号 / 姓名 / 手机", match: (r, v) => (r.no + r.name + (r.fullName || "") + (r.phone || r.acct || "") + (r.area || "")).includes(v) },
+          { key: "post", label: "岗位", type: "select", options: ["专任教师", "班主任", "行政", "后勤"], width: 110, match: (r, v) => (r.post || r.source) === v },
           { key: "title", label: "职称", type: "select", options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "实习指导教师", "工程师"], width: 140 }
         ],
         batchActions: [{ text: "批量调整部门", icon: "swap-line", onClick: (rows, api) => {
+          if (rows.some(r => r.group)) { toast("专项工作组非科室人员请在「用户管理 → 外聘/专项人员」调整归属组", "warn"); return; }
           const fs = [{ key: "org", label: "目标部门", type: "select", required: true, options: allOrgs(), full: true }];
           modal({ title: `批量调整部门（已选 ${rows.length} 人）`, body: form(fs), footer: [{ text: "取消" }, { text: "确认调动", type: "primary", onClick: m => {
             const v = readForm(m.body, fs); if (!v) return false;
@@ -23467,20 +23576,28 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           } }] });
         } }],
         columns: [
-          { title: "工号", render: r => `<span class="num">${esc(r.no)}</span>` },
-          { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
-          { title: "所属部门", render: r => esc(r.org) },
-          { title: "岗位", render: r => tag(r.post, r.post === "班主任" ? "brand" : "") },
-          { title: "职称", render: r => esc(r.title) },
-          { title: "双师型", width: 74, render: r => r.dual ? tag("双师", "ok") : `<span class="muted">—</span>` },
-          { title: "OA 映射", width: 80, render: r => r.oa ? tag("已打通", "ok") : tag("待绑定", "warn") },
-          { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "详情" }, { op: "move", text: "调动" }]) }
+          { title: "工号 / 账号", width: 112, render: r => `<span class="num" style="white-space:nowrap;">${esc(r.group ? r.acct : r.no)}</span>` },
+          { title: "姓名", width: 72, render: r => `<b style="white-space:nowrap;">${esc(r.name)}</b>` },
+          { title: "所属部门 / 专项组", render: r => esc(r.group || r.org) },
+          { title: "岗位 / 身份来源", width: 116, render: r => r.group ? tag(r.source, EXT_SOURCE_TONE[r.source] || "accent") : tag(r.post, r.post === "班主任" ? "brand" : "") },
+          { title: "职称 / 负责片区", render: r => esc(r.group ? r.area : r.title) },
+          { title: "双师 / 有效期", width: 100, render: r => r.group ? `<span class="num muted" style="white-space:nowrap;">${esc(r.expire)}</span>` : r.dual ? tag("双师", "ok") : `<span class="muted">—</span>` },
+          { title: "认证方式", width: 88, render: r => r.oa ? tag("OA 单点", "ok") : tag("独立账号", "accent") },
+          { title: "操作", cls: "c-ops", render: r => r.group ? ops([{ op: "view", text: "详情" }, { op: "goExt", text: "管权限" }]) : ops([{ op: "view", text: "详情" }, { op: "move", text: "调动" }]) }
         ],
         onRowClick: r => openStaff(r),
-        onOp: (op, r) => op === "view" ? openStaff(r) : moveStaff(r)
+        onOp: (op, r) => op === "view" ? openStaff(r) : op === "goExt" ? PC.go("sys/user", { tab: "ext" }) : moveStaff(r)
       });
 
       function openStaff(r) {
+        if (r.group) {
+          drawer({
+            title: `非科室 / 专项人员档案 · ${r.name}`, width: 560,
+            body: `${desc([["人员编号", r.id], ["登录账号 / 手机", r.acct], ["姓名", r.name], ["归属专项组", tag(r.group, "accent")], ["身份来源", tag(r.source, EXT_SOURCE_TONE[r.source] || "brand")], ["授权角色", tag(r.role, "brand")], ["负责片区 / 范围", esc(r.area)], ["账号有效期", `<span class="num">${r.expire}</span>（到期自动停用）`], ["OA 编制", r.oa ? "跨部借调（保留原 OA 编制）" : "非 OA 科室编制（独立登录）"], ["最近登录", r.lastLogin]])}`,
+            footer: [{ text: "关闭" }, { text: "前往用户管理维护", type: "primary", onClick: () => PC.go("sys/user", { tab: "ext" }) }]
+          });
+          return;
+        }
         drawer({
           title: `教职工档案 · ${r.name}`, width: 560,
           body: `${desc([["工号", r.no], ["姓名", r.name], ["性别", r.gender], ["手机号", r.phone], ["所属部门", r.org], ["岗位类别", r.post], ["职称", r.title], ["双师型教师", r.dual ? "是" : "否"], ["系统角色", tag(r.role, "brand")], ["OA 单点状态", tag("统一身份已映射", "ok")]])}
@@ -23502,26 +23619,38 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       }
 
       UI.on(el, "click", "[data-org]", (e, n) => { selOrg = n.dataset.org; renderTree(); renderOrgInfo(); tbl.reload(); });
+      UI.on(el, "click", "[data-go-ext]", () => PC.go("sys/user", { tab: "ext" }));
       UI.on(el, "click", "[data-sync]", () => {
         modal({
           title: "同步学校 OA 组织架构", width: 560,
           body: `<p style="margin:0 0 12px;color:var(--fg-2);">已连接校内 OA 组织服务，检测到以下增量变更：</p>
-            ${desc([["新增部门", "0 个"], ["教职工增量", "新增 1 人（电子信息专业部 · 新入职）"], ["岗位变动", "2 人（班主任调整）"], ["工号冲突", tag("0 条", "ok")]])}
-            <p class="muted mt12" style="font-size:12px;">确认同步后将更新系统组织树与单点映射表，并写入安全审计日志。</p>`,
+            ${desc([["新增部门", "0 个"], ["教职工增量", "新增 1 人（电子信息专业部 · 新入职）"], ["岗位变动", "2 人（班主任调整）"], ["非科室专项组", tag(`独立保留（${SPECIAL_GROUPS.length} 组不覆盖）`, "ok")], ["工号冲突", tag("0 条", "ok")]])}
+            <p class="muted mt12" style="font-size:12px;">确认同步后将更新系统组织树与单点映射表，专项工作组及外聘/借调账号不受覆盖影响，并写入安全审计日志。</p>`,
           footer: [{ text: "取消" }, { text: "执行同步", type: "primary", onClick: () => {
             const d = new Date(); lastOaSync = `${fmtDate(DATA.TODAY)} ${DATA.pad(d.getHours())}:${DATA.pad(d.getMinutes())}:${DATA.pad(d.getSeconds())}`;
             el.querySelector("[data-sync-t]").textContent = lastOaSync;
-            STORE.log(ADMIN, "同步 OA 组织架构", "10 行政科室 + 5 专业部（增量 3 条）", "成功");
-            toast("OA 组织架构同步完成，无冲突", "ok"); renderOrgInfo();
+            STORE.log(ADMIN, "同步 OA 组织架构", "10 行政科室 + 5 专业部（增量 3 条，专项组保留）", "成功");
+            toast("OA 组织架构同步完成，非科室专项组已保留", "ok"); renderOrgInfo();
           } }]
         });
       });
       UI.on(el, "click", "[data-add-org]", () => {
-        const fs = [{ key: "name", label: "部门名称", required: true, placeholder: "例：校企合作办公室", full: true }, { key: "leader", label: "负责人", placeholder: "脱敏姓名" }, { key: "code", label: "部门编码", placeholder: "OA-DEPT-16" }];
-        modal({ title: "新增部门", body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => {
+        const fs = [
+          { key: "kind", label: "组织类型", type: "select", required: true, options: ["专项工作组（非科室，OA同步不覆盖）", "行政科室 / 教学部门"], value: "专项工作组（非科室，OA同步不覆盖）", full: true },
+          { key: "name", label: "部门 / 专项组名称", required: true, placeholder: "例：校企合作专项组（非科室）", full: true },
+          { key: "leader", label: "归口负责人", placeholder: "脱敏姓名" },
+          { key: "code", label: "编码", placeholder: "SP-WORK-03" }
+        ];
+        modal({ title: "新增部门 / 专项工作组", body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => {
           const v = readForm(m.body, fs); if (!v) return false;
-          ORG_EXTRA[v.name] = true; ORG_LEADERS[v.name] = v.leader || "待指定";
-          STORE.log(ADMIN, "新增部门", v.name); toast(`已新增部门「${v.name}」`, "ok"); renderTree();
+          if (v.kind.startsWith("专项工作组")) {
+            SPECIAL_GROUPS.push({ name: v.name, code: v.code || "SP-WORK-0" + (SPECIAL_GROUPS.length + 1), leader: v.leader || "待指定", desc: "非 OA 科室编制的校内专项工作组，独立维护人员与有效期。" });
+            STORE.log(ADMIN, "新增专项工作组", v.name); toast(`已新增非科室专项工作组「${v.name}」`, "ok");
+          } else {
+            ORG_EXTRA[v.name] = true; ORG_LEADERS[v.name] = v.leader || "待指定";
+            STORE.log(ADMIN, "新增部门", v.name); toast(`已新增部门「${v.name}」`, "ok");
+          }
+          renderTree();
         } }] });
       });
       UI.on(el, "click", "[data-add-staff]", () => {
@@ -23561,25 +23690,32 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const USER_STUDENTS = STUDENTS.map((s, i) => ({ ...s, id: s.no, acct: s.no, enabled: s.status !== "休学", unionId: i % 15 !== 0, lastLogin: fmtDate(daysAgo(i % 5, 12, (i * 7) % 60), true) }));
 
   PC.page("sys/user", {
-    render(el) {
+    render(el, ctx) {
       el.innerHTML = `
         ${PC.header({
           title: "用户管理",
-          desc: "统一管理教职工、学生、家长与企业导师四类账号，支持启用停用、角色授权与密码重置",
+          desc: "统一管理教职工、外聘/专项人员（含招生办非科室人员）、学生、家长与企业导师五类账号，支持有效期管控、启用停用、角色授权与密码重置",
           actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-sso>${icon("key-2-line")}统一认证状态</button><button class="btn primary" data-add>${icon("user-add-line")}新增账号</button>`
         })}
         ${kpis([
           { label: "教职工账号", value: fmt(SCHOOL.teachers), icon: "user-star-line", foot: "OA 单点映射 100%" },
-          { label: "在校生账号", value: fmt(SCHOOL.students), icon: "user-3-line", foot: "UnionID 绑定率 93.4%" },
-          { label: "家长绑定账号", value: "4,568", icon: "parent-line", foot: "绑定率 86.0%" },
+          { label: "外聘 / 专项人员", value: fmt(USER_EXTERNAL.length), unit: "人", icon: "flag-line", foot: "含招生办非科室 · 有效期控权" },
+          { label: "在校生 / 家长", value: fmt(SCHOOL.students), icon: "user-3-line", foot: "家长已绑定 4,568（86.0%）" },
           { label: "企业导师账号", value: "248", icon: "briefcase-4-line", foot: `覆盖 ${SCHOOL.partnerCompanies} 家合作企业` }
-        ])}
+        ], 4)}
         <div class="card" data-tabs></div>`;
 
       function renderUserTab(container, kind) {
-        const isStaff = kind === "staff", isStu = kind === "student", isPar = kind === "parent";
-        const dataFn = () => isStaff ? STAFF : isStu ? PC.scopeFilter(USER_STUDENTS) : isPar ? PC.scopeFilter(USER_PARENTS) : USER_MENTORS;
-        const totalOv = isStaff ? () => SCHOOL.teachers : isStu ? n => PC.scope.level === "school" ? SCHOOL.students : n : isPar ? n => PC.scope.level === "school" ? 4568 : n : () => 248;
+        const isStaff = kind === "staff", isExt = kind === "ext", isStu = kind === "student", isPar = kind === "parent";
+        if (isExt) {
+          container.innerHTML = `<div style="margin:12px 16px 0;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">
+            ${icon("shield-user-line")}
+            <span><b>非科室 / 专项人员管理入口：</b>面向<b>招生办外聘临聘人员、驻县片区招生联络员、跨专业部借调招生人员</b>及外包运维专员——不占 OA 行政科室编制、支持独立手机号登录、按负责片区隔离权限并可设定到期自动停用。</span>
+          </div><div data-ext-tbl></div>`;
+        }
+        const tblTarget = isExt ? container.querySelector("[data-ext-tbl]") : container;
+        const dataFn = () => isStaff ? STAFF : isExt ? USER_EXTERNAL : isStu ? PC.scopeFilter(USER_STUDENTS) : isPar ? PC.scopeFilter(USER_PARENTS) : USER_MENTORS;
+        const totalOv = isStaff ? () => SCHOOL.teachers : isExt ? n => n : isStu ? n => PC.scope.level === "school" ? SCHOOL.students : n : isPar ? n => PC.scope.level === "school" ? 4568 : n : () => 248;
         const cols = isStaff ? [
           { title: "工号", render: r => `<span class="num">${esc(r.no)}</span>` },
           { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
@@ -23588,6 +23724,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { title: "手机号", render: r => `<span class="num muted">${esc(r.phone)}</span>` },
           { title: "状态", width: 76, render: r => `<button class="switch ${r.enabled ? "on" : ""}" data-sw="${r.id}"></button>` },
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "role", text: "配角色" }, { op: "reset", text: "重置密码" }]) }
+        ] : isExt ? [
+          { title: "登录账号 / 手机", width: 118, render: r => `<span class="num" style="white-space:nowrap;">${esc(r.acct)}</span>` },
+          { title: "姓名", width: 72, render: r => `<b style="white-space:nowrap;">${esc(r.name)}</b>` },
+          { title: "归属专项组", render: r => `<span style="white-space:nowrap;">${esc(r.group)}</span>` },
+          { title: "身份来源", width: 112, render: r => tag(r.source, EXT_SOURCE_TONE[r.source] || "accent") },
+          { title: "授权角色", width: 158, render: r => tag(r.role, "brand") },
+          { title: "负责片区 / 范围", render: r => esc(r.area) },
+          { title: "有效期", width: 98, render: r => `<span class="num" style="white-space:nowrap;">${esc(r.expire)}</span>` },
+          { title: "状态", width: 64, render: r => `<button class="switch ${r.enabled ? "on" : ""}" data-sw="${r.id}"></button>` },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "role", text: "配权限" }, { op: "renew", text: "续期" }, { op: "reset", text: "重置密码" }]) }
         ] : isStu ? [
           { title: "学号", render: r => `<span class="num">${esc(r.no)}</span>` },
           { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
@@ -23614,11 +23760,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "reset", text: "重置密码" }]) }
         ];
 
-        const t = table(container, {
+        const t = table(tblTarget, {
           rowKey: "id", pageSize: 10, selectable: true, dataFn, totalOverride: totalOv,
           filters: [
-            { key: "q", placeholder: "搜索账号 / 姓名 / 部门", match: (r, v) => JSON.stringify(r).includes(v) },
+            { key: "q", placeholder: isExt ? "搜索手机 / 姓名 / 片区" : "搜索账号 / 姓名 / 部门", match: (r, v) => JSON.stringify(r).includes(v) },
             ...(isStaff ? [{ key: "role", label: "角色", type: "select", options: ROLES.map(x => x.name), width: 140 }] : []),
+            ...(isExt ? [
+              { key: "group", label: "专项组", type: "select", options: SPECIAL_GROUPS.map(g => g.name), width: 190 },
+              { key: "source", label: "身份来源", type: "select", options: Object.keys(EXT_SOURCE_TONE), width: 135 }
+            ] : []),
             ...(isStu ? [{ key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 150 }] : [])
           ],
           batchActions: [
@@ -23629,20 +23779,34 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           onOp(op, r) {
             if (op === "profile") { PC.go("stu/profile", { no: r.no }); return; }
             if (op === "reset") {
-              confirm(`确定重置账号 <b>${esc(r.name)}</b>（${esc(r.no || r.acct)}）的登录密码吗？重置后下次登录须强制修改。`, () => {
+              confirm(`确定重置账号 <b>${esc(r.name)}</b>（${esc(r.group ? r.acct : (r.no || r.acct))}）的登录密码吗？重置后下次登录须强制修改。`, () => {
                 STORE.log(ADMIN, "重置用户密码", `${r.name}(${r.no || r.acct})`, "成功", "新口令已短信下发（脱敏）");
                 toast(`已重置 ${r.name} 的密码并记入审计日志`, "ok");
               }, { title: "重置密码确认", okText: "确认重置" });
+            } else if (op === "renew") {
+              const fs = [{ key: "expire", label: "新有效期截止日期", type: "date", required: true, value: r.expire || "2027-09-30", full: true }];
+              modal({ title: `延长账号有效期 · ${r.name}`, body: form(fs), footer: [{ text: "取消" }, { text: "确认续期", type: "primary", onClick: m => {
+                const v = readForm(m.body, fs); if (!v) return false;
+                r.expire = v.expire;
+                STORE.log("安全保密员(张*安)", "调整专项账号有效期", `${r.name}(${r.id}) → ${v.expire}`);
+                toast(`已将 ${r.name} 账号有效期延至 ${v.expire}`, "ok"); t.reload();
+              } }] });
             } else if (op === "role") {
-              const fs = [
+              const fs = isExt ? [
+                { key: "group", label: "归属专项组", type: "select", required: true, options: SPECIAL_GROUPS.map(g => g.name), value: r.group, full: true },
+                { key: "role", label: "授权角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
+                { key: "area", label: "负责片区 / 数据范围", required: true, value: r.area, full: true },
+                { key: "expire", label: "账号有效期", type: "date", required: true, value: r.expire, full: true }
+              ] : [
                 { key: "role", label: "主角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
-                { key: "posts", label: "小程序岗位叠加", type: "radio", options: ["无额外岗位", "班主任工作台", "财务代收代缴", "后勤维修调度"], value: r.post === "班主任" ? "班主任工作台" : "无额外岗位", full: true }
+                { key: "posts", label: "小程序岗位叠加", type: "radio", options: ["无额外岗位", "班主任工作台", "财务代收代缴", "后勤维修调度", "新生报名跟进"], value: r.post === "班主任" ? "班主任工作台" : "无额外岗位", full: true }
               ];
-              drawer({ title: `配置角色 · ${r.name}`, width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "保存授权", type: "primary", onClick: d => {
+              drawer({ title: `配置权限 · ${r.name}`, width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "保存授权", type: "primary", onClick: d => {
                 const v = readForm(d.body, fs); if (!v) return false;
-                r.role = v.role;
-                STORE.log("安全保密员(张*安)", "变更用户角色", `${r.name}(${r.no}) → ${v.role} / ${v.posts}`);
-                toast(`已更新 ${r.name} 的角色与小程序岗位权限`, "ok"); t.reload();
+                if (isExt) { r.group = v.group; r.role = v.role; r.area = v.area; r.expire = v.expire; }
+                else r.role = v.role;
+                STORE.log("安全保密员(张*安)", "变更用户角色", `${r.name}(${r.no || r.id}) → ${v.role}${isExt ? " / " + v.area : " / " + v.posts}`);
+                toast(`已更新 ${r.name} 的角色与数据范围权限`, "ok"); t.reload();
               } }] });
             } else if (op === "unbind") {
               confirm(`确定解除 <b>${esc(r.name)}</b> 与 ${esc(r.bind)} 的微信绑定关系吗？`, () => {
@@ -23663,44 +23827,47 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
       tabs(el.querySelector("[data-tabs]"), [
         { key: "staff", label: "教职工", render: b => renderUserTab(b, "staff") },
+        { key: "ext", label: "外聘 / 专项人员（非科室）", badge: String(USER_EXTERNAL.length), render: b => renderUserTab(b, "ext") },
         { key: "student", label: "学生", render: b => renderUserTab(b, "student") },
         { key: "parent", label: "家长", render: b => renderUserTab(b, "parent") },
         { key: "mentor", label: "企业导师", render: b => renderUserTab(b, "mentor") }
-      ]);
+      ], ctx && ctx.params && ctx.params.tab);
 
       UI.on(el, "click", "[data-import]", () => {
         const cols = [
-          { key: "kind", label: "账号类型", required: true, width: 95, note: "教职工 / 企业导师", example: "教职工" },
-          { key: "acct", label: "工号或手机号", required: true, width: 120, note: "教职工填工号，企业导师填11位手机号", example: "T2026601", aliases: ["工号", "账号", "手机号"] },
-          { key: "name", label: "姓名", required: true, width: 85, note: "真实姓名（入库脱敏）", example: "钟文涛" },
-          { key: "org", label: "所属部门或企业", required: true, width: 170, note: "科室/专业部名称或合作企业全称", example: "智能制造专业部", aliases: ["所属部门", "所属企业"] },
-          { key: "role", label: "授权角色", width: 120, note: "如 任课教师 / 班主任 / 科室管理员", example: "任课教师" },
-          { key: "phone", label: "联系电话", width: 115, note: "11位手机号", example: "13829309901" }
+          { key: "kind", label: "账号类型", required: true, width: 105, note: "教职工 / 外聘专项人员 / 企业导师", example: "外聘专项人员" },
+          { key: "acct", label: "工号或手机号", required: true, width: 120, note: "教职工填工号，外聘/导师填11位手机号", example: "13929306688", aliases: ["工号", "账号", "手机号"] },
+          { key: "name", label: "姓名", required: true, width: 85, note: "真实姓名（入库脱敏）", example: "叶志辉" },
+          { key: "org", label: "所属部门 / 专项组 / 企业", required: true, width: 185, note: "科室/专业部、招生办专项组（非科室）或企业全称", example: "招生办专项组（非科室）", aliases: ["所属部门", "所属企业", "专项组"] },
+          { key: "role", label: "授权角色", width: 140, note: "如 任课教师 / 招生专项专员（非科室）", example: "招生专项专员（非科室）" },
+          { key: "area", label: "负责片区 / 来源", width: 120, note: "外聘专项人员选填，如 和平县片区", example: "和平县片区" },
+          { key: "phone", label: "联系电话", width: 115, note: "11位手机号", example: "13929306688" }
         ];
         UI.excelImport({
           title: "Excel 批量导入系统账号",
           fileName: "用户账号批量导入模板",
-          desc: "支持批量开通教职工与企业导师账号并初始化角色权限，同步写入统一身份认证中心与安全审计日志。",
+          desc: "支持批量开通教职工、外聘/专项人员（如招生办非科室人员）与企业导师账号并初始化角色权限，同步写入统一身份认证中心与安全审计日志。",
           columns: cols,
           templateSamples: [
-            { kind: "教职工", acct: "T2026601", name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
-            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" }
+            { kind: "教职工", acct: "T2026601", name: "钟文涛", org: "智能制造专业部", role: "任课教师", area: "", phone: "13829309901" },
+            { kind: "外聘专项人员", acct: "13929306688", name: "叶志辉", org: "招生办专项组（非科室）", role: "招生专项专员（非科室）", area: "和平县片区", phone: "13929306688" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", area: "", phone: "13829309902" }
           ],
-          demoFileName: "2026秋_教职工与导师账号导入表.xlsx",
+          demoFileName: "2026秋_教职工与招生专项账号导入表.xlsx",
           demoRows: () => [
-            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 1), name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
-            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 2), name: "林美玲", org: "教务科", role: "科室管理员", phone: "13829309903" },
-            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" },
-            { kind: "未知类型", acct: "BAD001", name: "校验行", org: "测试部", role: "任课教师", phone: "12345" }
+            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 1), name: "钟文涛", org: "智能制造专业部", role: "任课教师", area: "", phone: "13829309901" },
+            { kind: "外聘专项人员", acct: "13929306688", name: "叶志辉", org: "招生办专项组（非科室）", role: "招生专项专员（非科室）", area: "和平县片区", phone: "13929306688" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", area: "", phone: "13829309902" },
+            { kind: "未知类型", acct: "BAD001", name: "校验行", org: "测试部", role: "任课教师", area: "", phone: "12345" }
           ],
           validate(r, { seen }) {
             const errs = [];
-            if (r.kind && !["教职工", "企业导师"].includes(r.kind)) errs.push("账号类型须为教职工或企业导师");
+            if (r.kind && !["教职工", "外聘专项人员", "企业导师"].includes(r.kind)) errs.push("账号类型须为教职工、外聘专项人员或企业导师");
             if (r.acct) {
               if (seen.has(r.acct)) errs.push("表内账号重复");
               else seen.add(r.acct);
             }
-            if (r.org && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.org); if (de) errs.push(de); }
+            if (r.org && r.kind !== "外聘专项人员" && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.org); if (de) errs.push(de); }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
             return errs;
           },
@@ -23710,6 +23877,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
               if (r.kind === "企业导师") {
                 USER_MENTORS.unshift({ id: STORE.seq("M"), acct: r.acct, name: maskName(r.name), company: r.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
+              } else if (r.kind === "外聘专项人员") {
+                const eid = "EXT2026" + DATA.pad(USER_EXTERNAL.length + 1);
+                USER_EXTERNAL.unshift({ id: eid, no: eid, acct: ph, fullName: r.name, name: maskName(r.name), group: r.org || "招生办专项组（非科室）", source: "驻县片区招生员", role: r.role || "招生专项专员（非科室）", area: r.area || "河源市辖区", expire: "2027-09-30", oa: false, enabled: true, lastLogin: "2026-12-04 16:30" });
               } else {
                 STAFF.unshift({ id: r.acct, no: r.acct, fullName: r.name, name: maskName(r.name), gender: "男", org: r.org, post: "专任教师", title: "讲师", phone: ph, oa: true, role: r.role || "任课教师", dual: false, enabled: true });
               }
@@ -23722,8 +23892,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "click", "[data-sso]", () => {
         modal({ title: "统一身份认证（SSO）运行状态", width: 560, body: desc([
-          ["认证协议", "OAuth 2.0 / OIDC + 微信 UnionID"],
+          ["认证协议", "OAuth 2.0 / OIDC + 微信 UnionID + 手机短信独立认证"],
           ["已接入应用", "OA 办公、智慧校园 PC/小程序、财务系统、门户网站"],
+          ["非科室账号策略", "不占 OA 编制，支持独立手机登录与到期自动停权"],
           ["今日单点签发", `<span class="num">1,284</span> 次`],
           ["加密算法", "国密 SM4（敏感字段）+ TLS 1.3"],
           ["运行状态", tag("正常", "ok")]
@@ -23731,20 +23902,30 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "click", "[data-add]", () => {
         const fs = [
-          { key: "kind", label: "账号类型", type: "select", required: true, options: ["教职工", "企业导师"], value: "企业导师" },
-          { key: "name", label: "姓名", required: true },
-          { key: "acct", label: "工号 / 手机号", required: true },
-          { key: "org", label: "所属部门 / 企业", required: true, placeholder: "例：河源高新区精密智造有限公司" }
+          { key: "kind", label: "账号类型", type: "select", required: true, options: ["外聘 / 专项人员（非科室）", "教职工", "企业导师"], value: "外聘 / 专项人员（非科室）", full: true },
+          { key: "name", label: "姓名", required: true, placeholder: "例：吴建明" },
+          { key: "acct", label: "手机号 / 工号", required: true, placeholder: "外聘/专项填11位手机号" },
+          { key: "org", label: "归属专项组 / 部门 / 企业", required: true, value: "招生办专项组（非科室）", placeholder: "如：招生办专项组（非科室）", full: true },
+          { key: "source", label: "身份来源（专项人员）", type: "select", options: Object.keys(EXT_SOURCE_TONE), value: "外聘临聘" },
+          { key: "role", label: "授权角色", type: "select", options: ROLES.map(x => x.name), value: "招生专项专员（非科室）" },
+          { key: "area", label: "负责片区 / 数据范围", placeholder: "例：东源县片区", value: "东源县片区" },
+          { key: "expire", label: "账号有效期", type: "date", value: "2027-09-30" }
         ];
-        drawer({ title: "新增系统账号", width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "创建账号", type: "primary", onClick: d => {
+        drawer({ title: "新增系统账号（支持招生办非科室人员）", width: 560, body: form(fs), footer: [{ text: "取消" }, { text: "创建账号", type: "primary", onClick: d => {
           const v = readForm(d.body, fs); if (!v) return false;
-          if (v.kind === "企业导师") {
-            USER_MENTORS.unshift({ id: STORE.seq("M"), acct: v.acct, name: maskName(v.name), company: v.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
+          const ph = v.acct.length >= 7 ? v.acct.slice(0, 3) + "****" + v.acct.slice(-4) : v.acct;
+          if (v.kind.startsWith("外聘")) {
+            const eid = "EXT2026" + DATA.pad(USER_EXTERNAL.length + 1);
+            USER_EXTERNAL.unshift({ id: eid, no: eid, acct: ph, fullName: v.name, name: maskName(v.name), group: v.org, source: v.source || "外聘临聘", role: v.role || "招生专项专员（非科室）", area: v.area || "河源市辖区", expire: v.expire || "2027-09-30", oa: v.source === "跨部借调兼职", enabled: true, lastLogin: "2026-12-04 16:30" });
+            const rObj = ROLES.find(x => x.name === (v.role || "招生专项专员（非科室）")); if (rObj) rObj.count++;
+          } else if (v.kind === "企业导师") {
+            USER_MENTORS.unshift({ id: STORE.seq("M"), acct: ph, name: maskName(v.name), company: v.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
           } else {
-            STAFF.unshift({ id: v.acct, no: v.acct, fullName: v.name, name: maskName(v.name), gender: "男", org: v.org, post: "专任教师", title: "讲师", phone: "138****0000", oa: true, role: "任课教师", dual: false, enabled: true });
+            STAFF.unshift({ id: v.acct, no: v.acct, fullName: v.name, name: maskName(v.name), gender: "男", org: v.org, post: "专任教师", title: "讲师", phone: "138****0000", oa: true, role: v.role || "任课教师", dual: false, enabled: true });
           }
-          STORE.log(ADMIN, "新增用户账号", `${v.kind} ${maskName(v.name)}(${v.acct})`);
-          toast(`已创建${v.kind}账号「${maskName(v.name)}」`, "ok"); PC.refreshActive();
+          STORE.log(ADMIN, "新增用户账号", `${v.kind} ${maskName(v.name)}(${ph}) · ${v.org}`);
+          toast(`已创建${v.kind}账号「${maskName(v.name)}」`, "ok");
+          PC.go("sys/user", { tab: v.kind.startsWith("外聘") ? "ext" : v.kind === "企业导师" ? "mentor" : "staff" });
         } }] });
       });
     }
@@ -23794,7 +23975,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           </div>`;
         }).join("");
 
-        const mpOpts = ["教师基础办公", "班主任工作台", "财务代收代缴", "后勤维修调度", "实训管理", "领导驾驶舱"];
+        const mpOpts = ["教师基础办公", "班主任工作台", "财务代收代缴", "后勤维修调度", "实训管理", "新生报名跟进", "领导驾驶舱"];
         const right = el.querySelector("[data-right]");
         right.innerHTML = `
           ${r.outOfBudget ? `<div class="budget-note">${icon("error-warning-line")}<span><b>预算边界记录：</b>「企业协同维护员」账号按需在统一后台赋权开放，<b>不在本期预算范围内</b>；日常合作企业、岗位、协议数据由学校招就科与各专业部在统一 PC 管理端直接维护，不另设独立企业 Web 端。</span></div>` : ""}
@@ -23865,7 +24046,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   // =========================================================
   // 4. sys/scope 数据权限（联动顶栏 PC.setScope 实时预览过滤效果）
   // =========================================================
-  const SCOPE_LABELS = { school: "全校数据", dept: "所属专业部", class: "所带班级", self: "仅本人相关" };
+  const SCOPE_LABELS = { school: "全校数据", dept: "所属专业部", class: "所带班级", area: "负责招生片区 / 专项组", company: "单合作企业", self: "仅本人相关" };
   PC.page("sys/scope", {
     render(el) {
       function renderLiveBar() {
@@ -23890,7 +24071,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       el.innerHTML = `
         ${PC.header({
           title: "数据权限",
-          desc: "为同一角色配置数据隔离范围（全校 / 专业部 / 班级 / 本人）与敏感字段脱敏规则，支持即时切换视角验证",
+          desc: "为同一角色配置数据隔离范围（全校 / 专业部 / 班级 / 招生片区 / 本人）与敏感字段脱敏规则，支持即时切换视角验证",
           actions: `<button class="btn primary" data-save-all>${icon("check-line")}保存全部规则</button>`
         })}
         <div class="card"><div class="card-bd" data-live></div></div>
@@ -23902,22 +24083,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         toolbar: `<span class="muted" style="font-size:12px;">修改范围后可点击「切换视角预览」验证各列表过滤效果</span>`,
         columns: [
           { title: "角色名称", render: r => `<b>${esc(r.name)}</b><div class="muted" style="font-size:12px;">${r.count} 人</div>` },
-          { title: "数据范围", width: 170, render: r => `<select class="select" data-sc-lv="${r.id}" style="width:150px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
-          { title: "示范绑定范围", width: 180, render: r => r.scope === "dept"
-            ? `<select class="select" data-sc-val="${r.id}" style="width:160px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
+          { title: "数据范围", width: 185, render: r => `<select class="select" data-sc-lv="${r.id}" style="width:168px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
+          { title: "示范绑定范围", width: 185, render: r => r.scope === "dept"
+            ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
             : r.scope === "class"
-              ? `<select class="select" data-sc-val="${r.id}" style="width:160px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
-              : `<span class="muted">${r.scope === "school" ? "全校 5 部 118 班" : "仅本人经办记录"}</span>` },
+              ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
+              : r.scope === "area"
+                ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["源城区 / 江东新区", "龙川县片区", "紫金县片区", "和平县 / 连平县片区", "东源县片区"].map(a => `<option ${a === r.scopeVal ? "selected" : ""}>${a}</option>`).join("")}</select>`
+                : `<span class="muted">${r.scope === "school" ? "全校 5 部 118 班" : r.scope === "company" ? esc(r.scopeVal || "单合作企业") : "仅本人经办记录"}</span>` },
           { title: "敏感字段默认脱敏", width: 140, render: r => `<button class="switch ${r.mask ? "on" : ""}" data-mask="${r.id}"></button> <span class="muted" style="font-size:12px;margin-left:4px;">${r.mask ? "脱敏" : "明文"}</span>` },
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "preview", text: "切换视角预览" }]) }
         ],
         onOp(op, r) {
           if (op === "preview") {
-            const lv = r.scope === "self" ? "class" : r.scope;
+            const lv = (r.scope === "self" || r.scope === "area" || r.scope === "company") ? "class" : r.scope;
             const dept = lv === "dept" ? (r.scopeVal || DEPTS[0].name) : "";
-            const cls = lv === "class" ? (r.scopeVal || "24数控1班") : "";
+            const cls = lv === "class" ? (r.scope === "class" ? (r.scopeVal || "24数控1班") : "24数控1班") : "";
             PC.setScope(lv, dept, cls);
-            toast(`已切换至「${r.name}」数据视角（${PC.scope.label}），可点击上方按钮查看列表过滤效果`, "ok");
+            toast(`已切换至「${r.name}」数据视角（${r.scope === "area" ? (r.scopeVal || "负责片区") : PC.scope.label}），可点击上方按钮查看列表过滤效果`, "ok");
             renderLiveBar();
           }
         }
@@ -23926,7 +24109,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "change", "[data-sc-lv]", (e, s) => {
         const r = ROLES.find(x => x.id === s.dataset.scLv);
         r.scope = s.value;
-        r.scopeVal = r.scope === "dept" ? DEPTS[0].name : r.scope === "class" ? "24数控1班" : "";
+        r.scopeVal = r.scope === "dept" ? DEPTS[0].name : r.scope === "class" ? "24数控1班" : r.scope === "area" ? "龙川县片区" : "";
         tbl.reload();
       });
       UI.on(el, "change", "[data-sc-val]", (e, s) => {

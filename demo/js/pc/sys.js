@@ -103,6 +103,7 @@
     { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "个人课表查询、成绩录入、评教查看与教室报修", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
     { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、按日统计、催缴与 T+1 对账", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] },
+    { id: "R_ENROLL_EXT", name: "招生专项专员（非科室）", code: "enroll_ext", builtin: false, count: 4, desc: "面向招生办外聘临聘人员、驻县片区招生联络员及跨部借调招生人员；独立手机号/账号登录、不占 OA 行政科室编制、支持按负责县区/本人招录生源隔离与有效期自动停用", scope: "area", scopeVal: "龙川县片区", mask: true, mp: ["新生报名跟进"] },
     { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
   ];
 
@@ -128,6 +129,7 @@
       R_TEACHER: { keys: ["wb", "edu", "lab", "svc"], acts: ["查看", "新增"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
       R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] },
+      R_ENROLL_EXT: { keys: ["wb", "enroll"], acts: ["查看", "新增", "编辑"] },
       R_ENT_COOP: { keys: ["intern"], acts: ["查看", "新增", "编辑"] }
     };
     ROLES.forEach(r => {
@@ -162,26 +164,41 @@
     { id: "T2020063", no: "T2020063", fullName: "王志强", name: "王*强", gender: "男", org: "实训中心", title: "高级工程师", post: "行政", phone: "139****6308", oa: true, role: "实训中心管理员", dual: true, enabled: true }
   ].reverse().forEach(x => { if (!STAFF.some(s => s.no === x.no)) STAFF.unshift(x); });
 
+  // 非 OA 科室编制的专项工作组 & 外聘/借调/专项人员台账（如招生办非科室人员）
+  const SPECIAL_GROUPS = [
+    { name: "招生办专项组（非科室）", code: "SP-ENROLL-01", leader: "谢*军（招就科兼管）", desc: "归口管理招生办外聘临聘专员、驻县片区招生联络员及跨专业部借调兼职招生员；独立于 OA 行政科室编制，OA 同步不覆盖。" },
+    { name: "后勤外包运维组（非科室）", code: "SP-SVC-02", leader: "张*华（总务科兼管）", desc: "归口管理外聘宿管、驻校安保及弱电外包运维专员，按合同有效期自动停权。" }
+  ];
+  const USER_EXTERNAL = [
+    { id: "EXT202601", no: "EXT202601", acct: "139****6611", fullName: "廖志明", name: "廖*明", group: "招生办专项组（非科室）", source: "外聘临聘", role: "招生专项专员（非科室）", area: "源城区 / 江东新区", expire: "2027-09-30", oa: false, enabled: true, lastLogin: "2026-12-04 15:20" },
+    { id: "EXT202602", no: "EXT202602", acct: "138****4218", fullName: "骆建伟", name: "骆*伟", group: "招生办专项组（非科室）", source: "驻县片区招生员", role: "招生专项专员（非科室）", area: "龙川县片区", expire: "2027-08-31", oa: false, enabled: true, lastLogin: "2026-12-04 11:45" },
+    { id: "EXT202603", no: "EXT202603", acct: "137****8932", fullName: "邹丽芳", name: "邹*芳", group: "招生办专项组（非科室）", source: "驻县片区招生员", role: "招生专项专员（非科室）", area: "紫金县片区", expire: "2027-08-31", oa: false, enabled: true, lastLogin: "2026-12-03 18:10" },
+    { id: "EXT202604", no: "EXT202604", acct: "136****5509", fullName: "彭俊辉", name: "彭*辉", group: "招生办专项组（非科室）", source: "跨部借调兼职", role: "招生专项专员（非科室）", area: "智能制造对口生源", expire: "2027-07-15", oa: true, enabled: true, lastLogin: "2026-12-04 09:30" },
+    { id: "EXT202605", no: "EXT202605", acct: "135****7741", fullName: "赖国强", name: "赖*强", group: "后勤外包运维组（非科室）", source: "外包驻校人员", role: "总务后勤管理员", area: "实训楼 / 宿舍区运维", expire: "2027-06-30", oa: false, enabled: true, lastLogin: "2026-12-04 08:15" }
+  ];
+  const EXT_SOURCE_TONE = { "外聘临聘": "accent", "驻县片区招生员": "brand", "跨部借调兼职": "ok", "外包驻校人员": "warn" };
+
   PC.page("sys/org", {
     render(el) {
       let selOrg = "ALL";
       const allOrgs = () => [...OFFICES, ...DEPTS.map(d => d.name), ...Object.keys(ORG_EXTRA)];
-      const cntOf = name => name === "ALL" ? SCHOOL.teachers : STAFF.filter(s => s.org === name).length;
+      const isSpecial = name => SPECIAL_GROUPS.some(g => g.name === name);
+      const cntOf = name => name === "ALL" ? SCHOOL.teachers : isSpecial(name) ? USER_EXTERNAL.filter(u => u.group === name).length : STAFF.filter(s => s.org === name).length;
 
       el.innerHTML = `
         ${PC.header({
           title: "组织架构",
-          desc: `对接学校 OA 组织树，统一维护行政科室、专业部及教职工编制 · 上次同步：<span class="num" data-sync-t>${lastOaSync}</span>`,
-          actions: `<button class="btn" data-sync>${icon("refresh-line")}同步 OA 组织树</button><button class="btn" data-add-org>${icon("organization-chart")}新增部门</button><button class="btn primary" data-add-staff>${icon("user-add-line")}新增教职工</button>`
+          desc: `对接学校 OA 组织树维护行政科室与专业部，并单设「专项工作组（非科室）」管理招生办外聘/借调等非编制人员 · 上次同步：<span class="num" data-sync-t>${lastOaSync}</span>`,
+          actions: `<button class="btn" data-sync>${icon("refresh-line")}同步 OA 组织树</button><button class="btn" data-add-org>${icon("organization-chart")}新增部门 / 专项组</button><button class="btn primary" data-add-staff>${icon("user-add-line")}新增教职工</button>`
         })}
         ${kpis([
           { label: "教职工总数", value: fmt(SCHOOL.teachers), unit: "人", icon: "team-line", foot: "含专任教师 / 行政 / 实训 / 后勤" },
-          { label: "行政科室 / 专业部", value: `${OFFICES.length} / ${DEPTS.length}`, icon: "government-line", foot: `下辖 ${SCHOOL.classes} 个教学班` },
+          { label: "科室 / 专业部 / 专项组", value: `${OFFICES.length} / ${DEPTS.length} / ${SPECIAL_GROUPS.length}`, icon: "government-line", foot: `专项组非科室 ${USER_EXTERNAL.length} 人（OA同步不覆盖）` },
           { label: "在岗班主任", value: SCHOOL.headTeachers, unit: "人", icon: "user-star-line", foot: "已绑定班级数据权限" },
-          { label: "OA 单点映射率", value: "100", unit: "%", icon: "link-m", foot: "统一工号免密进入各模块" }
-        ])}
+          { label: "OA 单点映射率", value: "100", unit: "%", icon: "link-m", foot: "非科室人员支持独立手机登录" }
+        ], 4)}
         <div class="sys-split">
-          <div class="card"><div class="card-hd"><h3>组织树（同步 OA）</h3></div><div class="tree" data-tree></div></div>
+          <div class="card"><div class="card-hd"><h3>组织树（OA 编制 + 专项组）</h3></div><div class="tree" data-tree></div></div>
           <div class="col" style="gap:12px;">
             <div class="card" data-org-info></div>
             <div class="card" data-tbl></div>
@@ -196,7 +213,9 @@
           ...OFFICES.map(o => node(o, o, "building-2-line", 1, cntOf(o))),
           `<div class="tn muted" style="padding-left:24px;font-size:12px;cursor:default;margin-top:4px;">专业部（${DEPTS.length}）</div>`,
           ...DEPTS.map(d => node(d.name, d.short + "部", "graduation-cap-line", 1, `${cntOf(d.name)}师 · ${CLASSES.filter(c => c.dept === d.name).length}班`)),
-          ...Object.keys(ORG_EXTRA).map(o => node(o, o, "building-2-line", 1, cntOf(o)))
+          ...Object.keys(ORG_EXTRA).map(o => node(o, o, "building-2-line", 1, cntOf(o))),
+          `<div class="tn muted" style="padding-left:24px;font-size:12px;cursor:default;margin-top:6px;">专项工作组（非科室 · ${SPECIAL_GROUPS.length}）</div>`,
+          ...SPECIAL_GROUPS.map(g => node(g.name, g.name, "flag-line", 1, `${cntOf(g.name)}人`))
         ];
         el.querySelector("[data-tree]").innerHTML = h.join("");
       }
@@ -204,7 +223,16 @@
       function renderOrgInfo() {
         const box = el.querySelector("[data-org-info]");
         if (selOrg === "ALL") {
-          box.innerHTML = `<div class="card-bd">${desc([["单位名称", SCHOOL.name], ["学校标识码", "4144012601"], ["举办者类型", "地方教育部门"], ["办学定位", SCHOOL.title], ["OA 对接方式", tag("定时增量同步 + SSO 单点", "ok")], ["上次同步时间", `<span class="num">${lastOaSync}</span>`]], 3)}</div>`;
+          box.innerHTML = `<div class="card-bd">${desc([["单位名称", SCHOOL.name], ["学校标识码", "4144012601"], ["举办者类型", "地方教育部门"], ["办学定位", SCHOOL.title], ["OA 对接方式", tag("定时增量同步 + SSO 单点", "ok")], ["非科室人员机制", tag(`专项工作组独立维护（${USER_EXTERNAL.length}人）`, "accent")]], 3)}</div>`;
+        } else if (isSpecial(selOrg)) {
+          const g = SPECIAL_GROUPS.find(x => x.name === selOrg);
+          box.innerHTML = `<div class="card-bd">
+            <div class="row between wrap" style="gap:10px;margin-bottom:10px;">
+              <div class="row" style="gap:8px;"><b>${esc(g.name)}</b> ${tag("非 OA 科室编制 · 同步不覆盖", "accent")}</div>
+              <button class="btn sm primary" data-go-ext>${icon("user-add-line")}前往「用户管理 · 外聘/专项人员」维护账号</button>
+            </div>
+            ${desc([["专项组编码", `<span class="num">${esc(g.code)}</span>`], ["归口管理人", esc(g.leader)], ["组内人员", `<span class="num">${cntOf(g.name)}</span> 人`], ["登录与控权", "独立手机号/账号登录，支持有效期自动停用"], ["职责与边界", esc(g.desc), true]])}
+          </div>`;
         } else {
           const isDept = DEPTS.some(d => d.name === selOrg);
           const deptObj = DEPTS.find(d => d.name === selOrg);
@@ -219,14 +247,15 @@
 
       const tbl = table(el.querySelector("[data-tbl]"), {
         rowKey: "no", pageSize: 10, selectable: true,
-        dataFn: () => selOrg === "ALL" ? STAFF : STAFF.filter(s => s.org === selOrg),
+        dataFn: () => selOrg === "ALL" ? STAFF : isSpecial(selOrg) ? USER_EXTERNAL.filter(u => u.group === selOrg) : STAFF.filter(s => s.org === selOrg),
         totalOverride: n => selOrg === "ALL" ? SCHOOL.teachers : n,
         filters: [
-          { key: "q", placeholder: "搜索工号 / 姓名 / 手机", match: (r, v) => (r.no + r.name + r.fullName + r.phone).includes(v) },
-          { key: "post", label: "岗位", type: "select", options: ["专任教师", "班主任", "行政", "后勤"], width: 110 },
+          { key: "q", placeholder: "搜索工号 / 账号 / 姓名 / 手机", match: (r, v) => (r.no + r.name + (r.fullName || "") + (r.phone || r.acct || "") + (r.area || "")).includes(v) },
+          { key: "post", label: "岗位", type: "select", options: ["专任教师", "班主任", "行政", "后勤"], width: 110, match: (r, v) => (r.post || r.source) === v },
           { key: "title", label: "职称", type: "select", options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "实习指导教师", "工程师"], width: 140 }
         ],
         batchActions: [{ text: "批量调整部门", icon: "swap-line", onClick: (rows, api) => {
+          if (rows.some(r => r.group)) { toast("专项工作组非科室人员请在「用户管理 → 外聘/专项人员」调整归属组", "warn"); return; }
           const fs = [{ key: "org", label: "目标部门", type: "select", required: true, options: allOrgs(), full: true }];
           modal({ title: `批量调整部门（已选 ${rows.length} 人）`, body: form(fs), footer: [{ text: "取消" }, { text: "确认调动", type: "primary", onClick: m => {
             const v = readForm(m.body, fs); if (!v) return false;
@@ -237,20 +266,28 @@
           } }] });
         } }],
         columns: [
-          { title: "工号", render: r => `<span class="num">${esc(r.no)}</span>` },
-          { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
-          { title: "所属部门", render: r => esc(r.org) },
-          { title: "岗位", render: r => tag(r.post, r.post === "班主任" ? "brand" : "") },
-          { title: "职称", render: r => esc(r.title) },
-          { title: "双师型", width: 74, render: r => r.dual ? tag("双师", "ok") : `<span class="muted">—</span>` },
-          { title: "OA 映射", width: 80, render: r => r.oa ? tag("已打通", "ok") : tag("待绑定", "warn") },
-          { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "详情" }, { op: "move", text: "调动" }]) }
+          { title: "工号 / 账号", width: 112, render: r => `<span class="num" style="white-space:nowrap;">${esc(r.group ? r.acct : r.no)}</span>` },
+          { title: "姓名", width: 72, render: r => `<b style="white-space:nowrap;">${esc(r.name)}</b>` },
+          { title: "所属部门 / 专项组", render: r => esc(r.group || r.org) },
+          { title: "岗位 / 身份来源", width: 116, render: r => r.group ? tag(r.source, EXT_SOURCE_TONE[r.source] || "accent") : tag(r.post, r.post === "班主任" ? "brand" : "") },
+          { title: "职称 / 负责片区", render: r => esc(r.group ? r.area : r.title) },
+          { title: "双师 / 有效期", width: 100, render: r => r.group ? `<span class="num muted" style="white-space:nowrap;">${esc(r.expire)}</span>` : r.dual ? tag("双师", "ok") : `<span class="muted">—</span>` },
+          { title: "认证方式", width: 88, render: r => r.oa ? tag("OA 单点", "ok") : tag("独立账号", "accent") },
+          { title: "操作", cls: "c-ops", render: r => r.group ? ops([{ op: "view", text: "详情" }, { op: "goExt", text: "管权限" }]) : ops([{ op: "view", text: "详情" }, { op: "move", text: "调动" }]) }
         ],
         onRowClick: r => openStaff(r),
-        onOp: (op, r) => op === "view" ? openStaff(r) : moveStaff(r)
+        onOp: (op, r) => op === "view" ? openStaff(r) : op === "goExt" ? PC.go("sys/user", { tab: "ext" }) : moveStaff(r)
       });
 
       function openStaff(r) {
+        if (r.group) {
+          drawer({
+            title: `非科室 / 专项人员档案 · ${r.name}`, width: 560,
+            body: `${desc([["人员编号", r.id], ["登录账号 / 手机", r.acct], ["姓名", r.name], ["归属专项组", tag(r.group, "accent")], ["身份来源", tag(r.source, EXT_SOURCE_TONE[r.source] || "brand")], ["授权角色", tag(r.role, "brand")], ["负责片区 / 范围", esc(r.area)], ["账号有效期", `<span class="num">${r.expire}</span>（到期自动停用）`], ["OA 编制", r.oa ? "跨部借调（保留原 OA 编制）" : "非 OA 科室编制（独立登录）"], ["最近登录", r.lastLogin]])}`,
+            footer: [{ text: "关闭" }, { text: "前往用户管理维护", type: "primary", onClick: () => PC.go("sys/user", { tab: "ext" }) }]
+          });
+          return;
+        }
         drawer({
           title: `教职工档案 · ${r.name}`, width: 560,
           body: `${desc([["工号", r.no], ["姓名", r.name], ["性别", r.gender], ["手机号", r.phone], ["所属部门", r.org], ["岗位类别", r.post], ["职称", r.title], ["双师型教师", r.dual ? "是" : "否"], ["系统角色", tag(r.role, "brand")], ["OA 单点状态", tag("统一身份已映射", "ok")]])}
@@ -272,26 +309,38 @@
       }
 
       UI.on(el, "click", "[data-org]", (e, n) => { selOrg = n.dataset.org; renderTree(); renderOrgInfo(); tbl.reload(); });
+      UI.on(el, "click", "[data-go-ext]", () => PC.go("sys/user", { tab: "ext" }));
       UI.on(el, "click", "[data-sync]", () => {
         modal({
           title: "同步学校 OA 组织架构", width: 560,
           body: `<p style="margin:0 0 12px;color:var(--fg-2);">已连接校内 OA 组织服务，检测到以下增量变更：</p>
-            ${desc([["新增部门", "0 个"], ["教职工增量", "新增 1 人（电子信息专业部 · 新入职）"], ["岗位变动", "2 人（班主任调整）"], ["工号冲突", tag("0 条", "ok")]])}
-            <p class="muted mt12" style="font-size:12px;">确认同步后将更新系统组织树与单点映射表，并写入安全审计日志。</p>`,
+            ${desc([["新增部门", "0 个"], ["教职工增量", "新增 1 人（电子信息专业部 · 新入职）"], ["岗位变动", "2 人（班主任调整）"], ["非科室专项组", tag(`独立保留（${SPECIAL_GROUPS.length} 组不覆盖）`, "ok")], ["工号冲突", tag("0 条", "ok")]])}
+            <p class="muted mt12" style="font-size:12px;">确认同步后将更新系统组织树与单点映射表，专项工作组及外聘/借调账号不受覆盖影响，并写入安全审计日志。</p>`,
           footer: [{ text: "取消" }, { text: "执行同步", type: "primary", onClick: () => {
             const d = new Date(); lastOaSync = `${fmtDate(DATA.TODAY)} ${DATA.pad(d.getHours())}:${DATA.pad(d.getMinutes())}:${DATA.pad(d.getSeconds())}`;
             el.querySelector("[data-sync-t]").textContent = lastOaSync;
-            STORE.log(ADMIN, "同步 OA 组织架构", "10 行政科室 + 5 专业部（增量 3 条）", "成功");
-            toast("OA 组织架构同步完成，无冲突", "ok"); renderOrgInfo();
+            STORE.log(ADMIN, "同步 OA 组织架构", "10 行政科室 + 5 专业部（增量 3 条，专项组保留）", "成功");
+            toast("OA 组织架构同步完成，非科室专项组已保留", "ok"); renderOrgInfo();
           } }]
         });
       });
       UI.on(el, "click", "[data-add-org]", () => {
-        const fs = [{ key: "name", label: "部门名称", required: true, placeholder: "例：校企合作办公室", full: true }, { key: "leader", label: "负责人", placeholder: "脱敏姓名" }, { key: "code", label: "部门编码", placeholder: "OA-DEPT-16" }];
-        modal({ title: "新增部门", body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => {
+        const fs = [
+          { key: "kind", label: "组织类型", type: "select", required: true, options: ["专项工作组（非科室，OA同步不覆盖）", "行政科室 / 教学部门"], value: "专项工作组（非科室，OA同步不覆盖）", full: true },
+          { key: "name", label: "部门 / 专项组名称", required: true, placeholder: "例：校企合作专项组（非科室）", full: true },
+          { key: "leader", label: "归口负责人", placeholder: "脱敏姓名" },
+          { key: "code", label: "编码", placeholder: "SP-WORK-03" }
+        ];
+        modal({ title: "新增部门 / 专项工作组", body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => {
           const v = readForm(m.body, fs); if (!v) return false;
-          ORG_EXTRA[v.name] = true; ORG_LEADERS[v.name] = v.leader || "待指定";
-          STORE.log(ADMIN, "新增部门", v.name); toast(`已新增部门「${v.name}」`, "ok"); renderTree();
+          if (v.kind.startsWith("专项工作组")) {
+            SPECIAL_GROUPS.push({ name: v.name, code: v.code || "SP-WORK-0" + (SPECIAL_GROUPS.length + 1), leader: v.leader || "待指定", desc: "非 OA 科室编制的校内专项工作组，独立维护人员与有效期。" });
+            STORE.log(ADMIN, "新增专项工作组", v.name); toast(`已新增非科室专项工作组「${v.name}」`, "ok");
+          } else {
+            ORG_EXTRA[v.name] = true; ORG_LEADERS[v.name] = v.leader || "待指定";
+            STORE.log(ADMIN, "新增部门", v.name); toast(`已新增部门「${v.name}」`, "ok");
+          }
+          renderTree();
         } }] });
       });
       UI.on(el, "click", "[data-add-staff]", () => {
@@ -331,25 +380,32 @@
   const USER_STUDENTS = STUDENTS.map((s, i) => ({ ...s, id: s.no, acct: s.no, enabled: s.status !== "休学", unionId: i % 15 !== 0, lastLogin: fmtDate(daysAgo(i % 5, 12, (i * 7) % 60), true) }));
 
   PC.page("sys/user", {
-    render(el) {
+    render(el, ctx) {
       el.innerHTML = `
         ${PC.header({
           title: "用户管理",
-          desc: "统一管理教职工、学生、家长与企业导师四类账号，支持启用停用、角色授权与密码重置",
+          desc: "统一管理教职工、外聘/专项人员（含招生办非科室人员）、学生、家长与企业导师五类账号，支持有效期管控、启用停用、角色授权与密码重置",
           actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-sso>${icon("key-2-line")}统一认证状态</button><button class="btn primary" data-add>${icon("user-add-line")}新增账号</button>`
         })}
         ${kpis([
           { label: "教职工账号", value: fmt(SCHOOL.teachers), icon: "user-star-line", foot: "OA 单点映射 100%" },
-          { label: "在校生账号", value: fmt(SCHOOL.students), icon: "user-3-line", foot: "UnionID 绑定率 93.4%" },
-          { label: "家长绑定账号", value: "4,568", icon: "parent-line", foot: "绑定率 86.0%" },
+          { label: "外聘 / 专项人员", value: fmt(USER_EXTERNAL.length), unit: "人", icon: "flag-line", foot: "含招生办非科室 · 有效期控权" },
+          { label: "在校生 / 家长", value: fmt(SCHOOL.students), icon: "user-3-line", foot: "家长已绑定 4,568（86.0%）" },
           { label: "企业导师账号", value: "248", icon: "briefcase-4-line", foot: `覆盖 ${SCHOOL.partnerCompanies} 家合作企业` }
-        ])}
+        ], 4)}
         <div class="card" data-tabs></div>`;
 
       function renderUserTab(container, kind) {
-        const isStaff = kind === "staff", isStu = kind === "student", isPar = kind === "parent";
-        const dataFn = () => isStaff ? STAFF : isStu ? PC.scopeFilter(USER_STUDENTS) : isPar ? PC.scopeFilter(USER_PARENTS) : USER_MENTORS;
-        const totalOv = isStaff ? () => SCHOOL.teachers : isStu ? n => PC.scope.level === "school" ? SCHOOL.students : n : isPar ? n => PC.scope.level === "school" ? 4568 : n : () => 248;
+        const isStaff = kind === "staff", isExt = kind === "ext", isStu = kind === "student", isPar = kind === "parent";
+        if (isExt) {
+          container.innerHTML = `<div style="margin:12px 16px 0;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">
+            ${icon("shield-user-line")}
+            <span><b>非科室 / 专项人员管理入口：</b>面向<b>招生办外聘临聘人员、驻县片区招生联络员、跨专业部借调招生人员</b>及外包运维专员——不占 OA 行政科室编制、支持独立手机号登录、按负责片区隔离权限并可设定到期自动停用。</span>
+          </div><div data-ext-tbl></div>`;
+        }
+        const tblTarget = isExt ? container.querySelector("[data-ext-tbl]") : container;
+        const dataFn = () => isStaff ? STAFF : isExt ? USER_EXTERNAL : isStu ? PC.scopeFilter(USER_STUDENTS) : isPar ? PC.scopeFilter(USER_PARENTS) : USER_MENTORS;
+        const totalOv = isStaff ? () => SCHOOL.teachers : isExt ? n => n : isStu ? n => PC.scope.level === "school" ? SCHOOL.students : n : isPar ? n => PC.scope.level === "school" ? 4568 : n : () => 248;
         const cols = isStaff ? [
           { title: "工号", render: r => `<span class="num">${esc(r.no)}</span>` },
           { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
@@ -358,6 +414,16 @@
           { title: "手机号", render: r => `<span class="num muted">${esc(r.phone)}</span>` },
           { title: "状态", width: 76, render: r => `<button class="switch ${r.enabled ? "on" : ""}" data-sw="${r.id}"></button>` },
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "role", text: "配角色" }, { op: "reset", text: "重置密码" }]) }
+        ] : isExt ? [
+          { title: "登录账号 / 手机", width: 118, render: r => `<span class="num" style="white-space:nowrap;">${esc(r.acct)}</span>` },
+          { title: "姓名", width: 72, render: r => `<b style="white-space:nowrap;">${esc(r.name)}</b>` },
+          { title: "归属专项组", render: r => `<span style="white-space:nowrap;">${esc(r.group)}</span>` },
+          { title: "身份来源", width: 112, render: r => tag(r.source, EXT_SOURCE_TONE[r.source] || "accent") },
+          { title: "授权角色", width: 158, render: r => tag(r.role, "brand") },
+          { title: "负责片区 / 范围", render: r => esc(r.area) },
+          { title: "有效期", width: 98, render: r => `<span class="num" style="white-space:nowrap;">${esc(r.expire)}</span>` },
+          { title: "状态", width: 64, render: r => `<button class="switch ${r.enabled ? "on" : ""}" data-sw="${r.id}"></button>` },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "role", text: "配权限" }, { op: "renew", text: "续期" }, { op: "reset", text: "重置密码" }]) }
         ] : isStu ? [
           { title: "学号", render: r => `<span class="num">${esc(r.no)}</span>` },
           { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
@@ -384,11 +450,15 @@
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "reset", text: "重置密码" }]) }
         ];
 
-        const t = table(container, {
+        const t = table(tblTarget, {
           rowKey: "id", pageSize: 10, selectable: true, dataFn, totalOverride: totalOv,
           filters: [
-            { key: "q", placeholder: "搜索账号 / 姓名 / 部门", match: (r, v) => JSON.stringify(r).includes(v) },
+            { key: "q", placeholder: isExt ? "搜索手机 / 姓名 / 片区" : "搜索账号 / 姓名 / 部门", match: (r, v) => JSON.stringify(r).includes(v) },
             ...(isStaff ? [{ key: "role", label: "角色", type: "select", options: ROLES.map(x => x.name), width: 140 }] : []),
+            ...(isExt ? [
+              { key: "group", label: "专项组", type: "select", options: SPECIAL_GROUPS.map(g => g.name), width: 190 },
+              { key: "source", label: "身份来源", type: "select", options: Object.keys(EXT_SOURCE_TONE), width: 135 }
+            ] : []),
             ...(isStu ? [{ key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 150 }] : [])
           ],
           batchActions: [
@@ -399,20 +469,34 @@
           onOp(op, r) {
             if (op === "profile") { PC.go("stu/profile", { no: r.no }); return; }
             if (op === "reset") {
-              confirm(`确定重置账号 <b>${esc(r.name)}</b>（${esc(r.no || r.acct)}）的登录密码吗？重置后下次登录须强制修改。`, () => {
+              confirm(`确定重置账号 <b>${esc(r.name)}</b>（${esc(r.group ? r.acct : (r.no || r.acct))}）的登录密码吗？重置后下次登录须强制修改。`, () => {
                 STORE.log(ADMIN, "重置用户密码", `${r.name}(${r.no || r.acct})`, "成功", "新口令已短信下发（脱敏）");
                 toast(`已重置 ${r.name} 的密码并记入审计日志`, "ok");
               }, { title: "重置密码确认", okText: "确认重置" });
+            } else if (op === "renew") {
+              const fs = [{ key: "expire", label: "新有效期截止日期", type: "date", required: true, value: r.expire || "2027-09-30", full: true }];
+              modal({ title: `延长账号有效期 · ${r.name}`, body: form(fs), footer: [{ text: "取消" }, { text: "确认续期", type: "primary", onClick: m => {
+                const v = readForm(m.body, fs); if (!v) return false;
+                r.expire = v.expire;
+                STORE.log("安全保密员(张*安)", "调整专项账号有效期", `${r.name}(${r.id}) → ${v.expire}`);
+                toast(`已将 ${r.name} 账号有效期延至 ${v.expire}`, "ok"); t.reload();
+              } }] });
             } else if (op === "role") {
-              const fs = [
+              const fs = isExt ? [
+                { key: "group", label: "归属专项组", type: "select", required: true, options: SPECIAL_GROUPS.map(g => g.name), value: r.group, full: true },
+                { key: "role", label: "授权角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
+                { key: "area", label: "负责片区 / 数据范围", required: true, value: r.area, full: true },
+                { key: "expire", label: "账号有效期", type: "date", required: true, value: r.expire, full: true }
+              ] : [
                 { key: "role", label: "主角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
-                { key: "posts", label: "小程序岗位叠加", type: "radio", options: ["无额外岗位", "班主任工作台", "财务代收代缴", "后勤维修调度"], value: r.post === "班主任" ? "班主任工作台" : "无额外岗位", full: true }
+                { key: "posts", label: "小程序岗位叠加", type: "radio", options: ["无额外岗位", "班主任工作台", "财务代收代缴", "后勤维修调度", "新生报名跟进"], value: r.post === "班主任" ? "班主任工作台" : "无额外岗位", full: true }
               ];
-              drawer({ title: `配置角色 · ${r.name}`, width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "保存授权", type: "primary", onClick: d => {
+              drawer({ title: `配置权限 · ${r.name}`, width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "保存授权", type: "primary", onClick: d => {
                 const v = readForm(d.body, fs); if (!v) return false;
-                r.role = v.role;
-                STORE.log("安全保密员(张*安)", "变更用户角色", `${r.name}(${r.no}) → ${v.role} / ${v.posts}`);
-                toast(`已更新 ${r.name} 的角色与小程序岗位权限`, "ok"); t.reload();
+                if (isExt) { r.group = v.group; r.role = v.role; r.area = v.area; r.expire = v.expire; }
+                else r.role = v.role;
+                STORE.log("安全保密员(张*安)", "变更用户角色", `${r.name}(${r.no || r.id}) → ${v.role}${isExt ? " / " + v.area : " / " + v.posts}`);
+                toast(`已更新 ${r.name} 的角色与数据范围权限`, "ok"); t.reload();
               } }] });
             } else if (op === "unbind") {
               confirm(`确定解除 <b>${esc(r.name)}</b> 与 ${esc(r.bind)} 的微信绑定关系吗？`, () => {
@@ -433,44 +517,47 @@
 
       tabs(el.querySelector("[data-tabs]"), [
         { key: "staff", label: "教职工", render: b => renderUserTab(b, "staff") },
+        { key: "ext", label: "外聘 / 专项人员（非科室）", badge: String(USER_EXTERNAL.length), render: b => renderUserTab(b, "ext") },
         { key: "student", label: "学生", render: b => renderUserTab(b, "student") },
         { key: "parent", label: "家长", render: b => renderUserTab(b, "parent") },
         { key: "mentor", label: "企业导师", render: b => renderUserTab(b, "mentor") }
-      ]);
+      ], ctx && ctx.params && ctx.params.tab);
 
       UI.on(el, "click", "[data-import]", () => {
         const cols = [
-          { key: "kind", label: "账号类型", required: true, width: 95, note: "教职工 / 企业导师", example: "教职工" },
-          { key: "acct", label: "工号或手机号", required: true, width: 120, note: "教职工填工号，企业导师填11位手机号", example: "T2026601", aliases: ["工号", "账号", "手机号"] },
-          { key: "name", label: "姓名", required: true, width: 85, note: "真实姓名（入库脱敏）", example: "钟文涛" },
-          { key: "org", label: "所属部门或企业", required: true, width: 170, note: "科室/专业部名称或合作企业全称", example: "智能制造专业部", aliases: ["所属部门", "所属企业"] },
-          { key: "role", label: "授权角色", width: 120, note: "如 任课教师 / 班主任 / 科室管理员", example: "任课教师" },
-          { key: "phone", label: "联系电话", width: 115, note: "11位手机号", example: "13829309901" }
+          { key: "kind", label: "账号类型", required: true, width: 105, note: "教职工 / 外聘专项人员 / 企业导师", example: "外聘专项人员" },
+          { key: "acct", label: "工号或手机号", required: true, width: 120, note: "教职工填工号，外聘/导师填11位手机号", example: "13929306688", aliases: ["工号", "账号", "手机号"] },
+          { key: "name", label: "姓名", required: true, width: 85, note: "真实姓名（入库脱敏）", example: "叶志辉" },
+          { key: "org", label: "所属部门 / 专项组 / 企业", required: true, width: 185, note: "科室/专业部、招生办专项组（非科室）或企业全称", example: "招生办专项组（非科室）", aliases: ["所属部门", "所属企业", "专项组"] },
+          { key: "role", label: "授权角色", width: 140, note: "如 任课教师 / 招生专项专员（非科室）", example: "招生专项专员（非科室）" },
+          { key: "area", label: "负责片区 / 来源", width: 120, note: "外聘专项人员选填，如 和平县片区", example: "和平县片区" },
+          { key: "phone", label: "联系电话", width: 115, note: "11位手机号", example: "13929306688" }
         ];
         UI.excelImport({
           title: "Excel 批量导入系统账号",
           fileName: "用户账号批量导入模板",
-          desc: "支持批量开通教职工与企业导师账号并初始化角色权限，同步写入统一身份认证中心与安全审计日志。",
+          desc: "支持批量开通教职工、外聘/专项人员（如招生办非科室人员）与企业导师账号并初始化角色权限，同步写入统一身份认证中心与安全审计日志。",
           columns: cols,
           templateSamples: [
-            { kind: "教职工", acct: "T2026601", name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
-            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" }
+            { kind: "教职工", acct: "T2026601", name: "钟文涛", org: "智能制造专业部", role: "任课教师", area: "", phone: "13829309901" },
+            { kind: "外聘专项人员", acct: "13929306688", name: "叶志辉", org: "招生办专项组（非科室）", role: "招生专项专员（非科室）", area: "和平县片区", phone: "13929306688" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", area: "", phone: "13829309902" }
           ],
-          demoFileName: "2026秋_教职工与导师账号导入表.xlsx",
+          demoFileName: "2026秋_教职工与招生专项账号导入表.xlsx",
           demoRows: () => [
-            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 1), name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
-            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 2), name: "林美玲", org: "教务科", role: "科室管理员", phone: "13829309903" },
-            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" },
-            { kind: "未知类型", acct: "BAD001", name: "校验行", org: "测试部", role: "任课教师", phone: "12345" }
+            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 1), name: "钟文涛", org: "智能制造专业部", role: "任课教师", area: "", phone: "13829309901" },
+            { kind: "外聘专项人员", acct: "13929306688", name: "叶志辉", org: "招生办专项组（非科室）", role: "招生专项专员（非科室）", area: "和平县片区", phone: "13929306688" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", area: "", phone: "13829309902" },
+            { kind: "未知类型", acct: "BAD001", name: "校验行", org: "测试部", role: "任课教师", area: "", phone: "12345" }
           ],
           validate(r, { seen }) {
             const errs = [];
-            if (r.kind && !["教职工", "企业导师"].includes(r.kind)) errs.push("账号类型须为教职工或企业导师");
+            if (r.kind && !["教职工", "外聘专项人员", "企业导师"].includes(r.kind)) errs.push("账号类型须为教职工、外聘专项人员或企业导师");
             if (r.acct) {
               if (seen.has(r.acct)) errs.push("表内账号重复");
               else seen.add(r.acct);
             }
-            if (r.org && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.org); if (de) errs.push(de); }
+            if (r.org && r.kind !== "外聘专项人员" && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.org); if (de) errs.push(de); }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
             return errs;
           },
@@ -480,6 +567,9 @@
               const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
               if (r.kind === "企业导师") {
                 USER_MENTORS.unshift({ id: STORE.seq("M"), acct: r.acct, name: maskName(r.name), company: r.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
+              } else if (r.kind === "外聘专项人员") {
+                const eid = "EXT2026" + DATA.pad(USER_EXTERNAL.length + 1);
+                USER_EXTERNAL.unshift({ id: eid, no: eid, acct: ph, fullName: r.name, name: maskName(r.name), group: r.org || "招生办专项组（非科室）", source: "驻县片区招生员", role: r.role || "招生专项专员（非科室）", area: r.area || "河源市辖区", expire: "2027-09-30", oa: false, enabled: true, lastLogin: "2026-12-04 16:30" });
               } else {
                 STAFF.unshift({ id: r.acct, no: r.acct, fullName: r.name, name: maskName(r.name), gender: "男", org: r.org, post: "专任教师", title: "讲师", phone: ph, oa: true, role: r.role || "任课教师", dual: false, enabled: true });
               }
@@ -492,8 +582,9 @@
       });
       UI.on(el, "click", "[data-sso]", () => {
         modal({ title: "统一身份认证（SSO）运行状态", width: 560, body: desc([
-          ["认证协议", "OAuth 2.0 / OIDC + 微信 UnionID"],
+          ["认证协议", "OAuth 2.0 / OIDC + 微信 UnionID + 手机短信独立认证"],
           ["已接入应用", "OA 办公、智慧校园 PC/小程序、财务系统、门户网站"],
+          ["非科室账号策略", "不占 OA 编制，支持独立手机登录与到期自动停权"],
           ["今日单点签发", `<span class="num">1,284</span> 次`],
           ["加密算法", "国密 SM4（敏感字段）+ TLS 1.3"],
           ["运行状态", tag("正常", "ok")]
@@ -501,20 +592,30 @@
       });
       UI.on(el, "click", "[data-add]", () => {
         const fs = [
-          { key: "kind", label: "账号类型", type: "select", required: true, options: ["教职工", "企业导师"], value: "企业导师" },
-          { key: "name", label: "姓名", required: true },
-          { key: "acct", label: "工号 / 手机号", required: true },
-          { key: "org", label: "所属部门 / 企业", required: true, placeholder: "例：河源高新区精密智造有限公司" }
+          { key: "kind", label: "账号类型", type: "select", required: true, options: ["外聘 / 专项人员（非科室）", "教职工", "企业导师"], value: "外聘 / 专项人员（非科室）", full: true },
+          { key: "name", label: "姓名", required: true, placeholder: "例：吴建明" },
+          { key: "acct", label: "手机号 / 工号", required: true, placeholder: "外聘/专项填11位手机号" },
+          { key: "org", label: "归属专项组 / 部门 / 企业", required: true, value: "招生办专项组（非科室）", placeholder: "如：招生办专项组（非科室）", full: true },
+          { key: "source", label: "身份来源（专项人员）", type: "select", options: Object.keys(EXT_SOURCE_TONE), value: "外聘临聘" },
+          { key: "role", label: "授权角色", type: "select", options: ROLES.map(x => x.name), value: "招生专项专员（非科室）" },
+          { key: "area", label: "负责片区 / 数据范围", placeholder: "例：东源县片区", value: "东源县片区" },
+          { key: "expire", label: "账号有效期", type: "date", value: "2027-09-30" }
         ];
-        drawer({ title: "新增系统账号", width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "创建账号", type: "primary", onClick: d => {
+        drawer({ title: "新增系统账号（支持招生办非科室人员）", width: 560, body: form(fs), footer: [{ text: "取消" }, { text: "创建账号", type: "primary", onClick: d => {
           const v = readForm(d.body, fs); if (!v) return false;
-          if (v.kind === "企业导师") {
-            USER_MENTORS.unshift({ id: STORE.seq("M"), acct: v.acct, name: maskName(v.name), company: v.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
+          const ph = v.acct.length >= 7 ? v.acct.slice(0, 3) + "****" + v.acct.slice(-4) : v.acct;
+          if (v.kind.startsWith("外聘")) {
+            const eid = "EXT2026" + DATA.pad(USER_EXTERNAL.length + 1);
+            USER_EXTERNAL.unshift({ id: eid, no: eid, acct: ph, fullName: v.name, name: maskName(v.name), group: v.org, source: v.source || "外聘临聘", role: v.role || "招生专项专员（非科室）", area: v.area || "河源市辖区", expire: v.expire || "2027-09-30", oa: v.source === "跨部借调兼职", enabled: true, lastLogin: "2026-12-04 16:30" });
+            const rObj = ROLES.find(x => x.name === (v.role || "招生专项专员（非科室）")); if (rObj) rObj.count++;
+          } else if (v.kind === "企业导师") {
+            USER_MENTORS.unshift({ id: STORE.seq("M"), acct: ph, name: maskName(v.name), company: v.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
           } else {
-            STAFF.unshift({ id: v.acct, no: v.acct, fullName: v.name, name: maskName(v.name), gender: "男", org: v.org, post: "专任教师", title: "讲师", phone: "138****0000", oa: true, role: "任课教师", dual: false, enabled: true });
+            STAFF.unshift({ id: v.acct, no: v.acct, fullName: v.name, name: maskName(v.name), gender: "男", org: v.org, post: "专任教师", title: "讲师", phone: "138****0000", oa: true, role: v.role || "任课教师", dual: false, enabled: true });
           }
-          STORE.log(ADMIN, "新增用户账号", `${v.kind} ${maskName(v.name)}(${v.acct})`);
-          toast(`已创建${v.kind}账号「${maskName(v.name)}」`, "ok"); PC.refreshActive();
+          STORE.log(ADMIN, "新增用户账号", `${v.kind} ${maskName(v.name)}(${ph}) · ${v.org}`);
+          toast(`已创建${v.kind}账号「${maskName(v.name)}」`, "ok");
+          PC.go("sys/user", { tab: v.kind.startsWith("外聘") ? "ext" : v.kind === "企业导师" ? "mentor" : "staff" });
         } }] });
       });
     }
@@ -564,7 +665,7 @@
           </div>`;
         }).join("");
 
-        const mpOpts = ["教师基础办公", "班主任工作台", "财务代收代缴", "后勤维修调度", "实训管理", "领导驾驶舱"];
+        const mpOpts = ["教师基础办公", "班主任工作台", "财务代收代缴", "后勤维修调度", "实训管理", "新生报名跟进", "领导驾驶舱"];
         const right = el.querySelector("[data-right]");
         right.innerHTML = `
           ${r.outOfBudget ? `<div class="budget-note">${icon("error-warning-line")}<span><b>预算边界记录：</b>「企业协同维护员」账号按需在统一后台赋权开放，<b>不在本期预算范围内</b>；日常合作企业、岗位、协议数据由学校招就科与各专业部在统一 PC 管理端直接维护，不另设独立企业 Web 端。</span></div>` : ""}
@@ -635,7 +736,7 @@
   // =========================================================
   // 4. sys/scope 数据权限（联动顶栏 PC.setScope 实时预览过滤效果）
   // =========================================================
-  const SCOPE_LABELS = { school: "全校数据", dept: "所属专业部", class: "所带班级", self: "仅本人相关" };
+  const SCOPE_LABELS = { school: "全校数据", dept: "所属专业部", class: "所带班级", area: "负责招生片区 / 专项组", company: "单合作企业", self: "仅本人相关" };
   PC.page("sys/scope", {
     render(el) {
       function renderLiveBar() {
@@ -660,7 +761,7 @@
       el.innerHTML = `
         ${PC.header({
           title: "数据权限",
-          desc: "为同一角色配置数据隔离范围（全校 / 专业部 / 班级 / 本人）与敏感字段脱敏规则，支持即时切换视角验证",
+          desc: "为同一角色配置数据隔离范围（全校 / 专业部 / 班级 / 招生片区 / 本人）与敏感字段脱敏规则，支持即时切换视角验证",
           actions: `<button class="btn primary" data-save-all>${icon("check-line")}保存全部规则</button>`
         })}
         <div class="card"><div class="card-bd" data-live></div></div>
@@ -672,22 +773,24 @@
         toolbar: `<span class="muted" style="font-size:12px;">修改范围后可点击「切换视角预览」验证各列表过滤效果</span>`,
         columns: [
           { title: "角色名称", render: r => `<b>${esc(r.name)}</b><div class="muted" style="font-size:12px;">${r.count} 人</div>` },
-          { title: "数据范围", width: 170, render: r => `<select class="select" data-sc-lv="${r.id}" style="width:150px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
-          { title: "示范绑定范围", width: 180, render: r => r.scope === "dept"
-            ? `<select class="select" data-sc-val="${r.id}" style="width:160px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
+          { title: "数据范围", width: 185, render: r => `<select class="select" data-sc-lv="${r.id}" style="width:168px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
+          { title: "示范绑定范围", width: 185, render: r => r.scope === "dept"
+            ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
             : r.scope === "class"
-              ? `<select class="select" data-sc-val="${r.id}" style="width:160px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
-              : `<span class="muted">${r.scope === "school" ? "全校 5 部 118 班" : "仅本人经办记录"}</span>` },
+              ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
+              : r.scope === "area"
+                ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["源城区 / 江东新区", "龙川县片区", "紫金县片区", "和平县 / 连平县片区", "东源县片区"].map(a => `<option ${a === r.scopeVal ? "selected" : ""}>${a}</option>`).join("")}</select>`
+                : `<span class="muted">${r.scope === "school" ? "全校 5 部 118 班" : r.scope === "company" ? esc(r.scopeVal || "单合作企业") : "仅本人经办记录"}</span>` },
           { title: "敏感字段默认脱敏", width: 140, render: r => `<button class="switch ${r.mask ? "on" : ""}" data-mask="${r.id}"></button> <span class="muted" style="font-size:12px;margin-left:4px;">${r.mask ? "脱敏" : "明文"}</span>` },
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "preview", text: "切换视角预览" }]) }
         ],
         onOp(op, r) {
           if (op === "preview") {
-            const lv = r.scope === "self" ? "class" : r.scope;
+            const lv = (r.scope === "self" || r.scope === "area" || r.scope === "company") ? "class" : r.scope;
             const dept = lv === "dept" ? (r.scopeVal || DEPTS[0].name) : "";
-            const cls = lv === "class" ? (r.scopeVal || "24数控1班") : "";
+            const cls = lv === "class" ? (r.scope === "class" ? (r.scopeVal || "24数控1班") : "24数控1班") : "";
             PC.setScope(lv, dept, cls);
-            toast(`已切换至「${r.name}」数据视角（${PC.scope.label}），可点击上方按钮查看列表过滤效果`, "ok");
+            toast(`已切换至「${r.name}」数据视角（${r.scope === "area" ? (r.scopeVal || "负责片区") : PC.scope.label}），可点击上方按钮查看列表过滤效果`, "ok");
             renderLiveBar();
           }
         }
@@ -696,7 +799,7 @@
       UI.on(el, "change", "[data-sc-lv]", (e, s) => {
         const r = ROLES.find(x => x.id === s.dataset.scLv);
         r.scope = s.value;
-        r.scopeVal = r.scope === "dept" ? DEPTS[0].name : r.scope === "class" ? "24数控1班" : "";
+        r.scopeVal = r.scope === "dept" ? DEPTS[0].name : r.scope === "class" ? "24数控1班" : r.scope === "area" ? "龙川县片区" : "";
         tbl.reload();
       });
       UI.on(el, "change", "[data-sc-val]", (e, s) => {
