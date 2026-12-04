@@ -470,6 +470,7 @@
               if (seen.has(r.acct)) errs.push("表内账号重复");
               else seen.add(r.acct);
             }
+            if (r.org && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.org); if (de) errs.push(de); }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
             return errs;
           },

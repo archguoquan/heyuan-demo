@@ -154,11 +154,14 @@
   const st = { tabs: [], active: null, collapsed: false, openGroups: new Set(["wb", "oa"]) };
   let root, sideEl, tabsEl, bodyEl;
 
-  // ---------- 数据视角 ----------
+  // ---------- 数据视角与细粒度写入/导入权限引擎（PC.perm） ----------
   const scope = { level: "school", dept: "", cls: "", label: "全校" };
+  function isScopeLocked() {
+    return !!(curPersona && (curPersona.company || (curPersona.scope && curPersona.scope[0] !== "school")));
+  }
   function setScope(level, dept, cls) {
     scope.level = level; scope.dept = dept || ""; scope.cls = cls || "";
-    scope.label = level === "school" ? "全校" : level === "dept" ? dept : cls;
+    scope.label = curPersona && curPersona.company ? curPersona.company : (level === "school" ? "全校" : level === "dept" ? dept : cls);
     renderScope();
     STORE.emit("scope:change", { ...scope });
     // 当前页重渲染，其它页签标脏
@@ -176,6 +179,107 @@
     if (scope.level === "class") return Math.max(minVal, Math.round(n / DATA.SCHOOL.classes));
     return n;
   }
+
+  const perm = {
+    current() {
+      const company = (curPersona && curPersona.company) || "";
+      return {
+        level: company ? "company" : scope.level,
+        dept: scope.dept,
+        cls: scope.cls,
+        company,
+        label: company || scope.label,
+        role: curPersona ? curPersona.role : "管理员",
+        personaKey: curPersona ? curPersona.key : "all",
+        locked: isScopeLocked()
+      };
+    },
+    isAdminBuilder() {
+      return !curPersona || ["all", "it", "office"].includes(curPersona.key);
+    },
+    allowedClasses() {
+      if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);
+      if (scope.level === "dept") return DATA.CLASSES.filter(c => c.dept === scope.dept);
+      return DATA.CLASSES;
+    },
+    allowedDepts() {
+      if (scope.level === "dept") return DATA.DEPTS.filter(d => d.name === scope.dept);
+      if (scope.level === "class") {
+        const c = DATA.CLASSES.find(x => x.name === scope.cls);
+        return c ? DATA.DEPTS.filter(d => d.name === c.dept) : DATA.DEPTS;
+      }
+      return DATA.DEPTS;
+    },
+    allowedStudents() {
+      return scopeFilter(DATA.STUDENTS);
+    },
+    allowClass(clsName) {
+      if (!clsName) return "";
+      const c = DATA.CLASSES.find(x => x.name === clsName);
+      if (!c) return `班级「${clsName}」不存在`;
+      if (scope.level === "class" && c.name !== scope.cls) {
+        return `越权拦截：当前仅允许操作管理班级「${scope.cls}」，禁止跨班操作「${clsName}」`;
+      }
+      if (scope.level === "dept" && c.dept !== scope.dept) {
+        return `越权拦截：班级「${clsName}」属于${c.dept}，不在当前专业部「${scope.dept}」权限内`;
+      }
+      return "";
+    },
+    allowGradClass(clsName) {
+      if (!clsName) return "";
+      const mapped = clsName.replace(/^23/, "24");
+      const c = DATA.CLASSES.find(x => x.name === clsName || x.name === mapped);
+      if (scope.level === "class") {
+        const myGrad = scope.cls.replace(/^24/, "23");
+        if (clsName !== scope.cls && clsName !== myGrad) {
+          return `越权拦截：当前班主任仅允许导入本班（${scope.cls} / ${myGrad}）毕业生去向`;
+        }
+      }
+      if (scope.level === "dept" && c && c.dept !== scope.dept) {
+        return `越权拦截：班级「${clsName}」不属于本专业部「${scope.dept}」`;
+      }
+      return "";
+    },
+    allowDept(deptName) {
+      if (!deptName) return "";
+      if (scope.level === "class") {
+        const c = DATA.CLASSES.find(x => x.name === scope.cls);
+        const myDept = c ? c.dept : "";
+        if (myDept && deptName !== myDept) {
+          return `越权拦截：当前仅具备「${scope.cls}（${myDept}）」范围权限，禁止跨部门操作「${deptName}」`;
+        }
+      }
+      if (scope.level === "dept" && deptName !== scope.dept) {
+        return `越权拦截：当前仅允许操作本专业部「${scope.dept}」，禁止跨部操作「${deptName}」`;
+      }
+      return "";
+    },
+    allowStudent(stuOrNo) {
+      const s = typeof stuOrNo === "string" ? DATA.STUDENTS.find(x => x.no === stuOrNo) : stuOrNo;
+      if (!s) return `学号「${stuOrNo}」在学籍库中不存在`;
+      if (scope.level === "class" && s.cls !== scope.cls) {
+        return `越权拦截：学生「${s.name}（${s.cls}）」不在当前管理班级「${scope.cls}」内`;
+      }
+      if (scope.level === "dept" && s.dept !== scope.dept) {
+        return `越权拦截：学生「${s.name}（${s.dept}）」不在当前专业部「${scope.dept}」内`;
+      }
+      return "";
+    },
+    allowCompany(compName) {
+      const co = curPersona && curPersona.company;
+      if (co && compName && compName !== co) {
+        return `越权拦截：企业协同账号仅允许维护本企业「${co}」数据`;
+      }
+      return "";
+    },
+    bannerText(subject = "数据") {
+      const p = this.current();
+      if (p.level === "class") return `数据权限约束（${p.role}）：当前仅允许录入/导入管理班级「${p.cls}」的${subject}，跨班级行将在校验阶段自动拦截并记入安全审计日志。`;
+      if (p.level === "dept") return `数据权限约束（${p.role}）：当前仅允许录入/导入本专业部「${p.dept}」范围内的${subject}，跨专业部数据将被自动拦截。`;
+      if (p.level === "company") return `数据权限约束（${p.role}）：当前仅限定本企业「${p.company}」数据范围，禁止跨企业维护或批量导入。`;
+      return "";
+    }
+  };
 
   // ---------- 渲染：外框 ----------
   function mount(el) {
@@ -284,12 +388,18 @@
   function renderScope() {
     const el = root && $(".pc-scope", root);
     if (!el) return;
+    if (isScopeLocked()) {
+      const lbl = (curPersona && curPersona.company) ? `仅本企业 · ${curPersona.company}` : (scope.level === "class" ? `仅管理班级 · ${scope.cls}` : `仅本专业部 · ${scope.dept}`);
+      el.innerHTML = `<span class="tag brand" title="当前角色数据权限已按最小权限原则自动锁定，不可越权扩大范围">${icon("lock-line")} 权限锁定：${esc(lbl)}</span>`;
+      el.onchange = null;
+      return;
+    }
     el.innerHTML = `<span class="muted">${icon("eye-line")} 数据视角</span>
       <select class="select" data-sl><option value="school" ${scope.level === "school" ? "selected" : ""}>全校</option><option value="dept" ${scope.level === "dept" ? "selected" : ""}>专业部</option><option value="class" ${scope.level === "class" ? "selected" : ""}>班级</option></select>
       ${scope.level === "dept" ? `<select class="select" data-sd>${DATA.DEPTS.map(d => `<option ${d.name === scope.dept ? "selected" : ""}>${d.name}</option>`).join("")}</select>` : ""}
       ${scope.level === "class" ? `<select class="select" data-sc>${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === scope.cls ? "selected" : ""}>${c}</option>`).join("")}</select>` : ""}`;
     el.onchange = e => {
-      if (e.target.matches("[data-sl]")) { const v = e.target.value; setScope(v, v === "dept" ? DATA.DEPTS[0].name : "", v === "class" ? "24数控1班" : ""); UI.toast(`已切换数据视角：${scope.label}（列表与统计已按数据权限过滤）`, "info"); }
+      if (e.target.matches("[data-sl]")) { const v = e.target.value; setScope(v, v === "dept" ? DATA.DEPTS[0].name : "", v === "class" ? "24数控1班" : ""); UI.toast(`已切换数据视角：${scope.label}（列表与导入权限已按视角同步生效）`, "info"); }
       if (e.target.matches("[data-sd]")) setScope("dept", e.target.value);
       if (e.target.matches("[data-sc]")) setScope("class", "", e.target.value);
     };
@@ -400,7 +510,7 @@
   }
 
   const PC = {
-    MENU, INDEX, PAGES, PERSONAS, scope, scopeFilter, scopeNum, header, go, open, setScope, setPersona,
+    MENU, INDEX, PAGES, PERSONAS, scope, scopeFilter, scopeNum, perm, header, go, open, setScope, setPersona,
     syncCustomModules,
     persona: () => curPersona,
     page(path, def) { PAGES[path] = def; },

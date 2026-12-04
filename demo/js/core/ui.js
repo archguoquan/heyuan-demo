@@ -628,14 +628,22 @@
       .ex-demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px; background: var(--surface-2); border-radius: var(--r-pc); font-size: 12px; color: var(--fg-2); }
       .ex-sum { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: var(--r-pc); border: 1px solid var(--brand-100); background: var(--brand-50); font-size: 13px; margin-bottom: 10px; }
       .ex-sum.has-err { border-color: #F7D6B8; background: var(--accent-50); }
+      .ex-perm { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: var(--r-pc); border: 1px solid #F7D6B8; background: #FFF8EE; color: #9A4D06; font-size: 12.5px; line-height: 1.5; margin-bottom: 12px; }
+      .ex-perm > .ico { font-size: 16px; color: var(--accent); flex: none; margin-top: 1px; }
       .ex-pv { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-pc); }
       .ex-pv .tbl th, .ex-pv .tbl td { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+      .ex-pv .tbl td:last-child { white-space: normal; min-width: 190px; }
+      .ex-pv .tbl td:last-child .tag { white-space: normal; line-height: 1.4; height: auto; padding: 2px 7px; }
       .ex-pv tr.ex-bad td { background: var(--danger-50); }
     `);
 
     const st = { step: 0, fileName: "", rawRows: [], checked: [], dropErr: true, extra: {} };
     const cols = opts.columns || [];
     const pvCols = cols.slice(0, 6);
+
+    const scopeNotice = opts.scopeNotice !== undefined
+      ? opts.scopeNotice
+      : (window.PC && PC.perm ? PC.perm.bannerText(opts.scopeSubject || "业务数据") : "");
 
     function runValidate() {
       const seen = new Set();
@@ -652,6 +660,11 @@
         }
         return { rowNo: idx + 1, data: raw, errs };
       });
+      const blocked = st.checked.filter(x => x.errs.some(m => m.includes("越权")));
+      if (blocked.length && window.STORE && STORE.log) {
+        const actor = (window.PC && PC.persona && PC.persona().user) || "操作员";
+        STORE.log(actor, "拦截越权批量导入", `${opts.title || "Excel 导入"}（拦截 ${blocked.length} 行跨权限数据）`, "已拦截", scopeNotice || "触发数据权限边界控制");
+      }
     }
 
     const d = drawer({
@@ -669,6 +682,7 @@
       let body = "";
       if (st.step === 0) {
         body = `
+          ${scopeNotice ? `<div class="ex-perm">${icon("shield-keyhole-line")}<div>${esc(scopeNotice)}</div></div>` : ""}
           ${opts.desc ? `<p class="muted" style="font-size:13px;margin:0 0 12px;">${esc(opts.desc)}</p>` : ""}
           ${opts.extraTop ? `<div class="mb12" data-extra-wrap>${opts.extraTop(st.extra)}</div>` : ""}
           <div class="ex-tpl-box">
@@ -765,13 +779,17 @@
       }
 
       const dlBtn = el.querySelector("[data-dl-tpl]");
-      if (dlBtn) dlBtn.onclick = () => downloadExcelTemplate({
-        fileName: opts.fileName,
-        sheetTitle: opts.sheetTitle,
-        columns: cols,
-        samples: typeof opts.templateSamples === "function" ? opts.templateSamples() : (opts.templateSamples || []),
-        onDownload: opts.onTemplateDownload
-      });
+      if (dlBtn) dlBtn.onclick = () => {
+        const pScope = window.PC && PC.perm && PC.perm.current();
+        const scopeHint = pScope && pScope.level !== "school" ? `【权限范围：仅限 ${pScope.label}】` : "";
+        downloadExcelTemplate({
+          fileName: opts.fileName,
+          sheetTitle: (opts.sheetTitle || `河源理工学校智慧校园 · ${opts.fileName || "数据导入模板"}（请从第 3 行起填写，标 * 为必填项）`) + scopeHint,
+          columns: cols,
+          samples: typeof opts.templateSamples === "function" ? opts.templateSamples() : (opts.templateSamples || []),
+          onDownload: opts.onTemplateDownload
+        });
+      };
 
       const demoBtn = el.querySelector("[data-load-demo]");
       if (demoBtn) demoBtn.onclick = () => {

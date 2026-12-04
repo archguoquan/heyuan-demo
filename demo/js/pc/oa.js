@@ -324,7 +324,13 @@
       <div data-kpi></div>
       <div class="card" data-tbl></div>`;
 
-    const records = () => (mod.records || []);
+    const deptField = (mod.fields || []).find(f => /dept|部门|专业部/i.test(f.key + f.label));
+    const records = () => {
+      const raw = (mod.records || []);
+      if (!deptField || PC.scope.level === "school") return raw;
+      const myDept = (PC.perm.allowedDepts()[0] || {}).name;
+      return myDept ? raw.filter(r => !r[deptField.key] || r[deptField.key] === myDept) : raw;
+    };
     const renderKpi = () => {
       const L = records();
       const loadedEnds = [mod.targets.pc && "PC", mod.targets.mp && "小程序", mod.targets.portal && "门户"].filter(Boolean);
@@ -406,13 +412,15 @@
     }
 
     function toFormFields() {
+      const myDept = PC.scope.level !== "school" ? (PC.perm.allowedDepts()[0] || {}).name : "";
       return (mod.fields || []).map(f => {
         const opts = (f.options || "").split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
+        const isDeptF = deptField && f.key === deptField.key && myDept;
         return {
           key: f.key, label: f.label, required: !!f.required, full: f.type === "textarea",
           type: f.type === "text" ? "input" : f.type,
-          options: (f.type === "select" || f.type === "radio") ? (opts.length ? opts : ["选项一", "选项二"]) : undefined,
-          value: f.type === "date" ? todayStr : (f.type === "radio" && opts[0] ? opts[0] : "")
+          options: (f.type === "select" || f.type === "radio") ? (isDeptF ? [myDept] : (opts.length ? opts : ["选项一", "选项二"])) : undefined,
+          value: isDeptF ? myDept : (f.type === "date" ? todayStr : (f.type === "radio" && opts[0] ? opts[0] : ""))
         };
       });
     }
@@ -424,6 +432,10 @@
         footer: [{ text: "取消" }, {
           text: "提交保存", type: "primary", onClick: d => {
             const v = readForm(d.body, fs); if (!v) return false;
+            if (deptField && PC.scope.level !== "school" && v[deptField.key]) {
+              const de = PC.perm.allowDept(v[deptField.key]);
+              if (de) { toast(de, "danger"); return false; }
+            }
             const rec = addCustomRecord(mod.id, v, "PC 端");
             STORE.log(ME(), `录入·${mod.name}`, rec.id);
             toast("已保存并写入台账", "ok"); t.reload(); renderKpi();
@@ -433,21 +445,35 @@
     });
 
     UI.on(el, "click", "[data-import]", () => {
-      const exCols = (mod.fields || []).map(f => ({
-        key: f.key, label: f.label, required: !!f.required, width: f.type === "textarea" ? 180 : 120,
-        note: f.options ? `可选：${f.options}` : (f.type === "date" ? "YYYY-MM-DD" : f.type === "number" ? "数字" : "文本"),
-        example: (mod.records && mod.records[0] && mod.records[0][f.key]) || (f.type === "date" ? todayStr : f.type === "number" ? "1" : (f.options ? f.options.split(/[,，]/)[0] : `示例${f.label}`))
-      }));
+      const myDept = PC.scope.level !== "school" ? (PC.perm.allowedDepts()[0] || {}).name : "";
+      const exCols = (mod.fields || []).map(f => {
+        const isDeptF = deptField && f.key === deptField.key && myDept;
+        return {
+          key: f.key, label: f.label, required: !!f.required, width: f.type === "textarea" ? 180 : 120,
+          note: isDeptF ? `权限限定：仅限「${myDept}」` : (f.options ? `可选：${f.options}` : (f.type === "date" ? "YYYY-MM-DD" : f.type === "number" ? "数字" : "文本")),
+          example: isDeptF ? myDept : ((mod.records && mod.records[0] && mod.records[0][f.key]) || (f.type === "date" ? todayStr : f.type === "number" ? "1" : (f.options ? f.options.split(/[,，]/)[0] : `示例${f.label}`)))
+        };
+      });
       const sampleRow = {};
       exCols.forEach(c => (sampleRow[c.key] = c.example));
+      const outRow = { ...sampleRow, [exCols[0].key]: (sampleRow[exCols[0].key] || "示例") + "（第2条）" };
+      if (deptField && myDept) outRow[deptField.key] = (DEPTS.find(d => d.name !== myDept) || { name: "其他部门" }).name;
       UI.excelImport({
         title: `Excel 批量导入 · ${mod.name}`,
         fileName: `${mod.name}_导入模板`,
+        scopeSubject: mod.name,
         desc: `模板字段由自定义模块「${mod.name}」的字段 schema 自动派生，支持直接下载填写后批量导入。`,
         columns: exCols,
         templateSamples: [sampleRow],
         demoFileName: `${mod.name}_演示导入.xlsx`,
-        demoRows: () => [sampleRow, { ...sampleRow, [exCols[0].key]: (sampleRow[exCols[0].key] || "示例") + "（第2条）" }],
+        demoRows: () => [sampleRow, outRow],
+        validate(r) {
+          if (deptField && PC.scope.level !== "school" && r[deptField.key]) {
+            const de = PC.perm.allowDept(r[deptField.key]);
+            if (de) return de;
+          }
+          return null;
+        },
         onTemplateDownload: fn => STORE.log(ME(), `下载自定义模块模板·${mod.name}`, fn),
         onCommit(validRows, { fileName }) {
           validRows.forEach(r => addCustomRecord(mod.id, r, "Excel 导入"));
@@ -961,8 +987,9 @@
         ],
         onOp(op, r) {
           if (op === "open") PC.open("custom/" + r.id);
-          else if (op === "edit") openDesigner(r);
+          else if (op === "edit") { if (guardAdmin()) openDesigner(r); }
           else if (op === "del") {
+            if (!guardAdmin()) return;
             confirm(`确定删除自定义模块「${esc(r.name)}」？将立即从 PC 侧边栏、小程序和门户卸载。`, () => {
               const idx = CUSTOM_MODULES.indexOf(r); if (idx >= 0) CUSTOM_MODULES.splice(idx, 1);
               syncFrontends("delete");
@@ -974,8 +1001,14 @@
         }
       });
 
+      function guardAdmin() {
+        if (PC.perm.isAdminBuilder()) return true;
+        toast("权限受限：仅校领导、党政办公室与信息中心管理员可配置或发布全局自定义模块", "warn");
+        return false;
+      }
       UI.on(el, "click", "[data-tg]", (e, b) => {
         e.stopPropagation();
+        if (!guardAdmin()) return;
         const mod = CUSTOM_MODULES.find(m => m.id === b.dataset.id);
         if (!mod) return;
         const k = b.dataset.tg;
@@ -1114,8 +1147,9 @@
         }
       }
 
-      UI.on(el, "click", "[data-new-cm]", () => openDesigner(null));
+      UI.on(el, "click", "[data-new-cm]", () => { if (guardAdmin()) openDesigner(null); });
       UI.on(el, "click", "[data-reset-cm]", () => {
+        if (!guardAdmin()) return;
         confirm("将恢复为系统预置的 2 个示例自定义模块（公务用车申请、值班与加班登记），确定继续？", () => {
           CUSTOM_MODULES.length = 0;
           defaultCustomModules().forEach(m => CUSTOM_MODULES.push(m));

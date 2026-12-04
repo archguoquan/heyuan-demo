@@ -161,8 +161,10 @@
       });
       if (ctx.params.q) t.setFilter("q", ctx.params.q);
       function batchMove(rows, api) {
-        const f = [{ key: "cls", label: "调入班级", type: "select", required: true, placeholder: "请选择", options: CLASSES.map(c => c.name) }, { key: "reason", label: "调班原因", type: "textarea", full: true, required: true }];
-        modal({ title: `批量调班（${rows.length} 人）`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认调班", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; const c = clsOf(v.cls); rows.forEach(s => { s.cls = c.name; s.dept = c.dept; s.major = c.major; s.grade = c.grade; s.deptShort = c.deptShort; }); STORE.log(ME, "批量调班", `${rows.length} 人 → ${c.name}`, "成功", v.reason); STORE.emit("stu:update", {}); toast(`已将 ${rows.length} 人调入 ${c.name}，班主任与宿舍名单同步更新`, "ok"); api.clearSelection(); } }] });
+        const allowCls = PC.perm.allowedClasses();
+        if (allowCls.length <= 1) { toast("当前仅管辖单个班级，跨班调动请提交专业部主任或学生科办理", "warn"); return; }
+        const f = [{ key: "cls", label: "调入班级", type: "select", required: true, placeholder: "请选择", options: allowCls.map(c => c.name) }, { key: "reason", label: "调班原因", type: "textarea", full: true, required: true }];
+        modal({ title: `批量调班（${rows.length} 人）`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认调班", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; const pe = PC.perm.allowClass(v.cls); if (pe) { toast(pe, "danger"); return false; } const c = clsOf(v.cls); rows.forEach(s => { s.cls = c.name; s.dept = c.dept; s.major = c.major; s.grade = c.grade; s.deptShort = c.deptShort; }); STORE.log(ME, "批量调班", `${rows.length} 人 → ${c.name}`, "成功", v.reason); STORE.emit("stu:update", {}); toast(`已将 ${rows.length} 人调入 ${c.name}，班主任与宿舍名单同步更新`, "ok"); api.clearSelection(); } }] });
       }
       UI.on(el, "click", "[data-add]", () => editStudent(null, () => { t.reload(); renderKpi(); }));
       UI.on(el, "click", "[data-import]", () => openImport(() => { t.reload(); renderKpi(); }));
@@ -171,9 +173,12 @@
     }
   });
   function stuFields() {
+    const allowCls = PC.perm.allowedClasses();
+    const lockedCls = PC.scope.level === "class" ? PC.scope.cls : "";
     return [
       { key: "fullName", label: "姓名", type: "input", required: true }, { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: "男" },
-      { key: "no", label: "学号", type: "input", required: true, hint: "与学籍系统学号一致" }, { key: "cls", label: "班级", type: "select", required: true, placeholder: "请选择", options: CLASSES.map(c => c.name) },
+      { key: "no", label: "学号", type: "input", required: true, hint: "与学籍系统学号一致" },
+      { key: "cls", label: "班级", type: "select", required: true, placeholder: "请选择", options: allowCls.map(c => c.name), value: lockedCls || (allowCls.length === 1 ? allowCls[0].name : ""), hint: lockedCls ? `班主任权限已锁定：仅允许录入「${lockedCls}」` : PC.scope.level === "dept" ? `专业部权限：仅限「${PC.scope.dept}」下属班级` : "" },
       { key: "dorm", label: "宿舍", type: "input", placeholder: "例：5栋402，走读填“走读”" }, { key: "status", label: "学籍状态", type: "select", options: ["在校", "在岗实习", "休学", "保留学籍"] },
       { key: "origin", label: "生源地", type: "select", options: ["源城区", "东源县", "龙川县", "紫金县", "和平县", "连平县", "江东新区", "市直"] }, { key: "phone", label: "联系电话", type: "input" },
       { key: "idcard", label: "身份证号", type: "input", full: true, hint: "保存后仅显示前 6 位与后 4 位" }
@@ -181,8 +186,11 @@
   }
   function editStudent(s, onDone) {
     const f = stuFields(); const isNew = !s;
-    drawer({ title: isNew ? "新增学生" : `编辑档案 · ${s.name}`, width: 760, body: form(f, s ? { ...s, fullName: s.name } : { status: "在校" }), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
+    const notice = PC.perm.bannerText("学生学籍");
+    drawer({ title: isNew ? "新增学生" : `编辑档案 · ${s.name}`, width: 760, body: (notice ? `<div class="stu-note warn mb12">${icon("shield-keyhole-line")}<span>${esc(notice)}</span></div>` : "") + form(f, s ? { ...s, fullName: s.name } : { status: "在校", cls: PC.scope.level === "class" ? PC.scope.cls : "" }), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
       const v = readForm(d.body, f); if (!v) return false;
+      const pe = PC.perm.allowClass(v.cls);
+      if (pe) { STORE.log(ME, "拦截越权录入学生", `${v.fullName} → ${v.cls}`, "已拦截", pe); toast(pe, "danger"); return false; }
       if (isNew && stuOf(v.no)) { toast("学号已存在", "warn"); return false; }
       const c = clsOf(v.cls);
       const obj = { name: isNew || v.fullName !== s.name ? maskName(v.fullName) : s.name, gender: v.gender, cls: c.name, dept: c.dept, deptShort: c.deptShort, major: c.major, grade: c.grade, dorm: v.dorm || "走读", status: v.status, origin: v.origin, phone: v.phone ? v.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : (s && s.phone) || "" };
@@ -193,14 +201,17 @@
     } }] });
   }
   function openImport(onDone) {
-    const pool = CLASSES.filter(c => c.grade === "2026级");
-    const sampleCls = (pool[0] || CLASSES[0]).name;
-    const sampleCls2 = (pool[1] || CLASSES[1] || CLASSES[0]).name;
+    const allowed = PC.perm.allowedClasses();
+    const pool = allowed.filter(c => c.grade === "2026级");
+    const usePool = pool.length ? pool : allowed;
+    const sampleCls = (usePool[0] || CLASSES[0]).name;
+    const sampleCls2 = (usePool[1] || usePool[0] || CLASSES[0]).name;
+    const outClsObj = CLASSES.find(c => PC.perm.allowClass(c.name));
     const cols = [
       { key: "no", label: "学号", required: true, width: 120, note: "8-12位学籍学号，系统内唯一不可重复", example: "2026018801" },
       { key: "fullName", label: "姓名", required: true, width: 90, note: "学生真实姓名，入库后前端按脱敏策略展示", example: "林嘉豪", aliases: ["学生姓名"] },
       { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
-      { key: "cls", label: "班级", required: true, width: 120, note: "须与系统内班级名称完全一致，如：" + sampleCls, example: sampleCls },
+      { key: "cls", label: "班级", required: true, width: 120, note: PC.scope.level === "class" ? `权限限定：仅允许填写「${PC.scope.cls}」` : PC.scope.level === "dept" ? `权限限定：仅限「${PC.scope.dept}」下属班级` : "须与系统内班级名称完全一致，如：" + sampleCls, example: sampleCls },
       { key: "dorm", label: "宿舍", width: 100, note: "填楼栋房号（如 5栋402）或“走读”", example: "5栋402" },
       { key: "status", label: "学籍状态", width: 90, note: "在校 / 在岗实习 / 休学 / 保留学籍，默认在校", example: "在校" },
       { key: "origin", label: "生源地", width: 90, note: "源城区/东源县/龙川县/紫金县/和平县/连平县/江东新区/市直", example: "源城区" },
@@ -211,23 +222,24 @@
     ];
     UI.excelImport({
       title: "批量导入学生（Excel）",
-      fileName: "学籍档案_学生导入模板",
-      desc: "下载标准学生导入模板并按规范填写后上传，系统自动校验学号唯一性、班级归属与证件格式，入库后同步初始化一卡通与家长绑定信息。",
+      fileName: PC.scope.level === "class" ? `${PC.scope.cls}_学生导入模板` : "学籍档案_学生导入模板",
+      scopeSubject: "学生档案",
+      desc: "下载标准学生导入模板并按规范填写后上传，系统自动校验学号唯一性、数据权限范围与证件格式，入库后同步初始化一卡通与家长绑定信息。",
       columns: cols,
       templateSamples: [
         { no: "2026018801", fullName: "林嘉豪", gender: "男", cls: sampleCls, dorm: "5栋402", status: "在校", origin: "源城区", phone: "13800138801", idcard: "441602201008152316", parent: "林志强", parentPhone: "13900139901" },
         { no: "2026018802", fullName: "陈思琪", gender: "女", cls: sampleCls2, dorm: "3栋218", status: "在校", origin: "东源县", phone: "13800138802", idcard: "44162520101106452X", parent: "陈丽华", parentPhone: "13900139902" }
       ],
-      demoFileName: "2026级新生插班生学籍名单.xlsx",
+      demoFileName: PC.scope.level === "class" ? `${PC.scope.cls}_学生导入名单.xlsx` : "2026级新生插班生学籍名单.xlsx",
       demoRows: () => {
         const rng = makeRng(2026120 + STUDENTS.length);
         const list = Array.from({ length: 8 }, (_, i) => {
-          const c = rng.pick(pool.length ? pool : CLASSES);
+          const c = rng.pick(usePool);
           const full = genName(rng);
           const no = `2026${String(DEPTS.findIndex(d => d.name === c.dept) + 1).padStart(2, "0")}${String(8900 + STUDENTS.length + i).slice(-4)}`;
           return {
             no, fullName: full, gender: rng.chance(0.55) ? "男" : "女",
-            cls: i === 6 ? "26数控99班" : c.name,
+            cls: i === 6 ? (outClsObj ? outClsObj.name : "26数控99班") : c.name,
             dorm: rng.chance(0.8) ? `${rng.int(1, 6)}栋${rng.int(101, 520)}` : "走读",
             status: "在校", origin: rng.pick(["源城区", "东源县", "龙川县", "紫金县"]),
             phone: `138${String(10000000 + rng.int(0, 89999999))}`,
@@ -246,7 +258,10 @@
           else seen.add(r.no);
         }
         if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
-        if (r.cls && !clsOf(r.cls)) errs.push(`班级「${r.cls}」不存在`);
+        if (r.cls) {
+          const ce = PC.perm.allowClass(r.cls);
+          if (ce) errs.push(ce);
+        }
         if (r.idcard && !/^\d{17}[\dXx]$/.test(r.idcard)) errs.push("身份证号格式应为18位");
         if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("学生手机号须为11位");
         if (r.parentPhone && !/^1\d{10}$/.test(r.parentPhone)) errs.push("监护人电话须为11位");
@@ -613,9 +628,10 @@
       UI.on(el, "click", "[data-import]", () => {
         const unb = PC.scopeFilter(STUDENTS).filter(s => !s.parentBound);
         const refList = (unb.length >= 2 ? unb : PC.scopeFilter(STUDENTS)).slice(0, 6);
+        const outStu = STUDENTS.find(s => PC.perm.allowStudent(s));
         const RELS = ["父亲", "母亲", "祖父", "祖母", "其他监护人"];
         const cols = [
-          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refList[0] ? refList[0].no : "2024010315" },
+          { key: "no", label: "学号", required: true, width: 120, note: PC.scope.level === "class" ? `仅限「${PC.scope.cls}」在籍学生学号` : "须与当前管理范围内在校生学号一致", example: refList[0] ? refList[0].no : "2024010315" },
           { key: "sname", label: "学生姓名", width: 90, note: "用于人工核对（系统以学号匹配）", example: refList[0] ? refList[0].name : "黄*明" },
           { key: "parent", label: "监护人姓名", required: true, width: 100, note: "填写真实姓名，入库后按脱敏策略展示", example: "黄志强" },
           { key: "rel", label: "与学生关系", required: true, width: 95, note: "父亲 / 母亲 / 祖父 / 祖母 / 其他监护人", example: "父亲", aliases: ["关系"] },
@@ -624,17 +640,18 @@
         ];
         UI.excelImport({
           title: "批量导入家长绑定（Excel）",
-          fileName: "家长绑定导入模板",
-          desc: "支持按班主任收集的家校联系表批量导入家长手机号；系统按学号匹配学籍库，导入后自动更新家长绑定率。",
+          fileName: PC.scope.level === "class" ? `${PC.scope.cls}_家长绑定导入模板` : "家长绑定导入模板",
+          scopeSubject: "家长绑定",
+          desc: "支持按班主任收集的家校联系表批量导入家长手机号；系统按学号校验管理范围权限并匹配学籍库。",
           columns: cols,
           templateSamples: refList.slice(0, 2).map((s, i) => ({
             no: s.no, sname: s.name, parent: (s.name[0] || "张") + (i ? "丽芳" : "建华"),
             rel: i ? "母亲" : "父亲", phone: `1382930${1122 + i * 11}`, mode: "直接生效"
           })),
-          demoFileName: "2026秋_家长联系方式绑定汇总表.xlsx",
+          demoFileName: PC.scope.level === "class" ? `${PC.scope.cls}_家长联系方式绑定表.xlsx` : "2026秋_家长联系方式绑定汇总表.xlsx",
           demoRows: () => refList.map((s, i) => ({
-            no: i === refList.length - 1 ? "2099999999" : s.no,
-            sname: s.name,
+            no: i === refList.length - 1 ? (outStu ? outStu.no : "2099999999") : s.no,
+            sname: i === refList.length - 1 && outStu ? outStu.name : s.name,
             parent: (s.name[0] || "李") + ["志强", "秀兰", "伟明", "桂英", "建国", "玉梅"][i % 6],
             rel: RELS[i % 2],
             phone: i === 2 ? "1382930" : `1382930${2100 + i * 17}`,
@@ -642,7 +659,10 @@
           })),
           validate(r) {
             const errs = [];
-            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」在学籍库中不存在`);
+            if (r.no) {
+              const se = PC.perm.allowStudent(r.no);
+              if (se) errs.push(se);
+            }
             if (r.rel && !RELS.includes(r.rel)) errs.push("关系须为父亲/母亲/祖父/祖母/其他监护人");
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
             return errs;

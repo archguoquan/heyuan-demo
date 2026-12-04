@@ -161,16 +161,19 @@
             { cls: cls0, day: "周二", block: "第3-4节", course: "机械制图", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" }
           ],
           demoFileName: `${SCHOOL.term.slice(0, 9)}_全校课表导入.xlsx`,
-          demoRows: () => [
-            { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
-            { cls: cls0, day: "周一", block: "第3-4节", course: "CAD/CAM 应用", teacher: "李*华", room: "信息实训 402", weeks: "1-18周" },
-            { cls: cls0, day: "周二", block: "第1-2节", course: "语文", teacher: PERSONS.headTeacher.name, room: "崇德楼 204", weeks: "1-18周" },
-            { cls: cls0, day: "周三", block: "第5-6节", course: "机械基础", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" },
-            { cls: "26不存在班", day: "周四", block: "第1-2节", course: "数学", teacher: "周*强", room: "崇德楼 201", weeks: "1-18周" }
-          ],
+          demoRows: () => {
+            const outCls = CLASSES.find(c => PC.perm.allowClass(c.name));
+            return [
+              { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
+              { cls: cls0, day: "周一", block: "第3-4节", course: "CAD/CAM 应用", teacher: "李*华", room: "信息实训 402", weeks: "1-18周" },
+              { cls: cls0, day: "周二", block: "第1-2节", course: "语文", teacher: PERSONS.headTeacher.name, room: "崇德楼 204", weeks: "1-18周" },
+              { cls: cls0, day: "周三", block: "第5-6节", course: "机械基础", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" },
+              { cls: outCls ? outCls.name : "26不存在班", day: "周四", block: "第1-2节", course: "数学", teacher: "周*强", room: "崇德楼 201", weeks: "1-18周" }
+            ];
+          },
           validate(r) {
             const errs = [];
-            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.cls) { const ce = PC.perm.allowClass(r.cls); if (ce) errs.push(ce); }
             if (r.day && !DAYS.includes(r.day)) errs.push("星期须为周一至周五");
             return errs;
           },
@@ -374,8 +377,9 @@
           demoFileName: `${cls0.name}_${course0}_期末成绩导入表.xlsx`,
           demoRows: () => {
             const list = (realStu.length >= 4 ? realStu : STUDENTS.slice(0, 6)).slice(0, 7);
+            const outCls = CLASSES.find(c => PC.perm.allowClass(c.name));
             return list.map((s, i) => ({
-              cls: cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
+              cls: (i === 5 && outCls) ? outCls.name : cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
               daily: 76 + (i * 4) % 22,
               examScore: i === 4 ? "115" : (i === 5 ? "52" : String(68 + (i * 7) % 28)),
               teacher: PERSONS.headTeacher.name
@@ -383,7 +387,7 @@
           },
           validate(r) {
             const errs = [];
-            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.cls) { const ce = PC.perm.allowClass(r.cls); if (ce) errs.push(ce); }
             if (r.exam && !EXAMS.includes(r.exam)) errs.push(`考试类型须为：${EXAMS.join("/")}`);
             if (r.daily !== "" && (isNaN(+r.daily) || +r.daily < 0 || +r.daily > 100)) errs.push("平时成绩须在 0~100 之间");
             if (r.examScore !== "" && (isNaN(+r.examScore) || +r.examScore < 0 || +r.examScore > 100)) errs.push("考试成绩须在 0~100 之间");
@@ -640,10 +644,11 @@
         onOp: (op, r) => op === "tt" ? PC.go("edu/timetable") : openCourse(r)
       });
       function openCourse(r) {
+        const allowD = PC.scope.level === "school" ? ["全校公共"].concat(deptOpts) : PC.perm.allowedDepts().map(d => d.name);
         const fs = [
           { key: "name", label: "课程名称", required: true, value: r ? r.name : "" },
           { key: "cat", label: "课程类别", type: "select", required: true, options: ["公共基础课", "专业核心课", "专业实训课"], value: r ? r.cat : "专业核心课" },
-          { key: "dept", label: "归属专业部", type: "select", required: true, options: ["全校公共"].concat(deptOpts), value: r ? r.dept : deptOpts[0] },
+          { key: "dept", label: "归属专业部", type: "select", required: true, options: allowD, value: r ? r.dept : allowD[0] },
           { key: "hours", label: "总学时", type: "number", required: true, value: r ? r.hours : 64 },
           { key: "credit", label: "学分", type: "number", required: true, value: r ? r.credit : 4 },
           { key: "status", label: "开课状态", type: "select", options: ["开课中", "待排课", "已停开"], value: r ? r.status : "开课中" },
@@ -653,6 +658,7 @@
           title: r ? `编辑课程 · ${r.id}` : "新增课程", width: 640, body: form(fs),
           footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
             const v = readForm(d.body, fs); if (!v) return false;
+            if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
             v.hours = +v.hours; v.credit = +v.credit;
             if (r) { Object.assign(r, v); STORE.log(ME, "编辑课程", `${r.id} ${r.name}`); }
             else { const id = "KC" + pad(COURSES.length + 1); COURSES.unshift({ id, term: SCHOOL.term, ...v }); STORE.log(ME, "新增课程", `${id} ${v.name}`); }
@@ -664,10 +670,13 @@
       UI.on(el, "click", "[data-import]", () => {
         const CATS = ["公共基础课", "专业核心课", "专业实训课"];
         const deptsAll = ["全校公共"].concat(deptOpts);
+        const allowD = PC.scope.level === "school" ? deptsAll : PC.perm.allowedDepts().map(d => d.name);
+        const myDept = allowD[0] || deptOpts[0];
+        const outDept = deptOpts.find(d => d !== myDept);
         const cols = [
           { key: "name", label: "课程名称", required: true, width: 160, note: "课程全称，不可重复", example: "智能制造检测技术" },
           { key: "cat", label: "课程类别", required: true, width: 110, note: CATS.join(" / "), example: "专业核心课" },
-          { key: "dept", label: "归属专业部", required: true, width: 140, note: deptsAll.join(" / "), example: deptOpts[0] },
+          { key: "dept", label: "归属专业部", required: true, width: 140, note: allowD.join(" / "), example: myDept },
           { key: "hours", label: "总学时", required: true, width: 80, note: "正整数，如 64", example: "64" },
           { key: "credit", label: "学分", required: true, width: 70, note: "数字，如 4", example: "4" },
           { key: "book", label: "选用教材", width: 180, note: "国家规划教材或校本教材名称", example: "国家规划教材《智能制造检测技术》" },
@@ -676,19 +685,20 @@
         UI.excelImport({
           title: "Excel 批量导入课程标准",
           fileName: "课程标准导入模板",
+          scopeSubject: "课程目录",
           desc: "支持按学期教学计划批量导入公共基础课、专业核心课与实训课程目录。",
           columns: cols,
           templateSamples: [
-            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
-            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建活页教材《新能源汽车三电实训》", status: "待排课" }
+            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, hours: "96", credit: "5", book: "校企共建活页教材《专业综合岗位实训》", status: "待排课" }
           ],
           demoFileName: "2026秋_新增专业课程目录.xlsx",
           demoRows: () => [
-            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
-            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建教材《新能源汽车三电实训》", status: "待排课" },
-            { name: "跨境电商实务", cat: "专业核心课", dept: "商务管理专业部", hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
-            { name: "AI 办公应用基础", cat: "公共基础课", dept: "全校公共", hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
-            { name: "异常课时测试课", cat: "未知分类", dept: deptOpts[0], hours: "-10", credit: "3", book: "", status: "开课中" }
+            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, hours: "96", credit: "5", book: "校企共建教材《专业综合岗位实训》", status: "待排课" },
+            { name: "跨境电商实务", cat: "专业核心课", dept: PC.scope.level === "school" ? "商务管理专业部" : (outDept || myDept), hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
+            { name: "AI 办公应用基础", cat: "公共基础课", dept: PC.scope.level === "school" ? "全校公共" : myDept, hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
+            { name: "异常课时测试课", cat: "未知分类", dept: myDept, hours: "-10", credit: "3", book: "", status: "开课中" }
           ],
           validate(r, { seen }) {
             const errs = [];
@@ -698,7 +708,10 @@
               else seen.add(r.name);
             }
             if (r.cat && !CATS.includes(r.cat)) errs.push(`类别须为：${CATS.join("/")}`);
-            if (r.dept && !deptsAll.includes(r.dept)) errs.push("归属专业部不在组织目录中");
+            if (r.dept) {
+              if (!deptsAll.includes(r.dept)) errs.push("归属专业部不在组织目录中");
+              else if (PC.scope.level !== "school") { const de = PC.perm.allowDept(r.dept); if (de) errs.push(de); }
+            }
             if (r.hours && (isNaN(+r.hours) || +r.hours <= 0)) errs.push("总学时须为正数");
             if (r.credit && (isNaN(+r.credit) || +r.credit <= 0)) errs.push("学分须为正数");
             return errs;
@@ -785,15 +798,17 @@
         });
       }
       UI.on(el, "click", "[data-add]", () => {
+        const allowD = PC.scope.level === "school" ? deptOpts.concat(["教务科", "学生科", "招生与就业指导科"]) : PC.perm.allowedDepts().map(d => d.name);
         const fs = [
           { key: "name", label: "教师姓名", required: true },
-          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: deptOpts.concat(["教务科", "学生科", "招生与就业指导科"]) },
+          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: allowD, value: allowD[0] },
           { key: "title", label: "职称", type: "select", required: true, options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"] },
           { key: "post", label: "岗位", type: "select", options: ["任课教师", "班主任", "行政"] },
           { key: "courses", label: "任教课程", full: true, required: true, placeholder: "例：数控车削编程与加工、机械制图" }
         ];
         drawer({ title: "新增教师档案", width: 600, body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
           const v = readForm(d.body, fs); if (!v) return false;
+          if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
           const no = "T2026" + pad(TEACHER_ROWS.length + 10);
           TEACHER_ROWS.unshift({ id: no, no, name: maskName(v.name), gender: "男", dept: v.dept, teachDept: v.dept, title: v.title, post: v.post, phone: "138****" + pad(1000 + TEACHER_ROWS.length), dual: v.title.includes("高级"), courses: v.courses, cls: "", evalScore: 94.5, weekHours: 14, status: "在岗" });
           STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
@@ -802,11 +817,13 @@
       });
       UI.on(el, "click", "[data-import]", () => {
         const TITLES = ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"];
+        const myDept = PC.scope.level === "school" ? deptOpts[0] : (PC.perm.allowedDepts()[0] || { name: deptOpts[0] }).name;
+        const outDept = deptOpts.find(d => d !== myDept);
         const cols = [
           { key: "no", label: "工号", required: true, width: 100, note: "教职工唯一工号，如 T2026501", example: "T2026501" },
           { key: "name", label: "姓名", required: true, width: 85, note: "教师真实姓名", example: "林建国" },
           { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
-          { key: "dept", label: "所属部门", required: true, width: 140, note: "专业部或行政科室名称", example: deptOpts[0] },
+          { key: "dept", label: "所属部门", required: true, width: 140, note: PC.scope.level === "school" ? "专业部或行政科室名称" : `权限限定：仅限「${myDept}」`, example: myDept },
           { key: "title", label: "职称", required: true, width: 120, note: TITLES.join(" / "), example: "高级讲师" },
           { key: "post", label: "岗位", width: 90, note: "任课教师 / 班主任 / 行政，默认任课教师", example: "任课教师" },
           { key: "dual", label: "是否双师型", width: 85, note: "是 / 否", example: "是" },
@@ -816,18 +833,19 @@
         UI.excelImport({
           title: "Excel 批量导入教师档案",
           fileName: "教师名册导入模板",
-          desc: "支持新入职教职工与外聘企业兼职教师批量入库，自动校验证件工号与双师型资格。",
+          scopeSubject: "教师档案",
+          desc: "支持新入职教职工与外聘企业兼职教师批量入库，自动校验证件工号、部门权限与双师型资格。",
           columns: cols,
           templateSamples: [
-            { no: "T2026501", name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
-            { no: "T2026502", name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" }
+            { no: "T2026501", name: "林建国", gender: "男", dept: myDept, title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T2026502", name: "曾晓琳", gender: "女", dept: myDept, title: "讲师", post: "班主任", dual: "是", courses: "专业核心课程", phone: "13829306612" }
           ],
           demoFileName: "2026秋_新入职教师名册.xlsx",
           demoRows: () => [
-            { no: "T20265" + pad(TEACHER_ROWS.length + 1), name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
-            { no: "T20265" + pad(TEACHER_ROWS.length + 2), name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" },
-            { no: "T20265" + pad(TEACHER_ROWS.length + 3), name: "黄俊杰", gender: "男", dept: "电子信息专业部", title: "高级工程师", post: "任课教师", dual: "是", courses: "工业机器人编程、PLC 应用技术", phone: "13829306613" },
-            { no: "T20265" + pad(TEACHER_ROWS.length + 4), name: "张校验", gender: "男", dept: deptOpts[0], title: "讲师", post: "任课教师", dual: "否", courses: "数学", phone: "138001" }
+            { no: "T20265" + pad(TEACHER_ROWS.length + 1), name: "林建国", gender: "男", dept: myDept, title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 2), name: "曾晓琳", gender: "女", dept: myDept, title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 3), name: "黄俊杰", gender: "男", dept: PC.scope.level === "school" ? "电子信息专业部" : (outDept || myDept), title: "高级工程师", post: "任课教师", dual: "是", courses: "工业机器人编程、PLC 应用技术", phone: "13829306613" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 4), name: "张校验", gender: "男", dept: myDept, title: "讲师", post: "任课教师", dual: "否", courses: "数学", phone: "138001" }
           ],
           validate(r, { seen }) {
             const errs = [];
@@ -837,6 +855,7 @@
               else seen.add(r.no);
             }
             if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+            if (r.dept && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.dept); if (de) errs.push(de); }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
             return errs;
           },

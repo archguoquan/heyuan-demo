@@ -588,9 +588,10 @@
       UI.on(el, "click", "[data-new]", () => openNew());
       UI.on(el, "click", "[data-import]", () => {
         const refStus = PC.scopeFilter(STUDENTS).slice(0, 5);
+        const outStu = STUDENTS.find(s => PC.perm.allowStudent(s));
         const r0 = D.MORAL_RULES[0], r1 = D.MORAL_RULES.find(x => x.points > 0) || D.MORAL_RULES[1] || r0;
         const cols = [
-          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refStus[0] ? refStus[0].no : "2024010315" },
+          { key: "no", label: "学号", required: true, width: 120, note: PC.scope.level === "class" ? `仅限「${PC.scope.cls}」在籍学生学号` : "须与当前管理范围内在校生学号一致", example: refStus[0] ? refStus[0].no : "2024010315" },
           { key: "name", label: "学生姓名", width: 85, note: "用于人工核对（系统以学号匹配）", example: refStus[0] ? refStus[0].name : "黄*明", aliases: ["姓名"] },
           { key: "ruleName", label: "量化项目", required: true, width: 160, note: "填写量化规则中的项目名称或编号，如：" + r0.name, example: r1.name, aliases: ["项目名称", "规则编号"] },
           { key: "count", label: "次数", width: 64, note: "正整数，默认 1", example: "1" },
@@ -602,8 +603,9 @@
         const findRule = v => D.MORAL_RULES.find(x => x.id === v || x.name === v);
         UI.excelImport({
           title: "Excel 批量导入德育量化记录",
-          fileName: "德育量化加扣分导入模板",
-          desc: "支持值周教师或班主任按周汇总德育加扣分记录批量导入，系统按量化规则自动算分并同步更新学生一人一档。",
+          fileName: PC.scope.level === "class" ? `${PC.scope.cls}_德育量化导入模板` : "德育量化加扣分导入模板",
+          scopeSubject: "德育量化记录",
+          desc: "支持值周教师或班主任按周汇总德育加扣分记录批量导入，系统自动校验学生管理归属权限并按规则算分。",
           columns: cols,
           templateSamples: refStus.slice(0, 2).map((s, i) => ({
             no: s.no, name: s.name, ruleName: i ? r0.name : r1.name, count: "1",
@@ -614,11 +616,11 @@
             { no: refStus[0].no, name: refStus[0].name, ruleName: r1.name, count: "1", time: nowStr(), place: "实训楼 201", by: "值周教师", remark: "主动整理实训工位" },
             { no: (refStus[1] || refStus[0]).no, name: (refStus[1] || refStus[0]).name, ruleName: r0.name, count: "1", time: nowStr(), place: "教学楼南门", by: "值周教师", remark: "早读迟到登记" },
             { no: (refStus[2] || refStus[0]).no, name: (refStus[2] || refStus[0]).name, ruleName: r1.name, count: "1", time: nowStr(), place: "田径场", by: "班主任", remark: "升旗仪式纪律优良" },
-            { no: "2099999999", name: "异常行", ruleName: "不存在的量化项", count: "1", time: nowStr(), place: "", by: "值周教师", remark: "" }
+            { no: outStu ? outStu.no : "2099999999", name: outStu ? outStu.name : "异常行", ruleName: outStu ? r0.name : "不存在的量化项", count: "1", time: nowStr(), place: "", by: "值周教师", remark: "" }
           ],
           validate(r) {
             const errs = [];
-            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」不存在`);
+            if (r.no) { const se = PC.perm.allowStudent(r.no); if (se) errs.push(se); }
             if (r.ruleName && !findRule(r.ruleName)) errs.push(`量化项目「${r.ruleName}」未匹配到规则`);
             if (r.count && (isNaN(+r.count) || +r.count < 1)) errs.push("次数须为正整数");
             return errs;

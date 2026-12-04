@@ -5120,14 +5120,22 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       .ex-demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px; background: var(--surface-2); border-radius: var(--r-pc); font-size: 12px; color: var(--fg-2); }
       .ex-sum { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: var(--r-pc); border: 1px solid var(--brand-100); background: var(--brand-50); font-size: 13px; margin-bottom: 10px; }
       .ex-sum.has-err { border-color: #F7D6B8; background: var(--accent-50); }
+      .ex-perm { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: var(--r-pc); border: 1px solid #F7D6B8; background: #FFF8EE; color: #9A4D06; font-size: 12.5px; line-height: 1.5; margin-bottom: 12px; }
+      .ex-perm > .ico { font-size: 16px; color: var(--accent); flex: none; margin-top: 1px; }
       .ex-pv { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-pc); }
       .ex-pv .tbl th, .ex-pv .tbl td { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+      .ex-pv .tbl td:last-child { white-space: normal; min-width: 190px; }
+      .ex-pv .tbl td:last-child .tag { white-space: normal; line-height: 1.4; height: auto; padding: 2px 7px; }
       .ex-pv tr.ex-bad td { background: var(--danger-50); }
     `);
 
     const st = { step: 0, fileName: "", rawRows: [], checked: [], dropErr: true, extra: {} };
     const cols = opts.columns || [];
     const pvCols = cols.slice(0, 6);
+
+    const scopeNotice = opts.scopeNotice !== undefined
+      ? opts.scopeNotice
+      : (window.PC && PC.perm ? PC.perm.bannerText(opts.scopeSubject || "业务数据") : "");
 
     function runValidate() {
       const seen = new Set();
@@ -5144,6 +5152,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         }
         return { rowNo: idx + 1, data: raw, errs };
       });
+      const blocked = st.checked.filter(x => x.errs.some(m => m.includes("越权")));
+      if (blocked.length && window.STORE && STORE.log) {
+        const actor = (window.PC && PC.persona && PC.persona().user) || "操作员";
+        STORE.log(actor, "拦截越权批量导入", `${opts.title || "Excel 导入"}（拦截 ${blocked.length} 行跨权限数据）`, "已拦截", scopeNotice || "触发数据权限边界控制");
+      }
     }
 
     const d = drawer({
@@ -5161,6 +5174,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       let body = "";
       if (st.step === 0) {
         body = `
+          ${scopeNotice ? `<div class="ex-perm">${icon("shield-keyhole-line")}<div>${esc(scopeNotice)}</div></div>` : ""}
           ${opts.desc ? `<p class="muted" style="font-size:13px;margin:0 0 12px;">${esc(opts.desc)}</p>` : ""}
           ${opts.extraTop ? `<div class="mb12" data-extra-wrap>${opts.extraTop(st.extra)}</div>` : ""}
           <div class="ex-tpl-box">
@@ -5257,13 +5271,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       }
 
       const dlBtn = el.querySelector("[data-dl-tpl]");
-      if (dlBtn) dlBtn.onclick = () => downloadExcelTemplate({
-        fileName: opts.fileName,
-        sheetTitle: opts.sheetTitle,
-        columns: cols,
-        samples: typeof opts.templateSamples === "function" ? opts.templateSamples() : (opts.templateSamples || []),
-        onDownload: opts.onTemplateDownload
-      });
+      if (dlBtn) dlBtn.onclick = () => {
+        const pScope = window.PC && PC.perm && PC.perm.current();
+        const scopeHint = pScope && pScope.level !== "school" ? `【权限范围：仅限 ${pScope.label}】` : "";
+        downloadExcelTemplate({
+          fileName: opts.fileName,
+          sheetTitle: (opts.sheetTitle || `河源理工学校智慧校园 · ${opts.fileName || "数据导入模板"}（请从第 3 行起填写，标 * 为必填项）`) + scopeHint,
+          columns: cols,
+          samples: typeof opts.templateSamples === "function" ? opts.templateSamples() : (opts.templateSamples || []),
+          onDownload: opts.onTemplateDownload
+        });
+      };
 
       const demoBtn = el.querySelector("[data-load-demo]");
       if (demoBtn) demoBtn.onclick = () => {
@@ -9031,11 +9049,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const st = { tabs: [], active: null, collapsed: false, openGroups: new Set(["wb", "oa"]) };
   let root, sideEl, tabsEl, bodyEl;
 
-  // ---------- 数据视角 ----------
+  // ---------- 数据视角与细粒度写入/导入权限引擎（PC.perm） ----------
   const scope = { level: "school", dept: "", cls: "", label: "全校" };
+  function isScopeLocked() {
+    return !!(curPersona && (curPersona.company || (curPersona.scope && curPersona.scope[0] !== "school")));
+  }
   function setScope(level, dept, cls) {
     scope.level = level; scope.dept = dept || ""; scope.cls = cls || "";
-    scope.label = level === "school" ? "全校" : level === "dept" ? dept : cls;
+    scope.label = curPersona && curPersona.company ? curPersona.company : (level === "school" ? "全校" : level === "dept" ? dept : cls);
     renderScope();
     STORE.emit("scope:change", { ...scope });
     // 当前页重渲染，其它页签标脏
@@ -9053,6 +9074,107 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     if (scope.level === "class") return Math.max(minVal, Math.round(n / DATA.SCHOOL.classes));
     return n;
   }
+
+  const perm = {
+    current() {
+      const company = (curPersona && curPersona.company) || "";
+      return {
+        level: company ? "company" : scope.level,
+        dept: scope.dept,
+        cls: scope.cls,
+        company,
+        label: company || scope.label,
+        role: curPersona ? curPersona.role : "管理员",
+        personaKey: curPersona ? curPersona.key : "all",
+        locked: isScopeLocked()
+      };
+    },
+    isAdminBuilder() {
+      return !curPersona || ["all", "it", "office"].includes(curPersona.key);
+    },
+    allowedClasses() {
+      if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);
+      if (scope.level === "dept") return DATA.CLASSES.filter(c => c.dept === scope.dept);
+      return DATA.CLASSES;
+    },
+    allowedDepts() {
+      if (scope.level === "dept") return DATA.DEPTS.filter(d => d.name === scope.dept);
+      if (scope.level === "class") {
+        const c = DATA.CLASSES.find(x => x.name === scope.cls);
+        return c ? DATA.DEPTS.filter(d => d.name === c.dept) : DATA.DEPTS;
+      }
+      return DATA.DEPTS;
+    },
+    allowedStudents() {
+      return scopeFilter(DATA.STUDENTS);
+    },
+    allowClass(clsName) {
+      if (!clsName) return "";
+      const c = DATA.CLASSES.find(x => x.name === clsName);
+      if (!c) return `班级「${clsName}」不存在`;
+      if (scope.level === "class" && c.name !== scope.cls) {
+        return `越权拦截：当前仅允许操作管理班级「${scope.cls}」，禁止跨班操作「${clsName}」`;
+      }
+      if (scope.level === "dept" && c.dept !== scope.dept) {
+        return `越权拦截：班级「${clsName}」属于${c.dept}，不在当前专业部「${scope.dept}」权限内`;
+      }
+      return "";
+    },
+    allowGradClass(clsName) {
+      if (!clsName) return "";
+      const mapped = clsName.replace(/^23/, "24");
+      const c = DATA.CLASSES.find(x => x.name === clsName || x.name === mapped);
+      if (scope.level === "class") {
+        const myGrad = scope.cls.replace(/^24/, "23");
+        if (clsName !== scope.cls && clsName !== myGrad) {
+          return `越权拦截：当前班主任仅允许导入本班（${scope.cls} / ${myGrad}）毕业生去向`;
+        }
+      }
+      if (scope.level === "dept" && c && c.dept !== scope.dept) {
+        return `越权拦截：班级「${clsName}」不属于本专业部「${scope.dept}」`;
+      }
+      return "";
+    },
+    allowDept(deptName) {
+      if (!deptName) return "";
+      if (scope.level === "class") {
+        const c = DATA.CLASSES.find(x => x.name === scope.cls);
+        const myDept = c ? c.dept : "";
+        if (myDept && deptName !== myDept) {
+          return `越权拦截：当前仅具备「${scope.cls}（${myDept}）」范围权限，禁止跨部门操作「${deptName}」`;
+        }
+      }
+      if (scope.level === "dept" && deptName !== scope.dept) {
+        return `越权拦截：当前仅允许操作本专业部「${scope.dept}」，禁止跨部操作「${deptName}」`;
+      }
+      return "";
+    },
+    allowStudent(stuOrNo) {
+      const s = typeof stuOrNo === "string" ? DATA.STUDENTS.find(x => x.no === stuOrNo) : stuOrNo;
+      if (!s) return `学号「${stuOrNo}」在学籍库中不存在`;
+      if (scope.level === "class" && s.cls !== scope.cls) {
+        return `越权拦截：学生「${s.name}（${s.cls}）」不在当前管理班级「${scope.cls}」内`;
+      }
+      if (scope.level === "dept" && s.dept !== scope.dept) {
+        return `越权拦截：学生「${s.name}（${s.dept}）」不在当前专业部「${scope.dept}」内`;
+      }
+      return "";
+    },
+    allowCompany(compName) {
+      const co = curPersona && curPersona.company;
+      if (co && compName && compName !== co) {
+        return `越权拦截：企业协同账号仅允许维护本企业「${co}」数据`;
+      }
+      return "";
+    },
+    bannerText(subject = "数据") {
+      const p = this.current();
+      if (p.level === "class") return `数据权限约束（${p.role}）：当前仅允许录入/导入管理班级「${p.cls}」的${subject}，跨班级行将在校验阶段自动拦截并记入安全审计日志。`;
+      if (p.level === "dept") return `数据权限约束（${p.role}）：当前仅允许录入/导入本专业部「${p.dept}」范围内的${subject}，跨专业部数据将被自动拦截。`;
+      if (p.level === "company") return `数据权限约束（${p.role}）：当前仅限定本企业「${p.company}」数据范围，禁止跨企业维护或批量导入。`;
+      return "";
+    }
+  };
 
   // ---------- 渲染：外框 ----------
   function mount(el) {
@@ -9161,12 +9283,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   function renderScope() {
     const el = root && $(".pc-scope", root);
     if (!el) return;
+    if (isScopeLocked()) {
+      const lbl = (curPersona && curPersona.company) ? `仅本企业 · ${curPersona.company}` : (scope.level === "class" ? `仅管理班级 · ${scope.cls}` : `仅本专业部 · ${scope.dept}`);
+      el.innerHTML = `<span class="tag brand" title="当前角色数据权限已按最小权限原则自动锁定，不可越权扩大范围">${icon("lock-line")} 权限锁定：${esc(lbl)}</span>`;
+      el.onchange = null;
+      return;
+    }
     el.innerHTML = `<span class="muted">${icon("eye-line")} 数据视角</span>
       <select class="select" data-sl><option value="school" ${scope.level === "school" ? "selected" : ""}>全校</option><option value="dept" ${scope.level === "dept" ? "selected" : ""}>专业部</option><option value="class" ${scope.level === "class" ? "selected" : ""}>班级</option></select>
       ${scope.level === "dept" ? `<select class="select" data-sd>${DATA.DEPTS.map(d => `<option ${d.name === scope.dept ? "selected" : ""}>${d.name}</option>`).join("")}</select>` : ""}
       ${scope.level === "class" ? `<select class="select" data-sc>${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === scope.cls ? "selected" : ""}>${c}</option>`).join("")}</select>` : ""}`;
     el.onchange = e => {
-      if (e.target.matches("[data-sl]")) { const v = e.target.value; setScope(v, v === "dept" ? DATA.DEPTS[0].name : "", v === "class" ? "24数控1班" : ""); UI.toast(`已切换数据视角：${scope.label}（列表与统计已按数据权限过滤）`, "info"); }
+      if (e.target.matches("[data-sl]")) { const v = e.target.value; setScope(v, v === "dept" ? DATA.DEPTS[0].name : "", v === "class" ? "24数控1班" : ""); UI.toast(`已切换数据视角：${scope.label}（列表与导入权限已按视角同步生效）`, "info"); }
       if (e.target.matches("[data-sd]")) setScope("dept", e.target.value);
       if (e.target.matches("[data-sc]")) setScope("class", "", e.target.value);
     };
@@ -9277,7 +9405,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
 
   const PC = {
-    MENU, INDEX, PAGES, PERSONAS, scope, scopeFilter, scopeNum, header, go, open, setScope, setPersona,
+    MENU, INDEX, PAGES, PERSONAS, scope, scopeFilter, scopeNum, perm, header, go, open, setScope, setPersona,
     syncCustomModules,
     persona: () => curPersona,
     page(path, def) { PAGES[path] = def; },
@@ -9783,7 +9911,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       <div data-kpi></div>
       <div class="card" data-tbl></div>`;
 
-    const records = () => (mod.records || []);
+    const deptField = (mod.fields || []).find(f => /dept|部门|专业部/i.test(f.key + f.label));
+    const records = () => {
+      const raw = (mod.records || []);
+      if (!deptField || PC.scope.level === "school") return raw;
+      const myDept = (PC.perm.allowedDepts()[0] || {}).name;
+      return myDept ? raw.filter(r => !r[deptField.key] || r[deptField.key] === myDept) : raw;
+    };
     const renderKpi = () => {
       const L = records();
       const loadedEnds = [mod.targets.pc && "PC", mod.targets.mp && "小程序", mod.targets.portal && "门户"].filter(Boolean);
@@ -9865,13 +9999,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
 
     function toFormFields() {
+      const myDept = PC.scope.level !== "school" ? (PC.perm.allowedDepts()[0] || {}).name : "";
       return (mod.fields || []).map(f => {
         const opts = (f.options || "").split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
+        const isDeptF = deptField && f.key === deptField.key && myDept;
         return {
           key: f.key, label: f.label, required: !!f.required, full: f.type === "textarea",
           type: f.type === "text" ? "input" : f.type,
-          options: (f.type === "select" || f.type === "radio") ? (opts.length ? opts : ["选项一", "选项二"]) : undefined,
-          value: f.type === "date" ? todayStr : (f.type === "radio" && opts[0] ? opts[0] : "")
+          options: (f.type === "select" || f.type === "radio") ? (isDeptF ? [myDept] : (opts.length ? opts : ["选项一", "选项二"])) : undefined,
+          value: isDeptF ? myDept : (f.type === "date" ? todayStr : (f.type === "radio" && opts[0] ? opts[0] : ""))
         };
       });
     }
@@ -9883,6 +10019,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         footer: [{ text: "取消" }, {
           text: "提交保存", type: "primary", onClick: d => {
             const v = readForm(d.body, fs); if (!v) return false;
+            if (deptField && PC.scope.level !== "school" && v[deptField.key]) {
+              const de = PC.perm.allowDept(v[deptField.key]);
+              if (de) { toast(de, "danger"); return false; }
+            }
             const rec = addCustomRecord(mod.id, v, "PC 端");
             STORE.log(ME(), `录入·${mod.name}`, rec.id);
             toast("已保存并写入台账", "ok"); t.reload(); renderKpi();
@@ -9892,21 +10032,35 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     });
 
     UI.on(el, "click", "[data-import]", () => {
-      const exCols = (mod.fields || []).map(f => ({
-        key: f.key, label: f.label, required: !!f.required, width: f.type === "textarea" ? 180 : 120,
-        note: f.options ? `可选：${f.options}` : (f.type === "date" ? "YYYY-MM-DD" : f.type === "number" ? "数字" : "文本"),
-        example: (mod.records && mod.records[0] && mod.records[0][f.key]) || (f.type === "date" ? todayStr : f.type === "number" ? "1" : (f.options ? f.options.split(/[,，]/)[0] : `示例${f.label}`))
-      }));
+      const myDept = PC.scope.level !== "school" ? (PC.perm.allowedDepts()[0] || {}).name : "";
+      const exCols = (mod.fields || []).map(f => {
+        const isDeptF = deptField && f.key === deptField.key && myDept;
+        return {
+          key: f.key, label: f.label, required: !!f.required, width: f.type === "textarea" ? 180 : 120,
+          note: isDeptF ? `权限限定：仅限「${myDept}」` : (f.options ? `可选：${f.options}` : (f.type === "date" ? "YYYY-MM-DD" : f.type === "number" ? "数字" : "文本")),
+          example: isDeptF ? myDept : ((mod.records && mod.records[0] && mod.records[0][f.key]) || (f.type === "date" ? todayStr : f.type === "number" ? "1" : (f.options ? f.options.split(/[,，]/)[0] : `示例${f.label}`)))
+        };
+      });
       const sampleRow = {};
       exCols.forEach(c => (sampleRow[c.key] = c.example));
+      const outRow = { ...sampleRow, [exCols[0].key]: (sampleRow[exCols[0].key] || "示例") + "（第2条）" };
+      if (deptField && myDept) outRow[deptField.key] = (DEPTS.find(d => d.name !== myDept) || { name: "其他部门" }).name;
       UI.excelImport({
         title: `Excel 批量导入 · ${mod.name}`,
         fileName: `${mod.name}_导入模板`,
+        scopeSubject: mod.name,
         desc: `模板字段由自定义模块「${mod.name}」的字段 schema 自动派生，支持直接下载填写后批量导入。`,
         columns: exCols,
         templateSamples: [sampleRow],
         demoFileName: `${mod.name}_演示导入.xlsx`,
-        demoRows: () => [sampleRow, { ...sampleRow, [exCols[0].key]: (sampleRow[exCols[0].key] || "示例") + "（第2条）" }],
+        demoRows: () => [sampleRow, outRow],
+        validate(r) {
+          if (deptField && PC.scope.level !== "school" && r[deptField.key]) {
+            const de = PC.perm.allowDept(r[deptField.key]);
+            if (de) return de;
+          }
+          return null;
+        },
         onTemplateDownload: fn => STORE.log(ME(), `下载自定义模块模板·${mod.name}`, fn),
         onCommit(validRows, { fileName }) {
           validRows.forEach(r => addCustomRecord(mod.id, r, "Excel 导入"));
@@ -10420,8 +10574,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ],
         onOp(op, r) {
           if (op === "open") PC.open("custom/" + r.id);
-          else if (op === "edit") openDesigner(r);
+          else if (op === "edit") { if (guardAdmin()) openDesigner(r); }
           else if (op === "del") {
+            if (!guardAdmin()) return;
             confirm(`确定删除自定义模块「${esc(r.name)}」？将立即从 PC 侧边栏、小程序和门户卸载。`, () => {
               const idx = CUSTOM_MODULES.indexOf(r); if (idx >= 0) CUSTOM_MODULES.splice(idx, 1);
               syncFrontends("delete");
@@ -10433,8 +10588,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         }
       });
 
+      function guardAdmin() {
+        if (PC.perm.isAdminBuilder()) return true;
+        toast("权限受限：仅校领导、党政办公室与信息中心管理员可配置或发布全局自定义模块", "warn");
+        return false;
+      }
       UI.on(el, "click", "[data-tg]", (e, b) => {
         e.stopPropagation();
+        if (!guardAdmin()) return;
         const mod = CUSTOM_MODULES.find(m => m.id === b.dataset.id);
         if (!mod) return;
         const k = b.dataset.tg;
@@ -10573,8 +10734,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         }
       }
 
-      UI.on(el, "click", "[data-new-cm]", () => openDesigner(null));
+      UI.on(el, "click", "[data-new-cm]", () => { if (guardAdmin()) openDesigner(null); });
       UI.on(el, "click", "[data-reset-cm]", () => {
+        if (!guardAdmin()) return;
         confirm("将恢复为系统预置的 2 个示例自定义模块（公务用车申请、值班与加班登记），确定继续？", () => {
           CUSTOM_MODULES.length = 0;
           defaultCustomModules().forEach(m => CUSTOM_MODULES.push(m));
@@ -10761,8 +10923,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       if (ctx.params.q) t.setFilter("q", ctx.params.q);
       function batchMove(rows, api) {
-        const f = [{ key: "cls", label: "调入班级", type: "select", required: true, placeholder: "请选择", options: CLASSES.map(c => c.name) }, { key: "reason", label: "调班原因", type: "textarea", full: true, required: true }];
-        modal({ title: `批量调班（${rows.length} 人）`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认调班", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; const c = clsOf(v.cls); rows.forEach(s => { s.cls = c.name; s.dept = c.dept; s.major = c.major; s.grade = c.grade; s.deptShort = c.deptShort; }); STORE.log(ME, "批量调班", `${rows.length} 人 → ${c.name}`, "成功", v.reason); STORE.emit("stu:update", {}); toast(`已将 ${rows.length} 人调入 ${c.name}，班主任与宿舍名单同步更新`, "ok"); api.clearSelection(); } }] });
+        const allowCls = PC.perm.allowedClasses();
+        if (allowCls.length <= 1) { toast("当前仅管辖单个班级，跨班调动请提交专业部主任或学生科办理", "warn"); return; }
+        const f = [{ key: "cls", label: "调入班级", type: "select", required: true, placeholder: "请选择", options: allowCls.map(c => c.name) }, { key: "reason", label: "调班原因", type: "textarea", full: true, required: true }];
+        modal({ title: `批量调班（${rows.length} 人）`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认调班", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; const pe = PC.perm.allowClass(v.cls); if (pe) { toast(pe, "danger"); return false; } const c = clsOf(v.cls); rows.forEach(s => { s.cls = c.name; s.dept = c.dept; s.major = c.major; s.grade = c.grade; s.deptShort = c.deptShort; }); STORE.log(ME, "批量调班", `${rows.length} 人 → ${c.name}`, "成功", v.reason); STORE.emit("stu:update", {}); toast(`已将 ${rows.length} 人调入 ${c.name}，班主任与宿舍名单同步更新`, "ok"); api.clearSelection(); } }] });
       }
       UI.on(el, "click", "[data-add]", () => editStudent(null, () => { t.reload(); renderKpi(); }));
       UI.on(el, "click", "[data-import]", () => openImport(() => { t.reload(); renderKpi(); }));
@@ -10771,9 +10935,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
   function stuFields() {
+    const allowCls = PC.perm.allowedClasses();
+    const lockedCls = PC.scope.level === "class" ? PC.scope.cls : "";
     return [
       { key: "fullName", label: "姓名", type: "input", required: true }, { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: "男" },
-      { key: "no", label: "学号", type: "input", required: true, hint: "与学籍系统学号一致" }, { key: "cls", label: "班级", type: "select", required: true, placeholder: "请选择", options: CLASSES.map(c => c.name) },
+      { key: "no", label: "学号", type: "input", required: true, hint: "与学籍系统学号一致" },
+      { key: "cls", label: "班级", type: "select", required: true, placeholder: "请选择", options: allowCls.map(c => c.name), value: lockedCls || (allowCls.length === 1 ? allowCls[0].name : ""), hint: lockedCls ? `班主任权限已锁定：仅允许录入「${lockedCls}」` : PC.scope.level === "dept" ? `专业部权限：仅限「${PC.scope.dept}」下属班级` : "" },
       { key: "dorm", label: "宿舍", type: "input", placeholder: "例：5栋402，走读填“走读”" }, { key: "status", label: "学籍状态", type: "select", options: ["在校", "在岗实习", "休学", "保留学籍"] },
       { key: "origin", label: "生源地", type: "select", options: ["源城区", "东源县", "龙川县", "紫金县", "和平县", "连平县", "江东新区", "市直"] }, { key: "phone", label: "联系电话", type: "input" },
       { key: "idcard", label: "身份证号", type: "input", full: true, hint: "保存后仅显示前 6 位与后 4 位" }
@@ -10781,8 +10948,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
   function editStudent(s, onDone) {
     const f = stuFields(); const isNew = !s;
-    drawer({ title: isNew ? "新增学生" : `编辑档案 · ${s.name}`, width: 760, body: form(f, s ? { ...s, fullName: s.name } : { status: "在校" }), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
+    const notice = PC.perm.bannerText("学生学籍");
+    drawer({ title: isNew ? "新增学生" : `编辑档案 · ${s.name}`, width: 760, body: (notice ? `<div class="stu-note warn mb12">${icon("shield-keyhole-line")}<span>${esc(notice)}</span></div>` : "") + form(f, s ? { ...s, fullName: s.name } : { status: "在校", cls: PC.scope.level === "class" ? PC.scope.cls : "" }), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
       const v = readForm(d.body, f); if (!v) return false;
+      const pe = PC.perm.allowClass(v.cls);
+      if (pe) { STORE.log(ME, "拦截越权录入学生", `${v.fullName} → ${v.cls}`, "已拦截", pe); toast(pe, "danger"); return false; }
       if (isNew && stuOf(v.no)) { toast("学号已存在", "warn"); return false; }
       const c = clsOf(v.cls);
       const obj = { name: isNew || v.fullName !== s.name ? maskName(v.fullName) : s.name, gender: v.gender, cls: c.name, dept: c.dept, deptShort: c.deptShort, major: c.major, grade: c.grade, dorm: v.dorm || "走读", status: v.status, origin: v.origin, phone: v.phone ? v.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : (s && s.phone) || "" };
@@ -10793,14 +10963,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     } }] });
   }
   function openImport(onDone) {
-    const pool = CLASSES.filter(c => c.grade === "2026级");
-    const sampleCls = (pool[0] || CLASSES[0]).name;
-    const sampleCls2 = (pool[1] || CLASSES[1] || CLASSES[0]).name;
+    const allowed = PC.perm.allowedClasses();
+    const pool = allowed.filter(c => c.grade === "2026级");
+    const usePool = pool.length ? pool : allowed;
+    const sampleCls = (usePool[0] || CLASSES[0]).name;
+    const sampleCls2 = (usePool[1] || usePool[0] || CLASSES[0]).name;
+    const outClsObj = CLASSES.find(c => PC.perm.allowClass(c.name));
     const cols = [
       { key: "no", label: "学号", required: true, width: 120, note: "8-12位学籍学号，系统内唯一不可重复", example: "2026018801" },
       { key: "fullName", label: "姓名", required: true, width: 90, note: "学生真实姓名，入库后前端按脱敏策略展示", example: "林嘉豪", aliases: ["学生姓名"] },
       { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
-      { key: "cls", label: "班级", required: true, width: 120, note: "须与系统内班级名称完全一致，如：" + sampleCls, example: sampleCls },
+      { key: "cls", label: "班级", required: true, width: 120, note: PC.scope.level === "class" ? `权限限定：仅允许填写「${PC.scope.cls}」` : PC.scope.level === "dept" ? `权限限定：仅限「${PC.scope.dept}」下属班级` : "须与系统内班级名称完全一致，如：" + sampleCls, example: sampleCls },
       { key: "dorm", label: "宿舍", width: 100, note: "填楼栋房号（如 5栋402）或“走读”", example: "5栋402" },
       { key: "status", label: "学籍状态", width: 90, note: "在校 / 在岗实习 / 休学 / 保留学籍，默认在校", example: "在校" },
       { key: "origin", label: "生源地", width: 90, note: "源城区/东源县/龙川县/紫金县/和平县/连平县/江东新区/市直", example: "源城区" },
@@ -10811,23 +10984,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ];
     UI.excelImport({
       title: "批量导入学生（Excel）",
-      fileName: "学籍档案_学生导入模板",
-      desc: "下载标准学生导入模板并按规范填写后上传，系统自动校验学号唯一性、班级归属与证件格式，入库后同步初始化一卡通与家长绑定信息。",
+      fileName: PC.scope.level === "class" ? `${PC.scope.cls}_学生导入模板` : "学籍档案_学生导入模板",
+      scopeSubject: "学生档案",
+      desc: "下载标准学生导入模板并按规范填写后上传，系统自动校验学号唯一性、数据权限范围与证件格式，入库后同步初始化一卡通与家长绑定信息。",
       columns: cols,
       templateSamples: [
         { no: "2026018801", fullName: "林嘉豪", gender: "男", cls: sampleCls, dorm: "5栋402", status: "在校", origin: "源城区", phone: "13800138801", idcard: "441602201008152316", parent: "林志强", parentPhone: "13900139901" },
         { no: "2026018802", fullName: "陈思琪", gender: "女", cls: sampleCls2, dorm: "3栋218", status: "在校", origin: "东源县", phone: "13800138802", idcard: "44162520101106452X", parent: "陈丽华", parentPhone: "13900139902" }
       ],
-      demoFileName: "2026级新生插班生学籍名单.xlsx",
+      demoFileName: PC.scope.level === "class" ? `${PC.scope.cls}_学生导入名单.xlsx` : "2026级新生插班生学籍名单.xlsx",
       demoRows: () => {
         const rng = makeRng(2026120 + STUDENTS.length);
         const list = Array.from({ length: 8 }, (_, i) => {
-          const c = rng.pick(pool.length ? pool : CLASSES);
+          const c = rng.pick(usePool);
           const full = genName(rng);
           const no = `2026${String(DEPTS.findIndex(d => d.name === c.dept) + 1).padStart(2, "0")}${String(8900 + STUDENTS.length + i).slice(-4)}`;
           return {
             no, fullName: full, gender: rng.chance(0.55) ? "男" : "女",
-            cls: i === 6 ? "26数控99班" : c.name,
+            cls: i === 6 ? (outClsObj ? outClsObj.name : "26数控99班") : c.name,
             dorm: rng.chance(0.8) ? `${rng.int(1, 6)}栋${rng.int(101, 520)}` : "走读",
             status: "在校", origin: rng.pick(["源城区", "东源县", "龙川县", "紫金县"]),
             phone: `138${String(10000000 + rng.int(0, 89999999))}`,
@@ -10846,7 +11020,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           else seen.add(r.no);
         }
         if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
-        if (r.cls && !clsOf(r.cls)) errs.push(`班级「${r.cls}」不存在`);
+        if (r.cls) {
+          const ce = PC.perm.allowClass(r.cls);
+          if (ce) errs.push(ce);
+        }
         if (r.idcard && !/^\d{17}[\dXx]$/.test(r.idcard)) errs.push("身份证号格式应为18位");
         if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("学生手机号须为11位");
         if (r.parentPhone && !/^1\d{10}$/.test(r.parentPhone)) errs.push("监护人电话须为11位");
@@ -11213,9 +11390,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-import]", () => {
         const unb = PC.scopeFilter(STUDENTS).filter(s => !s.parentBound);
         const refList = (unb.length >= 2 ? unb : PC.scopeFilter(STUDENTS)).slice(0, 6);
+        const outStu = STUDENTS.find(s => PC.perm.allowStudent(s));
         const RELS = ["父亲", "母亲", "祖父", "祖母", "其他监护人"];
         const cols = [
-          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refList[0] ? refList[0].no : "2024010315" },
+          { key: "no", label: "学号", required: true, width: 120, note: PC.scope.level === "class" ? `仅限「${PC.scope.cls}」在籍学生学号` : "须与当前管理范围内在校生学号一致", example: refList[0] ? refList[0].no : "2024010315" },
           { key: "sname", label: "学生姓名", width: 90, note: "用于人工核对（系统以学号匹配）", example: refList[0] ? refList[0].name : "黄*明" },
           { key: "parent", label: "监护人姓名", required: true, width: 100, note: "填写真实姓名，入库后按脱敏策略展示", example: "黄志强" },
           { key: "rel", label: "与学生关系", required: true, width: 95, note: "父亲 / 母亲 / 祖父 / 祖母 / 其他监护人", example: "父亲", aliases: ["关系"] },
@@ -11224,17 +11402,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ];
         UI.excelImport({
           title: "批量导入家长绑定（Excel）",
-          fileName: "家长绑定导入模板",
-          desc: "支持按班主任收集的家校联系表批量导入家长手机号；系统按学号匹配学籍库，导入后自动更新家长绑定率。",
+          fileName: PC.scope.level === "class" ? `${PC.scope.cls}_家长绑定导入模板` : "家长绑定导入模板",
+          scopeSubject: "家长绑定",
+          desc: "支持按班主任收集的家校联系表批量导入家长手机号；系统按学号校验管理范围权限并匹配学籍库。",
           columns: cols,
           templateSamples: refList.slice(0, 2).map((s, i) => ({
             no: s.no, sname: s.name, parent: (s.name[0] || "张") + (i ? "丽芳" : "建华"),
             rel: i ? "母亲" : "父亲", phone: `1382930${1122 + i * 11}`, mode: "直接生效"
           })),
-          demoFileName: "2026秋_家长联系方式绑定汇总表.xlsx",
+          demoFileName: PC.scope.level === "class" ? `${PC.scope.cls}_家长联系方式绑定表.xlsx` : "2026秋_家长联系方式绑定汇总表.xlsx",
           demoRows: () => refList.map((s, i) => ({
-            no: i === refList.length - 1 ? "2099999999" : s.no,
-            sname: s.name,
+            no: i === refList.length - 1 ? (outStu ? outStu.no : "2099999999") : s.no,
+            sname: i === refList.length - 1 && outStu ? outStu.name : s.name,
             parent: (s.name[0] || "李") + ["志强", "秀兰", "伟明", "桂英", "建国", "玉梅"][i % 6],
             rel: RELS[i % 2],
             phone: i === 2 ? "1382930" : `1382930${2100 + i * 17}`,
@@ -11242,7 +11421,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           })),
           validate(r) {
             const errs = [];
-            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」在学籍库中不存在`);
+            if (r.no) {
+              const se = PC.perm.allowStudent(r.no);
+              if (se) errs.push(se);
+            }
             if (r.rel && !RELS.includes(r.rel)) errs.push("关系须为父亲/母亲/祖父/祖母/其他监护人");
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
             return errs;
@@ -11929,9 +12111,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-new]", () => openNew());
       UI.on(el, "click", "[data-import]", () => {
         const refStus = PC.scopeFilter(STUDENTS).slice(0, 5);
+        const outStu = STUDENTS.find(s => PC.perm.allowStudent(s));
         const r0 = D.MORAL_RULES[0], r1 = D.MORAL_RULES.find(x => x.points > 0) || D.MORAL_RULES[1] || r0;
         const cols = [
-          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refStus[0] ? refStus[0].no : "2024010315" },
+          { key: "no", label: "学号", required: true, width: 120, note: PC.scope.level === "class" ? `仅限「${PC.scope.cls}」在籍学生学号` : "须与当前管理范围内在校生学号一致", example: refStus[0] ? refStus[0].no : "2024010315" },
           { key: "name", label: "学生姓名", width: 85, note: "用于人工核对（系统以学号匹配）", example: refStus[0] ? refStus[0].name : "黄*明", aliases: ["姓名"] },
           { key: "ruleName", label: "量化项目", required: true, width: 160, note: "填写量化规则中的项目名称或编号，如：" + r0.name, example: r1.name, aliases: ["项目名称", "规则编号"] },
           { key: "count", label: "次数", width: 64, note: "正整数，默认 1", example: "1" },
@@ -11943,8 +12126,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const findRule = v => D.MORAL_RULES.find(x => x.id === v || x.name === v);
         UI.excelImport({
           title: "Excel 批量导入德育量化记录",
-          fileName: "德育量化加扣分导入模板",
-          desc: "支持值周教师或班主任按周汇总德育加扣分记录批量导入，系统按量化规则自动算分并同步更新学生一人一档。",
+          fileName: PC.scope.level === "class" ? `${PC.scope.cls}_德育量化导入模板` : "德育量化加扣分导入模板",
+          scopeSubject: "德育量化记录",
+          desc: "支持值周教师或班主任按周汇总德育加扣分记录批量导入，系统自动校验学生管理归属权限并按规则算分。",
           columns: cols,
           templateSamples: refStus.slice(0, 2).map((s, i) => ({
             no: s.no, name: s.name, ruleName: i ? r0.name : r1.name, count: "1",
@@ -11955,11 +12139,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             { no: refStus[0].no, name: refStus[0].name, ruleName: r1.name, count: "1", time: nowStr(), place: "实训楼 201", by: "值周教师", remark: "主动整理实训工位" },
             { no: (refStus[1] || refStus[0]).no, name: (refStus[1] || refStus[0]).name, ruleName: r0.name, count: "1", time: nowStr(), place: "教学楼南门", by: "值周教师", remark: "早读迟到登记" },
             { no: (refStus[2] || refStus[0]).no, name: (refStus[2] || refStus[0]).name, ruleName: r1.name, count: "1", time: nowStr(), place: "田径场", by: "班主任", remark: "升旗仪式纪律优良" },
-            { no: "2099999999", name: "异常行", ruleName: "不存在的量化项", count: "1", time: nowStr(), place: "", by: "值周教师", remark: "" }
+            { no: outStu ? outStu.no : "2099999999", name: outStu ? outStu.name : "异常行", ruleName: outStu ? r0.name : "不存在的量化项", count: "1", time: nowStr(), place: "", by: "值周教师", remark: "" }
           ],
           validate(r) {
             const errs = [];
-            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」不存在`);
+            if (r.no) { const se = PC.perm.allowStudent(r.no); if (se) errs.push(se); }
             if (r.ruleName && !findRule(r.ruleName)) errs.push(`量化项目「${r.ruleName}」未匹配到规则`);
             if (r.count && (isNaN(+r.count) || +r.count < 1)) errs.push("次数须为正整数");
             return errs;
@@ -13374,16 +13558,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             { cls: cls0, day: "周二", block: "第3-4节", course: "机械制图", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" }
           ],
           demoFileName: `${SCHOOL.term.slice(0, 9)}_全校课表导入.xlsx`,
-          demoRows: () => [
-            { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
-            { cls: cls0, day: "周一", block: "第3-4节", course: "CAD/CAM 应用", teacher: "李*华", room: "信息实训 402", weeks: "1-18周" },
-            { cls: cls0, day: "周二", block: "第1-2节", course: "语文", teacher: PERSONS.headTeacher.name, room: "崇德楼 204", weeks: "1-18周" },
-            { cls: cls0, day: "周三", block: "第5-6节", course: "机械基础", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" },
-            { cls: "26不存在班", day: "周四", block: "第1-2节", course: "数学", teacher: "周*强", room: "崇德楼 201", weeks: "1-18周" }
-          ],
+          demoRows: () => {
+            const outCls = CLASSES.find(c => PC.perm.allowClass(c.name));
+            return [
+              { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
+              { cls: cls0, day: "周一", block: "第3-4节", course: "CAD/CAM 应用", teacher: "李*华", room: "信息实训 402", weeks: "1-18周" },
+              { cls: cls0, day: "周二", block: "第1-2节", course: "语文", teacher: PERSONS.headTeacher.name, room: "崇德楼 204", weeks: "1-18周" },
+              { cls: cls0, day: "周三", block: "第5-6节", course: "机械基础", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" },
+              { cls: outCls ? outCls.name : "26不存在班", day: "周四", block: "第1-2节", course: "数学", teacher: "周*强", room: "崇德楼 201", weeks: "1-18周" }
+            ];
+          },
           validate(r) {
             const errs = [];
-            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.cls) { const ce = PC.perm.allowClass(r.cls); if (ce) errs.push(ce); }
             if (r.day && !DAYS.includes(r.day)) errs.push("星期须为周一至周五");
             return errs;
           },
@@ -13587,8 +13774,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           demoFileName: `${cls0.name}_${course0}_期末成绩导入表.xlsx`,
           demoRows: () => {
             const list = (realStu.length >= 4 ? realStu : STUDENTS.slice(0, 6)).slice(0, 7);
+            const outCls = CLASSES.find(c => PC.perm.allowClass(c.name));
             return list.map((s, i) => ({
-              cls: cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
+              cls: (i === 5 && outCls) ? outCls.name : cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
               daily: 76 + (i * 4) % 22,
               examScore: i === 4 ? "115" : (i === 5 ? "52" : String(68 + (i * 7) % 28)),
               teacher: PERSONS.headTeacher.name
@@ -13596,7 +13784,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           },
           validate(r) {
             const errs = [];
-            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.cls) { const ce = PC.perm.allowClass(r.cls); if (ce) errs.push(ce); }
             if (r.exam && !EXAMS.includes(r.exam)) errs.push(`考试类型须为：${EXAMS.join("/")}`);
             if (r.daily !== "" && (isNaN(+r.daily) || +r.daily < 0 || +r.daily > 100)) errs.push("平时成绩须在 0~100 之间");
             if (r.examScore !== "" && (isNaN(+r.examScore) || +r.examScore < 0 || +r.examScore > 100)) errs.push("考试成绩须在 0~100 之间");
@@ -13853,10 +14041,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         onOp: (op, r) => op === "tt" ? PC.go("edu/timetable") : openCourse(r)
       });
       function openCourse(r) {
+        const allowD = PC.scope.level === "school" ? ["全校公共"].concat(deptOpts) : PC.perm.allowedDepts().map(d => d.name);
         const fs = [
           { key: "name", label: "课程名称", required: true, value: r ? r.name : "" },
           { key: "cat", label: "课程类别", type: "select", required: true, options: ["公共基础课", "专业核心课", "专业实训课"], value: r ? r.cat : "专业核心课" },
-          { key: "dept", label: "归属专业部", type: "select", required: true, options: ["全校公共"].concat(deptOpts), value: r ? r.dept : deptOpts[0] },
+          { key: "dept", label: "归属专业部", type: "select", required: true, options: allowD, value: r ? r.dept : allowD[0] },
           { key: "hours", label: "总学时", type: "number", required: true, value: r ? r.hours : 64 },
           { key: "credit", label: "学分", type: "number", required: true, value: r ? r.credit : 4 },
           { key: "status", label: "开课状态", type: "select", options: ["开课中", "待排课", "已停开"], value: r ? r.status : "开课中" },
@@ -13866,6 +14055,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           title: r ? `编辑课程 · ${r.id}` : "新增课程", width: 640, body: form(fs),
           footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
             const v = readForm(d.body, fs); if (!v) return false;
+            if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
             v.hours = +v.hours; v.credit = +v.credit;
             if (r) { Object.assign(r, v); STORE.log(ME, "编辑课程", `${r.id} ${r.name}`); }
             else { const id = "KC" + pad(COURSES.length + 1); COURSES.unshift({ id, term: SCHOOL.term, ...v }); STORE.log(ME, "新增课程", `${id} ${v.name}`); }
@@ -13877,10 +14067,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-import]", () => {
         const CATS = ["公共基础课", "专业核心课", "专业实训课"];
         const deptsAll = ["全校公共"].concat(deptOpts);
+        const allowD = PC.scope.level === "school" ? deptsAll : PC.perm.allowedDepts().map(d => d.name);
+        const myDept = allowD[0] || deptOpts[0];
+        const outDept = deptOpts.find(d => d !== myDept);
         const cols = [
           { key: "name", label: "课程名称", required: true, width: 160, note: "课程全称，不可重复", example: "智能制造检测技术" },
           { key: "cat", label: "课程类别", required: true, width: 110, note: CATS.join(" / "), example: "专业核心课" },
-          { key: "dept", label: "归属专业部", required: true, width: 140, note: deptsAll.join(" / "), example: deptOpts[0] },
+          { key: "dept", label: "归属专业部", required: true, width: 140, note: allowD.join(" / "), example: myDept },
           { key: "hours", label: "总学时", required: true, width: 80, note: "正整数，如 64", example: "64" },
           { key: "credit", label: "学分", required: true, width: 70, note: "数字，如 4", example: "4" },
           { key: "book", label: "选用教材", width: 180, note: "国家规划教材或校本教材名称", example: "国家规划教材《智能制造检测技术》" },
@@ -13889,19 +14082,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         UI.excelImport({
           title: "Excel 批量导入课程标准",
           fileName: "课程标准导入模板",
+          scopeSubject: "课程目录",
           desc: "支持按学期教学计划批量导入公共基础课、专业核心课与实训课程目录。",
           columns: cols,
           templateSamples: [
-            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
-            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建活页教材《新能源汽车三电实训》", status: "待排课" }
+            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, hours: "96", credit: "5", book: "校企共建活页教材《专业综合岗位实训》", status: "待排课" }
           ],
           demoFileName: "2026秋_新增专业课程目录.xlsx",
           demoRows: () => [
-            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
-            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建教材《新能源汽车三电实训》", status: "待排课" },
-            { name: "跨境电商实务", cat: "专业核心课", dept: "商务管理专业部", hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
-            { name: "AI 办公应用基础", cat: "公共基础课", dept: "全校公共", hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
-            { name: "异常课时测试课", cat: "未知分类", dept: deptOpts[0], hours: "-10", credit: "3", book: "", status: "开课中" }
+            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, hours: "96", credit: "5", book: "校企共建教材《专业综合岗位实训》", status: "待排课" },
+            { name: "跨境电商实务", cat: "专业核心课", dept: PC.scope.level === "school" ? "商务管理专业部" : (outDept || myDept), hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
+            { name: "AI 办公应用基础", cat: "公共基础课", dept: PC.scope.level === "school" ? "全校公共" : myDept, hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
+            { name: "异常课时测试课", cat: "未知分类", dept: myDept, hours: "-10", credit: "3", book: "", status: "开课中" }
           ],
           validate(r, { seen }) {
             const errs = [];
@@ -13911,7 +14105,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               else seen.add(r.name);
             }
             if (r.cat && !CATS.includes(r.cat)) errs.push(`类别须为：${CATS.join("/")}`);
-            if (r.dept && !deptsAll.includes(r.dept)) errs.push("归属专业部不在组织目录中");
+            if (r.dept) {
+              if (!deptsAll.includes(r.dept)) errs.push("归属专业部不在组织目录中");
+              else if (PC.scope.level !== "school") { const de = PC.perm.allowDept(r.dept); if (de) errs.push(de); }
+            }
             if (r.hours && (isNaN(+r.hours) || +r.hours <= 0)) errs.push("总学时须为正数");
             if (r.credit && (isNaN(+r.credit) || +r.credit <= 0)) errs.push("学分须为正数");
             return errs;
@@ -13998,15 +14195,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         });
       }
       UI.on(el, "click", "[data-add]", () => {
+        const allowD = PC.scope.level === "school" ? deptOpts.concat(["教务科", "学生科", "招生与就业指导科"]) : PC.perm.allowedDepts().map(d => d.name);
         const fs = [
           { key: "name", label: "教师姓名", required: true },
-          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: deptOpts.concat(["教务科", "学生科", "招生与就业指导科"]) },
+          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: allowD, value: allowD[0] },
           { key: "title", label: "职称", type: "select", required: true, options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"] },
           { key: "post", label: "岗位", type: "select", options: ["任课教师", "班主任", "行政"] },
           { key: "courses", label: "任教课程", full: true, required: true, placeholder: "例：数控车削编程与加工、机械制图" }
         ];
         drawer({ title: "新增教师档案", width: 600, body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
           const v = readForm(d.body, fs); if (!v) return false;
+          if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
           const no = "T2026" + pad(TEACHER_ROWS.length + 10);
           TEACHER_ROWS.unshift({ id: no, no, name: maskName(v.name), gender: "男", dept: v.dept, teachDept: v.dept, title: v.title, post: v.post, phone: "138****" + pad(1000 + TEACHER_ROWS.length), dual: v.title.includes("高级"), courses: v.courses, cls: "", evalScore: 94.5, weekHours: 14, status: "在岗" });
           STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
@@ -14015,11 +14214,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "click", "[data-import]", () => {
         const TITLES = ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"];
+        const myDept = PC.scope.level === "school" ? deptOpts[0] : (PC.perm.allowedDepts()[0] || { name: deptOpts[0] }).name;
+        const outDept = deptOpts.find(d => d !== myDept);
         const cols = [
           { key: "no", label: "工号", required: true, width: 100, note: "教职工唯一工号，如 T2026501", example: "T2026501" },
           { key: "name", label: "姓名", required: true, width: 85, note: "教师真实姓名", example: "林建国" },
           { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
-          { key: "dept", label: "所属部门", required: true, width: 140, note: "专业部或行政科室名称", example: deptOpts[0] },
+          { key: "dept", label: "所属部门", required: true, width: 140, note: PC.scope.level === "school" ? "专业部或行政科室名称" : `权限限定：仅限「${myDept}」`, example: myDept },
           { key: "title", label: "职称", required: true, width: 120, note: TITLES.join(" / "), example: "高级讲师" },
           { key: "post", label: "岗位", width: 90, note: "任课教师 / 班主任 / 行政，默认任课教师", example: "任课教师" },
           { key: "dual", label: "是否双师型", width: 85, note: "是 / 否", example: "是" },
@@ -14029,18 +14230,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         UI.excelImport({
           title: "Excel 批量导入教师档案",
           fileName: "教师名册导入模板",
-          desc: "支持新入职教职工与外聘企业兼职教师批量入库，自动校验证件工号与双师型资格。",
+          scopeSubject: "教师档案",
+          desc: "支持新入职教职工与外聘企业兼职教师批量入库，自动校验证件工号、部门权限与双师型资格。",
           columns: cols,
           templateSamples: [
-            { no: "T2026501", name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
-            { no: "T2026502", name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" }
+            { no: "T2026501", name: "林建国", gender: "男", dept: myDept, title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T2026502", name: "曾晓琳", gender: "女", dept: myDept, title: "讲师", post: "班主任", dual: "是", courses: "专业核心课程", phone: "13829306612" }
           ],
           demoFileName: "2026秋_新入职教师名册.xlsx",
           demoRows: () => [
-            { no: "T20265" + pad(TEACHER_ROWS.length + 1), name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
-            { no: "T20265" + pad(TEACHER_ROWS.length + 2), name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" },
-            { no: "T20265" + pad(TEACHER_ROWS.length + 3), name: "黄俊杰", gender: "男", dept: "电子信息专业部", title: "高级工程师", post: "任课教师", dual: "是", courses: "工业机器人编程、PLC 应用技术", phone: "13829306613" },
-            { no: "T20265" + pad(TEACHER_ROWS.length + 4), name: "张校验", gender: "男", dept: deptOpts[0], title: "讲师", post: "任课教师", dual: "否", courses: "数学", phone: "138001" }
+            { no: "T20265" + pad(TEACHER_ROWS.length + 1), name: "林建国", gender: "男", dept: myDept, title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 2), name: "曾晓琳", gender: "女", dept: myDept, title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 3), name: "黄俊杰", gender: "男", dept: PC.scope.level === "school" ? "电子信息专业部" : (outDept || myDept), title: "高级工程师", post: "任课教师", dual: "是", courses: "工业机器人编程、PLC 应用技术", phone: "13829306613" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 4), name: "张校验", gender: "男", dept: myDept, title: "讲师", post: "任课教师", dual: "否", courses: "数学", phone: "138001" }
           ],
           validate(r, { seen }) {
             const errs = [];
@@ -14050,6 +14252,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               else seen.add(r.no);
             }
             if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+            if (r.dept && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.dept); if (de) errs.push(de); }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
             return errs;
           },
@@ -14575,13 +14778,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         onRowClick: r => PC.go("intern/company-detail", { id: r.id }),
         onOp: (op, r) => op === "rate" ? rateCompany(r, () => { t.reload(); renderKpi(); }) : PC.go("intern/company-detail", { id: r.id })
       });
-      UI.on(el, "click", "[data-new]", () => newCompany(c => { t.reload(); renderKpi(); }));
+      UI.on(el, "click", "[data-new]", () => {
+        if (PC.perm.current().level === "company") { toast("越权拦截：企业协同账号仅允许维护本企业资料，无权新增其他企业", "danger"); return; }
+        newCompany(c => { t.reload(); renderKpi(); });
+      });
       UI.on(el, "click", "[data-import]", () => {
+        if (PC.perm.current().level === "company") {
+          STORE.log(ME, "拦截越权批量导入", "合作企业库（企业协同账号禁止批量导入）", "已拦截");
+          toast("越权拦截：企业协同账号仅限定本企业数据范围，无权批量导入企业库", "danger");
+          return;
+        }
         const INDS = Object.keys(IND_DEPT);
+        const allowInds = PC.scope.level === "school" ? INDS : INDS.filter(k => (IND_DEPT[k] || []).includes(PC.scope.dept));
+        const myInd = allowInds[0] || INDS[0];
+        const outInd = INDS.find(k => !allowInds.includes(k));
         const cols = [
           { key: "name", label: "企业名称", required: true, width: 190, note: "与营业执照全称一致，不可重复", example: "河源市东江智控科技有限公司" },
           { key: "credit", label: "统一社会信用代码", required: true, width: 165, note: "18位数字或大写字母", example: "91441600MA5688123X" },
-          { key: "industry", label: "所属行业", required: true, width: 110, note: INDS.join(" / "), example: INDS[0] },
+          { key: "industry", label: "所属行业", required: true, width: 110, note: allowInds.join(" / "), example: myInd },
           { key: "area", label: "所在区域", required: true, width: 100, note: "如 河源高新区 / 源城区 / 江东新区 / 深圳", example: "河源高新区" },
           { key: "contact", label: "联系人", required: true, width: 85, note: "企业对接联系人姓名", example: "刘经理" },
           { key: "phone", label: "联系电话", required: true, width: 115, note: "11位手机号", example: "13829307711" },
@@ -14591,18 +14805,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         UI.excelImport({
           title: "Excel 批量导入合作企业",
           fileName: "合作企业导入模板",
-          desc: "支持招就科批量导入校企合作单位名录，自动校验企业重名与统一社会信用代码格式。",
+          scopeSubject: "合作企业档案",
+          desc: "支持招就科与专业部批量导入校企合作单位名录，自动校验企业重名、对口专业部权限与信用代码格式。",
           columns: cols,
           templateSamples: [
-            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: INDS[0], area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
-            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: INDS[2] || INDS[0], area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" }
+            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: myInd, area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
+            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: allowInds[1] || myInd, area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" }
           ],
           demoFileName: "2026秋_新增校企合作企业名录.xlsx",
           demoRows: () => [
-            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: INDS[0], area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
-            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: INDS[2] || INDS[0], area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" },
-            { name: "河源万绿湖跨境电商产业园有限公司", credit: "91441600MA5700345P", industry: INDS[3] || INDS[0], area: "江东新区", contact: "周丽华", phone: "13829307713", scale: "300–999 人", rating: "A" },
-            { name: "代码错误测试企业", credit: "91441600", industry: INDS[0], area: "源城区", contact: "王某", phone: "1382930", scale: "50–99 人", rating: "未评级" }
+            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: myInd, area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
+            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: allowInds[1] || myInd, area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" },
+            { name: "河源万绿湖跨境电商产业园有限公司", credit: "91441600MA5700345P", industry: outInd || INDS[3] || myInd, area: "江东新区", contact: "周丽华", phone: "13829307713", scale: "300–999 人", rating: "A" },
+            { name: "代码错误测试企业", credit: "91441600", industry: myInd, area: "源城区", contact: "王某", phone: "1382930", scale: "50–99 人", rating: "未评级" }
           ],
           validate(r, { seen }) {
             const errs = [];
@@ -14612,7 +14827,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               else seen.add(r.name);
             }
             if (r.credit && !/^[0-9A-Z]{18}$/.test(r.credit.toUpperCase())) errs.push("信用代码应为18位");
-            if (r.industry && !IND_DEPT[r.industry]) errs.push(`行业须为：${INDS.join("/")}`);
+            if (r.industry) {
+              if (!IND_DEPT[r.industry]) errs.push(`行业须为：${INDS.join("/")}`);
+              else if (PC.scope.level === "dept" && !(IND_DEPT[r.industry] || []).includes(PC.scope.dept)) errs.push(`越权拦截：行业「${r.industry}」不对口本专业部「${PC.scope.dept}」`);
+            }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
             return errs;
           },
@@ -15827,18 +16045,22 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         })
       });
       UI.on(el, "click", "[data-new]", () => {
-        const f = [{ key: "name", label: "姓名", required: true }, { key: "no", label: "学号", required: true }, { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name.replace(/^24/, "23")) }, { key: "type", label: "去向类型", type: "select", options: DEST_TYPES.map(x => x[0]), required: true }, { key: "unit", label: "单位 / 院校", required: true, full: true }, { key: "match", label: "专业对口", type: "radio", options: ["是", "否"], value: "是" }, { key: "salary", label: "月薪（元）", type: "number" }];
-        drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); renderKpi(); } }] });
+        const allowG = PC.scope.level === "class" ? [PC.scope.cls, PC.scope.cls.replace(/^24/, "23")] : PC.perm.allowedClasses().filter(c => c.grade === "2024级").map(c => c.name.replace(/^24/, "23"));
+        const clsOpts = allowG.length ? allowG : G24.map(c => c.name.replace(/^24/, "23"));
+        const f = [{ key: "name", label: "姓名", required: true }, { key: "no", label: "学号", required: true }, { key: "cls", label: "班级", type: "select", options: clsOpts, value: clsOpts[0] }, { key: "type", label: "去向类型", type: "select", options: DEST_TYPES.map(x => x[0]), required: true }, { key: "unit", label: "单位 / 院校", required: true, full: true }, { key: "match", label: "专业对口", type: "radio", options: ["是", "否"], value: "是" }, { key: "salary", label: "月薪（元）", type: "number" }];
+        drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const pe = PC.perm.allowGradClass(v.cls); if (pe) { toast(pe, "danger"); return false; } const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")) || CLASSES.find(c => c.name === v.cls); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); renderKpi(); } }] });
       });
       UI.on(el, "click", "[data-import]", () => {
         const TYPES = DEST_TYPES.map(x => x[0]);
         const FOLLOWS = ["已半年回访", "待一年回访", "留用转正已发", "双选跟进中", "失联"];
-        const sampleCls = (G24[0] ? G24[0].name.replace(/^24/, "23") : "23数控1班");
-        const sampleCls2 = (G24[1] ? G24[1].name.replace(/^24/, "23") : "23汽修1班");
+        const scoped24 = PC.perm.allowedClasses().filter(c => c.grade === "2024级");
+        const sampleCls = PC.scope.level === "class" ? PC.scope.cls : ((scoped24[0] || G24[0]) ? (scoped24[0] || G24[0]).name.replace(/^24/, "23") : "23数控1班");
+        const sampleCls2 = PC.scope.level === "class" ? PC.scope.cls : ((scoped24[1] || scoped24[0] || G24[1]) ? (scoped24[1] || scoped24[0] || G24[1]).name.replace(/^24/, "23") : "23汽修1班");
+        const outClsObj = G24.find(c => PC.perm.allowGradClass(c.name.replace(/^24/, "23")));
         const cols = [
           { key: "no", label: "学号", required: true, width: 120, note: "毕业生学籍学号", example: "2023010801" },
           { key: "name", label: "姓名", required: true, width: 85, note: "毕业生真实姓名（入库脱敏）", example: "张子轩" },
-          { key: "cls", label: "班级", required: true, width: 110, note: "毕业班级名称，如 " + sampleCls, example: sampleCls },
+          { key: "cls", label: "班级", required: true, width: 110, note: PC.scope.level === "class" ? `权限限定：仅允许填写本班（${PC.scope.cls}）` : "毕业班级名称，如 " + sampleCls, example: sampleCls },
           { key: "type", label: "去向类型", required: true, width: 115, note: TYPES.join(" / "), example: "直接就业" },
           { key: "unit", label: "单位或院校", required: true, width: 190, note: "就业企业全称或升学高职院校名称", example: "河源高新区精密智造有限公司", aliases: ["单位 / 院校", "就业单位"] },
           { key: "match", label: "专业对口", width: 80, note: "是 / 否，默认是", example: "是" },
@@ -15848,19 +16070,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ];
         UI.excelImport({
           title: "Excel 批量导入毕业生就业去向",
-          fileName: "毕业生就业去向导入模板",
-          desc: "支持班主任与招就科按届别汇总表批量导入就业去向与回访结果，自动同步至就业统计与毕业生质量年度报告。",
+          fileName: PC.scope.level === "class" ? `${PC.scope.cls}_就业去向导入模板` : "毕业生就业去向导入模板",
+          scopeSubject: "毕业生就业去向",
+          desc: "支持班主任与招就科按届别汇总表批量导入就业去向与回访结果，自动校验班级归属权限并同步至质量报告。",
           columns: cols,
           templateSamples: [
             { no: "2023010801", name: "张子轩", cls: sampleCls, type: "直接就业", unit: "河源高新区精密智造有限公司", match: "是", salary: "4600", local: "是", follow: "已半年回访" },
             { no: "2023030802", name: "李欣怡", cls: sampleCls2, type: TYPES[1] || "升学（高职）", unit: "河源职业技术学院", match: "是", salary: "", local: "是", follow: "已半年回访" }
           ],
-          demoFileName: "2026届毕业生就业跟踪台账.xlsx",
+          demoFileName: PC.scope.level === "class" ? `${PC.scope.cls}_就业跟踪表.xlsx` : "2026届毕业生就业跟踪台账.xlsx",
           demoRows: () => [
             { no: "2023010901", name: "张子轩", cls: sampleCls, type: "直接就业", unit: "河源高新区精密智造有限公司", match: "是", salary: "4600", local: "是", follow: "已半年回访" },
             { no: "2023010902", name: "陈俊杰", cls: sampleCls, type: "直接就业", unit: "农夫山泉广东万绿湖有限公司", match: "是", salary: "4300", local: "是", follow: "待一年回访" },
             { no: "2023030903", name: "李欣怡", cls: sampleCls2, type: TYPES[1] || "升学（高职）", unit: "河源职业技术学院", match: "是", salary: "", local: "是", follow: "已半年回访" },
-            { no: "2023040904", name: "吴佳琪", cls: sampleCls2, type: "直接就业", unit: "深圳比亚迪精密制造事业部", match: "是", salary: "5800", local: "否", follow: "已半年回访" },
+            { no: "2023040904", name: "吴佳琪", cls: outClsObj ? outClsObj.name.replace(/^24/, "23") : sampleCls2, type: "直接就业", unit: "深圳比亚迪精密制造事业部", match: "是", salary: "5800", local: "否", follow: "已半年回访" },
             { no: "2023010905", name: "林某", cls: sampleCls, type: "其他去向", unit: "测试单位", match: "是", salary: "-500", local: "是", follow: "待一年回访" }
           ],
           validate(r, { seen }) {
@@ -15869,6 +16092,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               if (seen.has(r.no)) errs.push("表内学号重复");
               else seen.add(r.no);
             }
+            if (r.cls) { const pe = PC.perm.allowGradClass(r.cls); if (pe) errs.push(pe); }
             if (r.type && !TYPES.includes(r.type)) errs.push(`去向类型须为：${TYPES.join("/")}`);
             if (r.salary && (isNaN(+r.salary) || +r.salary < 0)) errs.push("月薪须为非负数字");
             return errs;
@@ -17602,14 +17826,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名登记与审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
       UI.on(el, "click", "[data-import]", () => {
         const CTYS = COUNTIES.map(c => c[0]);
-        const item0 = ITEMS[0], item1 = ITEMS[1] || ITEMS[0];
+        const allowItems = scoped(ITEMS);
+        const item0 = allowItems[0] || ITEMS[0], item1 = allowItems[1] || item0;
+        const outItem = ITEMS.find(x => !allowItems.includes(x));
         const cols = [
           { key: "name", label: "学生姓名", required: true, width: 90, note: "考生真实姓名", example: "黄宇轩", aliases: ["姓名"] },
           { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
           { key: "school", label: "毕业初中", required: true, width: 150, note: "毕业初中学校全称", example: "河源市第二中学", aliases: ["毕业学校"] },
           { key: "county", label: "所属县区", required: true, width: 90, note: CTYS.join(" / "), example: "源城区", aliases: ["县区"] },
           { key: "score", label: "中考总分", required: true, width: 80, note: "0-750数字", example: "548" },
-          { key: "major", label: "第一志愿专业", required: true, width: 165, note: "填写在招专业名称，如：" + item0.name, example: item0.name, aliases: ["第一志愿", "意向专业"] },
+          { key: "major", label: "第一志愿专业", required: true, width: 165, note: PC.scope.level === "dept" ? `权限限定：仅限「${PC.scope.dept}」下属专业` : "填写在招专业名称，如：" + item0.name, example: item0.name, aliases: ["第一志愿", "意向专业"] },
           { key: "channel", label: "报名渠道", width: 105, note: "招生小程序 / 现场报名 / 初中学校推荐", example: "初中学校推荐" },
           { key: "parent", label: "家长姓名", required: true, width: 90, note: "监护人姓名", example: "黄建军" },
           { key: "phone", label: "联系电话", required: true, width: 115, note: "11位手机号", example: "13829308801" }
@@ -17617,7 +17843,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         UI.excelImport({
           title: "Excel 批量导入新生报名名单",
           fileName: "新生报名导入模板",
-          desc: "支持中招平台导出名单或初中学校批量推荐表导入，自动匹配 35 个招生项目并进入待审核队列。",
+          scopeSubject: "新生报名名单",
+          desc: "支持中招平台导出名单或初中学校批量推荐表导入，自动匹配招生项目并校验专业部权限。",
           columns: cols,
           templateSamples: [
             { name: "黄宇轩", gender: "男", school: "河源市第二中学", county: "源城区", score: "548", major: item0.name, channel: "初中学校推荐", parent: "黄建军", phone: "13829308801" },
@@ -17627,14 +17854,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           demoRows: () => [
             { name: "黄宇轩", gender: "男", school: "河源市第二中学", county: "源城区", score: "548", major: item0.name, channel: "初中学校推荐", parent: "黄建军", phone: "13829308801" },
             { name: "陈语嫣", gender: "女", school: "东源县仙塘中学", county: "东源县", score: "516", major: item1.name, channel: "现场报名", parent: "陈丽梅", phone: "13829308802" },
-            { name: "刘志豪", gender: "男", school: "龙川县老隆中学", county: "龙川县", score: "492", major: item0.name, channel: "初中学校推荐", parent: "刘伟明", phone: "13829308803" },
+            { name: "刘志豪", gender: "男", school: "龙川县老隆中学", county: "龙川县", score: "492", major: outItem ? outItem.name : item0.name, channel: "初中学校推荐", parent: "刘伟明", phone: "13829308803" },
             { name: "周异常", gender: "男", school: "紫金县紫城中学", county: "紫金县", score: "999", major: "不存在的专业", channel: "现场报名", parent: "周某", phone: "138001" }
           ],
           validate(r) {
             const errs = [];
             if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
             if (r.score !== "" && (isNaN(+r.score) || +r.score < 0 || +r.score > 750)) errs.push("中考总分须在 0~750 之间");
-            if (r.major && !ITEMS.some(x => x.name === r.major || itemLabel(x) === r.major)) errs.push(`专业「${r.major}」不在招生计划中`);
+            if (r.major) {
+              const found = ITEMS.find(x => x.name === r.major || itemLabel(x) === r.major);
+              if (!found) errs.push(`专业「${r.major}」不在招生计划中`);
+              else if (!allowItems.includes(found)) errs.push(`越权拦截：专业「${found.name}（${found.dept}）」不在当前权限范围内`);
+            }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
             return errs;
           },
@@ -17663,13 +17894,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         });
       });
       UI.on(el, "click", "[data-add-app]", () => {
+        const allowItems = scoped(ITEMS);
         const f = [
           { key: "name", label: "学生姓名", type: "input", required: true, placeholder: "请输入学生姓名" },
           { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: "男" },
           { key: "school", label: "毕业初中", type: "input", required: true, placeholder: "如：河源市第二中学" },
           { key: "county", label: "所属县区", type: "select", required: true, options: COUNTIES.map(c => c[0]), value: "源城区" },
           { key: "score", label: "中考总分", type: "number", required: true, value: 520 },
-          { key: "itemId", label: "第一志愿", type: "select", required: true, options: ITEMS.map(x => ({ value: x.id, label: itemLabel(x) })) },
+          { key: "itemId", label: "第一志愿", type: "select", required: true, options: (allowItems.length ? allowItems : ITEMS).map(x => ({ value: x.id, label: itemLabel(x) })) },
           { key: "channel", label: "报名渠道", type: "select", required: true, options: ["现场报名", "初中学校推荐", "招生小程序"], value: "现场报名" },
           { key: "parent", label: "家长姓名", type: "input", required: true, placeholder: "请输入监护人姓名" },
           { key: "phone", label: "联系电话", type: "input", required: true, placeholder: "138****0000" }
@@ -23471,6 +23703,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               if (seen.has(r.acct)) errs.push("表内账号重复");
               else seen.add(r.acct);
             }
+            if (r.org && PC.scope.level !== "school") { const de = PC.perm.allowDept(r.org); if (de) errs.push(de); }
             if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
             return errs;
           },
