@@ -34,7 +34,7 @@
 
     { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
-      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "通知公告与即时通讯" },
+      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "校企通讯与通知" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业跟踪" },
       { path: "intern/report", title: "毕业生质量报告" }] },
 
@@ -89,7 +89,7 @@
 
     { key: "intern", domain: "四、校企与招生就业", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
-      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "通知与即时通讯" },
+      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "校企通讯与通知" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/risk", title: "AI 风险队列", ext: true },
       { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业去向" }, { path: "intern/report", title: "质量报告" }] },
     { key: "enroll", domain: "四、校企与招生就业", owner: "招就科", title: "新生报名", icon: "graduation-cap-line", children: [
@@ -129,7 +129,7 @@
     { key: "dept_jt", label: "交通旅游(汽修)系 / 专业部主任", user: "邓*勇", role: "交通旅游专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "交通旅游专业部", ""], home: "wb/home" },
     { key: "dept_sw", label: "商务(工商)管理系 / 专业部主任", user: "罗*芬", role: "商务管理专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "商务管理专业部", ""], home: "wb/home" },
     { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "svc"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"], scope: ["class", "", "24数控1班"], home: "wb/home" },
-    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "svc", "fee"] : ["wb", "oa", "edu", "lab", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
+    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "intern", "svc", "fee"] : ["wb", "oa", "edu", "lab", "intern", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "intern/batch", "intern/company", "intern/post", "intern/agreement", "intern/process", "intern/exam", "intern/risk", "intern/eval", "intern/destination", "intern/report", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
     { key: "ent_coop", label: "企业协同账号（预算外选配 · 仅本企业）", user: "张经理", role: "精密智造 · 预算外协同", company: DATA.PERSONS.mentor.company, menus: ["intern"], scope: ["school", "", ""], home: "intern/post" }
   ];
   const PERSONAS = ALL_PERSONAS;
@@ -209,6 +209,9 @@
     },
     canAuditScore() {
       return !curPersona || !["ht", "teacher"].includes(curPersona.key);
+    },
+    canCreateGroup() {
+      return !curPersona || curPersona.key !== "ent_coop";
     },
     allowedClasses() {
       if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);

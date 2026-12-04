@@ -75,6 +75,55 @@
     .it-pill.cur { background: var(--accent-50); color: var(--accent); border-color: #F7D6B8; font-weight: 600; }
     .it-pill.err { background: var(--danger-50); color: var(--danger); border-color: #F1CCC8; }
     .it-pill-sep { color: var(--fg-4); font-size: 11px; }
+    /* 校企通讯录与群聊工作台 */
+    .cm-wrap { display: grid; grid-template-columns: 400px minmax(0, 1fr); min-height: 550px; background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-pc); overflow: hidden; }
+    .cm-left { border-right: 1px solid var(--line-2); display: flex; flex-direction: column; min-width: 0; background: #FAFBFD; }
+    .cm-ltabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line-2); background: var(--surface); }
+    .cm-ltabs button { height: 42px; border: 0; background: none; font-size: 13px; font-weight: 500; color: var(--fg-2); display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-bottom: 2px solid transparent; cursor: pointer; }
+    .cm-ltabs button.on { color: var(--brand); border-bottom-color: var(--brand); font-weight: 600; background: var(--brand-50); }
+    .cm-scope-bar { padding: 8px 12px; font-size: 11.5px; color: var(--brand-deep); background: var(--brand-50); border-bottom: 1px solid var(--brand-100); display: flex; align-items: center; gap: 6px; line-height: 1.45; }
+    .cm-scope-bar.stu { background: var(--accent-50); color: var(--accent-600); border-bottom-color: #F7D6B8; }
+    .cm-search-box { padding: 10px 12px 8px; background: var(--surface); border-bottom: 1px solid var(--line-2); display: flex; flex-direction: column; gap: 8px; }
+    .cm-search-in { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+    .cm-search-in input { flex: 1; border: 0; outline: none; font-size: 12.5px; background: none; min-width: 0; }
+    .cm-cats { display: flex; flex-wrap: wrap; gap: 5px; }
+    .cm-cat { height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg-2); font-size: 11.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+    .cm-cat.on { border-color: var(--brand); background: var(--brand); color: #fff; }
+    .cm-list { flex: 1; overflow-y: auto; max-height: 440px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .cm-sec-t { font-size: 11.5px; font-weight: 600; color: var(--fg-3); padding: 6px 4px 2px; display: flex; align-items: center; justify-content: space-between; }
+    .cm-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--surface); transition: border-color .15s; }
+    .cm-row:hover { border-color: var(--brand-200); }
+    .cm-ava { width: 34px; height: 34px; border-radius: 50%; background: var(--brand-50); color: var(--brand); display: grid; place-items: center; font-size: 13.5px; font-weight: 600; flex: none; }
+    .cm-ava.mgr { background: #EDF3FF; color: #1D4ED8; }
+    .cm-ava.ent { background: var(--accent-50); color: var(--accent-600); }
+    .cm-ava.grp { border-radius: 8px; background: var(--brand); color: #fff; font-size: 16px; }
+    .cm-info { flex: 1; min-width: 0; }
+    .cm-info b { display: block; font-size: 13px; font-weight: 600; color: var(--fg); line-height: 1.3; }
+    .cm-info .sub { font-size: 11.5px; color: var(--fg-3); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cm-info .tel { font-size: 11px; color: var(--fg-2); margin-top: 2px; font-family: var(--font-num); display: inline-flex; align-items: center; gap: 3px; }
+    .cm-ops { display: inline-flex; gap: 4px; flex: none; }
+    .cm-op { height: 26px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--fg-2); font-size: 11.5px; display: inline-flex; align-items: center; gap: 3px; cursor: pointer; white-space: nowrap; }
+    .cm-op:hover { border-color: var(--brand); color: var(--brand); }
+    .cm-op.chat { border-color: var(--brand-200); background: var(--brand-50); color: var(--brand); }
+    .cm-op.chat:hover { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .cm-cls-card { display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; }
+    .cm-cls-card:hover { border-color: var(--brand); background: var(--brand-50); }
+    .cm-th { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--surface); cursor: pointer; }
+    .cm-th:hover { border-color: var(--brand-200); }
+    .cm-th.on { border-color: var(--brand); background: var(--brand-50); }
+    .cm-right { display: flex; flex-direction: column; min-width: 0; background: var(--surface); }
+    .cm-chat-hd { padding: 12px 16px; border-bottom: 1px solid var(--line-2); display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface); }
+    .cm-chat-bd { flex: 1; overflow-y: auto; max-height: 390px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; background: #F7F9FC; }
+    .cm-bub { align-self: flex-start; max-width: 78%; padding: 9px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line-2); font-size: 13px; line-height: 1.6; }
+    .cm-bub.mine { align-self: flex-end; background: var(--brand-50); border-color: var(--brand-200); }
+    .cm-bub.sys { align-self: center; max-width: 90%; padding: 4px 12px; border-radius: 12px; background: var(--muted-50); border: 0; font-size: 11.5px; color: var(--fg-3); text-align: center; }
+    .cm-chat-ft { padding: 10px 14px; border-top: 1px solid var(--line-2); background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+    .cm-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cm-quick button { height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--fg-2); font-size: 11.5px; cursor: pointer; }
+    .cm-quick button:hover { border-color: var(--brand-200); color: var(--brand); background: var(--brand-50); }
+    .cm-view-sw { display: inline-flex; align-items: center; padding: 2px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line); flex: none; }
+    .cm-view-sw button { height: 28px; padding: 0 11px; border: 0; border-radius: 4px; background: none; font-size: 12.5px; color: var(--fg-2); cursor: pointer; white-space: nowrap; flex: none; display: inline-flex; align-items: center; gap: 4px; }
+    .cm-view-sw button.on { background: var(--brand); color: #fff; font-weight: 500; }
   `);
 
   function bindStore(el, evts, fn) {
@@ -2163,32 +2212,8 @@
   });
 
   // =========================================================
-  // 10. 通知公告与即时通讯（对照需求书第 2 项：通知公告、即时通讯、校企互动）
+  // 10. 校企通讯与通知（通讯录：内聊 + 手机联系、角色隔离范围、教师创建群组、通知公告）
   // =========================================================
-  const IM_THREADS = [
-    {
-      id: "IM01", title: "24数控1班 · 精密智造实习联络群", members: 18, unread: 2, role: "校企互动群",
-      msgs: [
-        { who: "指导老师 · 谢*华", time: "昨天 17:20", mine: true, text: "各位同学，本周五 18:00 前请在小程序提交第 14 周实习日志并完成安全测评。" },
-        { who: "企业导师 · 王主管", time: "今天 09:12", mine: false, text: "收到，本月五轴实训组 6 名同学出勤率 100%，表现优秀。" },
-        { who: "学生 · 林*航", time: "今天 11:45", mine: false, text: "老师好，我已提交第 14 周周记，下周排班表已上传附件。" }
-      ]
-    },
-    {
-      id: "IM02", title: "比亚迪新能源订单班 · 双导师协同群", members: 32, unread: 1, role: "校企互动群",
-      msgs: [
-        { who: "招就科 · 叶*", time: "昨天 14:00", mine: true, text: "请企业人事核对 11 月实习考勤表与补贴发放回执。" },
-        { who: "企业导师 · 李师傅", time: "今天 10:30", mine: false, text: "已核对完毕，全员 15 日前按协议发放。" }
-      ]
-    },
-    {
-      id: "IM03", title: "陈*豪 · 一对一实习沟通", members: 2, unread: 0, role: "师生私聊",
-      msgs: [
-        { who: "指导老师 · 谢*华", time: "今天 08:50", mine: true, text: "近期工作强度与住宿情况如何？有任何问题随时沟通。" },
-        { who: "学生 · 陈*豪", time: "今天 12:15", mine: false, text: "老师放心，师傅教得很细心，每天 8 小时白班很规律。" }
-      ]
-    }
-  ];
   const INTERN_NOTICES = [
     { id: "TZ01", title: "关于开展 2027 届顶岗实习中期在线测评的通知", scope: "全体在岗实习生（1,842 人）", time: "2026-12-03 09:30", readRate: 94.2, by: "招生与就业指导科" },
     { id: "TZ02", title: "12 月份实习考勤定位打卡与周记提交规范提醒", scope: "全体在岗实习生 + 指导教师", time: "2026-12-01 08:40", readRate: 98.1, by: "招生与就业指导科" },
@@ -2197,82 +2222,539 @@
 
   PC.page("intern/comm", {
     render(el) {
-      let activeId = IM_THREADS[0].id;
-      el.innerHTML = `${PC.header({ title: "通知公告与即时通讯", desc: "对接需求书第 2 项：实习通知公告精准下发与阅读率追踪 + 师生及企业导师实时在线即时通讯", actions: `<button class="btn primary" data-pub-n>${icon("megaphone-line")}发布实习通知</button>` })}
-        ${entBanner()}
-        <div class="grid" style="grid-template-columns:1.05fr 1.45fr;gap:14px;">
-          <div class="card">
-            <div class="card-hd"><h3>实习通知公告</h3><span class="muted" style="font-size:12px;">同步推送至移动端消息中心</span></div>
-            <div class="card-bd flush" data-ntbl></div>
+      const IM = DOMAIN.IM;
+      const perm = PC.perm.current();
+      const actorName = (PC.persona && PC.persona() && PC.persona().user) || ME;
+      const canCreate = PC.perm.canCreateGroup();
+
+      let mainTab = "comm";       // comm | notice
+      let viewMode = "staff";     // staff（当前教师/管理视角）| student（学生端通讯录视角预览）
+      let leftTab = "contacts";   // contacts | threads
+      let staffCat = "classes";   // classes | teachers | managers | mentors
+      let stuCat = "teachers";    // teachers | classmates | mentors
+      let activeClass = "";       // 钻取中的班级名称
+      let searchQ = "";
+      let activeId = IM.threads[0].id;
+
+      const getStaffDir = () => IM.staffDirectory({
+        personaKey: perm.personaKey,
+        level: perm.level,
+        dept: perm.dept,
+        cls: perm.cls,
+        company: perm.company,
+        isTeacher: PC.perm.isTeacher(),
+        isHeadTeacher: PC.perm.isHeadTeacher()
+      });
+      const getStuDir = () => IM.studentDirectory(PERSONS.student.no);
+
+      el.innerHTML = `${PC.header({
+        title: "校企通讯（通讯录 · 群聊 · 通知）",
+        desc: "通讯录支持校内即时内聊与手机联系方式，按角色隔离可见范围（学生仅见本班同学/班主任/相关任课老师；教师及以上可见全校教师、管理人员及所涉授课班级学生，且支持创建群组）",
+        actions: `
+          <div class="cm-view-sw" data-view-sw title="演示不同角色的通讯录可见范围与建群权限">
+            <button type="button" class="on" data-vm="staff">${icon("user-star-line")}教师 / 管理端</button>
+            <button type="button" data-vm="student">${icon("graduation-cap-line")}学生端预览</button>
           </div>
-          <div class="card">
-            <div class="card-hd"><h3>校企互动 · 即时通讯（IM）</h3><span class="muted" style="font-size:12px;">师生 / 企业导师在线会话</span></div>
-            <div class="card-bd" style="display:grid;grid-template-columns:210px 1fr;gap:12px;min-height:360px;">
-              <div style="border-right:1px solid var(--line-2);padding-right:10px;display:flex;flex-direction:column;gap:6px;" data-tlist></div>
-              <div style="display:flex;flex-direction:column;gap:10px;" data-chat></div>
+          <button class="btn primary" data-new-group${canCreate ? "" : " style=\"display:none;\""}>${icon("group-line")}创建群组</button>
+          <button class="btn" data-pub-n>${icon("megaphone-line")}发布实习通知</button>`
+      })}
+        ${entBanner()}
+        <div class="tabs" data-main-tabs style="padding-left:0;margin-bottom:4px;">
+          <button type="button" class="tab on" data-mt="comm">${icon("contacts-book-2-line")} 通讯录与即时群聊</button>
+          <button type="button" class="tab" data-mt="notice">${icon("megaphone-line")} 实习通知公告 <span class="badge">${INTERN_NOTICES.length}</span></button>
+        </div>
+        <div data-pane-comm>
+          <div class="cm-wrap">
+            <div class="cm-left">
+              <div class="cm-ltabs" data-ltabs>
+                <button type="button" class="on" data-lt="contacts">${icon("contacts-book-2-line")} 通讯录</button>
+                <button type="button" data-lt="threads">${icon("chat-3-line")} 消息会话 <span class="badge" data-th-cnt>${IM.threads.length}</span></button>
+              </div>
+              <div data-scope-bar></div>
+              <div class="cm-search-box">
+                <div class="cm-search-in">${icon("search-line")}<input type="text" data-cm-q placeholder="搜索姓名、部门、班级或手机号…"></div>
+                <div class="cm-cats" data-cats></div>
+              </div>
+              <div class="cm-list" data-left-list></div>
             </div>
+            <div class="cm-right" data-chat></div>
+          </div>
+        </div>
+        <div data-pane-notice style="display:none;">
+          <div class="card">
+            <div class="card-hd"><h3>实习通知公告</h3><span class="muted" style="font-size:12px;">同步推送至小程序消息中心与阅读率回执追踪</span></div>
+            <div class="card-bd flush" data-ntbl></div>
           </div>
         </div>`;
 
       const nt = table(el.querySelector("[data-ntbl]"), {
-        rowKey: "id", pageSize: 6, data: INTERN_NOTICES, pager: false,
+        rowKey: "id", pageSize: 8, data: INTERN_NOTICES, pager: false,
         columns: [
-          { title: "通知标题", render: r => `<b>${esc(r.title)}</b><div class="muted" style="font-size:11px;">${esc(r.scope)} · ${r.time.slice(5)}</div>` },
-          { title: "阅读率", width: 110, render: r => UI.progress(r.readRate, "ok") }
+          { title: "编号", width: 80, render: r => `<span class="num">${esc(r.id)}</span>` },
+          { title: "通知标题", render: r => `<b>${esc(r.title)}</b><div class="muted" style="font-size:11.5px;margin-top:2px;">发送范围：${esc(r.scope)}</div>` },
+          { title: "发布部门", width: 150, render: r => esc(r.by) },
+          { title: "发布时间", width: 140, render: r => `<span class="num">${esc(r.time)}</span>` },
+          { title: "阅读率", width: 130, render: r => UI.progress(r.readRate, "ok") }
         ]
       });
 
-      const renderIm = () => {
-        const cur = IM_THREADS.find(x => x.id === activeId) || IM_THREADS[0];
-        el.querySelector("[data-tlist]").innerHTML = IM_THREADS.map(th => `
-          <button style="text-align:left;padding:9px 10px;border-radius:4px;border:1px solid ${th.id === cur.id ? "var(--brand)" : "var(--line-2)"};background:${th.id === cur.id ? "var(--brand-50)" : "var(--surface)"};" data-th="${th.id}">
-            <div class="row between"><b style="font-size:12px;" class="ellipsis">${esc(th.title)}</b>${th.unread ? `<span class="badge">${th.unread}</span>` : ""}</div>
-            <div class="muted" style="font-size:11px;margin-top:3px;">${esc(th.role)} · ${th.members} 人</div>
-          </button>`).join("");
-        el.querySelector("[data-chat]").innerHTML = `
-          <div class="row between" style="padding-bottom:8px;border-bottom:1px solid var(--line-2);">
-            <b>${esc(cur.title)}</b>${tag(cur.role, "brand")}
-          </div>
-          <div style="flex:1;max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0;">
-            ${cur.msgs.map(m => `<div style="align-self:${m.mine ? "flex-end" : "flex-start"};max-width:82%;padding:8px 11px;border-radius:6px;background:${m.mine ? "var(--brand-50)" : "var(--surface-2)"};border:1px solid ${m.mine ? "var(--brand-200)" : "var(--line-2)"};font-size:12px;line-height:1.55;">
-              <div class="muted" style="font-size:11px;margin-bottom:2px;"><b>${esc(m.who)}</b> · ${esc(m.time)}</div>
-              <div>${esc(m.text)}</div>
-            </div>`).join("")}
-          </div>
-          <div class="row" style="gap:8px;">
-            <input class="input" data-im-in placeholder="输入消息发送至本群 / 学生移动端…" style="flex:1;">
-            <button class="btn primary sm" data-im-send>${icon("send-plane-line")}发送</button>
-          </div>`;
+      const contactIndex = new Map();
+      const regContact = c => {
+        const key = `${c.kind || "c"}_${c.id || c.no || c.name}`;
+        contactIndex.set(key, c);
+        return key;
       };
-      renderIm();
 
+      const renderContactRow = (c, avaCls = "") => {
+        const ck = regContact(c);
+        const sub = [c.role, c.dept && !String(c.role || "").includes(c.dept) ? c.dept : "", c.dorm && c.dorm !== "走读" ? c.dorm : ""].filter(Boolean).join(" · ");
+        const telTxt = c.phone ? `${c.phone}${c.ext ? " · 分机 " + c.ext : ""}${c.parentPhone ? " · 家长 " + c.parentPhone : ""}` : "校内虚拟号";
+        return `<div class="cm-row">
+          <span class="cm-ava ${avaCls}">${esc((c.name || "?").replace(/\*/g, "").slice(0, 1))}</span>
+          <div class="cm-info">
+            <b>${esc(c.name)} ${c.no ? `<span class="muted num" style="font-weight:400;font-size:11px;">${esc(c.no)}</span>` : ""}</b>
+            <div class="sub">${esc(sub)}</div>
+            <div class="tel">${icon("phone-line")}<span>${esc(telTxt)}</span></div>
+          </div>
+          <div class="cm-ops">
+            <button type="button" class="cm-op chat" data-dm="${esc(ck)}" title="发起校内即时聊天">${icon("chat-3-line")}内聊</button>
+            <button type="button" class="cm-op" data-tel="${esc(ck)}" title="手机联系 / 虚拟号拨打">${icon("phone-line")}手机</button>
+          </div>
+        </div>`;
+      };
+
+      const openPhoneModal = c => {
+        if (!c) return;
+        const rows = [
+          ["联系人", `<b>${esc(c.name)}</b>`],
+          ["身份 / 部门", esc([c.role, c.dept].filter(Boolean).join(" · "))],
+          ["手机号码（脱敏）", `<b class="num" style="font-size:15px;color:var(--brand);">${esc(c.phone || "138****0000")}</b>`]
+        ];
+        if (c.ext) rows.push(["校内办公电话", `<span class="num">${esc(c.ext)}</span>`]);
+        if (c.parentPhone) rows.push(["监护人手机（脱敏）", `<span class="num">${esc(c.parentPhone)}</span>`]);
+        modal({
+          title: `手机联系方式 · ${c.name}`,
+          width: 440,
+          body: `${desc(rows, 1)}<div class="muted" style="font-size:12px;margin-top:10px;line-height:1.6;">${icon("shield-check-line")} 校企通讯启用隐私虚拟号保护，外呼记录自动留痕；也可一键转入校内即时内聊。</div>`,
+          footer: [
+            { text: "关闭" },
+            { text: "复制号码", onClick: () => {
+              if (navigator.clipboard && c.phone) navigator.clipboard.writeText(c.phone).catch(() => {});
+              toast(`已复制 ${c.name} 联系方式：${c.phone}`, "ok");
+            } },
+            { text: "发起内聊", onClick: m => {
+              const th = IM.openOrCreateDm(c, viewMode === "student" ? PERSONS.student.name : actorName);
+              activeId = th.id;
+              renderAll();
+              toast(`已打开与 ${c.name} 的校内私聊`, "ok");
+            } },
+            { text: "虚拟号拨打", type: "primary", onClick: () => {
+              STORE.log(actorName, "校企通讯手机外呼", `${c.name}（${c.phone}）`);
+              toast(`正在通过校内虚拟号呼叫 ${c.name}（${c.phone}）…`, "ok");
+            } }
+          ]
+        });
+      };
+
+      const openCreateGroupDrawer = (presetClass = "") => {
+        if (viewMode === "student") { toast("学生角色无权创建群组，仅教师及以上角色支持建群", "warn"); return; }
+        if (!canCreate) { toast("当前账号不支持创建校内群组", "warn"); return; }
+        const dir = getStaffDir();
+        const clsOpts = dir.classes.map(c => ({ value: c.name, label: `${c.name}（${c.students.length}人 · ${c.courseRole}）` }));
+        const staffOpts = [
+          ...dir.managers.map(m => ({ value: `${m.name}（${m.dept}·${m.role}）`, label: `[管理] ${m.name} · ${m.dept} · ${m.role}` })),
+          ...dir.teachers.map(t => ({ value: `${t.name}（${t.dept}）`, label: `[教师] ${t.name} · ${t.dept} · ${t.role}` }))
+        ];
+        const stuPool = [];
+        const seenStu = new Set();
+        dir.classes.slice(0, 12).forEach(c => c.students.forEach(s => {
+          if (seenStu.has(s.no)) return;
+          seenStu.add(s.no);
+          stuPool.push({ value: `${s.name}（${s.cls}）`, label: `${s.name} · ${s.cls} · ${s.no}` });
+        }));
+        const mentorOpts = dir.mentors.map(m => ({ value: `${m.name}（${m.dept}）`, label: `[企业导师] ${m.name} · ${m.dept}` }));
+
+        const fields = [
+          { key: "title", label: "群组名称", required: true, full: true, value: presetClass ? `${presetClass} · 教学与实习协同群` : "", placeholder: "例如：24数控1班教学答疑群 / 数控教研协作群" },
+          { key: "kind", label: "群组类型", type: "select", required: true, options: ["班级群", "校企实习群", "教研学科群", "专项工作群"], value: presetClass ? "班级群" : "校企实习群" },
+          { key: "classes", label: "按授课/管理班级整班拉入（可搜索多选）", type: "select", multiple: true, full: true, placeholder: "搜索并多选班级，自动拉入该班全部学生", options: clsOpts, value: presetClass ? [presetClass] : [] },
+          { key: "staff", label: "邀请教师 / 管理人员（可搜索多选）", type: "select", multiple: true, full: true, placeholder: "搜索并多选全校教师或科室管理人员", options: staffOpts, value: [] },
+          { key: "students", label: "单独邀请学生（可搜索多选）", type: "select", multiple: true, full: true, placeholder: "搜索并多选所涉班级学生", options: stuPool, value: [] },
+          { key: "mentors", label: "邀请合作企业导师（可搜索多选）", type: "select", multiple: true, full: true, placeholder: "搜索并多选合作企业导师（选填）", options: mentorOpts, value: [] },
+          { key: "desc", label: "群公告 / 建群说明（选填）", type: "textarea", full: true, placeholder: "如：用于本学期课程作业通知、顶岗实习答疑与三方协同沟通" }
+        ];
+        drawer({
+          title: "创建通讯群组（教师及以上权限）",
+          width: 620,
+          body: `<div class="it-banner" style="margin-bottom:12px;">${icon("group-line")}<span>支持跨部门搜索多选全校教师、管理人员、所涉授课班级学生及企业导师，建群后自动同步至师生微信小程序。</span></div>${form(fields)}`,
+          footer: [
+            { text: "取消" },
+            { text: "立即创建群组", type: "primary", onClick: d => {
+              const v = readForm(d.body, fields);
+              if (!v) return false;
+              const pickedClasses = Array.isArray(v.classes) ? v.classes : [];
+              const pickedStaff = Array.isArray(v.staff) ? v.staff : [];
+              const pickedStus = Array.isArray(v.students) ? v.students : [];
+              const pickedMentors = Array.isArray(v.mentors) ? v.mentors : [];
+              const classStuNames = [];
+              let extraCount = 0;
+              pickedClasses.forEach(cn => {
+                const c = dir.classes.find(x => x.name === cn);
+                if (c) {
+                  c.students.slice(0, 6).forEach(s => classStuNames.push(`${s.name}（${c.name}）`));
+                  extraCount += Math.max(0, (c.size || c.students.length) - Math.min(6, c.students.length));
+                }
+              });
+              const allMembers = [...new Set([...pickedStaff, ...pickedMentors, ...pickedStus, ...classStuNames])];
+              if (!allMembers.length) {
+                toast("请至少选择 1 个班级或 1 位群成员", "warn");
+                return false;
+              }
+              const th = IM.createGroup({
+                title: v.title, kind: v.kind, creator: actorName,
+                members: allMembers, memberCount: allMembers.length + 1 + extraCount, desc: v.desc || ""
+              });
+              activeId = th.id;
+              leftTab = "threads";
+              renderAll();
+              toast(`已创建群组「${th.title}」（${th.memberCount} 人），并同步至小程序`, "ok");
+            } }
+          ]
+        });
+      };
+
+      const openGroupMembersDrawer = cur => {
+        if (!cur || cur.type !== "group") return;
+        const dir = getStaffDir();
+        const addOpts = [
+          ...dir.managers.map(m => ({ value: `${m.name}（${m.dept}·${m.role}）`, label: `[管理] ${m.name} · ${m.dept}` })),
+          ...dir.teachers.slice(0, 30).map(t => ({ value: `${t.name}（${t.dept}）`, label: `[教师] ${t.name} · ${t.dept}` })),
+          ...dir.mentors.map(m => ({ value: `${m.name}（${m.dept}）`, label: `[企业导师] ${m.name} · ${m.dept}` }))
+        ];
+        const canInvite = viewMode !== "student" && canCreate;
+        const addFields = [{ key: "add", label: "继续邀请新成员（可搜索多选）", type: "select", multiple: true, full: true, placeholder: "搜索教师、管理人员或企业导师加入本群", options: addOpts }];
+        drawer({
+          title: `群成员管理 · ${cur.title}`,
+          width: 540,
+          body: `
+            <div style="margin-bottom:12px;">
+              <div class="muted" style="font-size:12px;margin-bottom:8px;">群类型：${esc(cur.kind)} · 创建人：${esc(cur.creator || "系统")} · 共 <b class="num">${cur.memberCount}</b> 人</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;">${cur.members.map(m => tag(m, m.includes("群主") || m.includes("班主任") ? "brand" : "")).join("")}</div>
+            </div>
+            ${canInvite ? `<div style="border-top:1px solid var(--line-2);padding-top:12px;">${form(addFields)}</div>` : `<div class="muted" style="font-size:12px;">当前为学生预览视角，仅教师及以上角色可邀请或管理群成员。</div>`}`,
+          footer: canInvite ? [
+            { text: "关闭" },
+            { text: "添加选中成员", type: "primary", onClick: d => {
+              const v = readForm(d.body, addFields);
+              if (!v || !v.add || !v.add.length) { toast("请先选择要邀请的成员", "warn"); return false; }
+              IM.addMembers(cur.id, v.add, actorName);
+              renderAll();
+              toast(`已邀请 ${v.add.length} 位新成员加入群聊`, "ok");
+            } }
+          ] : [{ text: "关闭" }]
+        });
+      };
+
+      const renderLeft = () => {
+        contactIndex.clear();
+        const thCnt = el.querySelector("[data-th-cnt]");
+        if (thCnt) thCnt.textContent = String(IM.threads.length);
+        const newGrpBtn = el.querySelector("[data-new-group]");
+        if (newGrpBtn) newGrpBtn.style.display = (viewMode === "staff" && canCreate) ? "" : "none";
+
+        el.querySelectorAll("[data-lt]").forEach(b => b.classList.toggle("on", b.dataset.lt === leftTab));
+        el.querySelectorAll("[data-vm]").forEach(b => b.classList.toggle("on", b.dataset.vm === viewMode));
+
+        const scopeEl = el.querySelector("[data-scope-bar]");
+        const catsEl = el.querySelector("[data-cats]");
+        const listEl = el.querySelector("[data-left-list]");
+        const q = searchQ.trim().toLowerCase();
+
+        if (leftTab === "threads") {
+          scopeEl.innerHTML = `<div class="cm-scope-bar${viewMode === "student" ? " stu" : ""}">${icon("chat-3-line")}<span>${viewMode === "student" ? "学生视角：仅展示本人参与的班级群、实习群及一对一私聊" : "校企实时会话：支持群聊、一对一内聊，消息与小程序双向同步"}</span></div>`;
+          catsEl.innerHTML = "";
+          const list = IM.threads.filter(th => !q || th.title.toLowerCase().includes(q) || (th.kind || "").toLowerCase().includes(q) || (th.peerRole || "").toLowerCase().includes(q));
+          listEl.innerHTML = list.length ? list.map(th => {
+            const last = th.msgs[th.msgs.length - 1];
+            return `<button type="button" class="cm-th${th.id === activeId ? " on" : ""}" data-th="${esc(th.id)}">
+              <span class="cm-ava ${th.type === "group" ? "grp" : ""}">${th.type === "group" ? icon("group-line") : esc((th.peerName || th.title).replace(/\*/g, "").slice(0, 1))}</span>
+              <div class="cm-info">
+                <div class="row between" style="gap:6px;">
+                  <b class="ellipsis">${esc(th.title)}</b>
+                  <span class="muted num" style="font-size:10.5px;flex:none;">${esc(th.lastTime || "")}</span>
+                </div>
+                <div class="sub">${tag(th.kind || (th.type === "group" ? "群聊" : "私聊"), th.type === "group" ? "brand" : "")} <span style="margin-left:4px;">${esc(last ? last.text : "")}</span></div>
+              </div>
+              ${th.unread ? `<span class="badge">${th.unread}</span>` : ""}
+            </button>`;
+          }).join("") : `<div class="muted" style="text-align:center;padding:36px 12px;font-size:12.5px;">未找到匹配的会话记录</div>`;
+          return;
+        }
+
+        // 通讯录模式
+        if (viewMode === "student") {
+          const sdir = getStuDir();
+          scopeEl.innerHTML = `<div class="cm-scope-bar stu">${icon("graduation-cap-line")}<span>学生视角（${esc(sdir.me.name)} · ${esc(sdir.clsName)}）：可见本班同学、班主任、相关任课老师及企业导师（不可建群）</span></div>`;
+          catsEl.innerHTML = [
+            ["teachers", `班主任与任课老师 (${1 + sdir.subjectTeachers.length})`],
+            ["classmates", `本班同学 (${sdir.classmates.length})`],
+            ["mentors", `企业导师 (${sdir.mentors.length})`]
+          ].map(([k, l]) => `<button type="button" class="cm-cat${stuCat === k ? " on" : ""}" data-scat="${k}">${esc(l)}</button>`).join("");
+
+          const matchC = c => !q || (c.name || "").toLowerCase().includes(q) || (c.role || "").toLowerCase().includes(q) || (c.dept || "").toLowerCase().includes(q) || (c.no || "").toLowerCase().includes(q) || (c.phone || "").toLowerCase().includes(q);
+          if (q) {
+            const ht = [sdir.headTeacher].filter(matchC);
+            const ts = sdir.subjectTeachers.filter(matchC);
+            const cs = sdir.classmates.filter(matchC);
+            const ms = sdir.mentors.filter(matchC);
+            listEl.innerHTML = (ht.length ? `<div class="cm-sec-t"><span>班主任</span></div>${ht.map(c => renderContactRow(c, "mgr")).join("")}` : "")
+              + (ts.length ? `<div class="cm-sec-t"><span>相关任课老师</span><span>${ts.length} 人</span></div>${ts.map(c => renderContactRow(c)).join("")}` : "")
+              + (cs.length ? `<div class="cm-sec-t"><span>本班同学 · ${esc(sdir.clsName)}</span><span>${cs.length} 人</span></div>${cs.map(c => renderContactRow(c)).join("")}` : "")
+              + (ms.length ? `<div class="cm-sec-t"><span>实习企业导师</span></div>${ms.map(c => renderContactRow(c, "ent")).join("")}` : "")
+              || `<div class="muted" style="text-align:center;padding:36px 12px;font-size:12.5px;">未在学生通讯录中找到匹配联系人</div>`;
+          } else if (stuCat === "teachers") {
+            listEl.innerHTML = `<div class="cm-sec-t"><span>班主任</span><span>1 人</span></div>${renderContactRow(sdir.headTeacher, "mgr")}
+              <div class="cm-sec-t"><span>相关任课老师（${esc(sdir.clsName)}）</span><span>${sdir.subjectTeachers.length} 人</span></div>${sdir.subjectTeachers.map(c => renderContactRow(c)).join("")}`;
+          } else if (stuCat === "classmates") {
+            listEl.innerHTML = `<div class="cm-sec-t"><span>${esc(sdir.clsName)} 本班同学</span><span>共 ${sdir.classmates.length} 人</span></div>${sdir.classmates.map(c => renderContactRow(c)).join("")}`;
+          } else {
+            listEl.innerHTML = `<div class="cm-sec-t"><span>实习企业带教导师</span><span>${sdir.mentors.length} 人</span></div>${sdir.mentors.map(c => renderContactRow(c, "ent")).join("")}`;
+          }
+          return;
+        }
+
+        // 教师及以上视角
+        const dir = getStaffDir();
+        scopeEl.innerHTML = `<div class="cm-scope-bar">${icon("shield-user-line")}<span>${esc(perm.role)} · ${esc(dir.scopeLabel)}</span></div>`;
+        catsEl.innerHTML = [
+          ["classes", `授课/管理班级 (${dir.classes.length})`],
+          ["teachers", `全校教师 (${dir.teachers.length})`],
+          ["managers", `管理人员 (${dir.managers.length})`],
+          ["mentors", `企业导师 (${dir.mentors.length})`]
+        ].map(([k, l]) => `<button type="button" class="cm-cat${staffCat === k ? " on" : ""}" data-cat="${k}">${esc(l)}</button>`).join("");
+
+        const matchC = c => !q || (c.name || "").toLowerCase().includes(q) || (c.role || "").toLowerCase().includes(q) || (c.dept || "").toLowerCase().includes(q) || (c.no || "").toLowerCase().includes(q) || (c.cls || "").toLowerCase().includes(q) || (c.phone || "").toLowerCase().includes(q);
+        if (q) {
+          const mgrs = dir.managers.filter(matchC);
+          const tchs = dir.teachers.filter(matchC).slice(0, 20);
+          const clss = dir.classes.filter(c => c.name.toLowerCase().includes(q) || (c.dept || "").toLowerCase().includes(q));
+          const stus = [];
+          dir.classes.forEach(c => c.students.forEach(s => { if (matchC(s) && stus.length < 25) stus.push(s); }));
+          const mnts = dir.mentors.filter(matchC);
+          listEl.innerHTML = (mgrs.length ? `<div class="cm-sec-t"><span>行政与科室管理人员</span><span>${mgrs.length} 人</span></div>${mgrs.map(c => renderContactRow(c, "mgr")).join("")}` : "")
+            + (tchs.length ? `<div class="cm-sec-t"><span>全校教师</span><span>${tchs.length} 人</span></div>${tchs.map(c => renderContactRow(c)).join("")}` : "")
+            + (clss.length ? `<div class="cm-sec-t"><span>相关班级</span><span>${clss.length} 个</span></div>${clss.slice(0, 8).map(c => `<div class="cm-cls-card" data-open-cls="${esc(c.name)}"><span class="cm-ava">${icon("team-line")}</span><div class="cm-info"><b>${esc(c.name)}</b><div class="sub">${esc(c.courseRole)} · 实有 ${c.size} 人</div></div>${icon("arrow-right-s-line")}</div>`).join("")}` : "")
+            + (stus.length ? `<div class="cm-sec-t"><span>所涉班级学生</span><span>${stus.length} 人</span></div>${stus.map(c => renderContactRow(c)).join("")}` : "")
+            + (mnts.length ? `<div class="cm-sec-t"><span>合作企业导师</span><span>${mnts.length} 人</span></div>${mnts.map(c => renderContactRow(c, "ent")).join("")}` : "")
+            || `<div class="muted" style="text-align:center;padding:36px 12px;font-size:12.5px;">未在通讯录中找到匹配人员或班级</div>`;
+          return;
+        }
+
+        if (staffCat === "classes") {
+          if (activeClass) {
+            const clsObj = dir.classes.find(c => c.name === activeClass) || dir.classes[0];
+            listEl.innerHTML = `
+              <div class="row between" style="padding:4px 2px 6px;border-bottom:1px solid var(--line-2);margin-bottom:4px;">
+                <button type="button" class="btn sm ghost" data-back-cls>${icon("arrow-left-s-line")}返回班级列表</button>
+                ${canCreate ? `<button type="button" class="btn sm primary" data-cls-grp="${esc(clsObj.name)}">${icon("group-line")}整班建群</button>` : ""}
+              </div>
+              <div class="cm-sec-t"><span>${esc(clsObj.name)} · 学生名单（${esc(clsObj.courseRole)}）</span><span>${clsObj.students.length} 人</span></div>
+              ${clsObj.students.map(s => renderContactRow(s)).join("")}`;
+          } else {
+            listEl.innerHTML = `<div class="cm-sec-t"><span>所涉及授课 / 管理班级列表（点击查看学生）</span><span>${dir.classes.length} 个班</span></div>`
+              + dir.classes.slice(0, 30).map(c => `
+                <div class="cm-cls-card" data-open-cls="${esc(c.name)}">
+                  <span class="cm-ava">${icon("team-line")}</span>
+                  <div class="cm-info">
+                    <b>${esc(c.name)} ${tag(c.grade || "在校", "")}</b>
+                    <div class="sub">${esc(c.courseRole)} · 在籍 ${c.size} 人（已载入 ${c.students.length} 人）</div>
+                  </div>
+                  ${canCreate ? `<button type="button" class="cm-op chat" data-cls-grp="${esc(c.name)}" title="按本班快速建群">${icon("group-line")}建群</button>` : ""}
+                  ${icon("arrow-right-s-line")}
+                </div>`).join("");
+          }
+        } else if (staffCat === "teachers") {
+          listEl.innerHTML = `<div class="cm-sec-t"><span>全校教师通讯录（可按姓名/专业部/职称搜索）</span><span>共 ${dir.teachers.length} 人</span></div>`
+            + dir.teachers.map(t => renderContactRow(t)).join("");
+        } else if (staffCat === "managers") {
+          listEl.innerHTML = `<div class="cm-sec-t"><span>校领导与各科室 / 专业部管理人员</span><span>共 ${dir.managers.length} 人</span></div>`
+            + dir.managers.map(m => renderContactRow(m, "mgr")).join("");
+        } else {
+          listEl.innerHTML = `<div class="cm-sec-t"><span>合作企业带教导师与校企负责人</span><span>共 ${dir.mentors.length} 人</span></div>`
+            + dir.mentors.map(m => renderContactRow(m, "ent")).join("");
+        }
+      };
+
+      const renderChat = () => {
+        const cur = IM.threads.find(x => x.id === activeId) || IM.threads[0];
+        if (!cur) return;
+        const isGrp = cur.type === "group";
+        const hdRight = isGrp
+          ? `<div class="row" style="gap:6px;">
+              ${tag(`${cur.kind || "群聊"} · ${cur.memberCount} 人`, "brand")}
+              <button type="button" class="btn sm" data-grp-members>${icon("team-line")}群成员${viewMode !== "student" && canCreate ? " / 邀人" : ""}</button>
+            </div>`
+          : `<div class="row" style="gap:6px;">
+              ${tag(cur.peerRole || "一对一私聊", "brand")}
+              <button type="button" class="btn sm" data-chat-tel>${icon("phone-line")}${esc(cur.peerPhone || "手机联系")}</button>
+            </div>`;
+        el.querySelector("[data-chat]").innerHTML = `
+          <div class="cm-chat-hd">
+            <div class="row" style="gap:10px;min-width:0;">
+              <span class="cm-ava ${isGrp ? "grp" : ""}">${isGrp ? icon("group-line") : esc((cur.peerName || cur.title).replace(/\*/g, "").slice(0, 1))}</span>
+              <div style="min-width:0;">
+                <b style="font-size:14.5px;display:block;" class="ellipsis">${esc(cur.title)}</b>
+                <div class="muted" style="font-size:11.5px;">${isGrp ? `创建人：${esc(cur.creator || "教师")} · 与微信小程序实时同步` : `${esc(cur.peerDept || "")} · 校内私聊（支持一键手机外呼）`}</div>
+              </div>
+            </div>
+            ${hdRight}
+          </div>
+          <div class="cm-chat-bd" data-chat-bd>
+            ${cur.msgs.map(m => m.system
+              ? `<div class="cm-bub sys">${esc(m.text)}</div>`
+              : `<div class="cm-bub${m.mine ? " mine" : ""}">
+                  <div class="muted" style="font-size:11px;margin-bottom:3px;"><b>${esc(m.who)}</b> · <span class="num">${esc(m.time)}</span></div>
+                  <div>${esc(m.text)}</div>
+                </div>`).join("")}
+          </div>
+          <div class="cm-chat-ft">
+            <div class="cm-quick">
+              <button type="button" data-qmsg="请同学们于今晚 20:00 前提交第 14 周实习周记。">提醒交周记</button>
+              <button type="button" data-qmsg="请确认明早 08:00 准时到达实训室集合。">实训集合通知</button>
+              <button type="button" data-qmsg="收到，如有紧急情况请直接通过上方手机联系方式致电确认。">电话确认提醒</button>
+            </div>
+            <div class="row" style="gap:8px;">
+              <input class="input" data-im-in placeholder="输入消息发送至「${esc(cur.title)}」（实时同步小程序）…" style="flex:1;">
+              <button type="button" class="btn primary" data-im-send>${icon("send-plane-line")}发送</button>
+            </div>
+          </div>`;
+        const bd = el.querySelector("[data-chat-bd]");
+        if (bd) bd.scrollTop = bd.scrollHeight;
+      };
+
+      const renderAll = () => { renderLeft(); renderChat(); };
+      renderAll();
+
+      // 监听跨端消息与新建群组实时刷新
+      bindStore(el, ["im:msg", "im:group"], () => {
+        if (mainTab === "comm") renderAll();
+      });
+
+      // 顶部主标签切换
+      UI.on(el, "click", "[data-mt]", (e, b) => {
+        mainTab = b.dataset.mt;
+        el.querySelectorAll("[data-mt]").forEach(x => x.classList.toggle("on", x.dataset.mt === mainTab));
+        el.querySelector("[data-pane-comm]").style.display = mainTab === "comm" ? "" : "none";
+        el.querySelector("[data-pane-notice]").style.display = mainTab === "notice" ? "" : "none";
+      });
+      // 视角预览切换（教师/管理 vs 学生端通讯录）
+      UI.on(el, "click", "[data-vm]", (e, b) => {
+        viewMode = b.dataset.vm;
+        activeClass = "";
+        searchQ = "";
+        const qi = el.querySelector("[data-cm-q]"); if (qi) qi.value = "";
+        renderAll();
+      });
+      // 左侧 通讯录 / 消息会话 切换
+      UI.on(el, "click", "[data-lt]", (e, b) => {
+        leftTab = b.dataset.lt;
+        renderLeft();
+      });
+      // 分类筛选
+      UI.on(el, "click", "[data-cat]", (e, b) => {
+        staffCat = b.dataset.cat;
+        activeClass = "";
+        renderLeft();
+      });
+      UI.on(el, "click", "[data-scat]", (e, b) => {
+        stuCat = b.dataset.scat;
+        renderLeft();
+      });
+      // 搜索输入
+      UI.on(el, "input", "[data-cm-q]", (e, inp) => {
+        searchQ = inp.value;
+        renderLeft();
+      });
+      // 班级钻取查看学生名单
+      UI.on(el, "click", "[data-open-cls]", (e, cardEl) => {
+        if (e.target.closest("[data-cls-grp]")) return;
+        activeClass = cardEl.dataset.openCls;
+        renderLeft();
+      });
+      UI.on(el, "click", "[data-back-cls]", () => {
+        activeClass = "";
+        renderLeft();
+      });
+      // 整班快捷建群
+      UI.on(el, "click", "[data-cls-grp]", (e, b) => {
+        e.stopPropagation();
+        openCreateGroupDrawer(b.dataset.clsGrp);
+      });
+      // 通讯录发起内聊
+      UI.on(el, "click", "[data-dm]", (e, b) => {
+        const c = contactIndex.get(b.dataset.dm);
+        if (!c) return;
+        const th = IM.openOrCreateDm(c, viewMode === "student" ? PERSONS.student.name : actorName);
+        activeId = th.id;
+        renderAll();
+        toast(`已开启与 ${c.name} 的校内私聊`, "ok");
+      });
+      // 通讯录手机联系
+      UI.on(el, "click", "[data-tel]", (e, b) => {
+        openPhoneModal(contactIndex.get(b.dataset.tel));
+      });
+      // 聊天窗口顶部手机联系
+      UI.on(el, "click", "[data-chat-tel]", () => {
+        const cur = IM.threads.find(x => x.id === activeId);
+        if (!cur) return;
+        openPhoneModal({ id: cur.peerId, name: cur.peerName || cur.title, role: cur.peerRole, dept: cur.peerDept, phone: cur.peerPhone });
+      });
+      // 群成员管理
+      UI.on(el, "click", "[data-grp-members]", () => {
+        const cur = IM.threads.find(x => x.id === activeId);
+        openGroupMembersDrawer(cur);
+      });
+      // 切换会话
       UI.on(el, "click", "[data-th]", (e, b) => {
         activeId = b.dataset.th;
-        const th = IM_THREADS.find(x => x.id === activeId); if (th) th.unread = 0;
-        renderIm();
+        const th = IM.threads.find(x => x.id === activeId);
+        if (th) th.unread = 0;
+        renderAll();
       });
+      // 快捷话术
+      UI.on(el, "click", "[data-qmsg]", (e, b) => {
+        const inp = el.querySelector("[data-im-in]");
+        if (inp) { inp.value = b.dataset.qmsg; inp.focus(); }
+      });
+      // 发送消息
       const sendMsg = () => {
         const inp = el.querySelector("[data-im-in]");
-        const txt = inp && inp.value.trim(); if (!txt) return;
-        const cur = IM_THREADS.find(x => x.id === activeId);
-        cur.msgs.push({ who: ME, time: "刚刚", mine: true, text: txt });
-        STORE.log(ME, "发送实习即时消息", `${cur.title}：${txt.slice(0, 24)}`);
-        toast("消息已送达至移动端即时通讯", "ok");
-        renderIm();
+        const txt = inp && inp.value.trim();
+        if (!txt) return;
+        const sender = viewMode === "student" ? `学生 · ${PERSONS.student.name}` : `${perm.role.split("·")[0].trim()} · ${actorName}`;
+        IM.sendMessage(activeId, { who: sender, text: txt, mine: true, fromRole: "pc" });
+        toast("消息已送达并同步至微信小程序", "ok");
+        renderAll();
       };
       UI.on(el, "click", "[data-im-send]", sendMsg);
       UI.on(el, "keydown", "[data-im-in]", e => { if (e.key === "Enter") sendMsg(); });
+      // 创建群组按钮
+      UI.on(el, "click", "[data-new-group]", () => openCreateGroupDrawer(""));
+      // 发布实习通知
       UI.on(el, "click", "[data-pub-n]", () => {
         const f = [
           { key: "title", label: "通知标题", required: true, full: true },
-          { key: "scope", label: "发送对象", type: "select", multiple: true, joinSep: "、", required: true, full: true, placeholder: "搜索并多选群组、专业部、班级或指导教师", options: ["全体在岗实习生（1,842 人）", "全体指导教师", ...DATA.DEPTS.map(d => d.name), ...DATA.CLASSES.slice(0, 12).map(c => c.name), ...DATA.TEACHERS.slice(0, 20).map(t => `${t.name}（${t.org}）`)] },
+          { key: "scope", label: "发送对象", type: "select", multiple: true, joinSep: "、", required: true, full: true, placeholder: "搜索并多选群组、专业部、班级或指导教师", options: ["全体在岗实习生（1,842 人）", "全体指导教师", ...IM.threads.filter(t => t.type === "group").map(t => `群组：${t.title}`), ...DATA.DEPTS.map(d => d.name), ...DATA.CLASSES.slice(0, 12).map(c => c.name), ...DATA.TEACHERS.slice(0, 20).map(t => `${t.name}（${t.org}）`)] },
           { key: "body", label: "通知内容", type: "textarea", required: true, full: true }
         ];
         drawer({ title: "发布实习通知公告", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "立即推送", type: "primary", onClick: d => {
           const v = readForm(d.body, f); if (!v) return false;
-          INTERN_NOTICES.unshift({ id: "TZ" + pad(INTERN_NOTICES.length + 1), title: v.title, scope: v.scope, time: nowStr(), readRate: 12.5, by: ME });
-          STORE.log(ME, "发布实习通知公告", v.title);
-          toast("实习通知已推送至学生及教师移动端", "ok"); nt.reload();
+          INTERN_NOTICES.unshift({ id: "TZ" + pad(INTERN_NOTICES.length + 1), title: v.title, scope: v.scope, time: nowStr(), readRate: 12.5, by: actorName });
+          STORE.log(actorName, "发布实习通知公告", v.title);
+          const tabNotice = el.querySelector("[data-mt='notice']");
+          if (tabNotice) tabNotice.innerHTML = `${icon("megaphone-line")} 实习通知公告 <span class="badge">${INTERN_NOTICES.length}</span>`;
+          toast("实习通知已推送至学生及教师移动端", "ok");
+          nt.reload();
         } }] });
       });
     }

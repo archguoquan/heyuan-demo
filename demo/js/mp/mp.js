@@ -122,7 +122,7 @@
   // ---------- 角色定义 ----------
   const ROLES = {
     student: { label: "学生", icon: "graduation-cap-line", who: STU.name, sub: STU.cls, home: "s-home", phone: STU.phone, acct: STU.no,
-      tabs: [["s-home", "首页", "home-5-line"], ["msg", "消息", "message-3-line"], ["me", "我的", "user-3-line"]] },
+      tabs: [["s-home", "首页", "home-5-line"], ["msg", "消息", "message-3-line"], ["s-contacts", "通讯录", "contacts-book-2-line"], ["me", "我的", "user-3-line"]] },
     teacher: { label: "教师", icon: "user-star-line", who: HT.name, sub: HT.dept, home: "t-home", phone: HT.phone, acct: HT.no,
       tabs: [["t-home", "工作台", "apps-2-line"], ["msg", "消息", "message-3-line"], ["t-contacts", "通讯录", "contacts-book-2-line"], ["me", "我的", "user-3-line"]] },
     parent: { label: "家长", icon: "parent-line", who: PAR.name, sub: "绑定 " + STU.name, home: "p-home", phone: PAR.phone, acct: PAR.phone,
@@ -1079,22 +1079,198 @@
       }
     }
   });
-  page("s-intern-im", {
-    title: "校企即时通讯",
-    render() {
-      const list = S.internIm || (S.internIm = [
-        { me: false, who: `指导老师 · ${HT.name}`, t: "本周五前请按时提交实习周记并完成在线测评，有困难随时留言。" },
-        { me: false, who: `企业导师 · ${MEN.name}`, t: "本周五轴实训工单完成质量很好，继续保持操作规范。" }
-      ]);
-      return `<div class="mp-chat">${list.map(m => `<div class="mp-bub ${m.me ? "me" : ""}">${m.me ? "" : `<span class="mp-bot">${icon("user-3-line")}</span>`}<div>${m.me ? "" : `<small style="display:block;margin-bottom:2px;color:var(--brand);">${esc(m.who)}</small>`}${esc(m.t)}</div></div>`).join("")}</div>`;
+  // ---------- 校企通讯共享组件（内聊 + 手机联系 + 角色隔离通讯录） ----------
+  const mpContactMap = new Map();
+  function mpRegContact(c) {
+    const k = `${c.kind || "c"}_${c.id || c.no || c.name}`;
+    mpContactMap.set(k, c);
+    return k;
+  }
+  function mpContactRow(c, avaCls = "") {
+    const k = mpRegContact(c);
+    const sub = [c.role, c.dept && !String(c.role || "").includes(c.dept) ? c.dept : "", c.dorm && c.dorm !== "走读" ? c.dorm : ""].filter(Boolean).join(" · ");
+    return `<div class="mp-ct-row">
+      ${avatar(c.name, avaCls)}
+      <div class="mp-ct-main">
+        <span class="mp-ct-name"><span>${esc(c.name)}</span>${c.no ? `<small class="num muted" style="font-size:11px;font-weight:400;">${esc(c.no)}</small>` : ""}</span>
+        <span class="mp-ct-sub">${esc(sub)}</span>
+        <span class="mp-ct-tel">${icon("phone-line")}<span>${esc(c.phone || "138****0000")}</span>${c.parentPhone ? `<span style="color:var(--fg-3);font-family:var(--font);">· 含家长号</span>` : ""}</span>
+      </div>
+      <div class="mp-ct-ops">
+        <button type="button" class="mp-act-btn chat" data-act="dm" data-v="${esc(k)}">${icon("chat-3-line")}内聊</button>
+        <button type="button" class="mp-act-btn" data-act="tel" data-v="${esc(k)}">${icon("phone-line")}电话</button>
+      </div>
+    </div>`;
+  }
+  function mpOpenDm(c) {
+    if (!c) return;
+    let th;
+    selfEmit = true;
+    try { th = D.IM.openOrCreateDm(c, (ROLES[S.role] && ROLES[S.role].who) || STU.name); } finally { selfEmit = false; }
+    sync("out", "发起校内私聊", `${actor()} → ${c.name}`, [pcT("实习就业 / 校企通讯与通知", "intern/comm")]);
+    go("s-intern-im", { tid: th.id });
+  }
+  function mpOpenTel(c) {
+    if (!c) return;
+    const rows = [
+      ["联系人", esc(c.name)],
+      ["身份 / 部门", esc([c.role, c.dept].filter(Boolean).join(" · "))],
+      ["脱敏手机号", `<b class="num" style="color:var(--brand);">${esc(c.phone || "138****0000")}</b>`]
+    ];
+    if (c.ext) rows.push(["办公电话", `<span class="num">${esc(c.ext)}</span>`]);
+    if (c.parentPhone) rows.push(["监护人手机", `<span class="num">${esc(c.parentPhone)}</span>`]);
+    sheet({
+      title: `手机联系 · ${c.name}`,
+      body: `<div class="mp-kv">${rows.map(([k, v]) => `<div><span>${esc(k)}</span><b>${v}</b></div>`).join("")}</div>
+        <div class="mp-note" style="margin:10px 0 14px;">${icon("shield-check-line")}支持通过校内隐私虚拟号拨打或转入校内即时内聊。</div>
+        <div class="mp-foot2">
+          <button type="button" class="mp-btn ghost" data-go-dm>${icon("chat-3-line")}发起内聊</button>
+          <button type="button" class="mp-btn primary" data-go-call>${icon("phone-line")}虚拟号拨打</button>
+        </div>`,
+      mount(m, ctx) {
+        m.querySelector("[data-go-call]").onclick = () => {
+          audit("校企通讯拨打电话", `${c.name}（${c.phone}）`);
+          ctx.close();
+          toast(`正在呼叫 ${c.name}（${c.phone}）`);
+        };
+        m.querySelector("[data-go-dm]").onclick = () => {
+          ctx.close();
+          mpOpenDm(c);
+        };
+      }
+    });
+  }
+
+  page("s-contacts", {
+    title: "通讯录", tab: true, deps: /^im:/,
+    render(p) {
+      mpContactMap.clear();
+      const q = (p.q || "").trim().toLowerCase();
+      const k = p.k || "all";
+      const sdir = D.IM.studentDirectory(STU.no);
+      const match = c => !q || (c.name || "").toLowerCase().includes(q) || (c.role || "").toLowerCase().includes(q) || (c.dept || "").toLowerCase().includes(q) || (c.no || "").toLowerCase().includes(q) || (c.phone || "").toLowerCase().includes(q);
+      const ht = [sdir.headTeacher].filter(match);
+      const tchs = sdir.subjectTeachers.filter(match);
+      const mates = sdir.classmates.filter(match);
+      const mnts = sdir.mentors.filter(match);
+      let sections = "";
+      if (k === "all" || k === "teachers") {
+        if (ht.length) sections += sec("班主任", `<div class="mp-cells">${ht.map(c => mpContactRow(c, "mgr")).join("")}</div>`);
+        if (tchs.length) sections += sec(`相关任课老师（${tchs.length}）`, `<div class="mp-cells">${tchs.map(c => mpContactRow(c)).join("")}</div>`);
+      }
+      if (k === "all" || k === "classmates") {
+        if (mates.length) sections += sec(`${sdir.clsName} 本班同学（${mates.length}）`, `<div class="mp-cells">${mates.map(c => mpContactRow(c)).join("")}</div>`);
+      }
+      if (k === "all" || k === "mentors") {
+        if (mnts.length) sections += sec("实习企业导师", `<div class="mp-cells">${mnts.map(c => mpContactRow(c, "ent")).join("")}</div>`);
+      }
+      if (!sections) sections = empty("未找到匹配的同学或老师", "search-line");
+      return `<div class="mp-sticky pad">
+          <div class="mp-search">${icon("search-line")}<input name="q" placeholder="搜索同学、班主任、任课老师或手机号" value="${esc(p.q || "")}"></div>
+          <div class="mt8">${seg([["all", "全部"], ["teachers", "班主任/老师"], ["classmates", "本班同学"], ["mentors", "企业导师"]], k, "k", "sm")}</div>
+        </div>
+        ${cells([{ icon: "chat-3-line", t: "校企群聊与私信会话", s: `当前 ${D.IM.threads.length} 个会话 · 与 PC 后台实时同步`, r: tag("进入", "brand"), go: "s-intern-im" }])}
+        ${sections}
+        <div class="mp-note">${icon("shield-user-line")}学生通讯录按班级范围隔离，仅显示本班同学、班主任、相关任课老师与实习导师（建群权限仅对教师及以上开放）。</div>
+        <div class="mp-gap"></div>`;
     },
-    foot: () => `<div class="mp-chat-in"><input class="mp-input" name="im" placeholder="向指导老师 / 企业导师发消息"><button class="mp-btn primary" data-act="send">${icon("send-plane-line")}</button></div>`,
+    after(body) {
+      const inp = body.querySelector("[name=q]");
+      if (inp) inp.addEventListener("change", () => { cur().params.q = inp.value.trim(); refresh(); });
+    },
     acts: {
-      send() {
-        const inp = footEl.querySelector("[name=im]"); const txt = inp && inp.value.trim(); if (!txt) return;
-        S.internIm.push({ me: true, t: txt });
-        sync("out", "发送校企即时消息", `${STU.name}：${txt.slice(0, 24)}`, [pcT("实习就业 / 通知与即时通讯", "intern/comm")]);
-        toast("已发送"); refresh();
+      k(el) { cur().params.k = el.dataset.v; refresh(); },
+      dm(el) { mpOpenDm(mpContactMap.get(el.dataset.v)); },
+      tel(el) { mpOpenTel(mpContactMap.get(el.dataset.v)); }
+    }
+  });
+
+  page("s-intern-im", {
+    title: "校企通讯", deps: /^im:/,
+    render(p) {
+      const threads = D.IM.threads;
+      if (!p.tid) {
+        const isTeacher = S.role === "teacher";
+        const isStudent = S.role === "student";
+        const topBar = isTeacher
+          ? `<div class="mp-pad0" style="display:flex;gap:8px;">
+              <button type="button" class="mp-btn primary sm grow" ${A("t-new-group")}>${icon("group-line")}创建群组</button>
+              <button type="button" class="mp-btn ghost sm grow" ${A("t-contacts")}>${icon("contacts-book-2-line")}教师通讯录</button>
+            </div>`
+          : isStudent
+            ? `<div class="mp-pad0">
+                <button type="button" class="mp-btn ghost sm block" ${A("s-contacts")}>${icon("contacts-book-2-line")}打开通讯录（找同学 / 班主任 / 任课老师）</button>
+              </div>`
+            : "";
+        return `${topBar}
+          ${sec("群聊与一对一会话", `<div class="mp-cells">${threads.map(th => {
+            const last = th.msgs[th.msgs.length - 1];
+            const isGrp = th.type === "group";
+            return `<button type="button" class="mp-cell" data-act="openTh" data-v="${esc(th.id)}">
+              <span class="mp-ava ${isGrp ? "grp" : ""}">${isGrp ? icon("group-line") : esc((th.peerName || th.title).replace(/\*/g, "").slice(0, 1))}</span>
+              <span class="mp-cell-main">
+                <span class="mp-cell-t">${esc(th.title)}</span>
+                <span class="mp-cell-s">${tag(th.kind || (isGrp ? "群聊" : "私聊"), isGrp ? "brand" : "")} ${esc(last ? last.text : "")}</span>
+              </span>
+              <span class="mp-cell-r">${th.unread ? `<i class="mp-badge">${th.unread}</i>` : `<span class="num muted" style="font-size:11px;">${esc((th.lastTime || "").slice(-5))}</span>`}</span>
+              ${icon("arrow-right-s-line", "mp-cell-arr")}
+            </button>`;
+          }).join("")}</div>`)}
+          <div class="mp-note">${icon("information-line")}所有群聊与一对一私聊均与统一 PC 管理端「校企通讯」实时互通。</div>`;
+      }
+      const th = threads.find(x => x.id === p.tid) || threads[0];
+      const isGrp = th.type === "group";
+      const myWho = S.role === "student" ? STU.name : S.role === "teacher" ? HT.name : S.role === "mentor" ? MEN.name : (ROLES[S.role] && ROLES[S.role].who) || "";
+      const topInfo = isGrp
+        ? `<div class="mp-im-top">
+            <div style="min-width:0;"><b style="font-size:13.5px;display:block;" class="ellipsis">${esc(th.title)}</b><span class="muted" style="font-size:11.5px;">${esc(th.kind || "群聊")} · 共 ${th.memberCount} 人</span></div>
+            <button type="button" class="mp-act-btn chat" data-act="members">${icon("team-line")}成员</button>
+          </div>`
+        : `<div class="mp-im-top">
+            <div style="min-width:0;"><b style="font-size:13.5px;display:block;" class="ellipsis">${esc(th.peerName || th.title)}</b><span class="muted" style="font-size:11.5px;">${esc(th.peerRole || "校内私聊")} · ${esc(th.peerPhone || "")}</span></div>
+            <button type="button" class="mp-act-btn" data-act="callPeer">${icon("phone-line")}电话</button>
+          </div>`;
+      return `${topInfo}
+        <div class="mp-chat">${th.msgs.map(m => {
+          if (m.system) return `<div class="mp-bub sys"><div>${esc(m.text)}</div></div>`;
+          const isMe = m.fromRole === S.role || (myWho && String(m.who || "").includes(myWho));
+          return `<div class="mp-bub ${isMe ? "me" : ""}">${isMe ? "" : avatar(m.who.split("·").pop().trim(), "sm")}<div>${isMe ? "" : `<small style="display:block;margin-bottom:2px;color:var(--brand);margin-top:0;">${esc(m.who)}</small>`}${esc(m.text)}<small class="num">${esc(m.time)}</small></div></div>`;
+        }).join("")}</div>`;
+    },
+    foot(p) {
+      return p.tid ? `<div class="mp-chat-in"><input class="mp-input" name="im" placeholder="输入消息发送（实时同步 PC 后台）"><button class="mp-btn primary" data-act="send">${icon("send-plane-line")}</button></div>` : "";
+    },
+    after(body, p) { if (p.tid) body.scrollTop = body.scrollHeight; },
+    acts: {
+      openTh(el) {
+        const th = D.IM.threads.find(x => x.id === el.dataset.v);
+        if (th) th.unread = 0;
+        go("s-intern-im", { tid: el.dataset.v });
+      },
+      callPeer(el, p) {
+        const th = D.IM.threads.find(x => x.id === p.tid);
+        if (th) mpOpenTel({ id: th.peerId, name: th.peerName || th.title, role: th.peerRole, dept: th.peerDept, phone: th.peerPhone });
+      },
+      members(el, p) {
+        const th = D.IM.threads.find(x => x.id === p.tid);
+        if (!th) return;
+        sheet({
+          title: `群成员（${th.memberCount} 人）`,
+          body: `<div class="muted" style="font-size:12px;margin-bottom:10px;">群组：${esc(th.title)} · 创建人：${esc(th.creator || "教师")}</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">${th.members.map(m => tag(m, m.includes("群主") || m.includes("班主任") ? "brand" : "")).join("")}</div>`
+        });
+      },
+      send(el, p) {
+        const inp = footEl.querySelector("[name=im]");
+        const txt = inp && inp.value.trim();
+        if (!txt || !p.tid) return;
+        const sender = `${ROLES[S.role].label} · ${ROLES[S.role].who}`;
+        selfEmit = true;
+        try { D.IM.sendMessage(p.tid, { who: sender, text: txt, mine: false, fromRole: S.role }); } finally { selfEmit = false; }
+        const th = D.IM.threads.find(x => x.id === p.tid);
+        sync("out", "发送校企即时消息", `${sender} → ${th ? th.title : ""}：${txt.slice(0, 22)}`, [pcT("实习就业 / 校企通讯与通知", "intern/comm")]);
+        toast("已发送");
+        refresh();
       }
     }
   });
@@ -1475,7 +1651,7 @@
       if (myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
       const genGrid = STD
         ? [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["OA 办公", "government-line", "t-oa", oaPending || ""], ["校企通讯", "chat-3-line", "s-intern-im"]]
-        : [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "t-oa", oaPending || ""]];
+        : [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "t-oa", oaPending || ""], ["校企通讯", "chat-3-line", "s-intern-im"]];
       const headGrid = STD
         ? [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["德育录入", "medal-line", "t-moral"], ["实习跟进", "briefcase-4-line", "t-risk", rk || ""]]
         : [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["归寝考勤", "moon-line", "t-dorm"], ["查寝打分", "hotel-bed-line", "t-inspect"], ["德育录入", "medal-line", "t-moral"], ["心理关注", "heart-pulse-line", "t-psych"], ["实习预警", "alarm-warning-line", "t-risk", rk || ""]];
@@ -1926,17 +2102,170 @@
     }
   });
   page("t-contacts", {
-    title: "通讯录", tab: true,
+    title: "通讯录", tab: true, deps: /^im:/,
     render(p) {
-      const q = p.q || "";
-      const offices = [["学生科", P.officer.name], ["教务科", "罗*辉"], ["实训中心", "钟*明"], ["总务科", "张*"], ["招生与就业指导科", "邓*"], ["心理健康教育中心", "何*"]];
-      const stu = CLS_STU.filter(s => !q || s.name.includes(q) || s.no.includes(q));
-      return `<div class="mp-sticky pad"><div class="mp-search">${icon("search-line")}<input name="q" placeholder="搜索姓名或学号" value="${esc(q)}"></div></div>
-        ${q ? "" : sec("学校科室", cells(offices.map(([o, n]) => ({ icon: "building-4-line", t: esc(o), s: esc(n), act: "call", v: `${o} ${n}` }))), "", "card")}
-        ${sec(`${HT.cls} 学生与家长`, cells(stu.slice(0, q ? 46 : 12).map(s => ({ ava: s.name, t: esc(s.name), s: `<span class="num">${s.no}</span> · ${esc(s.dorm)}`, act: "call", v: s.name + " 家长" }))) + (q || stu.length <= 12 ? "" : `<div class="mp-center"><span class="mp-li-s">共 ${stu.length} 人，输入姓名搜索</span></div>`), "", "card")}`;
+      mpContactMap.clear();
+      const q = (p.q || "").trim().toLowerCase();
+      const k = p.k || "classes"; // classes | teachers | managers | mentors
+      const activeCls = p.cls || "";
+      const dir = D.IM.staffDirectory({ personaKey: S.posts.head ? "ht" : "teacher", level: "class", cls: HT.cls, isTeacher: true, isHeadTeacher: S.posts.head });
+      const match = c => !q || (c.name || "").toLowerCase().includes(q) || (c.role || "").toLowerCase().includes(q) || (c.dept || "").toLowerCase().includes(q) || (c.no || "").toLowerCase().includes(q) || (c.cls || "").toLowerCase().includes(q) || (c.phone || "").toLowerCase().includes(q);
+
+      let bodyHtml = "";
+      if (q) {
+        const mgrs = dir.managers.filter(match);
+        const tchs = dir.teachers.filter(match).slice(0, 20);
+        const stus = [];
+        dir.classes.forEach(c => c.students.forEach(s => { if (match(s) && stus.length < 24) stus.push(s); }));
+        const mnts = dir.mentors.filter(match);
+        if (mgrs.length) bodyHtml += sec(`管理人员（${mgrs.length}）`, `<div class="mp-cells">${mgrs.map(c => mpContactRow(c, "mgr")).join("")}</div>`);
+        if (tchs.length) bodyHtml += sec(`全校教师（${tchs.length}）`, `<div class="mp-cells">${tchs.map(c => mpContactRow(c)).join("")}</div>`);
+        if (stus.length) bodyHtml += sec(`所涉授课班级学生（${stus.length}）`, `<div class="mp-cells">${stus.map(c => mpContactRow(c)).join("")}</div>`);
+        if (mnts.length) bodyHtml += sec(`企业导师（${mnts.length}）`, `<div class="mp-cells">${mnts.map(c => mpContactRow(c, "ent")).join("")}</div>`);
+        if (!bodyHtml) bodyHtml = empty("未找到匹配的教师、管理人员或学生", "search-line");
+      } else if (k === "classes") {
+        if (activeCls) {
+          const cObj = dir.classes.find(c => c.name === activeCls) || dir.classes[0];
+          bodyHtml = `<div class="mp-pad0" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <button type="button" class="mp-btn ghost sm" data-act="backCls">${icon("arrow-left-s-line")}返回班级列表</button>
+              <button type="button" class="mp-btn primary sm" ${A("t-new-group", { cls: cObj.name })}>${icon("group-line")}整班建群</button>
+            </div>
+            ${sec(`${cObj.name} 学生名单（${cObj.students.length} 人）`, `<div class="mp-cells">${cObj.students.map(s => mpContactRow(s)).join("")}</div>`, `<span class="mp-sec-ex">${esc(cObj.courseRole)}</span>`)}`;
+        } else {
+          bodyHtml = sec(`所涉及授课 / 管理班级（${dir.classes.length} 个班）`, cells(dir.classes.map(c => ({
+            icon: "team-line", t: `${esc(c.name)} ${tag(c.size + " 人", "brand")}`,
+            s: esc(c.courseRole), r: "查看学生", act: "openCls", v: c.name
+          }))));
+        }
+      } else if (k === "teachers") {
+        bodyHtml = sec(`全校教师（${dir.teachers.length} 人）`, `<div class="mp-cells">${dir.teachers.slice(0, 30).map(t => mpContactRow(t)).join("")}</div><div class="mp-center"><span class="mp-li-s">展示前 30 位教师，支持按姓名 / 专业部 / 手机号搜索全部 ${dir.teachers.length} 人</span></div>`);
+      } else if (k === "managers") {
+        bodyHtml = sec(`校领导与科室管理人员（${dir.managers.length} 人）`, `<div class="mp-cells">${dir.managers.map(m => mpContactRow(m, "mgr")).join("")}</div>`);
+      } else {
+        bodyHtml = sec(`合作企业带教导师（${dir.mentors.length} 人）`, `<div class="mp-cells">${dir.mentors.map(m => mpContactRow(m, "ent")).join("")}</div>`);
+      }
+
+      return `<div class="mp-sticky pad">
+          <div class="mp-ct-bar">
+            <div class="mp-search">${icon("search-line")}<input name="q" placeholder="搜索全校教师、管理人员或学生" value="${esc(p.q || "")}"></div>
+            <button type="button" class="mp-btn primary sm" ${A("t-new-group")} style="flex:none;height:36px;padding:0 10px;">${icon("group-line")}建群</button>
+          </div>
+          <div class="mt8">${seg([["classes", "授课班级"], ["teachers", "全校教师"], ["managers", "管理人员"], ["mentors", "企业导师"]], k, "k", "sm")}</div>
+        </div>
+        ${cells([{ icon: "chat-3-line", t: "校企群聊与私信会话", s: `当前 ${D.IM.threads.length} 个会话 · 与 PC 后台实时同步`, r: tag("进入", "brand"), go: "s-intern-im" }])}
+        ${bodyHtml}
+        <div class="mp-gap"></div>`;
     },
-    after(body) { const inp = body.querySelector("[name=q]"); inp.addEventListener("change", () => { cur().params.q = inp.value.trim(); refresh(); }); },
-    acts: { call(el) { dialog({ title: el.dataset.v, text: "号码已脱敏，将通过校内虚拟号拨打。", okText: "呼叫", onOk: () => toast("正在呼叫", "text") }); } }
+    after(body) {
+      const inp = body.querySelector("[name=q]");
+      if (inp) inp.addEventListener("change", () => { cur().params.q = inp.value.trim(); refresh(); });
+    },
+    acts: {
+      k(el) { cur().params.k = el.dataset.v; cur().params.cls = ""; refresh(); },
+      openCls(el) { cur().params.cls = el.dataset.v; refresh(); },
+      backCls() { cur().params.cls = ""; refresh(); },
+      dm(el) { mpOpenDm(mpContactMap.get(el.dataset.v)); },
+      tel(el) { mpOpenTel(mpContactMap.get(el.dataset.v)); }
+    }
+  });
+
+  page("t-new-group", {
+    title: "创建通讯群组",
+    render(p) {
+      const dir = D.IM.staffDirectory({ personaKey: S.posts.head ? "ht" : "teacher", level: "class", cls: HT.cls, isTeacher: true, isHeadTeacher: S.posts.head });
+      if (!p._init) {
+        p._init = true;
+        p.gtitle = p.cls ? `${p.cls} · 师生协同群` : "";
+        p.gkind = p.cls ? "班级群" : "校企实习群";
+        p.pickedClasses = p.cls ? [p.cls] : [];
+        p.pickedMembers = [];
+        p.mcat = "teachers";
+        p.mq = "";
+      }
+      const q = (p.mq || "").trim().toLowerCase();
+      const pool = p.mcat === "managers"
+        ? dir.managers.map(m => ({ val: `${m.name}（${m.dept}·${m.role}）`, name: m.name, sub: `${m.dept} · ${m.role}`, ava: "mgr" }))
+        : p.mcat === "students"
+          ? dir.classes.flatMap(c => c.students.slice(0, 12).map(s => ({ val: `${s.name}（${c.name}）`, name: s.name, sub: `${c.name} · ${s.no}`, ava: "" })))
+          : p.mcat === "mentors"
+            ? dir.mentors.map(m => ({ val: `${m.name}（${m.dept}）`, name: m.name, sub: `${m.dept} · ${m.role}`, ava: "ent" }))
+            : dir.teachers.slice(0, 30).map(t => ({ val: `${t.name}（${t.dept}）`, name: t.name, sub: `${t.dept} · ${t.role}`, ava: "" }));
+      const filtered = pool.filter(x => !q || x.name.toLowerCase().includes(q) || x.sub.toLowerCase().includes(q));
+      const pickedSet = new Set(p.pickedMembers);
+      return `<div class="mp-form card">
+          ${field("群组名称", `<input class="mp-input" name="gtitle" value="${esc(p.gtitle || "")}" placeholder="如：24数控1班教学答疑群">`, true)}
+          ${field("群组类型", `<div class="mp-chips">${["班级群", "校企实习群", "教研学科群", "专项工作群"].map(t => `<button type="button" class="mp-chip ${p.gkind === t ? "on" : ""}" data-act="gkind" data-v="${esc(t)}">${esc(t)}</button>`).join("")}</div>`, true)}
+          ${field("按授课班级整班拉入（多选）", `<div class="mp-chips">${dir.classes.map(c => `<button type="button" class="mp-chip ${p.pickedClasses.includes(c.name) ? "on" : ""}" data-act="togCls" data-v="${esc(c.name)}">${esc(c.name)}（${c.size}人）</button>`).join("")}</div>`)}
+        </div>
+        <div class="mp-sec card">
+          <div class="mp-sec-hd"><h4>搜索并多选群成员</h4><span class="mp-sec-ex">已单独选 ${p.pickedMembers.length} 人</span></div>
+          <div class="mp-search" style="margin-bottom:8px;">${icon("search-line")}<input name="mq" placeholder="搜索教师、管理人员、学生或导师" value="${esc(p.mq || "")}"></div>
+          <div style="margin-bottom:8px;">${seg([["teachers", "全校教师"], ["managers", "管理人员"], ["students", "班级学生"], ["mentors", "企业导师"]], p.mcat, "mcat", "sm")}</div>
+          <div style="margin:0 -14px -12px;">${filtered.slice(0, 20).map(it => {
+            const on = pickedSet.has(it.val);
+            return `<button type="button" class="mp-pick-row ${on ? "on" : ""}" data-act="togMem" data-v="${esc(it.val)}">
+              <span class="mp-pick-chk">${icon("check-line")}</span>
+              ${avatar(it.name, "sm " + it.ava)}
+              <span class="mp-cell-main"><span class="mp-cell-t">${esc(it.name)}</span><span class="mp-cell-s">${esc(it.sub)}</span></span>
+            </button>`;
+          }).join("") || empty("无匹配联系人", "search-line")}</div>
+        </div>
+        <div class="mp-gap"></div>`;
+    },
+    foot(p) {
+      const clsCnt = (p.pickedClasses || []).length;
+      const memCnt = (p.pickedMembers || []).length;
+      return `<button type="button" class="mp-btn primary lg block" data-act="create">${icon("group-line")}确认创建群组（${clsCnt ? `${clsCnt} 个班 + ` : ""}${memCnt} 人）</button>`;
+    },
+    after(body) {
+      const gt = body.querySelector("[name=gtitle]");
+      if (gt) gt.addEventListener("input", () => { cur().params.gtitle = gt.value; });
+      const mq = body.querySelector("[name=mq]");
+      if (mq) mq.addEventListener("change", () => { cur().params.mq = mq.value.trim(); refresh(); });
+    },
+    acts: {
+      gkind(el) { cur().params.gkind = el.dataset.v; refresh(); },
+      mcat(el) { cur().params.mcat = el.dataset.v; refresh(); },
+      togCls(el) {
+        const list = cur().params.pickedClasses || (cur().params.pickedClasses = []);
+        const v = el.dataset.v, i = list.indexOf(v);
+        if (i >= 0) list.splice(i, 1); else list.push(v);
+        refresh();
+      },
+      togMem(el) {
+        const list = cur().params.pickedMembers || (cur().params.pickedMembers = []);
+        const v = el.dataset.v, i = list.indexOf(v);
+        if (i >= 0) list.splice(i, 1); else list.push(v);
+        refresh();
+      },
+      create(el, p, body) {
+        const title = (val(body, "gtitle") || p.gtitle || "").trim();
+        if (!title) return toast("请填写群组名称", "warn");
+        const pickedClasses = p.pickedClasses || [];
+        const pickedMembers = p.pickedMembers || [];
+        const dir = D.IM.staffDirectory({ personaKey: S.posts.head ? "ht" : "teacher", level: "class", cls: HT.cls, isTeacher: true, isHeadTeacher: S.posts.head });
+        const clsMembers = [];
+        let extra = 0;
+        pickedClasses.forEach(cn => {
+          const c = dir.classes.find(x => x.name === cn);
+          if (c) {
+            c.students.slice(0, 5).forEach(s => clsMembers.push(`${s.name}（${c.name}）`));
+            extra += Math.max(0, (c.size || c.students.length) - Math.min(5, c.students.length));
+          }
+        });
+        const all = [...new Set([...pickedMembers, ...clsMembers])];
+        if (!all.length) return toast("请至少选择 1 个班级或 1 位群成员", "warn");
+        let th;
+        selfEmit = true;
+        try {
+          th = D.IM.createGroup({ title, kind: p.gkind || "校企实习群", creator: HT.name, members: all, memberCount: all.length + 1 + extra });
+        } finally { selfEmit = false; }
+        sync("out", "创建校企通讯群组", `${HT.name} 创建「${th.title}」（${th.memberCount} 人）`, [pcT("实习就业 / 校企通讯与通知", "intern/comm")]);
+        toast(`已创建群组「${th.title}」`);
+        S.stack.pop();
+        go("s-intern-im", { tid: th.id });
+      }
+    }
   });
 
   // =========================================================
@@ -2522,9 +2851,9 @@
   function perms() {
     const r = S.role || S.loginRole;
     const STD = isStd();
-    if (r === "student") return { scope: "仅本人数据", allow: STD ? ["电子假条", "课表成绩", "一卡通", "校园报修", "德育日常", "岗位双选", "实习打卡与周记", "在线测评", "校企通讯", "教学评价", "电子简历"] : ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
+    if (r === "student") return { scope: "仅本人数据 + 本班通讯录", allow: STD ? ["电子假条", "课表成绩", "一卡通", "校园报修", "德育日常", "岗位双选", "实习打卡与周记", "在线测评", "班级通讯录（内聊+电话）", "教学评价", "电子简历"] : ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "班级通讯录（内聊+电话）", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["创建通讯群组", "全校教职工通讯录", "审批假条", "德育录入", "成绩录入"] };
     if (r === "teacher") {
-      const allow = STD ? ["在线报修", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"] : ["在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
+      const allow = STD ? ["全校教职工/授课班级通讯录", "创建群组与内聊", "在线报修", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"] : ["全校教职工/授课班级通讯录", "创建群组与内聊", "在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
       (S.posts.head ? allow : deny).push(...(STD ? ["假条审批", "德育录入", "实习预警"] : ["假条审批", "归寝考勤", "查寝打分", "德育录入", "心理关注", "实习预警"]));
       (S.posts.fin ? allow : deny).push("收缴统计");
       (S.posts.log ? allow : deny).push("报修派单");
@@ -2579,6 +2908,8 @@
     "agreement:sign": p => { const a = p.agreement || (p.no && D.AGREEMENTS.find(x => x.no === p.no)); return a ? [`三方协议更新`, `${a.name} · ${a.status}`] : [`三方协议更新`, `协议状态已同步`]; },
     "cms:update": p => { const t = (p.notice && p.notice.title) || (p.article && p.article.title) || (D.NOTICES[0] && D.NOTICES[0].title); return t ? [`门户通知同步`, t] : null; },
     "oa:update": p => [`OA 协同更新`, (p.doc && p.doc.title) || (p.flow && p.flow.title) || (p.meeting && p.meeting.title) || "状态已同步"],
+    "im:msg": p => p.thread && p.msg ? [`校企即时消息`, `${p.thread.title} · ${p.msg.text.slice(0, 22)}`] : null,
+    "im:group": p => p.thread ? [`校企通讯群组更新`, `${p.thread.title}（${p.thread.memberCount || 2} 人）`] : null,
     "custom:modules": () => [`自定义模块热加载`, `前端应用列表已实时更新`],
     "custom:record": p => p.mod ? [`自定义模块数据同步`, `${p.mod.name} · ${p.record ? p.record.id : ""}`] : null
   };
@@ -2625,7 +2956,7 @@
     on(bodyEl, "click", "[data-act]", handle);
     on(footEl, "click", "[data-act]", handle);
     on(bodyEl, "click", "[data-chip]", (e, b) => chipClick(b));
-    footEl.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.name === "q") { const b = footEl.querySelector("[data-act=send]"); b && b.click(); } });
+    footEl.addEventListener("keydown", e => { if (e.key === "Enter" && (e.target.name === "q" || e.target.name === "im")) { const b = footEl.querySelector("[data-act=send]"); b && b.click(); } });
 
     // 左右栏
     on(sideL, "click", "[data-role]", (e, b) => { const r = b.dataset.role; if (S.role === r) { S.stack = [{ name: ROLES[r].home, params: {} }]; render(); } else login(r); });

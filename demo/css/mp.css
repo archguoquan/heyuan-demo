@@ -671,3 +671,27 @@ select.mp-input { appearance: none; background: var(--surface) url("data:image/s
 .mp-scan.done { border-color: var(--ok); background: var(--ok-50); }
 .mp-scan.done > .ico { background: var(--ok); color: #fff; }
 .mp-scan.done b { color: var(--ok); }
+
+/* 通讯录（内聊 + 手机联系）与教师建群 */
+.mp-ct-bar { display: flex; align-items: center; gap: 8px; }
+.mp-ct-bar .mp-search { flex: 1; min-width: 0; }
+.mp-ct-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; position: relative; }
+.mp-ct-row + .mp-ct-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--line-2); }
+.mp-ct-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mp-ct-name { font-size: 14px; font-weight: 500; color: var(--fg); display: flex; align-items: center; gap: 5px; }
+.mp-ct-sub { font-size: 11.5px; color: var(--fg-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-ct-tel { font-size: 11px; color: var(--fg-2); margin-top: 2px; font-family: var(--font-num); display: inline-flex; align-items: center; gap: 3px; }
+.mp-ct-ops { display: inline-flex; align-items: center; gap: 5px; flex: none; }
+.mp-act-btn { height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg-2); font-size: 12px; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.mp-act-btn.chat { border-color: var(--brand-200); background: var(--brand-50); color: var(--brand); }
+.mp-act-btn:active { opacity: .82; }
+.mp-ava.mgr { background: #EDF3FF; color: #1D4ED8; }
+.mp-ava.ent { background: var(--accent-50); color: var(--accent-600); }
+.mp-ava.grp { border-radius: 10px; background: var(--brand); color: #fff; font-size: 18px; }
+.mp-bub.sys { justify-content: center; }
+.mp-bub.sys > div { background: var(--muted-50); color: var(--fg-3); font-size: 11.5px; padding: 5px 12px; border-radius: 12px; max-width: 92%; text-align: center; }
+.mp-im-top { margin: 8px 12px 0; padding: 9px 12px; border-radius: var(--r-mp); background: var(--surface); display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--line-2); }
+.mp-pick-row { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; background: none; text-align: left; position: relative; }
+.mp-pick-row + .mp-pick-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--line-2); }
+.mp-pick-chk { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; flex: none; color: transparent; font-size: 13px; }
+.mp-pick-row.on .mp-pick-chk { background: var(--brand); border-color: var(--brand); color: #fff; }

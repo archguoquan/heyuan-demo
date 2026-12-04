@@ -356,6 +356,285 @@
     ]
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, PORTAL, SCREEN };
+  // ---------- 校企通讯录、内聊与群组共享数据（PC intern/comm 与 小程序通讯录/校企通讯实时互通） ----------
+  const IM_MANAGERS = [
+    { id: "MGR01", name: "陈*民", dept: "校长室", role: "校长", phone: "139****1001", ext: "0762-3692101", kind: "manager" },
+    { id: "MGR02", name: "林*华", dept: "副校长室", role: "分管教学副校长", phone: "139****1002", ext: "0762-3692102", kind: "manager" },
+    { id: "MGR03", name: "刘*明", dept: "党政办公室", role: "主任", phone: "138****2103", ext: "0762-3692108", kind: "manager" },
+    { id: "MGR04", name: "吴*平", dept: "教务科", role: "科长", phone: "138****2105", ext: "0762-3692115", kind: "manager" },
+    { id: "MGR05", name: P.officer.name, dept: "学生科", role: "科长", phone: "137****2108", ext: "0762-3692120", kind: "manager" },
+    { id: "MGR06", name: "谢*军", dept: "招生与就业指导科", role: "科长", phone: "139****2112", ext: "0762-3692345", kind: "manager" },
+    { id: "MGR07", name: "叶*", dept: "招生与就业指导科", role: "实习指导专干", phone: "136****2116", ext: "0762-3692678", kind: "manager" },
+    { id: "MGR08", name: "王*强", dept: "实训中心", role: "主任", phone: "138****2121", ext: "0762-3692136", kind: "manager" },
+    { id: "MGR09", name: "张*华", dept: "总务科", role: "科长", phone: "137****2125", ext: "0762-3692140", kind: "manager" },
+    { id: "MGR10", name: "李*梅", dept: "财务室", role: "主任", phone: "135****2129", ext: "0762-3692150", kind: "manager" },
+    { id: "MGR11", name: "陈*工", dept: "信息中心", role: "主任", phone: "139****2133", ext: "0762-3692160", kind: "manager" },
+    { id: "MGR12", name: "何*", dept: "心理健康教育中心", role: "负责人", phone: "136****2138", ext: "0762-3692172", kind: "manager" },
+    { id: "MGR13", name: "陈*国", dept: "智能制造专业部", role: "专业部主任", phone: "138****3101", ext: "0762-3692201", kind: "manager" },
+    { id: "MGR14", name: "邓*勇", dept: "交通旅游专业部", role: "专业部主任", phone: "137****3102", ext: "0762-3692202", kind: "manager" },
+    { id: "MGR15", name: "罗*芬", dept: "商务管理专业部", role: "专业部主任", phone: "139****3103", ext: "0762-3692203", kind: "manager" }
+  ];
+
+  const IM_CORE_TEACHERS = [
+    { id: P.headTeacher.no, no: P.headTeacher.no, name: P.headTeacher.name, dept: P.headTeacher.dept, role: "班主任 · 数控车削编程", course: "数控车削编程", title: "高级讲师", phone: P.headTeacher.phone, kind: "teacher", isHead: true },
+    { id: "T2020041", no: "T2020041", name: "陈*强", dept: "智能制造专业部", role: "任课教师 · 数控加工工艺", course: "数控加工工艺", title: "讲师", phone: "138****5509", kind: "teacher" },
+    { id: "T2017016", no: "T2017016", name: "李*文", dept: "智能制造专业部", role: "任课教师 · 机械制图 / 公差配合", course: "机械制图 / 公差配合", title: "高级讲师", phone: "138****4129", kind: "teacher" },
+    { id: "T2018032", no: "T2018032", name: "黄*婷", dept: "公共基础课部", role: "任课教师 · 语文", course: "语文", title: "讲师", phone: "137****6603", kind: "teacher" },
+    { id: "T2016044", no: "T2016044", name: "邓*", dept: "公共基础课部", role: "任课教师 · 数学", course: "数学", title: "高级讲师", phone: "139****2084", kind: "teacher" },
+    { id: "T2019051", no: "T2019051", name: "谢*雅", dept: "公共基础课部", role: "任课教师 · 英语", course: "英语", title: "讲师", phone: "135****9317", kind: "teacher" },
+    { id: "T2015019", no: "T2015019", name: "罗*辉", dept: "智能制造专业部", role: "任课教师 · CAD/CAM 应用", course: "CAD/CAM 应用", title: "高级实习指导教师", phone: "138****7452", kind: "teacher" },
+    { id: "T2014027", no: "T2014027", name: "钟*明", dept: "实训中心", role: "任课教师 · 数控铣削实训", course: "数控铣削实训", title: "高级实习指导教师", phone: "136****5198", kind: "teacher" },
+    { id: "T2018065", no: "T2018065", name: "王*健", dept: "智能制造专业部", role: "任课教师 · 五轴加工技术", course: "五轴加工技术", title: "工程师", phone: "139****3816", kind: "teacher" },
+    { id: "T2016078", no: "T2016078", name: "曾*强", dept: "公共基础课部", role: "任课教师 · 体育与健康", course: "体育与健康", title: "讲师", phone: "137****8540", kind: "teacher" },
+    { id: "T2017083", no: "T2017083", name: "何*平", dept: "公共基础课部", role: "任课教师 · 思想政治", course: "思想政治", title: "讲师", phone: "138****1162", kind: "teacher" },
+    { id: "T2019092", no: "T2019092", name: "温*", dept: "电子信息专业部", role: "任课教师 · 电工电子基础", course: "电工电子基础", title: "讲师", phone: "135****6471", kind: "teacher" }
+  ];
+
+  const IM_MENTORS = [
+    { id: "ENT_WANG", name: P.mentor.name, dept: P.mentor.company, role: "企业带教导师 · 精密加工车间", phone: P.mentor.phone, kind: "mentor" },
+    { id: "ENT_LI", name: "李师傅", dept: "比亚迪河源新能源基地", role: "企业带教导师 · 三电产线", phone: "136****6812", kind: "mentor" },
+    { id: "ENT_ZHENG", name: "郑经理", dept: "中兴通讯河源基地", role: "校企对接负责人 · 硬件测试", phone: "138****4490", kind: "mentor" },
+    { id: "ENT_LIU", name: "刘工", dept: "河源卓翼科技精密制造有限公司", role: "企业带教导师 · SMT 产线", phone: "139****5317", kind: "mentor" },
+    { id: "ENT_ZHOU", name: "周主管", dept: "景旺电子河源制造中心", role: "企业带教导师 · 品质工程", phone: "137****8145", kind: "mentor" },
+    { id: "ENT_CHEN", name: "陈经理", dept: "河源万绿湖希尔顿欢朋酒店", role: "校企导师 · 房务与餐饮部", phone: "135****9204", kind: "mentor" }
+  ];
+
+  const IM_CLASS_CACHE = {};
+  function imClassStudents(clsName) {
+    if (IM_CLASS_CACHE[clsName]) return IM_CLASS_CACHE[clsName];
+    const clsObj = CLASSES.find(c => c.name === clsName) || { name: clsName, dept: "智能制造专业部", size: 42 };
+    let seed = 7919;
+    for (let i = 0; i < clsName.length; i++) seed = (seed * 31 + clsName.charCodeAt(i)) >>> 0;
+    const r = makeRng(seed);
+    const list = [];
+    const seen = new Set();
+    const pushStu = s => {
+      if (!s || seen.has(s.no)) return;
+      seen.add(s.no);
+      list.push({
+        id: s.no, no: s.no, name: s.name, cls: clsName, dept: s.dept || clsObj.dept,
+        dorm: s.dorm || "走读", phone: s.phone || DATA.maskPhone(r),
+        parentPhone: s.parentPhone || (s.no === P.student.no ? P.parent.phone : DATA.maskPhone(r)),
+        status: s.status || "在校", role: `${clsName} 学生`, kind: "student"
+      });
+    };
+    if (clsName === P.student.cls) {
+      pushStu({ no: P.student.no, name: P.student.name, dept: P.student.dept, dorm: P.student.dorm, phone: P.student.phone, parentPhone: P.parent.phone, status: "在岗实习" });
+      pushStu({ no: "2024010322", name: "陈*豪", dept: P.student.dept, dorm: "5栋402", phone: "136****8912", parentPhone: "139****4201", status: "在岗实习" });
+      pushStu({ no: "2024010307", name: "刘*涵", dept: P.student.dept, dorm: "5栋404", phone: "137****5534", parentPhone: "138****7610", status: "在校" });
+    }
+    DATA.STUDENTS.filter(s => s.cls === clsName).forEach(pushStu);
+    const target = Math.min(clsObj.size || 36, 18);
+    let idx = 1;
+    while (list.length < target && idx < 80) {
+      const no = `20${clsName.slice(0, 2)}${String((seed % 89) + 10).padStart(2, "0")}${String(idx * 3 + 1).padStart(4, "0")}`;
+      idx++;
+      if (seen.has(no)) continue;
+      pushStu({
+        no, name: maskName(genName(r)), dept: clsObj.dept,
+        dorm: r.chance(0.75) ? `${r.int(1, 6)}栋${r.int(2, 5)}${String(r.int(1, 16)).padStart(2, "0")}` : "走读",
+        phone: DATA.maskPhone(r), parentPhone: DATA.maskPhone(r),
+        status: clsName.startsWith("24") ? (r.chance(0.8) ? "在岗实习" : "在校") : "在校"
+      });
+    }
+    IM_CLASS_CACHE[clsName] = list;
+    return list;
+  }
+
+  function imAllTeachers() {
+    const out = [];
+    const seen = new Set();
+    IM_CORE_TEACHERS.forEach(t => { seen.add(t.name + "|" + t.dept); out.push(t); });
+    DATA.TEACHERS.forEach(t => {
+      const k = t.name + "|" + t.org;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({ id: t.no, no: t.no, name: t.name, dept: t.org, role: `${t.post} · ${t.title}`, title: t.title, phone: t.phone, kind: "teacher" });
+    });
+    return out;
+  }
+
+  const IM_THREADS = [
+    {
+      id: "IM01", type: "group", title: "24数控1班 · 校企实习指导群", kind: "校企实习群", creator: P.headTeacher.name,
+      memberCount: 48, members: ["陈*华（班主任）", "王主管（企业导师）", "谢*军（招就科）", "林*宇（学生）", "陈*豪（学生）", "刘*涵（学生）", "等 48 人"],
+      unread: 2, lastTime: "今天 10:12",
+      msgs: [
+        { who: "指导老师 · 陈*华", time: "昨天 17:30", mine: false, text: "各位同学请注意，第 14 周实习周记请于周五 20:00 前提交，同时完成中期在线测评。" },
+        { who: "企业导师 · 王主管", time: "今天 09:05", mine: false, text: "收到，本周车间排班已调整完毕，林*宇等同学五轴实训操作很规范，安全考勤全员达标。" },
+        { who: "学生 · 林*宇", time: "今天 10:12", mine: false, text: "收到老师和师傅！我上午已完成对刀实操，今晚提交第 14 周实习周记。" }
+      ]
+    },
+    {
+      id: "IM02", type: "group", title: "智能制造专业部 · 教学与实习联动群", kind: "教研工作群", creator: "陈*国",
+      memberCount: 18, members: ["陈*国（专业部主任）", "陈*华（班主任）", "陈*强（任课教师）", "李*文（机械制图）", "罗*辉（CAD/CAM）", "钟*明（实训中心）", "谢*军（招就科）"],
+      unread: 1, lastTime: "今天 10:30",
+      msgs: [
+        { who: "招就科 · 谢*军", time: "昨天 14:00", mine: false, text: "请各班指导老师与企业对接人核对 11 月实习考勤表及补贴发放回执。" },
+        { who: "智能制造专业部 · 陈*国", time: "今天 10:30", mine: false, text: "我部 3 个实习班级均已完成核对，周四下午教研会同步总结。" }
+      ]
+    },
+    {
+      id: "IM03", type: "group", title: "24数控1班 · 班级师生交流群", kind: "班级群", creator: P.headTeacher.name,
+      memberCount: 54, members: ["陈*华（班主任）", "李*文（机械制图）", "黄*婷（语文）", "邓*（数学）", "谢*雅（英语）", "林*宇（学生）", "等 54 人"],
+      unread: 0, lastTime: "今天 08:50",
+      msgs: [
+        { who: "班主任 · 陈*华", time: "今天 08:50", mine: false, text: "请同学们核对本学期期末考核与技能实训排班表，有疑问直接在群里或私聊任课老师。" }
+      ]
+    },
+    {
+      id: "IM04", type: "dm", title: P.headTeacher.name, kind: "私聊", peerId: P.headTeacher.no, peerName: P.headTeacher.name,
+      peerRole: "24数控1班 班主任", peerDept: P.headTeacher.dept, peerPhone: P.headTeacher.phone,
+      memberCount: 2, members: [P.headTeacher.name, P.student.name], unread: 0, lastTime: "今天 11:20",
+      msgs: [
+        { who: "班主任 · 陈*华", time: "今天 11:20", mine: false, text: "近期工作强度与宿舍作息都正常吗？有需要随时校内私聊或直接电话联系我。" }
+      ]
+    },
+    {
+      id: "IM05", type: "dm", title: P.student.name, kind: "私聊", peerId: P.student.no, peerName: P.student.name,
+      peerRole: "24数控1班 学生", peerDept: P.student.dept, peerPhone: P.student.phone,
+      memberCount: 2, members: [P.student.name, P.headTeacher.name], unread: 0, lastTime: "今天 12:15",
+      msgs: [
+        { who: "指导老师 · 陈*华", time: "今天 08:55", mine: true, text: "林*宇同学，本周五轴实训进度和住宿情况怎么样？" },
+        { who: "学生 · 林*宇", time: "今天 12:15", mine: false, text: "老师放心，王主管教得很细心，每天 8 小时白班作息规律。" }
+      ]
+    },
+    {
+      id: "IM06", type: "dm", title: P.mentor.name, kind: "私聊", peerId: "ENT_WANG", peerName: P.mentor.name,
+      peerRole: "企业带教导师", peerDept: P.mentor.company, peerPhone: P.mentor.phone,
+      memberCount: 2, members: [P.mentor.name, P.headTeacher.name], unread: 1, lastTime: "昨天 16:40",
+      msgs: [
+        { who: "企业导师 · 王主管", time: "昨天 16:40", mine: false, text: "陈老师好，下周二企业安排特种设备安全复训，烦请学校端协助提醒同学准时参加。" }
+      ]
+    }
+  ];
+
+  let imGroupSeq = 7;
+  const IM = {
+    threads: IM_THREADS,
+    managers: IM_MANAGERS,
+    mentors: IM_MENTORS,
+    allTeachers: imAllTeachers,
+    classStudents: imClassStudents,
+    studentDirectory(stuNo) {
+      const stu = DATA.STUDENTS.find(s => s.no === stuNo) || { no: P.student.no, name: P.student.name, cls: P.student.cls, dept: P.student.dept, phone: P.student.phone };
+      const clsName = stu.cls || P.student.cls;
+      const headTeacher = IM_CORE_TEACHERS[0];
+      const subjectTeachers = IM_CORE_TEACHERS.slice(1);
+      const classmates = imClassStudents(clsName).filter(s => s.no !== stu.no);
+      const mentors = IM_MENTORS.slice(0, 2);
+      return { me: stu, clsName, headTeacher, subjectTeachers, classmates, mentors, canCreateGroup: false };
+    },
+    staffDirectory(opts = {}) {
+      const { personaKey = "all", level = "school", dept = "", cls = "", company = "", isTeacher = false, isHeadTeacher = false } = opts;
+      const managers = IM_MANAGERS;
+      const teachers = imAllTeachers();
+      let rawClasses = [];
+      let scopeLabel = "全校教职工、管理人员及全校班级学生";
+      if (company) {
+        scopeLabel = `本企业带教实习生及对应学校指导老师（${company}）`;
+        rawClasses = ["24数控1班", "24数控2班", "24机电1班", "24模具1班"].map(name => {
+          const c = CLASSES.find(x => x.name === name) || { name, dept: "智能制造专业部", major: "数控技术应用", grade: "2024级", headTeacher: "陈*华", size: 42 };
+          return { ...c, courseRole: "企业带教来源班级" };
+        });
+      } else if (isTeacher || isHeadTeacher || level === "class" || personaKey === "ht" || personaKey === "teacher") {
+        const myCls = cls || P.headTeacher.cls;
+        const taught = [
+          { name: myCls, courseRole: isHeadTeacher || personaKey === "ht" ? "班主任 · 授课：数控车削编程" : "授课班级 · 数控加工工艺" },
+          { name: "24数控2班", courseRole: "授课班级 · 数控车削编程" },
+          { name: "25数控1班", courseRole: "授课班级 · 数控车削编程" }
+        ];
+        scopeLabel = isHeadTeacher || personaKey === "ht"
+          ? `全校教师、管理人员 + 所管理/授课的 ${taught.length} 个班级及学生`
+          : `全校教师、管理人员 + 所授课的 ${taught.length} 个班级及学生`;
+        rawClasses = taught.map(item => {
+          const c = CLASSES.find(x => x.name === item.name) || { name: item.name, dept: "智能制造专业部", major: "数控技术应用", grade: "20" + item.name.slice(0, 2) + "级", headTeacher: P.headTeacher.name, size: 44 };
+          return { ...c, courseRole: item.courseRole };
+        });
+      } else if (level === "dept" && dept) {
+        scopeLabel = `全校教师、管理人员 + ${dept}全部班级及学生`;
+        rawClasses = CLASSES.filter(c => c.dept === dept).map(c => ({ ...c, courseRole: `${dept.replace("专业部", "")} · 班主任 ${c.headTeacher}` }));
+      } else {
+        const pin = ["24数控1班", "24数控2班", "25数控1班", "24汽修2班"];
+        const pinned = pin.map(n => CLASSES.find(c => c.name === n)).filter(Boolean);
+        const rest = CLASSES.filter(c => !pin.includes(c.name));
+        rawClasses = pinned.concat(rest).map(c => ({ ...c, courseRole: `${c.deptShort} · 班主任 ${c.headTeacher}` }));
+      }
+      const classes = rawClasses.map(c => ({ ...c, students: imClassStudents(c.name) }));
+      return { scopeLabel, managers, teachers, classes, mentors: IM_MENTORS, canCreateGroup: !company };
+    },
+    openOrCreateDm(contact, actor = "当前用户") {
+      if (!contact) return IM_THREADS[0];
+      const hit = IM_THREADS.find(t => t.type === "dm" && ((contact.id && t.peerId === contact.id) || t.peerName === contact.name));
+      if (hit) { hit.unread = 0; return hit; }
+      const th = {
+        id: "DM" + String(++imGroupSeq).padStart(2, "0"),
+        type: "dm", title: contact.name, kind: "私聊",
+        peerId: contact.id || contact.no || contact.name,
+        peerName: contact.name,
+        peerRole: contact.role || contact.kind || "校内联系人",
+        peerDept: contact.dept || contact.org || contact.cls || "",
+        peerPhone: contact.phone || "138****0000",
+        memberCount: 2, members: [contact.name, actor], unread: 0, lastTime: "刚刚",
+        msgs: [
+          { who: "系统提示", time: "刚刚", system: true, text: `已建立与 ${contact.name}（${contact.role || contact.dept || "联系人"}）的校内即时会话，也可通过上方「手机联系」快速致电。` }
+        ]
+      };
+      IM_THREADS.unshift(th);
+      if (window.STORE) STORE.emit("im:group", { thread: th, actor });
+      return th;
+    },
+    createGroup({ title, kind = "班级群", creator = P.headTeacher.name, members = [], memberCount = 0, desc = "" }) {
+      const cleanMembers = [...new Set([`${creator}（群主）`, ...members.filter(Boolean)])];
+      const count = Math.max(memberCount || 0, cleanMembers.length);
+      const th = {
+        id: "GRP" + String(++imGroupSeq).padStart(2, "0"),
+        type: "group", title: title.trim(), kind, creator,
+        memberCount: count, members: cleanMembers, unread: 0, lastTime: "刚刚",
+        msgs: [
+          { who: "系统通知", time: "刚刚", system: true, text: `${creator} 创建了「${title.trim()}」（${kind}，共 ${count} 人）${desc ? " · 群公告：" + desc : ""}` }
+        ]
+      };
+      IM_THREADS.unshift(th);
+      if (window.STORE) {
+        STORE.log(creator, "创建校企通讯群组", `${th.title}（${kind} · ${count} 人）`);
+        STORE.emit("im:group", { thread: th, actor: creator });
+      }
+      return th;
+    },
+    addMembers(threadId, newMembers = [], actor = P.headTeacher.name) {
+      const th = IM_THREADS.find(t => t.id === threadId && t.type === "group");
+      if (!th || !newMembers.length) return th;
+      const added = [];
+      newMembers.forEach(m => {
+        if (m && !th.members.includes(m)) { th.members.push(m); added.push(m); }
+      });
+      if (added.length) {
+        th.memberCount += added.length;
+        th.lastTime = "刚刚";
+        th.msgs.push({ who: "系统通知", time: "刚刚", system: true, text: `${actor} 邀请了 ${added.slice(0, 4).join("、")}${added.length > 4 ? ` 等 ${added.length} 人` : ""} 加入群组` });
+        if (window.STORE) {
+          STORE.log(actor, "群组添加成员", `${th.title} +${added.length} 人`);
+          STORE.emit("im:group", { thread: th, actor });
+        }
+      }
+      return th;
+    },
+    sendMessage(threadId, { who = "当前用户", text = "", mine = true, fromRole = "pc" }) {
+      const th = IM_THREADS.find(t => t.id === threadId);
+      const clean = (text || "").trim();
+      if (!th || !clean) return null;
+      const msg = { who, time: "刚刚", mine, fromRole, text: clean };
+      th.msgs.push(msg);
+      th.lastTime = "刚刚";
+      if (window.STORE) {
+        STORE.log(who, "发送校企即时消息", `${th.title}：${clean.slice(0, 28)}`);
+        STORE.emit("im:msg", { threadId: th.id, thread: th, msg });
+      }
+      return msg;
+    }
+  };
+
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();
