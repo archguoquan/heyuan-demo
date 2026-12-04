@@ -8,12 +8,44 @@
   const views = [];
   const mounted = {};
   const internal = /[?&]internal=1/.test(location.search);
+  const qParams = new URLSearchParams(location.search);
+  const qEd = qParams.get("edition") || qParams.get("mode");
+  const edition = (qEd === "standard" || qEd === "full") ? qEd : (window.__DEFAULT_EDITION__ === "standard" ? "standard" : "full");
   let current = null;
+
+  function switchEdition(mode) {
+    if (mode !== "standard" && mode !== "full") return;
+    if (mode === edition) return;
+    if (mode === "full" && window.__STANDARD_ONLY_BUNDLE__) {
+      UI.toast("当前为独立标准版离线包（不含超纲拓展模块），请打开 heyuan-demo-full.html 查看完整版", "info");
+      return;
+    }
+    if (window.MEDIA) MEDIA.stopAll();
+    const hash = location.hash || "";
+    const p = location.pathname;
+    if (location.protocol !== "file:" && /\/(index\.html|standard\.html)?$/.test(p)) {
+      const base = p.replace(/(index\.html|standard\.html)$/, "");
+      location.href = base + (mode === "standard" ? "standard.html" : "index.html") + (internal ? "?internal=1" : "") + hash;
+      return;
+    }
+    const qs = new URLSearchParams(location.search);
+    qs.set("edition", mode);
+    location.href = location.pathname + "?" + qs.toString() + hash;
+  }
 
   const App = {
     internal,
+    edition,
+    isStandard: () => edition === "standard",
+    isFull: () => edition === "full",
+    setEdition: switchEdition,
     view(key, def) { views.push({ key, ...def }); },
     go(key, sub) {
+      if (key === "ent") {
+        App.go("pc");
+        if (window.PC) PC.go("intern/" + (sub === "agreements" ? "agreement" : sub === "jobs" ? "post" : "company"));
+        return;
+      }
       const v = views.find(x => x.key === key);
       if (!v || (v.internal && !internal)) return;
       if (current && current !== key && window.MEDIA) MEDIA.stopAll();
@@ -31,6 +63,10 @@
     },
     current: () => current,
     boot() {
+      document.body.dataset.edition = edition;
+      document.title = edition === "standard"
+        ? `${DATA.SCHOOL.name} · 智慧校园系统平台（不超纲标准版）`
+        : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`;
       const product = views.filter(v => v.group === "product");
       const docs = views.filter(v => v.group === "docs" && (!v.internal || internal));
       const nav = document.createElement("header");
@@ -40,6 +76,10 @@
         <span class="group-label">产品演示</span>
         <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
         <div class="spacer"></div>
+        <div class="edition-sw" title="切换对照需求书的标准版与含拓展模块的完整版">
+          <button data-ed="standard" class="${edition === "standard" ? "on" : ""}">${icon("shield-check-line")}标准版（不超纲）</button>
+          <button data-ed="full" class="${edition === "full" ? "on" : ""}">${icon("apps-2-line")}完整版（含超纲）</button>
+        </div>
         ${internal ? `<span class="tag accent">内部版</span>` : ""}
         <div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>
@@ -50,6 +90,7 @@
       const host = $("#views");
       views.forEach(v => { if (v.internal && !internal) return; const s = document.createElement("section"); s.className = "view"; s.dataset.view = v.key; host.appendChild(s); });
       on(nav, "click", "[data-v]", (e, b) => { App.go(b.dataset.v); $(".docs-dd").classList.remove("open"); });
+      on(nav, "click", "[data-ed]", (e, b) => switchEdition(b.dataset.ed));
       on(nav, "click", ".docs-dd > .vbtn", e => { e.stopPropagation(); $(".docs-dd").classList.toggle("open"); });
       document.addEventListener("click", e => { if (!e.target.closest(".docs-dd")) $(".docs-dd").classList.remove("open"); });
       on(nav, "click", "[data-shot]", () => { document.body.classList.add("shot"); UI.toast("已进入截图模式，点击右下角按钮退出", "info"); });

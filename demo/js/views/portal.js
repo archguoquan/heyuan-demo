@@ -512,15 +512,22 @@
     }
 
     if (floorId === "quick") {
-      return `<div class="pt-quick" data-floor="quick"><div class="pt-in"><div class="pt-quick-grid">
-        ${[
-          ["graduation-cap-line", "招生报名", "admission"],
-          ["landscape-line", "VR 看校", "vr"],
-          ["qr-code-line", "招生小程序", "qr"],
-          ["file-list-3-line", "办事指南", "guide"],
-          ["shield-user-line", "统一认证 SSO", "sso"],
-          ["play-circle-line", "校园宣传片", "video"]
-        ].map(([ic, t, k]) => `<button class="pt-q" data-nav="${k}">${icon(ic)}<span>${t}</span></button>`).join("")}
+      const std = window.App && App.isStandard && App.isStandard();
+      const qItems = std ? [
+        ["graduation-cap-line", "招生简章", "admission"],
+        ["qr-code-line", "智慧校园小程序", "qr"],
+        ["file-list-3-line", "办事指南", "guide"],
+        ["shield-user-line", "统一认证 SSO", "sso"]
+      ] : [
+        ["graduation-cap-line", "招生报名", "admission"],
+        ["landscape-line", "VR 看校", "vr"],
+        ["qr-code-line", "招生小程序", "qr"],
+        ["file-list-3-line", "办事指南", "guide"],
+        ["shield-user-line", "统一认证 SSO", "sso"],
+        ["play-circle-line", "校园宣传片", "video"]
+      ];
+      return `<div class="pt-quick" data-floor="quick"><div class="pt-in"><div class="pt-quick-grid" style="${std ? "grid-template-columns:repeat(4,1fr);" : ""}">
+        ${qItems.map(([ic, t, k]) => `<button class="pt-q" data-nav="${k}">${icon(ic)}<span>${t}</span></button>`).join("")}
       </div></div></div>`;
     }
 
@@ -602,12 +609,13 @@
     }
 
     if (floorId === "admission") {
+      const std = window.App && App.isStandard && App.isStandard();
       const admQuick = [
         ["book-open-line", "招生简章", "2027 政策与报名条件", "guide"],
         ["apps-2-line", "专业介绍", `${DEPTS.length} 部 ${S.majors} 专业详解`, "majors"],
         ["file-list-3-line", "入学须知", "报到材料与免学费政策", "notice"],
         ["calendar-check-line", "招生计划", `${S.enrollItems} 个招生项目计划`, "plan"],
-        ["robot-2-line", "报名答疑", "AI 智能招生在线答复", "qa"],
+        ...(std ? [] : [["robot-2-line", "报名答疑", "AI 智能招生在线答复", "qa"]]),
         ["phone-line", "联系方式", "0762-3692345 / 3692678", "contact"]
       ];
       return `<section class="pt-sec pt-sec-admission" data-sec="admission" data-floor="admission"><div class="pt-in">
@@ -726,18 +734,19 @@
             <ul class="pt-list">
               ${culList.slice(0, 2).map(a => `<li><a class="ellipsis" data-art="${esc(a.id)}">${esc(a.title)}</a><span class="pt-date">${esc(String(a.date || "").slice(5))}</span></li>`).join("")}
             </ul>
-            <div class="pt-vid-list">
+            ${(window.App && App.isStandard && App.isStandard()) ? "" : `<div class="pt-vid-list">
               ${vids.map(v => `<button class="pt-vid-mini" data-play-video="${esc(v.id)}">
                 <div class="pt-vid-thumb"><img src="${esc(v.cover || "assets/campus-gate.jpg")}" alt=""><i>${icon("play-circle-line")}</i></div>
                 <div class="grow" style="min-width:0;"><b class="ellipsis">${esc(v.title)}</b><small>${esc(v.tag)} · ${esc(v.duration)}</small></div>
               </button>`).join("")}
-            </div>
+            </div>`}
           </div>
         </div>
       </div></section>`;
     }
 
     if (floorId === "vr") {
+      if (window.App && App.isStandard && App.isStandard()) return "";
       const showVr = sc.showVr !== false;
       const spots = getSpots();
       const defVid = getDefaultVideo();
@@ -922,6 +931,7 @@
     return getQa().map(q => `<button data-q="${esc(q.k || q.id)}">${esc(q.q)}</button>`).join("");
   }
   function aiPanel() {
+    if (window.App && App.isStandard && App.isStandard()) return "";
     const show = getSite().showAi !== false;
     return `<button class="pt-ai-fab ${show ? "" : "hide"}" data-ai>${icon("robot-2-line")}<span>招生咨询</span></button>
       <div class="pt-ai hide"><div class="pt-ai-hd">${icon("robot-2-line")}<div class="grow"><b>AI 招生助手</b><span>依据学校公开招生知识库作答</span></div><button data-ai-x>${icon("close-line")}</button></div>
@@ -973,7 +983,11 @@
       App.go("mp", target.slice(3));
       return;
     }
-    if (target === "ent") return App.go("ent");
+    if (target === "ent") {
+      UI.toast("企业数据已整合进统一 PC 管理端「实习就业」维护（企业协同账号属预算外选配）", "info");
+      PC.go("intern/company");
+      return;
+    }
     if (target === "cockpit") return App.go("cockpit");
     if (target.startsWith("toast:")) return UI.toast(target.slice(6), "info");
     UI.toast(`正在打开「${name}」`, "info");
@@ -1016,15 +1030,17 @@
         }
       };
 
+      const isStdPortal = !!(window.App && App.isStandard && App.isStandard());
       el.innerHTML = `<div class="pt-wrap">
         <div class="pt-bar">
           <span>${icon("global-line")}门户网站</span>
           <span class="pt-bar-url" data-bar-url></span>
           <span class="tag brand" data-bar-theme></span>
+          ${isStdPortal ? `<span class="tag ok">等保二级安全防护 · 5年运维</span>` : ""}
           <div class="pt-bar-cms">
-            <button class="btn sm" data-cms-go="cms/layout">${icon("layout-grid-line")}装修此页</button>
+            ${isStdPortal ? "" : `<button class="btn sm" data-cms-go="cms/layout">${icon("layout-grid-line")}装修此页</button>`}
             <button class="btn sm" data-cms-go="cms/articles">${icon("article-line")}发布文章</button>
-            <button class="btn sm" data-cms-go="cms/media">${icon("tv-2-line")}大屏总控</button>
+            ${isStdPortal ? `<button class="btn sm" data-cms-go="cms/channels">${icon("shield-check-line")}运维巡检</button>` : `<button class="btn sm" data-cms-go="cms/media">${icon("tv-2-line")}大屏总控</button>`}
           </div>
           <span class="grow"></span>
           <div class="btn-group">
@@ -1196,19 +1212,22 @@
 
       // AI 浮窗交互
       const ai = $(".pt-ai", el);
-      on(el, "click", "[data-ai]", () => ai.classList.toggle("hide"));
-      on(el, "click", "[data-ai-x]", () => ai.classList.add("hide"));
-      on(el, "click", "[data-q]", (e, b) => {
-        const item = getQa().find(q => (q.k || q.id) === b.dataset.q);
-        if (item) ask(el, item.q, item.k || item.id);
-      });
-      $(".pt-ai-in", el).addEventListener("submit", e => {
-        e.preventDefault();
-        const i = $("input", e.target), v = i.value.trim();
-        if (!v) return;
-        i.value = "";
-        ask(el, v);
-      });
+      if (ai) {
+        on(el, "click", "[data-ai]", () => ai.classList.toggle("hide"));
+        on(el, "click", "[data-ai-x]", () => ai.classList.add("hide"));
+        on(el, "click", "[data-q]", (e, b) => {
+          const item = getQa().find(q => (q.k || q.id) === b.dataset.q);
+          if (item) ask(el, item.q, item.k || item.id);
+        });
+        const aiForm = $(".pt-ai-in", el);
+        if (aiForm) aiForm.addEventListener("submit", e => {
+          e.preventDefault();
+          const i = $("input", e.target), v = i.value.trim();
+          if (!v) return;
+          i.value = "";
+          ask(el, v);
+        });
+      }
       el._ptState = state;
     },
     show(el, sub) {

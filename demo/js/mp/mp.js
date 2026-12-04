@@ -721,18 +721,32 @@
   const nowMin = () => { const d = clock(); return d.getHours() * 60 + d.getMinutes(); };
   const evalCourses = () => { const m = new Map(); STT.flat().forEach(c => { if (c && c.n !== "班会" && !m.has(c.n)) m.set(c.n, c); }); return [...m.values()].slice(0, 8); };
 
+  const isStd = () => !!(window.App && App.isStandard && App.isStandard());
+  const goUnifiedEnt = (path = "intern/post") => {
+    if (window.PC) { App.go("pc"); PC.go(path); }
+    UI.toast("企业资料已整合至统一 PC 后台维护（企业协同账号属预算外选配权限）", "info");
+  };
   page("s-home", {
-    title: "", brand: true, tab: true, fab: true, deps: /^(leave|repair|moral|job|app|agreement|cms):/,
+    title: "", brand: true, tab: true, fab: !(window.App && App.isStandard && App.isStandard()), deps: /^(leave|repair|moral|job|app|agreement|cms):/,
     render() {
+      const STD = isStd();
       const t = nowMin();
       const today = STT[4].map((c, i) => ({ c, b: BLOCKS[i] }));
       const todos = [];
       const offers = myApps().filter(a => a.status === "已录用");
       if (offers.length) todos.push(["录用通知待确认", `${offers[0].company} · ${offers[0].jobTitle}`, "s-jobs", "briefcase-4-line", { k: "mine" }]);
-      if (!S.psychDone) todos.push(["心理健康普测", "12-10 截止 · 约 10 分钟", "s-psych", "mental-health-line"]);
+      if (!S.internExamDone) todos.push(["实习中期在线测评", "12-12 截止 · 3 道精选模拟题", "s-intern-exam", "survey-line"]);
+      if (!STD && !S.psychDone) todos.push(["心理健康普测", "12-10 截止 · 约 10 分钟", "s-psych", "mental-health-line"]);
       const ev = evalCourses().filter(c => !S.evalDone[c.n]).length;
       if (ev) todos.push(["教学评价", `本学期 ${ev} 门课程待评`, "s-eval", "survey-line"]);
-      if (!S.examPassed) todos.push(["实训室安全准入", "预约实训室前需通过考试", "s-exam", "shield-check-line"]);
+      if (!STD && !S.examPassed) todos.push(["实训室安全准入", "预约实训室前需通过考试", "s-exam", "shield-check-line"]);
+      const coreSvc = STD ? [
+        ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通查询", "bank-card-line", "s-card"], ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""],
+        ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"], ["教学评价", "star-line", "s-eval"], ["电子简历", "file-text-line", "s-resume"]
+      ] : [
+        ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通", "bank-card-line", "s-card"], ["报修", "tools-line", "s-repair"],
+        ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern", offers.length || ""], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
+      ];
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">
           ${avatar(STU.name, "lg")}<div class="grow"><b>${esc(STU.name)}</b><span>${esc(STU.cls)} · ${esc(STU.no)}</span></div>
@@ -743,11 +757,8 @@
           const s = t > minutes(b[2]) ? "done" : t >= minutes(b[1]) ? "now" : "next";
           return `<div class="mp-today-i ${s}"><span class="num">${b[1]}</span><b class="ellipsis">${esc(c.n)}</b><small>${esc(c.r)}</small>${s === "now" ? tag("上课中", "brand") : s === "done" ? `<em>已结束</em>` : ""}</div>`;
         }).join("")}</div>`, `<span class="mp-sec-ex">${DATA.fmtDate(DATA.TODAY).slice(5)} 周五 · 第 ${SC.week} 周</span>`, "card")}
-        ${sec("常用服务", grid([
-          ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通", "bank-card-line", "s-card"], ["报修", "tools-line", "s-repair"],
-          ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern", offers.length || ""], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
-        ]), "", "card")}
-        ${sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
+        ${sec("常用服务", grid(coreSvc), "", "card")}
+        ${STD ? "" : sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["实习测评", "checkbox-multiple-line", "s-intern-exam"], ["校企通讯", "chat-3-line", "s-intern-im"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2], p: x[4] }))) : empty("暂无待办", "checkbox-circle-line"), todos.length ? `<span class="mp-sec-ex">${todos.length} 项</span>` : "", "card")}
         <div class="mp-gap"></div>`;
     },
@@ -1001,9 +1012,11 @@
       const myAg = childAgrees()[0];
       return `<div class="mp-card mp-intern-hd"><div class="row between"><b>${esc(MEN.company)}</b>${tag("在岗", "ok")}</div>
           ${kv([["岗位", "加工中心操作员（跟岗）"], ["企业导师", `${esc(MEN.name)} · ${esc(MEN.phone)}`], ["指导老师", esc(HT.name)], ["实习期", "2026-09-01 至 2027-06-30"]])}</div>
-        ${sec("求职与协议", cells([
-          { icon: "briefcase-4-line", t: "岗位双选", s: `${onlineCnt} 个校企上架岗位 · 一键投递 1+X 电子简历`, r: offers.length ? tag(`${offers.length} 个录用待确认`, "accent") : tag("去双选", "brand"), go: "s-jobs" },
-          myAg ? { icon: "contract-line", t: "我的三方协议", s: `${esc(myAg.company)} · ${esc(myAg.jobTitle)}`, r: tag(myAg.status, agreeTone(myAg.status)), go: "s-jobs", p: { k: "mine" } } : null
+        ${sec("求职与互动", cells([
+          { icon: "briefcase-4-line", t: "岗位双选", s: `${onlineCnt} 个校企上架岗位 · 一键投递电子简历`, r: offers.length ? tag(`${offers.length} 个录用待确认`, "accent") : tag("去双选", "brand"), go: "s-jobs" },
+          myAg ? { icon: "contract-line", t: "我的三方协议", s: `${esc(myAg.company)} · ${esc(myAg.jobTitle)}`, r: tag(myAg.status, agreeTone(myAg.status)), go: "s-jobs", p: { k: "mine" } } : null,
+          { icon: "survey-line", t: "实习在线测评", s: S.internExamDone ? `已完成 · 成绩 ${S.internExamScore} 分（合格）` : "第 14 周职业素养与安全规范在线测评", r: S.internExamDone ? tag("已合格", "ok") : tag("去测评", "accent"), go: "s-intern-exam" },
+          { icon: "chat-3-line", t: "校企即时通讯", s: `指导老师 ${esc(HT.name)} / 企业导师 ${esc(MEN.name)} 在线沟通`, r: tag("沟通", "brand"), go: "s-intern-im" }
         ].filter(Boolean)), "", "card")}
         ${sec("定位打卡", `<div class="mp-map ${c.inFence ? "in" : "out"}"><div class="mp-fence"><span>电子围栏 · 半径 300 m</span></div><div class="mp-road r1"></div><div class="mp-road r2"></div><span class="mp-pin">${icon("map-pin-user-line")}</span><span class="mp-co">${icon("building-line")}精密智造 2 号厂房</span></div>
           <div class="mp-clock-loc">${seg([["1", "厂区内"], ["0", "宿舍（校外）"]], c.inFence ? "1" : "0", "loc", "sm")}<span>${c.inFence ? `${icon("checkbox-circle-line")}已进入考勤范围` : `${icon("error-warning-line")}距考勤点 3.2 km`}</span></div>
@@ -1028,6 +1041,63 @@
       }
     }
   });
+  // ---------- 实习在线测评 & 校企即时通讯（需求书第 2 项） ----------
+  const INTERN_QS = [
+    ["顶岗实习学生每日工作时间一般不超过多少小时？", ["8 小时（不安排夜班）", "10 小时", "12 小时"], 0],
+    ["在实训或实习车间操作数控设备时，必须做到？", ["穿戴规范劳保用品并严格按工艺规程操作", "凭经验免检直接开机", "多人同时操作同一控制面板"], 0],
+    ["若企业临时拖欠实习报酬或安排高危作业，应第一时间？", ["通过平台向指导老师与学校招就科反馈申诉", "自行离岗不通知学校", "隐瞒不报"], 0]
+  ];
+  page("s-intern-exam", {
+    title: "实习在线测评",
+    render() {
+      const ans = S.internAns || (S.internAns = {});
+      if (S.internExamDone) {
+        return `<div class="mp-card" style="text-align:center;padding:22px 14px;">
+          <div style="font-size:36px;color:var(--ok);">${icon("checkbox-circle-line")}</div>
+          <b style="font-size:17px;display:block;margin-top:6px;">测评已合格 · ${S.internExamScore} 分</b>
+          <p class="muted" style="font-size:12px;margin:6px 0 0;">成绩已实时同步至 PC 管理端「实习就业 / 在线测评」</p>
+        </div>`;
+      }
+      return `<div class="mp-note">${icon("shield-check-line")}第 14 周职业素养与安全规范在线测评（共 3 题，满分 100 分，80 分合格）</div>
+        ${INTERN_QS.map((q, i) => `<div class="mp-card mt12"><b style="font-size:13px;display:block;margin-bottom:8px;">${i + 1}. ${esc(q[0])}</b>
+          ${q[1].map((op, j) => `<button class="mp-opt ${ans[i] === j ? "on" : ""}" style="width:100%;text-align:left;padding:8px 10px;border:1px solid ${ans[i] === j ? "var(--brand)" : "var(--line-2)"};background:${ans[i] === j ? "var(--brand-50)" : "#fff"};border-radius:4px;margin-top:6px;font-size:12px;" data-act="pick" data-v="${i}-${j}">${"ABC"[j]}. ${esc(op)}</button>`).join("")}
+        </div>`).join("")}`;
+    },
+    foot: () => S.internExamDone ? "" : `<button class="mp-btn primary lg block" data-act="submit">提交测评答卷</button>`,
+    acts: {
+      pick(el) { const [i, j] = el.dataset.v.split("-").map(Number); (S.internAns = S.internAns || {})[i] = j; refresh(); },
+      submit() {
+        const ans = S.internAns || {};
+        if (Object.keys(ans).length < INTERN_QS.length) return toast("请先完成全部题目", "warn");
+        const ok = INTERN_QS.filter((q, i) => ans[i] === q[2]).length;
+        const score = Math.round((ok / INTERN_QS.length) * 100);
+        S.internExamDone = true; S.internExamScore = score;
+        audit("完成实习在线测评", `得分 ${score} 分`);
+        sync("out", "提交实习在线测评", `${STU.name} · 成绩 ${score} 分（${score >= 80 ? "合格" : "待补测"}）`, [pcT("实习就业 / 在线测评", "intern/exam")]);
+        toast(`测评已提交，得分 ${score} 分`); refresh();
+      }
+    }
+  });
+  page("s-intern-im", {
+    title: "校企即时通讯",
+    render() {
+      const list = S.internIm || (S.internIm = [
+        { me: false, who: `指导老师 · ${HT.name}`, t: "本周五前请按时提交实习周记并完成在线测评，有困难随时留言。" },
+        { me: false, who: `企业导师 · ${MEN.name}`, t: "本周五轴实训工单完成质量很好，继续保持操作规范。" }
+      ]);
+      return `<div class="mp-chat">${list.map(m => `<div class="mp-bub ${m.me ? "me" : ""}">${m.me ? "" : `<span class="mp-bot">${icon("user-3-line")}</span>`}<div>${m.me ? "" : `<small style="display:block;margin-bottom:2px;color:var(--brand);">${esc(m.who)}</small>`}${esc(m.t)}</div></div>`).join("")}</div>`;
+    },
+    foot: () => `<div class="mp-chat-in"><input class="mp-input" name="im" placeholder="向指导老师 / 企业导师发消息"><button class="mp-btn primary" data-act="send">${icon("send-plane-line")}</button></div>`,
+    acts: {
+      send() {
+        const inp = footEl.querySelector("[name=im]"); const txt = inp && inp.value.trim(); if (!txt) return;
+        S.internIm.push({ me: true, t: txt });
+        sync("out", "发送校企即时消息", `${STU.name}：${txt.slice(0, 24)}`, [pcT("实习就业 / 通知与即时通讯", "intern/comm")]);
+        toast("已发送"); refresh();
+      }
+    }
+  });
+
   page("s-jobs", {
     title: "岗位双选", deps: /^(job|app|agreement):/,
     render(p) {
@@ -1389,22 +1459,30 @@
   page("t-home", {
     title: "", brand: true, tab: true, deps: /^(leave|risk|repair|cms):/,
     render() {
+      const STD = isStd();
       const pl = pendingTeacher().length, rk = classRisks().filter(r => r.status === "todo" && r.level !== "low").length;
       const rp = D.REPAIRS.filter(o => o.status === "待派单").length;
       const myRpWait = D.REPAIRS.filter(o => o.reporter === HT.name && o.status === "待评价").length;
       const todos = [];
       if (S.posts.head && pl) todos.push(["假条待审批", `${pl} 条 · ${HT.cls}`, "t-leave", "file-list-3-line"]);
-      if (S.posts.head && rk) todos.push(["实习预警待处置", `${rk} 条`, "t-risk", "alarm-warning-line"]);
+      if (!STD && S.posts.head && rk) todos.push(["实习预警待处置", `${rk} 条`, "t-risk", "alarm-warning-line"]);
       if (!S.scoreSubmitted) todos.push(["期中成绩待提交", "数控车削编程 · 12-08 截止", "t-score", "edit-box-line"]);
-      if (S.posts.log && rp) todos.push(["报修待派单", `${rp} 单`, "t-repair", "tools-line"]);
-      if (myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
+      if (!STD && S.posts.log && rp) todos.push(["报修待派单", `${rp} 单`, "t-repair", "tools-line"]);
+      if (!STD && myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
+      const genGrid = STD
+        ? [["OA 办公", "government-line", "act:oa"], ["校企通讯", "chat-3-line", "s-intern-im"]]
+        : [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "act:oa"]];
+      const headGrid = STD
+        ? [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["德育录入", "medal-line", "t-moral"], ["实习跟进", "briefcase-4-line", "t-risk", rk || ""]]
+        : [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["归寝考勤", "moon-line", "t-dorm"], ["查寝打分", "hotel-bed-line", "t-inspect"], ["德育录入", "medal-line", "t-moral"], ["心理关注", "heart-pulse-line", "t-psych"], ["实习预警", "alarm-warning-line", "t-risk", rk || ""]];
+      const postGrid = [S.posts.fin ? ["收缴统计", "wallet-3-line", "t-fee"] : null, (!STD && S.posts.log) ? ["报修派单", "tools-line", "t-repair", rp || ""] : null].filter(Boolean);
       return `<div class="mp-hero"></div>
-        <div class="mp-idcard">${avatar(HT.name, "lg")}<div class="grow"><b>${esc(HT.name)}</b><span>${esc(HT.dept)} · ${esc(HT.no)}</span><div class="mp-posts">${postLabels().map(t => tag(t, "brand")).join("")}</div></div></div>
+        <div class="mp-idcard">${avatar(HT.name, "lg")}<div class="grow"><b>${esc(HT.name)}</b><span>${esc(HT.dept)} · ${esc(HT.no)}</span><div class="mp-posts">${postLabels().filter(x => !STD || x !== "后勤管理").map(t => tag(t, "brand")).join("")}</div></div></div>
         ${ticker()}
-        ${sec("校园通用", grid([["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "act:oa"]]), `<span class="mp-sec-ex">全员教职工</span>`, "card")}
+        ${sec("校园通用", grid(genGrid), `<span class="mp-sec-ex">全员教职工</span>`, "card")}
         ${sec("教学", grid([["我的课表", "calendar-schedule-line", "t-timetable"], ["成绩录入", "edit-box-line", "t-score"], ["调停课", "swap-line", "t-adjust"], ["评教结果", "bar-chart-box-line", "t-evalres"]]), "", "card")}
-        ${S.posts.head ? sec("班主任", grid([["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["归寝考勤", "moon-line", "t-dorm"], ["查寝打分", "hotel-bed-line", "t-inspect"], ["德育录入", "medal-line", "t-moral"], ["心理关注", "heart-pulse-line", "t-psych"], ["实习预警", "alarm-warning-line", "t-risk", rk || ""]]), `<span class="mp-sec-ex">${esc(HT.cls)}</span>`, "card") : ""}
-        ${S.posts.fin || S.posts.log ? sec("岗位权限", grid([S.posts.fin ? ["收缴统计", "wallet-3-line", "t-fee"] : null, S.posts.log ? ["报修派单", "tools-line", "t-repair", rp || ""] : null].filter(Boolean)), `<span class="mp-sec-ex">按授权显示</span>`, "card") : ""}
+        ${S.posts.head ? sec("班主任", grid(headGrid), `<span class="mp-sec-ex">${esc(HT.cls)}</span>`, "card") : ""}
+        ${postGrid.length ? sec("岗位权限", grid(postGrid), `<span class="mp-sec-ex">按授权显示</span>`, "card") : ""}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), "", "card")}
         <div class="mp-gap"></div>`;
     },
@@ -1919,7 +1997,7 @@
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">${avatar(MEN.name, "lg")}<div class="grow"><b>${esc(MEN.name)}</b><span>${esc(MEN.company)}</span><div class="mp-posts">${tag("企业导师", "brand")}${tag("合作等级 " + COMPANY.rating, "")}</div></div></div>
         ${ticker()}
-        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>前往企业 Web 端</b><small>岗位批量管理、筛选简历与上传实习责任险请前往企业 Web 端</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
+        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
         <div class="mp-card mp-overview"><div class="mp-sec-hd"><h4>带教概况</h4><span class="mp-sec-ex">本企业在岗实习生 ${COMPANY.interns} 人</span></div>
           ${stats([[M_INTERNS.length, "我带教"], [`${onTime}/${M_INTERNS.length}`, "今日到岗"], [diaryTodo().length, "待评周记", diaryTodo().length ? "accent" : ""]])}</div>
         ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
@@ -1927,7 +2005,7 @@
         <div class="mp-gap"></div>`;
     },
     acts: {
-      goEnt() { if (window.App) App.go("ent"); }
+      goEnt() { goUnifiedEnt("intern/post"); }
     }
   });
   page("m-list", {
@@ -2030,10 +2108,10 @@
           <div class="mp-li-s">${esc(j.dept)} · ${esc(j.major)} · ${esc(j.place)}</div>
           <div class="mp-li-s num">初审：${esc(j.deptCheck || "待审")} · 终审：${esc(j.officeCheck || "待审")}</div>
         </div>`).join("")}</div>
-        <div class="mp-note">${icon("information-line")}岗位经对口专业部初审、招就科终审上架后，自动展示在学生端「岗位双选」；批量筛选简历请前往<button class="mp-inline-link" data-act="goEnt">企业 Web 端</button>。</div>`;
+        <div class="mp-note">${icon("information-line")}岗位经对口专业部初审、招就科终审上架后，自动展示在学生端「岗位双选」；批量筛选简历在<button class="mp-inline-link" data-act="goEnt">统一 PC 后台</button>完成。</div>`;
     },
     foot: () => `<button class="mp-btn primary lg block" ${A("m-post-new")}>${icon("add-line")}发布新岗位</button>`,
-    acts: { goEnt() { if (window.App) App.go("ent"); } }
+    acts: { goEnt() { goUnifiedEnt("intern/post"); } }
   });
   page("m-post-new", {
     title: "发布岗位",
@@ -2069,10 +2147,10 @@
       const waitEnt = list.filter(a => a.status === "待企业盖章");
       return `<div class="mp-card">${stats([[list.length, "协议总数"], [list.filter(a => a.status === "已生效").length, "已生效"], [waitEnt.length, "待企业盖章", waitEnt.length ? "accent" : ""]])}</div>
         ${list.length ? cells(list.map(a => ({ icon: "contract-line", t: `${esc(a.name)} · ${esc(a.jobTitle)}`, s: `${esc(a.cls)} · <span class="num">${esc(a.start)} 至 ${esc(a.end)}</span>`, r: tag(a.status, agreeTone(a.status)), act: a.status === "待企业盖章" ? "sign" : "view", v: a.id }))) : empty("暂无三方协议")}
-        <div class="mp-note">${icon("information-line")}批量协议盖章与上传学生实习责任险保单请前往<button class="mp-inline-link" data-act="goEnt">企业 Web 端</button>。</div>`;
+        <div class="mp-note">${icon("information-line")}批量协议盖章与责任险登记统一在<button class="mp-inline-link" data-act="goEnt">PC 后台 · 三方协议</button>维护（企业开权属预算外选配）。</div>`;
     },
     acts: {
-      goEnt() { if (window.App) App.go("ent"); },
+      goEnt() { goUnifiedEnt("intern/agreement"); },
       view(el) {
         const a = D.AGREEMENTS.find(x => x.id === el.dataset.v); if (!a) return;
         sheet({ title: "三方协议 · " + a.id, body: kv([["学生", `${esc(a.name)} · ${esc(a.cls)}`], ["实习单位", esc(a.company)], ["实习岗位", esc(a.jobTitle)], ["实习期", `<span class="num">${esc(a.start)} 至 ${esc(a.end)}</span>`], ["签署进度", `${a.studentSigned ? "学生已签" : "待学生"} / ${a.parentSigned ? "家长已签" : "待家长"} / ${a.companySigned ? "企业已章" : "待企业"} / ${a.schoolFiled ? "招就科已备" : "待备案"}`], ["责任险保单", esc(a.insurance || "待上传")], ["当前状态", tag(a.status, agreeTone(a.status))]]) });
@@ -2289,15 +2367,16 @@
       return ["学生提交", "家长确认", "班主任审批", "门禁放行"].map((t, i) => `<span class="${done[i] ? "done" : err[i] ? "err" : ""}"><i>${done[i] ? icon("check-line") : i + 1}</i>${t}</span>`).join("");
     })() : "";
     const passed = l && !l.cancelled && l.teacher === "approved" && (l.office === "none" || l.office === "approved");
+    const STD = isStd();
     const midPanel = active === "mentor"
-      ? `<div class="mp-panel mp-side-ent"><div class="mp-panel-hd"><h3>企业端分工</h3><span class="muted">Web + 小程序</span></div>
-          <p class="mp-side-tip">岗位批量管理、筛选简历与上传实习责任险请前往企业 Web 端；小程序用于带教导师日常考勤、周记评阅与考评。</p>
-          <button class="btn primary sm block mt8" data-ent>${icon("computer-line")}前往企业 Web 端</button></div>`
+      ? `<div class="mp-panel mp-side-ent"><div class="mp-panel-hd"><h3>校企分工</h3><span class="muted">统一后台 + 小程序</span></div>
+          <p class="mp-side-tip">日常岗位、简历与协议由招就科在统一 PC 后台代维护（企业协同账号按需开权，不在本期预算内）；小程序供企业导师进行考勤、周记与考评。</p>
+          <button class="btn primary sm block mt8" data-ent>${icon("computer-line")}前往统一 PC 后台</button></div>`
       : `<div class="mp-panel ${S.role === "teacher" ? "" : "dim"}"><div class="mp-panel-hd"><h3>教师岗位叠加</h3><span class="muted">${S.role === "teacher" ? "实时生效" : "切到教师端后可用"}</span></div>
-          ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ["log", "后勤管理", "报修派单"]].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;
+          ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ...(STD ? [] : [["log", "后勤管理", "报修派单"]])].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;
     sideL.innerHTML = `
       <div class="mp-panel"><div class="mp-panel-hd"><h3>演示角色</h3><span class="muted">${S.role ? "已登录" : "未登录"}</span></div>
-        <div class="mp-roles">${Object.entries(ROLES).map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
+        <div class="mp-roles">${Object.entries(ROLES).filter(([k]) => !STD || k !== "worker").map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
         <button class="btn sm block mt8" data-logout ${S.role ? "" : "disabled"}>${icon("logout-box-r-line")}退出到登录页</button></div>
       ${midPanel}
       ${l ? `<div class="mp-panel"><div class="mp-panel-hd"><h3>电子假条进度</h3><span class="num muted">${esc(l.id)}</span></div>
@@ -2335,8 +2414,8 @@
     el.innerHTML = LOG.length ? LOG.map(x => `<div class="mp-log ${x.dir}">
         <div class="mp-log-hd"><span class="mp-log-dir">${x.dir === "out" ? "小程序 → 后台" : "后台 → 小程序"}</span><b>${esc(x.title)}</b><time class="num">${x.time}</time></div>
         <div class="mp-log-d">${esc(x.desc)}</div>
-        ${x.targets.length ? `<div class="mp-log-tg">${x.targets.map(t => t.kind === "pc" ? `<button data-pc="${t.path}">${icon("computer-line")}PC · ${esc(t.label)}</button>` : t.kind === "ck" ? `<button data-ck>${icon("tv-2-line")}驾驶舱 · ${esc(t.label)}</button>` : t.kind === "ent" ? `<button data-ent>${icon("building-line")}企业 Web · ${esc(t.label)}</button>` : `<span>${icon("link-m")}${esc(t.label)}</span>`).join("")}</div>` : ""}
-      </div>`).join("") : `<div class="mp-logs-empty">${icon("exchange-line")}<p>在小程序中提交的操作会实时同步到 PC 管理端、企业 Web 端和领导驾驶舱，记录显示在这里。</p></div>`;
+        ${x.targets.length ? `<div class="mp-log-tg">${x.targets.map(t => t.kind === "pc" ? `<button data-pc="${t.path}">${icon("computer-line")}PC · ${esc(t.label)}</button>` : t.kind === "ck" ? `<button data-ck>${icon("tv-2-line")}驾驶舱 · ${esc(t.label)}</button>` : t.kind === "ent" ? `<button data-ent>${icon("building-line")}统一后台 · ${esc(t.label)}</button>` : `<span>${icon("link-m")}${esc(t.label)}</span>`).join("")}</div>` : ""}
+      </div>`).join("") : `<div class="mp-logs-empty">${icon("exchange-line")}<p>在小程序中提交的操作会实时同步到统一 PC 管理端和领导驾驶舱，记录显示在这里。</p></div>`;
     const cnt = sideR.querySelector("[data-cnt]"); if (cnt) cnt.textContent = LOG.length ? `${LOG.length} 条` : "";
   }
 
@@ -2412,7 +2491,7 @@
     // 左右栏
     on(sideL, "click", "[data-role]", (e, b) => { const r = b.dataset.role; if (S.role === r) { S.stack = [{ name: ROLES[r].home, params: {} }]; render(); } else login(r); });
     on(sideL, "click", "[data-logout]", () => logout());
-    on(sideL, "click", "[data-ent]", () => App.go("ent"));
+    on(sideL, "click", "[data-ent]", () => goUnifiedEnt("intern/post"));
     on(sideL, "click", "[data-post]", (e, b) => {
       const k = b.dataset.post; S.posts[k] = !S.posts[k];
       const name = { head: "班主任", fin: "财务审核", log: "后勤管理" }[k];
@@ -2429,7 +2508,7 @@
     const openPc = path => { App.go("pc"); if (window.PC && PC.open) setTimeout(() => PC.open(path), 0); };
     on(sideR, "click", "[data-pc]", (e, b) => openPc(b.dataset.pc));
     on(sideR, "click", "[data-ck]", () => App.go("cockpit"));
-    on(sideR, "click", "[data-ent]", () => App.go("ent"));
+    on(sideR, "click", "[data-ent]", () => goUnifiedEnt("intern/post"));
 
     setInterval(() => { const c = screen.querySelector("[data-clock]"); if (c) c.textContent = hm(); }, 15000);
     render(); renderSync();

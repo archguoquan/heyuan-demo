@@ -27,7 +27,7 @@
     const [kind, ...rest] = t.split(":"); const arg = rest.join(":");
     if (kind === "pc") { const m = window.PC && PC.INDEX[arg]; return "PC · " + (m ? m.trail.slice(-2).join(" / ") : arg); }
     if (kind === "mp") return "小程序" + (arg ? " · " + ({ student: "学生端", teacher: "教师端", parent: "家长端", mentor: "企业导师端", worker: "维修工端" }[arg.split("/")[0]] || arg) : "");
-    return ({ ent: "企业 Web 端", cockpit: "领导驾驶舱", portal: "门户网站", arch: "总体架构", migrate: "数据迁移", security: "安全合规" }[kind] || kind) + (arg ? " · " + ({ vr: "VR 全景", ai: "AI 招生问答", mobile: "手机预览" }[arg] || arg) : "");
+    return ({ cockpit: "领导驾驶舱", portal: "门户网站", arch: "总体架构", migrate: "数据迁移", security: "安全合规" }[kind] || kind) + (arg ? " · " + ({ vr: "VR 全景", ai: "AI 招生问答", mobile: "手机预览" }[arg] || arg) : "");
   }
   const goBtn = t => `<button class="dc-go" data-go="${esc(t)}">${icon(t.startsWith("mp") ? "smartphone-line" : t.startsWith("pc") ? "computer-line" : t.startsWith("ent") ? "building-line" : t.startsWith("cockpit") ? "tv-2-line" : t.startsWith("portal") ? "global-line" : "file-text-line")}${esc(locLabel(t))}</button>`;
   const table = (cols, rows, cls = "") => `<table class="dc-table ${cls}"><thead><tr>${cols.map(c => `<th${c.w ? ` style="width:${c.w}px"` : ""}>${esc(c.t || c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
@@ -55,11 +55,10 @@
   // 总体架构
   // =========================================================
   const NODES = {
-    mp: { t: "微信小程序", layer: "触达层", d: "面向学生、教职工、家长、企业带教导师、后勤维修工五类角色的统一小程序。通过微信 UnionID 绑定，按身份自动呈现首页与高频服务。", caps: ["学生：假条、课表成绩、报修、求职双选、实习打卡与实训预约", "教职工：通用报修/随手拍 + 教学 + 班主任/岗位权限叠加", "家长：假条确认、三方协议监护人签字、考勤与缴费", "企业导师与维修工：带教评阅打分 / 工单接单扫码完工"], go: "mp" },
-    ent: { t: "企业 Web 端", layer: "触达层", d: "面向合作企业 HR 与负责人的轻量级 Web 门户，与车间带教导师小程序分工协同，打通校企合作全闭环。", caps: ["企业入驻、营业执照与安全资质年审", "发布岗位（经专业部初审 + 招就科终审上架）", "筛选学生 1+X 电子简历、发面试与录用 Offer", "三方协议电子签章、实习责任险上传、留用与退岗"], go: "ent" },
-    pc: { t: "PC 管理端", layer: "触达层", d: "作为 OA 的一个应用接入，按「职能科室 × 专业系部」矩阵分工作台，切换科室或系部主任视角即自动裁切菜单与数据范围。", caps: ["6 大治理域、77 个页面，含门户与融媒 CMS 三审三校", "学工德育、实习就业、系统管理三条主线全链路贯通", "班主任 → 专业部 → 职能科室二级审批与审计留痕"], go: "pc:wb/home" },
-    portal: { t: "门户网站", layer: "触达层", d: "学校官网改版，PC 与手机浏览器自适应，所有新闻通知、轮播、专业简介、办事指南、VR 与 AI 知识库均由 PC 端「门户与融媒 CMS」实时驱动。", caps: ["三审三校发布，一稿多发至官网 + 小程序 + PC", "AI 招生问答浮窗与 VR 全景看校后台可维护", "统一身份认证入口"], go: "portal" },
-    cockpit: { t: "领导驾驶舱", layer: "一舱", d: "汇聚各业务系统数据，面向校领导展示办学运行与安全态势，按高水平中职建设关注点组织指标。", caps: ["在校生、到校率、在岗实习、就业率、1+X 持证率、实训室利用率", "校园分区态势与分级预警", "视察模式（迎宾横幅、姓名二次脱敏）"], go: "cockpit" },
+    mp: { t: "微信小程序", layer: "触达层", d: "面向学生、教职工、家长、企业导师（完整版另含维修工）的统一小程序。标准版严格对照需求书聚焦核心模块，完整版含全部拓展服务。", caps: ["学生：请假、课表成绩、一卡通、实习定位打卡/周记/在线测评/校企即时通讯", "教职工：课表成绩、教学评价、班主任假条审批与德育录入", "家长：假条确认、三方协议监护人签字、考勤与缴费", "企业导师：在岗考勤、周记评阅与实习考评"], go: "mp" },
+    pc: { t: "统一 PC 管理端", layer: "触达层", d: "作为 OA 的一个应用接入，按「职能科室 × 专业系部」矩阵分工作台。原独立企业 Web 端已取消，全部企业资质/岗位/简历/协议维护整合至统一 PC 后台，由招就科/系部日常代维护；后续若企业确需专人维护，仅在统一后台按单企业数据范围配权限（记录为不在本期预算范围内）。", caps: ["标准版严格对齐需求书 7 项，完整版涵盖全部拓展模块", "财务批次导入支持筛选置顶 + 按日/周/月统计汇总", "支持切换「企业协同账号（预算外选配）」体验单企业权限隔离"], go: "pc:wb/home" },
+    portal: { t: "门户网站", layer: "触达层", d: "学校官网升级改版，PC 与手机浏览器自适应。标准版聚焦页面设计优化、性能与安全防护及 5 年日常运维；完整版拓展可视化装修、VR 看校、带声宣传片与 AI 问答。", caps: ["新闻通知与公示发布、专业简介与办事指南", "响应式适配桌面与手机浏览器", "统一身份认证入口与等保安全防护"], go: "portal" },
+    cockpit: { t: "领导驾驶舱", layer: "一舱", d: "基于校园数据中台汇聚 5 大既有系统与核心业务数据。标准版提供纯数据可视分析总览与教学/实习子专题；完整版拓展 3D 航拍、6 路实景监控与带播音配乐迎宾剧场。", caps: ["数据中台 5 大既有系统汇集监控与质量态势", "学生综合管理、教学运行与实习就业专题可视分析", "完整版支持 3D 航拍总览、监控物联与宣传片播音剧场"], go: "cockpit" },
     biz: { t: "业务应用", layer: "业务应用层", d: "按报价单 B 版范围建设的业务模块，共用底座的人员、组织、权限、流程与消息能力。", caps: ["学工德育、学生管理、宿舍、教学教务", "实习就业、智慧实训、后勤服务", "统计分析、系统管理"], go: "scope" },
     ext: { t: "扩展模块", layer: "业务应用层", d: "不在本期报价范围内、Demo 中保留展示的模块，可作为二期或增项单独评估。", caps: ["收费管理（代收代缴、对账）", "耗材仓库（27 个库房进销存）", "招生全流程（计划、报名、录取）"], go: "scope" },
     sso: { t: "统一身份认证", layer: "数据底座", d: "以 OA 账号体系为主账号，提供 OAuth2 / CAS 单点登录；小程序端通过 UnionID 绑定。", caps: ["PC 端从 OA 免密进入", "账号生命周期随 OA 组织架构同步", "登录失败锁定、口令策略"], go: "security" },
@@ -82,12 +81,12 @@
   function archBody() {
     const diagram = `<div class="dc-arch">
       <div class="dc-arch-diagram">
-        <div class="dc-layer"><div class="dc-layer-l"><b>多端一舱</b><span>触达层</span></div><div class="dc-layer-c dc-g5">
-          ${node("mp", "五端角色")}${node("pc", "OA · 科室×系部")}${node("ent", "HR入驻·发岗")}${node("portal", "CMS实时驱动")}${node("cockpit", "校领导决策", "accent")}</div></div>
+        <div class="dc-layer"><div class="dc-layer-l"><b>三端一舱</b><span>触达层</span></div><div class="dc-layer-c dc-g4">
+          ${node("mp", "学生/师/家/导师")}${node("pc", "OA·统一后台含企业代维")}${node("portal", "官网升级运维")}${node("cockpit", "可视分析/展厅", "accent")}</div></div>
         <div class="dc-pipe">统一 API 网关 · 单点登录票据 · HTTPS 传输</div>
-        <div class="dc-layer"><div class="dc-layer-l"><b>业务应用</b><span>报价单 B 版</span></div><div class="dc-layer-c dc-chips">
-          ${["学工德育", "学生管理", "宿舍管理", "教学教务", "实习就业", "智慧实训", "门户与融媒(CMS)", "后勤服务", "统计分析", "系统管理"].map(t => chip(t)).join("")}
-          ${["收费管理", "耗材仓库", "招生全流程"].map(t => chip(t, "ext")).join("")}</div></div>
+        <div class="dc-layer"><div class="dc-layer-l"><b>业务应用</b><span>对照需求 7 项</span></div><div class="dc-layer-c dc-chips">
+          ${["学生与班级", "日常管理", "课程/课表/成绩/教师/评价", "实习就业(含IM与测评)", "数据中台汇集", "财务收费与按日统计", "门户升级运维", "等保二级与128台正版化"].map(t => chip(t)).join("")}
+          ${["企业协同账号开权(预算外)", "实训与耗材", "心理与深度宿舍", "3D/监控/宣传片剧场", "VR与AI客服"].map(t => chip(t, "ext")).join("")}</div></div>
         <div class="dc-layer base"><div class="dc-layer-l"><b>一底座</b><span>数据与能力</span></div><div class="dc-layer-c dc-g7">
           ${node("sso", "SSO", "", "身份认证")}${node("mdm", "人员组织", "", "主数据")}${node("etl", "汇聚清洗", "", "数据治理")}${node("flow", "审批消息", "", "流程引擎")}${node("ai", "大模型", "", "AI 能力")}${node("audit", "三员审计", "", "安全审计")}${node("report", "标准上报", "", "数据上报")}</div></div>
         <div class="dc-pipe">标准适配层 · SSO / REST 接口 / 只读视图 / Excel 同步</div>
@@ -188,63 +187,37 @@
   }
 
   // =========================================================
-  // 建设范围
+  // 建设范围（严格对照《建设函附件》7 项 + 双版本/预算边界记录）
   // =========================================================
-  const SCOPE = [
-    { no: "一", name: "智慧学工与校园安全平台", items: [
-      ["档案同步", "专业、年级、班级、教师、学生档案同步，支持省市平台导入", "基础", ["pc:stu/list", "pc:stu/class"]],
-      ["成绩查询与统计", "成绩录入、审核、补考与统计", "基础", ["pc:edu/score"]],
-      ["课表查询", "课表导入与学生、教师课表查询", "基础", ["pc:edu/timetable", "mp:student"]],
-      ["教学评价", "评教问卷配置与结果统计", "基础", ["pc:edu/eval"]],
-      ["宿舍管理与查寝", "楼栋房间、床位、查寝评分、归寝考勤", "基础", ["pc:dorm/rooms", "pc:dorm/check"]],
-      ["电子假条", "学生申请 → 家长确认 → 班主任审批 → 门禁放行", "B 版新增", ["pc:xg/leave", "mp:student"]],
-      ["心理普测与预警", "普测批次、关注名单、干预记录", "B 版新增", ["pc:xg/psy-batch", "pc:xg/psy-focus"]],
-      ["德育量化", "加分扣分、量化规则配置、文明班评比", "B 版新增", ["pc:xg/moral", "pc:xg/civil"]],
-      ["1+X 电子简历", "证书审核与学生电子简历", "B 版新增", ["pc:edu/cert", "mp:student"]],
-      ["安全隐患随手拍", "拍照上报、派单整改，联动报修", "B 版新增", ["pc:xg/hazard", "mp:student"]]
-    ] },
-    { no: "二", name: "实习就业与智慧实训平台", items: [
-      ["五端小程序 + 企业 Web", "学生、教师、家长、企业导师、维修工 + 企业 HR Web 端", "基础", ["mp", "ent", "mp:worker"]],
-      ["岗位双选与三方协议", "企业发岗 → 系部/招就科两级审 → 学生投1+X简历 → 四方签约与保险", "基础", ["ent", "pc:intern/post", "pc:intern/agreement"]],
-      ["通知公告", "三审三校发布，一稿多发至官网 + 小程序 + PC", "基础", ["pc:cms/articles", "mp:student"]],
-      ["定位打卡", "电子围栏、异常打卡拦截", "基础", ["pc:intern/process"]],
-      ["实习周记", "周记提交与教师批阅", "基础", ["pc:intern/process", "mp:student"]],
-      ["考勤与考评", "企业考评与学校考评合成实习成绩", "基础", ["pc:intern/eval", "mp:mentor"]],
-      ["校企沟通", "学生、指导教师、企业导师在线沟通", "基础", ["mp:mentor"]],
-      ["就业跟踪与质量报告", "就业去向登记与年度质量报告导出", "基础", ["pc:intern/destination", "pc:intern/report"]],
-      ["AI 周记初审", "雷同检测与安全、欠薪、情绪风险识别", "B 版新增", ["pc:intern/risk"]],
-      ["实训室预约", "实训室排期与预约审批", "B 版新增", ["pc:lab/booking", "mp:student"]],
-      ["安全准入考试", "题库、在线考试，未通过不能预约", "B 版新增", ["pc:lab/access"]],
-      ["设备扫码报修", "设备台账与扫码报修", "B 版新增", ["pc:lab/device", "pc:svc/repair"]]
-    ] },
-    { no: "三", name: "智慧校园数据底座与 AI 校园大脑", items: [
-      ["统一身份认证", "PC 端从 OA 免密进入各业务后台", "基础", ["portal", "pc:sys/user"]],
-      ["5 大系统数据汇集", "报修、OA、一卡通、新生报名、门户数据清洗汇集", "基础", ["arch", "migrate"]],
-      ["领导驾驶舱", "校领导可视化数据大屏", "基础", ["cockpit"]],
-      ["AI 校园助手", "国产大模型 + 校本知识库，覆盖招生问答与办事指引", "B 版新增", ["mp:student", "portal:ai"]],
-      ["职教数据上报", "按国家与省数据采集规范导出", "B 版新增", ["pc:stat/report"]]
-    ] },
-    { no: "四", name: "学校智慧门户升级改版", items: [
-      ["响应式改版", "PC 与手机浏览器自适应", "基础", ["portal", "portal:mobile"]],
-      ["导航与 CMS", "栏目与焦点图管理、新闻通知三审三校、系部专业页与办事指南维护", "基础", ["pc:cms/articles", "pc:cms/review", "pc:cms/banners"]],
-      ["AI 招生问答", "首页浮窗问答 + 后台知识库维护", "B 版新增", ["portal:ai", "pc:cms/vr-ai"]],
-      ["VR 全景看校", "校园与实训基地全景入口 + 后台场景热点维护", "B 版新增", ["portal:vr", "pc:cms/vr-ai"]],
-      ["招生小程序直达", "首页二维码与入口", "B 版新增", ["portal"]]
-    ] }
+  const STD_ITEMS = [
+    ["1", "学生综合管理子系统", "学生管理、成绩管理、日常管理（请假/德育/奖惩）、课程管理、课表管理、班级管理、教师管理、教学评价（8 大模块全齐）", ["pc:stu/list", "pc:edu/course", "pc:edu/teacher", "pc:edu/timetable", "pc:edu/score", "pc:xg/leave"]],
+    ["2", "学生实习信息化管理平台", "移动小程序 + PC 统一后台：通知公告、即时通讯、签到定位、日志管理、在线测评、考勤管理、实习考评、校企互动、就业跟踪、毕业生质量报告", ["pc:intern/post", "pc:intern/agreement", "pc:intern/process", "pc:intern/comm", "pc:intern/exam", "pc:intern/report"]],
+    ["3", "校园系统集成数据汇集", "数据中台设计、运行数据汇集、数据可视分析及子专题建设；集成和优化报修、办公 OA、一卡通、新生报名、门户网站 5 大既有子系统数据汇集", ["pc:stat/hub", "cockpit"]],
+    ["4", "财务管理系统", "学校收费项目、批次导入（筛选置于统计上方 + 按日/周/月统计趋势与汇总表）、缴费明细、对账催缴，并预留与学校财务核算全流程对接", ["pc:fee/batch", "pc:fee/detail", "pc:fee/recon"]],
+    ["5", "软件正版化建设", "128 台办公电脑办公软件正版化采购、分发激活与资产台账核验", ["pc:sys/audit"]],
+    ["6", "智慧门户网站升级与运维（5年）", "门户页面设计优化、响应式适配、性能优化与安全防护、漏洞修复、新闻栏目日常维护支撑", ["portal", "pc:cms/articles", "pc:cms/channels"]],
+    ["7", "网络安全等级保护测评及建设", "网络安全防护体系、主机加固、数据保护、监测与应急响应、等保二级定级备案、初测/复测及系统/数据库/中间件/应用漏洞整改", ["pc:sys/audit", "security"]]
   ];
-  const EXT = [
-    ["收费管理", "收费项目、批次导入、缴费明细、对账催缴", ["pc:fee/items", "pc:fee/recon"]],
-    ["耗材仓库", `${S.warehouses} 个库房的耗材入库、出库、盘点（本期仅保留基础台账）`, ["pc:lab/stock"]],
-    ["招生全流程", "招生计划、报名审核、生源学校库、录取通知", ["pc:enroll/plan", "pc:enroll/apply"]]
+  const OVER_SCOPE = [
+    ["企业外部协同账号运维", "取消独立企业 Web 端；日常企业/岗位/协议由校方在统一 PC 后台代维护。若后续企业确需派专人维护，仅在统一后台按企业数据范围赋权开通，明确记录为【不在本期预算范围内】", "预算外选配", ["pc:sys/role", "pc:intern/post"]],
+    ["实训管理与耗材仓库", "实训室档案、预约排期、安全准入考试、设备台账与耗材仓库（仅完整版展示）", "超纲拓展", ["pc:lab/booking", "pc:lab/stock"]],
+    ["心理健康与深度宿舍管理", "心理普测批次/关注名单/干预记录、楼栋床位调整、查寝打分与归寝闸机联动（仅完整版展示）", "超纲拓展", ["pc:xg/psy-batch", "pc:dorm/rooms"]],
+    ["1+X 证书、竞赛与自建报修/招生", "1+X 证书、技能竞赛、后勤维修工全流程抢单、自建招生计划与录取系统（原需求第3项仅要求对接汇集）", "超纲拓展", ["pc:svc/repair", "pc:enroll/plan"]],
+    ["门户可视化建站 + VR + AI + 3D/监控/播音大屏", "门户多皮肤拖拽装修、三审三校、专题建站、VR 看校、AI 招生客服、3D 航拍、6 路实景监控与带真人播音配乐宣传片剧场（仅完整版展示）", "超纲拓展", ["cockpit", "pc:cms/media", "pc:cms/layout"]]
   ];
   function scopeBody() {
-    const sum = `<div class="dc-sum">${SCOPE.map(s => { const b = s.items.filter(i => i[2] !== "基础").length; return `<div><span>子系统${s.no}</span><b>${esc(s.name)}</b><em>${s.items.length} 项功能 · 其中 B 版新增 ${b} 项</em></div>`; }).join("")}</div>`;
-    const body = SCOPE.map((s, i) => sec(String(i + 1).padStart(2, "0"), `子系统${s.no} · ${s.name}`, table([{ t: "功能点", w: 160 }, "说明", { t: "版本", w: 96 }, { t: "Demo 位置", w: 360 }],
-      s.items.map(it => [`<b>${esc(it[0])}</b>`, esc(it[1]), it[2] === "基础" ? tag("基础") : tag("B 版新增", "brand"), `<div class="dc-gos">${it[3].map(goBtn).join("")}</div>`])))).join("");
-    const extSec = sec("05", "扩展模块（不在本期报价）", table([{ t: "模块", w: 160 }, "内容", { t: "标记", w: 96 }, { t: "Demo 位置", w: 360 }],
-      EXT.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), ext(), `<div class="dc-gos">${e[2].map(goBtn).join("")}</div>`])),
-      "以下模块在 Demo 中保留展示，界面统一标注“扩展模块”，不计入本期验收范围，可作为二期或增项另行评估。");
-    return note("范围以报价单 B 版的 4 个子系统为准。每个功能点后的按钮可直接跳转到 Demo 中对应页面。") + sum + body + extSec;
+    const isStd = window.App && App.isStandard && App.isStandard();
+    const curBadge = isStd
+      ? note("当前处于 <b>标准版（不超纲版本）</b>：仅展示严格对照《建设函附件》7 项原始需求的页面与功能，所有超纲拓展项已自动隐藏。可点击顶部导航右侧随时切换「完整版（含超纲）」。")
+      : note("当前处于 <b>完整版（超纲拓展版本）</b>：在满足原需求书 7 项的基础上，完整保留展厅 3D/播音宣传片大屏、强可控 CMS、实训/心理/宿舍/报修/招生等拓展规划，并在侧栏标注「扩展」以便区分报价。", "warn");
+    const entPolicy = note("<b>企业端优化与预算边界记录：</b>合作企业不可能长期派专人替学校维护数据，因此<b>取消独立企业 Web 端</b>，将企业资质、岗位、简历录用、三方协议盖章与责任险登记全部整合进统一 PC 管理端「实习就业」，由招就科/系部日常代维护；后续若个别企业确有专人配合维护，仅需在统一后台按单企业数据范围配权限，且明确<b>记录为不在本期预算范围内</b>。", "warn");
+    const t1 = sec("01", "《建设函附件》7 项需求标准范围（预算内 · 不超纲版全覆盖）",
+      table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
+        STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
+    const t2 = sec("02", "超纲拓展与预算外选配清单（仅完整版演示 / 另行评估）",
+      table([{ t: "项目", w: 190 }, "范围说明与预算边界", { t: "标识", w: 100 }, { t: "Demo 位置", w: 280 }],
+        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), isStd ? `<span class="muted">标准版已隐藏（切至完整版查看）</span>` : `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
+    return curBadge + entPolicy + t1 + t2;
   }
 
   // =========================================================

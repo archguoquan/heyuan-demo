@@ -195,12 +195,37 @@
     });
     INTERNS.forEach(i => (i.evalStatus = i.ent == null ? "待企业评" : i.sch == null ? "待学校评" : "已合成"));
   })();
-  const scopedInterns = () => PC.scopeFilter(INTERNS);
+  const entCo = () => (PC.persona && PC.persona().company) || "";
+  const entBanner = () => entCo()
+    ? `<div class="budget-note">${icon("error-warning-line")}<span>当前为「<b>企业协同账号</b> · ${esc(entCo())}」数据权限视角（仅展示本企业岗位、简历、协议与在岗学生）。<b>预算记录：</b>企业外部账号按需赋权协同维护不在本期预算范围内，日常由学校招就科 / 系部在统一 PC 管理端代维护。</span></div>`
+    : "";
+  const scopedInterns = () => {
+    const base = PC.scopeFilter(INTERNS);
+    return entCo() ? base.filter(i => i.company === entCo()) : base;
+  };
   const internOf = no => INTERNS.find(i => i.no === no);
   function scopedCompanies() {
+    if (entCo()) return COMPANIES.filter(c => c.name === entCo());
     if (PC.scope.level === "school") return COMPANIES;
     const ids = new Set(scopedInterns().map(i => i.companyId));
     return COMPANIES.filter(c => ids.has(c.id));
+  }
+  function openEntBudgetModal() {
+    modal({
+      title: "企业数据维护模式与预算边界说明",
+      width: 620,
+      body: `<div class="budget-note">${icon("error-warning-line")}<span><b>明确记录：</b>企业外部协同账号维护<b>不在本期预算范围内</b>，不另建独立「企业 Web 端」。</span></div>
+        ${desc([
+          ["日常维护主体", "学校招生与就业指导科 + 各专业部管理员在统一 PC 管理端直接维护企业资质、岗位、简历录用、三方协议盖章与在岗花名册", true],
+          ["为何取消独立企业端", "合作企业一般无法长期安排专人登录学校系统维护数据；将全部功能内嵌至统一 PC 后台，既避免成为僵尸端，又能保障完整闭环", true],
+          ["后续企业按需协同", "若后续个别大型合作企业确有专人配合维护，仅需在「系统管理 → 角色权限」为其开通「企业协同维护员」角色并限定单企业数据范围（预算外选配）", true]
+        ])}`,
+      footer: [
+        { text: "查看角色权限记录", onClick: () => PC.go("sys/role") },
+        { text: "切换体验企业协同视角", type: "primary", onClick: () => { if (PC.setPersona) PC.setPersona("ent_coop", false); } },
+        { text: "关闭" }
+      ]
+    });
   }
   const countIn = (c, list) => list.filter(i => i.companyId === c.id).length;
 
@@ -651,25 +676,35 @@
   PC.page("intern/post", {
     render(el, ctx) {
       const list = () => {
-        const shared = DOMAIN.JOBS.map(jobToRow).filter(p => PC.scope.level === "school" ? true : PC.scope.level === "dept" ? p.depts.includes(PC.scope.dept) : scopedCompanies().some(c => c.name === p.company));
-        const local = PC.scope.level === "school" ? POSTS : PC.scope.level === "dept" ? POSTS.filter(p => p.depts.includes(PC.scope.dept)) : POSTS.filter(p => scopedCompanies().some(c => c.id === p.companyId));
+        const co = entCo();
+        const shared = DOMAIN.JOBS.map(jobToRow).filter(p => co ? p.company === co : PC.scope.level === "school" ? true : PC.scope.level === "dept" ? p.depts.includes(PC.scope.dept) : scopedCompanies().some(c => c.name === p.company));
+        const local = co ? POSTS.filter(p => p.company === co) : PC.scope.level === "school" ? POSTS : PC.scope.level === "dept" ? POSTS.filter(p => p.depts.includes(PC.scope.dept)) : POSTS.filter(p => scopedCompanies().some(c => c.id === p.companyId));
         return shared.concat(local);
+      };
+      const appList = () => {
+        const co = entCo();
+        const base = PC.scopeFilter(DOMAIN.APPLICATIONS);
+        return co ? base.filter(a => a.company === co) : base;
       };
       const isPending = p => ["待系部初审", "待招就科终审", "待审核"].includes(p.status);
       const isOnline = p => p.status === "已上架" || p.status === "招募中";
       const renderKpi = () => {
         const L = list();
+        const apps = appList();
         const waitDept = L.filter(p => p.status === "待系部初审").length;
         const waitOff = L.filter(p => p.status === "待招就科终审").length;
         const waitOld = L.filter(p => p.status === "待审核").length;
         el.querySelector("[data-kpi]").innerHTML = kpis([
-          { label: "岗位总数", value: L.length, unit: "个", icon: "briefcase-4-line", foot: `含企业 Web 端实时提交 ${DOMAIN.JOBS.length} 个` },
-          { label: "已上架 / 招募中", value: L.filter(isOnline).length, unit: "个", icon: "megaphone-line", foot: "同步开放至学生端岗位大厅" },
-          { label: "需求人数", value: fmt(L.reduce((s, p) => s + p.need, 0)), unit: "人", icon: "team-line", foot: `已安排 ${fmt(L.reduce((s, p) => s + p.filled, 0))} 人` },
+          { label: "岗位总数", value: L.length, unit: "个", icon: "briefcase-4-line", foot: `统一后台维护（含协同 ${DOMAIN.JOBS.length} 个）` },
+          { label: "已上架 / 招募中", value: L.filter(isOnline).length, unit: "个", icon: "megaphone-line", foot: "同步开放至学生端岗位双选" },
+          { label: "学生简历投递", value: apps.length, unit: "份", icon: "contacts-book-2-line", foot: `已录用/确认 ${apps.filter(a => a.status === "已录用" || a.status === "学生已确认").length} 人` },
           { label: "待两级审核", value: L.filter(isPending).length, unit: "个", icon: "survey-line", tone: L.some(isPending) ? "warn" : "", foot: `初审 ${waitDept} · 终审 ${waitOff}${waitOld ? ` · 存量 ${waitOld}` : ""}` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "岗位库", desc: "企业端提交实习岗位，实行「对口专业部初审 → 招就科终审上架」两级审核，通过后同步至学生端双选", actions: `<button class="btn" data-ent>${icon("building-line")}查看企业端发布</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "岗位与简历录用", desc: "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审", actions: `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}
+        ${entBanner()}
+        <div data-kpi></div>
+        <div class="card" data-tabs></div>`;
       renderKpi();
       function reviewJob(p, act) {
         if (p._job) {
@@ -687,69 +722,124 @@
             STORE.emit("job:update", { job: j });
             toast(`「${j.title}」招就科终审通过并已上架，学生端可实时投递`, "ok");
           } else if (act === "reject") {
-            if (j.status === "待系部初审") j.deptCheck = "已驳回（待企业修改）";
-            else j.officeCheck = "已驳回（待企业修改）";
+            if (j.status === "待系部初审") j.deptCheck = "已驳回（待修改）";
+            else j.officeCheck = "已驳回（待修改）";
             j.status = "已驳回";
-            STORE.log(ME, "驳回企业实习岗位", `${j.id} ${j.title}`);
+            STORE.log(ME, "驳回实习岗位", `${j.id} ${j.title}`);
             STORE.emit("job:update", { job: j });
-            toast(`已驳回「${j.title}」，结果已同步回企业端`, "warn");
+            toast(`已驳回「${j.title}」，请修改后重新提交`, "warn");
           }
           PC.refreshSide();
         } else {
-          if (act === "reject") { p.status = "已下架"; STORE.log(ME, "驳回实习岗位", p.id); toast("已驳回，并通知企业修改", "warn"); }
+          if (act === "reject") { p.status = "已下架"; STORE.log(ME, "驳回实习岗位", p.id); toast("已下架该岗位", "warn"); }
           else { p.status = "招募中"; STORE.log(ME, "审核通过实习岗位", p.id); toast("岗位已开放分配", "ok"); }
         }
-        t.reload(); renderKpi();
+        t && t.reload(); renderKpi();
       }
       const postTone = s => ({ "已上架": "ok", "招募中": "brand", "已满员": "ok", "待系部初审": "accent", "待招就科终审": "warn", "待审核": "accent", "已驳回": "danger", "已下架": "" }[s] || "");
-      const t = table(el.querySelector("[data-tbl]"), {
-        rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
-        filters: [
-          { key: "q", placeholder: "岗位 / 企业", match: (r, v) => (r.name + r.company + (r.major || "")).includes(v) },
-          { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, match: (r, v) => r.depts.includes(v), width: 150 },
-          { key: "status", label: "状态", type: "select", options: ["待系部初审", "待招就科终审", "已上架", "已驳回", "招募中", "已满员", "待审核", "已下架"], width: 130 }
-        ],
-        batchActions: [{ text: "批量推进审核", icon: "checkbox-circle-line", onClick: (rows, api) => {
-          const td = rows.filter(isPending);
-          td.forEach(r => {
-            if (r._job) {
-              if (r.status === "待系部初审") { r._job.status = "待招就科终审"; r._job.deptCheck = `已通过（${r._job.dept}）`; STORE.emit("job:update", { job: r._job }); }
-              else if (r.status === "待招就科终审") { r._job.status = "已上架"; r._job.officeCheck = "已备案上架"; STORE.emit("job:update", { job: r._job }); }
-            } else r.status = "招募中";
-          });
-          STORE.log(ME, "批量审核实习岗位", td.length + " 个");
-          PC.refreshSide();
-          toast(`已批量推进 ${td.length} 个岗位审核`, "ok");
-          api.clearSelection(); renderKpi();
-        } }],
-        columns: [
-          { title: "岗位编号", width: 98, render: r => `<span class="num">${esc(r.id)}</span>` },
-          { title: "岗位名称", render: r => `<b>${esc(r.name)}</b>${r._job ? " " + tag("企业端", "brand") : ""}` },
-          { title: "企业", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
-          { title: "对口专业部", render: r => `<span class="muted">${r.depts.map(shortDept).join("、")}${r.major ? " · " + esc(r.major) : ""}</span>` },
-          { title: "需求 / 已录", align: "right", width: 86, render: r => `<span class="num">${r.need} / ${r.filled}</span>` },
-          { title: "月报酬（元）", render: r => `<span class="num">${esc(r.salary)}</span>` },
-          { title: "两级审核", width: 165, render: r => postAuditHtml(r) },
-          { title: "状态", width: 108, render: r => tag(r.status, postTone(r.status)) },
-          { title: "操作", cls: "c-ops", render: r => {
-            if (r.status === "待系部初审") return ops([{ op: "deptOk", text: "系部对口初审" }, { op: "reject", text: "驳回", danger: true }]);
-            if (r.status === "待招就科终审") return ops([{ op: "officeOk", text: "招就科终审上架" }, { op: "reject", text: "驳回", danger: true }]);
-            return ops([{ op: "view", text: r.status === "待审核" ? "审核" : "详情" }]);
-          } }
-        ],
-        onRowClick: r => openPost(r),
-        onOp: (op, r) => {
-          if (op === "deptOk" || op === "officeOk" || op === "reject") reviewJob(r, op);
-          else openPost(r);
+      const appTone = s => ({ "已投递": "accent", "面试邀请": "brand", "已录用": "ok", "学生已确认": "ok", "已婉拒": "" }[s] || "");
+      let t = null, at = null;
+      UI.tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "posts", label: "岗位库与两级审核",
+          render(box) {
+            t = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
+              filters: [
+                { key: "q", placeholder: "岗位 / 企业", match: (r, v) => (r.name + r.company + (r.major || "")).includes(v) },
+                { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, match: (r, v) => r.depts.includes(v), width: 150 },
+                { key: "status", label: "状态", type: "select", options: ["待系部初审", "待招就科终审", "已上架", "已驳回", "招募中", "已满员", "待审核", "已下架"], width: 130 }
+              ],
+              batchActions: [{ text: "批量推进审核", icon: "checkbox-circle-line", onClick: (rows, api) => {
+                const td = rows.filter(isPending);
+                td.forEach(r => {
+                  if (r._job) {
+                    if (r.status === "待系部初审") { r._job.status = "待招就科终审"; r._job.deptCheck = `已通过（${r._job.dept}）`; STORE.emit("job:update", { job: r._job }); }
+                    else if (r.status === "待招就科终审") { r._job.status = "已上架"; r._job.officeCheck = "已备案上架"; STORE.emit("job:update", { job: r._job }); }
+                  } else r.status = "招募中";
+                });
+                STORE.log(ME, "批量审核实习岗位", td.length + " 个");
+                PC.refreshSide();
+                toast(`已批量推进 ${td.length} 个岗位审核`, "ok");
+                api.clearSelection(); renderKpi();
+              } }],
+              columns: [
+                { title: "岗位编号", width: 98, render: r => `<span class="num">${esc(r.id)}</span>` },
+                { title: "岗位名称", render: r => `<b>${esc(r.name)}</b>${r._job ? " " + tag("在线双选", "brand") : ""}` },
+                { title: "企业", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
+                { title: "对口专业部", render: r => `<span class="muted">${r.depts.map(shortDept).join("、")}${r.major ? " · " + esc(r.major) : ""}</span>` },
+                { title: "需求 / 已录", align: "right", width: 86, render: r => `<span class="num">${r.need} / ${r.filled}</span>` },
+                { title: "月报酬（元）", render: r => `<span class="num">${esc(r.salary)}</span>` },
+                { title: "两级审核", width: 165, render: r => postAuditHtml(r) },
+                { title: "状态", width: 108, render: r => tag(r.status, postTone(r.status)) },
+                { title: "操作", cls: "c-ops", render: r => {
+                  if (r.status === "待系部初审") return ops([{ op: "deptOk", text: "系部初审" }, { op: "reject", text: "驳回", danger: true }]);
+                  if (r.status === "待招就科终审") return ops([{ op: "officeOk", text: "终审上架" }, { op: "reject", text: "驳回", danger: true }]);
+                  return ops([{ op: "view", text: r.status === "待审核" ? "审核" : "详情" }]);
+                } }
+              ],
+              onRowClick: r => openPost(r),
+              onOp: (op, r) => {
+                if (op === "deptOk" || op === "officeOk" || op === "reject") reviewJob(r, op);
+                else openPost(r);
+              }
+            });
+          }
+        },
+        {
+          key: "apps", label: `简历筛选与录用（校方代维）`, badge: String(appList().filter(a => a.status === "已投递" || a.status === "面试邀请").length || ""),
+          render(box) {
+            at = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: appList,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">整合原企业端简历筛选功能：日常由招就科/系部联系企业确认后直接操作面试与录用，实时同步学生小程序端</span>`,
+              filters: [
+                { key: "q", placeholder: "学生 / 岗位 / 企业", match: (r, v) => (r.name + r.jobTitle + r.company + r.cls).includes(v) },
+                { key: "status", label: "状态", type: "select", options: ["已投递", "面试邀请", "已录用", "学生已确认", "已婉拒"], width: 120 }
+              ],
+              columns: [
+                { title: "投递编号", width: 96, render: r => `<span class="num">${esc(r.id)}</span>` },
+                { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.cls)}</span>` },
+                { title: "投递企业 / 岗位", render: r => `<div><b>${esc(r.jobTitle)}</b></div><div class="muted" style="font-size:11px;">${esc(r.company)}</div>` },
+                { title: "德育 / 证书", render: r => `<span class="num">${r.moral || 88}分</span> · <span class="muted">${esc((r.certs || []).join("、") || "常规")}</span>` },
+                { title: "投递时间", render: r => `<span class="num muted">${esc((r.time || "").slice(5))}</span>` },
+                { title: "状态", render: r => tag(r.status, appTone(r.status)) },
+                { title: "操作", cls: "c-ops", render: r => {
+                  if (r.status === "已投递") return ops([{ op: "interview", text: "发面试" }, { op: "hire", text: "直接录用" }, { op: "rej", text: "婉拒", danger: true }]);
+                  if (r.status === "面试邀请") return ops([{ op: "hire", text: "确认录用" }, { op: "rej", text: "婉拒", danger: true }]);
+                  return `<span class="muted">—</span>`;
+                } }
+              ],
+              onOp: (op, a) => {
+                if (op === "interview") {
+                  a.status = "面试邀请"; a.interviewTime = "2026-12-06 14:30 · 企业线上面试";
+                  STORE.log(ME, "代企业发送面试邀请", `${a.name} · ${a.jobTitle}`);
+                  STORE.emit("app:update", { app: a });
+                  toast(`已向 ${a.name} 发送面试通知并同步小程序`, "ok");
+                } else if (op === "hire") {
+                  a.status = "已录用";
+                  const j = DOMAIN.JOBS.find(x => x.id === a.jobId); if (j) j.hired = (j.hired || 0) + 1;
+                  STORE.log(ME, "代企业确认实习录用", `${a.name} · ${a.company} · ${a.jobTitle}`);
+                  STORE.emit("app:update", { app: a });
+                  toast(`已录用 ${a.name}，学生可在小程序确认录用并生成三方协议`, "ok");
+                } else if (op === "rej") {
+                  a.status = "已婉拒";
+                  STORE.log(ME, "婉拒实习投递", `${a.name} · ${a.jobTitle}`);
+                  STORE.emit("app:update", { app: a });
+                  toast(`已婉拒 ${a.name} 的投递申请`, "info");
+                }
+                at && at.reload(); renderKpi();
+              }
+            });
+          }
         }
-      });
+      ]);
       function openPost(p) {
         const stu = INTERNS.filter(i => i.companyId === p.companyId && i.post === p.name);
         const dDone = p._job ? (p.deptCheck && p.deptCheck.startsWith("已通过")) : p.status !== "待审核";
         const oDone = p._job ? (p.officeCheck && p.officeCheck.startsWith("已")) : p.status !== "待审核";
         const isRej = p.status === "已驳回";
         const flowHtml = p._job ? steps([
-          { label: "企业提交", meta: p.time, state: "done" },
+          { label: "岗位提交", meta: p.time, state: "done" },
           { label: "系部对口初审", meta: esc(p.deptCheck), state: isRej && !dDone ? "err" : dDone ? "done" : "cur" },
           { label: "招就科终审上架", meta: esc(p.officeCheck), state: isRej && dDone ? "err" : oDone ? "done" : dDone ? "cur" : "" },
           { label: "学生端双选", meta: p.status === "已上架" ? `投递 ${p.applied} 份` : "", state: p.status === "已上架" ? "done" : "" }
@@ -767,7 +857,7 @@
           { text: "审核通过", type: "primary", onClick: () => reviewJob(p, "officeOk") }
         ] : isOnline(p) ? [
           { text: "关闭" },
-          { text: "下架", onClick: () => { if (p._job) { p._job.status = "已驳回"; STORE.emit("job:update", { job: p._job }); } else p.status = "已下架"; STORE.log(ME, "下架实习岗位", p.id); toast("岗位已下架", "ok"); t.reload(); renderKpi(); } }
+          { text: "下架", onClick: () => { if (p._job) { p._job.status = "已驳回"; STORE.emit("job:update", { job: p._job }); } else p.status = "已下架"; STORE.log(ME, "下架实习岗位", p.id); toast("岗位已下架", "ok"); t && t.reload(); renderKpi(); } }
         ] : [{ text: "关闭" }];
         drawer({
           title: `岗位 · ${esc(p.name)}`, width: 760,
@@ -778,7 +868,7 @@
           footer
         });
       }
-      UI.on(el, "click", "[data-ent]", () => App.go("ent", "jobs"));
+      UI.on(el, "click", "[data-ent-perm]", openEntBudgetModal);
       UI.on(el, "click", "[data-new]", () => {
         const f = [
           { key: "company", label: "实习单位", type: "select", required: true, placeholder: "请选择", options: scopedCompanies().filter(c => c.rating !== "D").slice(0, 60).map(c => ({ value: c.id, label: c.name })) },
@@ -786,17 +876,17 @@
           { key: "salary", label: "月报酬（元）", required: true, placeholder: "例：3000–3800" }, { key: "food", label: "工作地点 / 食宿", type: "select", options: ["河源高新区 · 包食宿", "包住宿 · 餐补", "包工作餐", "不提供"] },
           { key: "hours", label: "工时制度", type: "select", options: ["每日 8 小时 · 每周不超过 40 小时"] }, { key: "req", label: "岗位要求", type: "textarea", full: true }
         ];
-        drawer({ title: "发布实习岗位", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交并上架", type: "primary", onClick: dd => {
+        drawer({ title: "发布实习岗位（校方代维 / 协同）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交并上架", type: "primary", onClick: dd => {
           const v = readForm(dd.body, f); if (!v) return false;
           const c = companyById(v.company);
           const job = { id: "GW" + (202601 + DOMAIN.JOBS.length + 1), company: c.name, title: v.name, dept: c.depts[0], major: (DEPTS.find(d => d.name === c.depts[0]) || DEPTS[0]).majors[0], count: +v.need, applied: 0, hired: 0, pay: v.salary + " 元/月", place: v.food, desc: v.req || "校方核验发布，8 小时白班，购买实习责任险。", status: "已上架", deptCheck: `已通过（${c.depts[0]}）`, officeCheck: "已备案上架", createdAt: TODAY };
           DOMAIN.JOBS.unshift(job);
           STORE.log(ME, "发布实习岗位", `${c.name} ${v.name}`);
           STORE.emit("job:add", { job });
-          toast("岗位已发布并同步至学生端与企业端", "ok"); t.reload(); renderKpi();
+          toast("岗位已发布并同步至学生小程序端", "ok"); t && t.reload(); renderKpi();
         } }] });
       });
-      bindStore(el, ["job:add", "job:update"], () => { t.reload(); renderKpi(); });
+      bindStore(el, ["job:add", "job:update", "app:add", "app:update"], () => { t && t.reload(); at && at.reload(); renderKpi(); });
     }
   });
 
@@ -904,33 +994,52 @@
       ] : st === "已解约" ? [{ text: "关闭" }] : [
         { text: "关闭" },
         { text: "催签", onClick: () => { STORE.log(ME, "三方协议催签", i.agreeNo); toast(`已向${st.replace("待", "").replace("盖章", "").replace("签字", "")}推送签署提醒`, "ok"); } },
-        ...(st === "待企业盖章" ? [{ text: "去企业端盖章", onClick: () => App.go("ent", "agreements") }] : []),
-        { text: st === "变更待审" ? "审核通过" : "登记线下已签", type: "primary", onClick: () => fileAgreement(i, done) }
+        ...(st === "待企业盖章" ? [{
+          text: "代企业盖章并登记责任险",
+          type: "primary",
+          onClick: () => {
+            if (i._ag) { i._ag.companySigned = true; i._ag.insurance = `人保实习责任险_2026_${i.no.slice(-4)}.pdf`; i._ag.status = "待招就科备案"; }
+            i.companySigned = true; i.agree = "待招就科备案";
+            STORE.log(ME, "代企业盖章并登记实习责任险", `${i.agreeNo} · ${i.name}`);
+            STORE.emit("agreement:sign", { agreement: i._ag || i, actor: "school_for_ent" });
+            PC.refreshSide();
+            toast(`已代企业完成盖章与保险登记，${i.agreeNo} 流转至待备案`, "ok");
+            done && done();
+          }
+        }] : []),
+        { text: st === "变更待审" ? "审核通过" : "直接备案生效", onClick: () => fileAgreement(i, done) }
       ]
     });
   }
   PC.page("intern/agreement", {
     render(el, ctx) {
       const list = () => {
+        const co = entCo();
         const shared = PC.scopeFilter(DOMAIN.AGREEMENTS).map(agToRow);
         const sharedNos = new Set(shared.map(x => x.no));
         const rest = PC.scopeFilter(EXTRA_AGREE).concat(scopedInterns().filter(x => !sharedNos.has(x.no)));
-        return shared.concat(rest);
+        const all = shared.concat(rest);
+        return co ? all.filter(x => x.company === co) : all;
       };
-      const reqList = () => PC.scopeFilter(DOMAIN.REASSIGN_REQS);
+      const reqList = () => {
+        const co = entCo();
+        const base = PC.scopeFilter(DOMAIN.REASSIGN_REQS);
+        return co ? base.filter(x => x.company === co) : base;
+      };
       const agreeTone = s => ({ "已生效": "ok", "待招就科备案": "brand", "待企业盖章": "accent", "待家长确认": "warn", "已解约": "danger" }[s] || "warn");
       const renderKpi = () => {
         const L = list();
         const waitFile = L.filter(i => i.agree === "待招就科备案").length;
         const waitReassign = reqList().filter(r => r.status === "待处理").length;
         el.querySelector("[data-kpi]").innerHTML = kpis([
-          { label: "协议总数", value: fmt(L.length), unit: "份", icon: "contract-line", foot: `在线四方签章 ${DOMAIN.AGREEMENTS.length} 份` },
+          { label: "协议总数", value: fmt(L.length), unit: "份", icon: "contract-line", foot: `在线签署 ${DOMAIN.AGREEMENTS.length} 份` },
           { label: "已备案生效", value: fmt(L.filter(i => i.agree === "已生效").length), unit: "份", icon: "checkbox-circle-line", foot: `签订率 ${DATA.pct(L.filter(i => i.agree === "已生效").length, L.length || 1)}%` },
-          { label: "待招就科备案", value: waitFile, unit: "份", icon: "shield-check-line", tone: waitFile ? "warn" : "", foot: `含企业已盖章传险` },
+          { label: "待招就科备案", value: waitFile, unit: "份", icon: "shield-check-line", tone: waitFile ? "warn" : "", foot: `含已完成企业盖章传险` },
           { label: "退岗重派待处理", value: waitReassign, unit: "单", icon: "swap-line", tone: waitReassign ? "danger" : "", foot: `累计申请 ${reqList().length} 单` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "三方协议", desc: "学生确认 → 家长监护人签字 → 企业盖章并上传责任险 → 招就科备案生效；支持风险联动退岗重派", actions: `<button class="btn" data-ent>${icon("building-line")}查看企业端签约</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
+      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "学生确认 → 家长监护人签字 → 校方代录企业盖章/责任险（或企业协同账号维护）→ 招就科备案生效", actions: `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
+        ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tbl></div>
         <div class="card" data-req-card>
@@ -995,7 +1104,7 @@
           }
         }
       });
-      UI.on(el, "click", "[data-ent]", () => App.go("ent", "agreements"));
+      UI.on(el, "click", "[data-ent-perm]", openEntBudgetModal);
       UI.on(el, "click", "[data-new]", () => {
         const f = [
           { key: "name", label: "学生姓名", required: true }, { key: "no", label: "学号", required: true },
@@ -1010,7 +1119,7 @@
           DOMAIN.AGREEMENTS.unshift(ag);
           STORE.log(ME, "发起三方协议签署", `${ag.name} · ${c.name}`);
           STORE.emit("agreement:sign", { agreement: ag, actor: "school" });
-          toast("已发起电子签署，已同步至企业端待盖章", "ok"); reloadAll();
+          toast("已生成三方协议，可点击「处理」代录企业盖章与责任险", "ok"); reloadAll();
         } }] });
       });
       bindStore(el, ["agreement:sign", "reassign:add", "reassign:update", "risk:update"], reloadAll);
@@ -1621,6 +1730,194 @@
       UI.on(el, "click", "[data-pdf],[data-word]", (e, b) => { const ext = b.hasAttribute("data-pdf") ? "pdf" : "docx"; const y = el.querySelector("[data-y]").value; if (cur) cur.status = "已导出"; renderHist(); STORE.log(ME, "导出就业质量报告", `${y} .${ext}`); toast(`已导出《河源理工学校${y}毕业生就业质量年度报告.${ext}》`, "ok"); });
       UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印就业质量报告", el.querySelector("[data-y]").value); toast("已发送至打印队列", "ok"); });
       gen("2026 届", false);
+    }
+  });
+
+  // =========================================================
+  // 10. 通知公告与即时通讯（对照需求书第 2 项：通知公告、即时通讯、校企互动）
+  // =========================================================
+  const IM_THREADS = [
+    {
+      id: "IM01", title: "24数控1班 · 精密智造实习联络群", members: 18, unread: 2, role: "校企互动群",
+      msgs: [
+        { who: "指导老师 · 谢*华", time: "昨天 17:20", mine: true, text: "各位同学，本周五 18:00 前请在小程序提交第 14 周实习日志并完成安全测评。" },
+        { who: "企业导师 · 王主管", time: "今天 09:12", mine: false, text: "收到，本月五轴实训组 6 名同学出勤率 100%，表现优秀。" },
+        { who: "学生 · 林*航", time: "今天 11:45", mine: false, text: "老师好，我已提交第 14 周周记，下周排班表已上传附件。" }
+      ]
+    },
+    {
+      id: "IM02", title: "比亚迪新能源订单班 · 双导师协同群", members: 32, unread: 1, role: "校企互动群",
+      msgs: [
+        { who: "招就科 · 叶*", time: "昨天 14:00", mine: true, text: "请企业人事核对 11 月实习考勤表与补贴发放回执。" },
+        { who: "企业导师 · 李师傅", time: "今天 10:30", mine: false, text: "已核对完毕，全员 15 日前按协议发放。" }
+      ]
+    },
+    {
+      id: "IM03", title: "陈*豪 · 一对一实习沟通", members: 2, unread: 0, role: "师生私聊",
+      msgs: [
+        { who: "指导老师 · 谢*华", time: "今天 08:50", mine: true, text: "近期工作强度与住宿情况如何？有任何问题随时沟通。" },
+        { who: "学生 · 陈*豪", time: "今天 12:15", mine: false, text: "老师放心，师傅教得很细心，每天 8 小时白班很规律。" }
+      ]
+    }
+  ];
+  const INTERN_NOTICES = [
+    { id: "TZ01", title: "关于开展 2027 届顶岗实习中期在线测评的通知", scope: "全体在岗实习生（1,842 人）", time: "2026-12-03 09:30", readRate: 94.2, by: "招生与就业指导科" },
+    { id: "TZ02", title: "12 月份实习考勤定位打卡与周记提交规范提醒", scope: "全体在岗实习生 + 指导教师", time: "2026-12-01 08:40", readRate: 98.1, by: "招生与就业指导科" },
+    { id: "TZ03", title: "冬季安全生产与防寒防滑劳动防护提示", scope: "智能制造 / 交通旅游专业部", time: "2026-11-26 15:10", readRate: 96.5, by: "智能制造专业部" }
+  ];
+
+  PC.page("intern/comm", {
+    render(el) {
+      let activeId = IM_THREADS[0].id;
+      el.innerHTML = `${PC.header({ title: "通知公告与即时通讯", desc: "对接需求书第 2 项：实习通知公告精准下发与阅读率追踪 + 师生及企业导师实时在线即时通讯", actions: `<button class="btn primary" data-pub-n>${icon("megaphone-line")}发布实习通知</button>` })}
+        ${entBanner()}
+        <div class="grid" style="grid-template-columns:1.05fr 1.45fr;gap:14px;">
+          <div class="card">
+            <div class="card-hd"><h3>实习通知公告</h3><span class="muted" style="font-size:12px;">同步推送至移动端消息中心</span></div>
+            <div class="card-bd flush" data-ntbl></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>校企互动 · 即时通讯（IM）</h3><span class="muted" style="font-size:12px;">师生 / 企业导师在线会话</span></div>
+            <div class="card-bd" style="display:grid;grid-template-columns:210px 1fr;gap:12px;min-height:360px;">
+              <div style="border-right:1px solid var(--line-2);padding-right:10px;display:flex;flex-direction:column;gap:6px;" data-tlist></div>
+              <div style="display:flex;flex-direction:column;gap:10px;" data-chat></div>
+            </div>
+          </div>
+        </div>`;
+
+      const nt = table(el.querySelector("[data-ntbl]"), {
+        rowKey: "id", pageSize: 6, data: INTERN_NOTICES, pager: false,
+        columns: [
+          { title: "通知标题", render: r => `<b>${esc(r.title)}</b><div class="muted" style="font-size:11px;">${esc(r.scope)} · ${r.time.slice(5)}</div>` },
+          { title: "阅读率", width: 110, render: r => UI.progress(r.readRate, "ok") }
+        ]
+      });
+
+      const renderIm = () => {
+        const cur = IM_THREADS.find(x => x.id === activeId) || IM_THREADS[0];
+        el.querySelector("[data-tlist]").innerHTML = IM_THREADS.map(th => `
+          <button style="text-align:left;padding:9px 10px;border-radius:4px;border:1px solid ${th.id === cur.id ? "var(--brand)" : "var(--line-2)"};background:${th.id === cur.id ? "var(--brand-50)" : "var(--surface)"};" data-th="${th.id}">
+            <div class="row between"><b style="font-size:12px;" class="ellipsis">${esc(th.title)}</b>${th.unread ? `<span class="badge">${th.unread}</span>` : ""}</div>
+            <div class="muted" style="font-size:11px;margin-top:3px;">${esc(th.role)} · ${th.members} 人</div>
+          </button>`).join("");
+        el.querySelector("[data-chat]").innerHTML = `
+          <div class="row between" style="padding-bottom:8px;border-bottom:1px solid var(--line-2);">
+            <b>${esc(cur.title)}</b>${tag(cur.role, "brand")}
+          </div>
+          <div style="flex:1;max-height:240px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px 0;">
+            ${cur.msgs.map(m => `<div style="align-self:${m.mine ? "flex-end" : "flex-start"};max-width:82%;padding:8px 11px;border-radius:6px;background:${m.mine ? "var(--brand-50)" : "var(--surface-2)"};border:1px solid ${m.mine ? "var(--brand-200)" : "var(--line-2)"};font-size:12px;line-height:1.55;">
+              <div class="muted" style="font-size:11px;margin-bottom:2px;"><b>${esc(m.who)}</b> · ${esc(m.time)}</div>
+              <div>${esc(m.text)}</div>
+            </div>`).join("")}
+          </div>
+          <div class="row" style="gap:8px;">
+            <input class="input" data-im-in placeholder="输入消息发送至本群 / 学生移动端…" style="flex:1;">
+            <button class="btn primary sm" data-im-send>${icon("send-plane-line")}发送</button>
+          </div>`;
+      };
+      renderIm();
+
+      UI.on(el, "click", "[data-th]", (e, b) => {
+        activeId = b.dataset.th;
+        const th = IM_THREADS.find(x => x.id === activeId); if (th) th.unread = 0;
+        renderIm();
+      });
+      const sendMsg = () => {
+        const inp = el.querySelector("[data-im-in]");
+        const txt = inp && inp.value.trim(); if (!txt) return;
+        const cur = IM_THREADS.find(x => x.id === activeId);
+        cur.msgs.push({ who: ME, time: "刚刚", mine: true, text: txt });
+        STORE.log(ME, "发送实习即时消息", `${cur.title}：${txt.slice(0, 24)}`);
+        toast("消息已送达至移动端即时通讯", "ok");
+        renderIm();
+      };
+      UI.on(el, "click", "[data-im-send]", sendMsg);
+      UI.on(el, "keydown", "[data-im-in]", e => { if (e.key === "Enter") sendMsg(); });
+      UI.on(el, "click", "[data-pub-n]", () => {
+        const f = [
+          { key: "title", label: "通知标题", required: true, full: true },
+          { key: "scope", label: "发送对象", type: "select", options: ["全体在岗实习生（1,842 人）", "全体指导教师", "智能制造专业部", "电子信息专业部", "交通旅游专业部"] },
+          { key: "body", label: "通知内容", type: "textarea", required: true, full: true }
+        ];
+        drawer({ title: "发布实习通知公告", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "立即推送", type: "primary", onClick: d => {
+          const v = readForm(d.body, f); if (!v) return false;
+          INTERN_NOTICES.unshift({ id: "TZ" + pad(INTERN_NOTICES.length + 1), title: v.title, scope: v.scope, time: nowStr(), readRate: 12.5, by: ME });
+          STORE.log(ME, "发布实习通知公告", v.title);
+          toast("实习通知已推送至学生及教师移动端", "ok"); nt.reload();
+        } }] });
+      });
+    }
+  });
+
+  // =========================================================
+  // 11. 实习在线测评（对照需求书第 2 项：在线测评）
+  // =========================================================
+  const INTERN_EXAMS = [
+    { id: "CP01", name: "2027 届顶岗实习岗前安全与劳动法测评", type: "岗前必修", questions: 25, passLine: 80, total: SCHOOL.internsOnDuty, done: 1814, passed: 1796, avg: 91.4, deadline: "2026-09-15", status: "已达标" },
+    { id: "CP02", name: "第 14 周职业素养与岗位规范中期在线测评", type: "中期测评", questions: 20, passLine: 75, total: SCHOOL.internsOnDuty, done: 1628, passed: 1584, avg: 88.6, deadline: "2026-12-12", status: "进行中" },
+    { id: "CP03", name: "消防与特种设备车间防护专项测评", type: "专项测评", questions: 15, passLine: 85, total: 960, done: 912, passed: 894, avg: 92.8, deadline: "2026-12-10", status: "进行中" }
+  ];
+
+  PC.page("intern/exam", {
+    render(el) {
+      el.innerHTML = `${PC.header({ title: "实习在线测评", desc: "对接需求书第 2 项：组织岗前安全、劳动法规及中期岗位素养在线测评，学生在移动端作答自动判卷并统计合格率", actions: `<button class="btn primary" data-new-ex>${icon("add-line")}发起在线测评</button>` })}
+        ${entBanner()}
+        <div data-kpi></div>
+        <div class="card" data-tbl></div>`;
+      const renderKpi = () => {
+        const cur = INTERN_EXAMS[1];
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "本学期测评批次", value: INTERN_EXAMS.length, unit: "期", icon: "survey-line", foot: `进行中 ${INTERN_EXAMS.filter(x => x.status === "进行中").length} 期` },
+          { label: "岗前安全合格率", value: DATA.pct(INTERN_EXAMS[0].passed, INTERN_EXAMS[0].total), unit: "%", icon: "shield-check-line", foot: `${fmt(INTERN_EXAMS[0].passed)} / ${fmt(INTERN_EXAMS[0].total)} 人` },
+          { label: "中期测评完成率", value: DATA.pct(cur.done, cur.total), unit: "%", icon: "checkbox-circle-line", foot: `未完成 ${fmt(cur.total - cur.done)} 人` },
+          { label: "全校平均测评得分", value: cur.avg, unit: "分", icon: "award-line", foot: `及格线 ${cur.passLine} 分` }
+        ], 4);
+      };
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, data: INTERN_EXAMS, pager: false,
+        columns: [
+          { title: "编号", width: 74, render: r => `<span class="num">${r.id}</span>` },
+          { title: "测评名称", render: r => `<b>${esc(r.name)}</b>` },
+          { title: "类型", render: r => tag(r.type, r.type === "岗前必修" ? "brand" : "accent") },
+          { title: "题量 / 合格线", render: r => `<span class="num">${r.questions} 题 / ${r.passLine} 分</span>` },
+          { title: "完成进度", width: 150, render: r => UI.progress(+DATA.pct(r.done, r.total), r.done / r.total > 0.95 ? "ok" : "") },
+          { title: "合格率", align: "right", render: r => `<span class="num" style="color:var(--ok);font-weight:600;">${DATA.pct(r.passed, r.done || 1)}%</span>` },
+          { title: "均分", align: "right", render: r => `<span class="num">${r.avg}</span>` },
+          { title: "截止日期", render: r => `<span class="num muted">${r.deadline}</span>` },
+          { title: "状态", render: r => tag(r.status, r.status === "已达标" ? "ok" : "brand") },
+          { title: "操作", cls: "c-ops", render: r => ops([r.status === "进行中" ? { op: "remind", text: "催测未完" } : null, { op: "view", text: "详情" }]) }
+        ],
+        onOp: (op, r) => {
+          if (op === "remind") {
+            const left = r.total - r.done;
+            STORE.log(ME, "催促完成实习在线测评", `${r.name} · ${left} 人`);
+            toast(`已向未完成测评的 ${left} 名实习生推送移动端提醒`, "ok");
+          } else {
+            drawer({
+              title: `在线测评详情 · ${esc(r.name)}`, width: 640,
+              body: `${desc([["测评类型", esc(r.type)], ["题量与及格线", `${r.questions} 题 · ${r.passLine} 分合格`], ["应测 / 实测", `${fmt(r.total)} / ${fmt(r.done)} 人`], ["合格人数", `${fmt(r.passed)} 人（${DATA.pct(r.passed, r.done || 1)}%）`], ["平均分", `${r.avg} 分`], ["截止时间", r.deadline]])}
+                <div class="card mt12"><div class="card-hd"><h3>代表性测评题型预览</h3></div><div class="card-bd"><ol style="margin:0;padding-left:18px;font-size:13px;line-height:1.8;color:var(--fg-2);"><li>中职学生顶岗实习每日工作时间不得超过多少小时？是否允许安排夜班？</li><li>发现实训或车间防护用具缺失时，正确的上报与处置流程是什么？</li><li>三方协议约定的实习报酬发放周期及个人权益申诉途径有哪些？</li></ol></div></div>`,
+              footer: [{ text: "关闭" }]
+            });
+          }
+        }
+      });
+      UI.on(el, "click", "[data-new-ex]", () => {
+        const f = [
+          { key: "name", label: "测评名称", required: true, full: true, placeholder: "例：2026 年 12 月实习岗位技能阶段测评" },
+          { key: "type", label: "测评类型", type: "select", options: ["岗前必修", "中期测评", "专项测评"] },
+          { key: "questions", label: "题目数量", type: "number", required: true, value: 20 },
+          { key: "passLine", label: "及格分数", type: "number", required: true, value: 80 },
+          { key: "deadline", label: "截止日期", type: "date", required: true, value: "2026-12-20" }
+        ];
+        drawer({ title: "发起实习在线测评", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "发布至移动端", type: "primary", onClick: d => {
+          const v = readForm(d.body, f); if (!v) return false;
+          INTERN_EXAMS.unshift({ id: "CP" + pad(INTERN_EXAMS.length + 1), name: v.name, type: v.type, questions: +v.questions, passLine: +v.passLine, total: SCHOOL.internsOnDuty, done: 0, passed: 0, avg: 0, deadline: v.deadline, status: "进行中" });
+          STORE.log(ME, "发起实习在线测评", v.name);
+          toast("在线测评已发布至学生移动端", "ok"); t.reload(); renderKpi();
+        } }] });
+      });
     }
   });
 

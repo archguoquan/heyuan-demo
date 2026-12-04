@@ -27,7 +27,12 @@
   });
 
   // ---------- 全局状态 ----------
-  const TOUR_STOPS = [
+  const STD = !!(window.App && App.isStandard && App.isStandard());
+  const TOUR_STOPS = STD ? [
+    { screen: "overview", scheme: "A", label: "数据汇集总览" },
+    { screen: "teach", scheme: null, label: "教学运行专题" },
+    { screen: "intern", scheme: null, label: "实习就业专题" }
+  ] : [
     { screen: "overview", scheme: "C", label: "迎宾宣传剧场" },
     { screen: "overview", scheme: "A", label: "3D航拍总览" },
     { screen: "overview", scheme: "B", label: "3D+监控物联" },
@@ -35,7 +40,12 @@
     { screen: "intern", scheme: null, label: "产教融合与实习" },
     { screen: "safety", scheme: null, label: "校园安全与德育" }
   ];
-  const SCREEN_TITLES = {
+  const SCREEN_TITLES = STD ? {
+    overview: "智慧校园数据可视分析总览",
+    teach: "教学运行专题分析",
+    intern: "学生实习与就业专题分析",
+    safety: "校园运行监测专题"
+  } : {
     overview: "智慧校园综合驾驶舱",
     teach: "教学与智慧实训驾驶舱",
     intern: "产教融合与实习驾驶舱",
@@ -44,7 +54,7 @@
 
   const st = {
     screen: "overview",          // overview | teach | intern | safety
-    scheme: SCR.defaultScheme || "A", // A | B | C
+    scheme: STD ? "A" : (SCR.defaultScheme || "A"), // A | B | C
     dept: "all",                 // all | zz | dz | jt | sw | ys
     selectedBld: null,           // 方案 A 选中的楼宇浮标
     persp: "3d",                 // 方案 B 主视角：3d | cruise | real | iot
@@ -396,11 +406,11 @@
           <div class="ck-weather" title="河源市东环路大学城实时气象">
             ${icon("cloud-line")}<b class="num">21℃</b><span>河源</span>
           </div>
-          <button class="ck-ctl-btn" data-welcome-btn title="设置来访单位欢迎横幅与隐私脱敏">
+          ${STD ? "" : `<button class="ck-ctl-btn" data-welcome-btn title="设置来访单位欢迎横幅与隐私脱敏">
             ${icon("flag-line")}<span>来访迎宾</span>
-          </button>
+          </button>`}
           <button class="ck-ctl-btn" data-tour-btn title="开启后每 15 秒自动巡展轮播，手动点击即暂停">
-            ${icon("play-circle-line")}<span>自动巡展</span><em class="ck-tour-cd num hide" data-tour-cd>15s</em>
+            ${icon("play-circle-line")}<span>自动轮播</span><em class="ck-tour-cd num hide" data-tour-cd>15s</em>
           </button>
           <button class="ck-ibtn" data-fs title="全屏投屏">${icon("fullscreen-line")}</button>
         </div>
@@ -413,16 +423,16 @@
         </div>
         <div class="ck-nav-mid">
           <nav class="ck-tabs" data-main-tabs>
-            <button class="ck-tab on" data-screen="overview">${icon("home-5-line")}校园总览</button>
-            <button class="ck-tab" data-screen="teach">${icon("book-open-line")}教学与智慧实训</button>
-            <button class="ck-tab" data-screen="intern">${icon("briefcase-4-line")}产教融合与实习</button>
-            <button class="ck-tab" data-screen="safety">${icon("shield-check-line")}校园安全与德育</button>
+            <button class="ck-tab on" data-screen="overview">${icon("home-5-line")}${STD ? "数据汇集总览" : "校园总览"}</button>
+            <button class="ck-tab" data-screen="teach">${icon("book-open-line")}${STD ? "教学运行专题" : "教学与智慧实训"}</button>
+            <button class="ck-tab" data-screen="intern">${icon("briefcase-4-line")}${STD ? "实习就业专题" : "产教融合与实习"}</button>
+            ${STD ? "" : `<button class="ck-tab" data-screen="safety">${icon("shield-check-line")}校园安全与德育</button>`}
           </nav>
-          <div class="ck-scheme-wrap" data-scheme-wrap>
+          ${STD ? `<span class="ck-tagline" style="margin-left:8px;">标准版 · 对应需求书第3项数据可视分析与子专题</span>` : `<div class="ck-scheme-wrap" data-scheme-wrap>
             <button class="ck-scheme-btn" data-scheme="A">${icon("global-line")}方案 A · 3D航拍总览</button>
             <button class="ck-scheme-btn" data-scheme="B">${icon("vidicon-line")}方案 B · 3D+监控物联</button>
             <button class="ck-scheme-btn" data-scheme="C">${icon("slideshow-line")}方案 C · 迎宾宣传剧场</button>
-          </div>
+          </div>`}
         </div>
         <div class="ck-nav-r">
           <div class="ck-dept-box">
@@ -432,9 +442,9 @@
               ${DEPTS.map(d => `<option value="${d.key}">${esc(d.name)}</option>`).join("")}
             </select>
           </div>
-          <button class="ck-cms-link" data-go-cms title="前往 PC 后台宣传片与大屏总控">
-            ${icon("settings-3-line")}<span>去后台控屏</span>
-          </button>
+          ${STD
+            ? `<button class="ck-cms-link" data-go-hub title="前往 PC 后台数据中台与系统集成汇集">${icon("database-2-line")}<span>数据中台汇集</span></button>`
+            : `<button class="ck-cms-link" data-go-cms title="前往 PC 后台宣传片与大屏总控">${icon("settings-3-line")}<span>去后台控屏</span></button>`}
         </div>
       </div>
 
@@ -1905,13 +1915,105 @@
     });
   }
 
+  function renderStandardOverview(m) {
+    const hubs = [
+      ["办公 OA 系统", "OAuth2 + 组织同步", "426 条/日", "99.6%"],
+      ["校园一卡通系统", "消费/通行视图汇集", "14,820 条/日", "99.8%"],
+      ["校园报修系统", "工单流转数据汇集", "64 条/日", "99.4%"],
+      ["新生报名系统", "报名与建档汇集", "185 条/日", "98.9%"],
+      ["智慧门户网站", "资讯与安全日志汇集", "312 条/日", "99.9%"]
+    ];
+    const leftTop = `<div class="ck-mini-grid g2">
+      <div class="ck-mini-tile"><div class="ck-mini-l">在校学生</div><div class="ck-mini-v"><b class="num ck-hi">${fmt(m.students)}</b><small>人</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">教职工</div><div class="ck-mini-v"><b class="num ck-hi">${m.teachers}</b><small>人</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">教学班级</div><div class="ck-mini-v"><b class="num">${m.classes}</b><small>个</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">开设专业</div><div class="ck-mini-v"><b class="num ck-gold">${m.majors}</b><small>个</small></div></div>
+    </div>`;
+    const leftBot = bars(DEPTS.map(d => ({
+      label: d.short,
+      value: deptCount(d),
+      display: fmt(Math.round(S.students * deptCount(d) / TOTAL_ENROLL)) + " 人",
+      tone: st.dept === d.key ? "gold" : ""
+    })));
+    const rightTop = `<div class="ck-mini-grid g2">
+      <div class="ck-mini-tile"><div class="ck-mini-l">在岗实习生</div><div class="ck-mini-v"><b class="num ck-hi">${fmt(m.interns)}</b><small>人</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">合作企业</div><div class="ck-mini-v"><b class="num ck-gold">${m.companies}</b><small>家</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">今日定位打卡率</div><div class="ck-mini-v"><b class="num ck-ok">${m.clockRate}</b><small>%</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">就业落实率</div><div class="ck-mini-v"><b class="num ck-ok">${m.employment}</b><small>%</small></div></div>
+    </div>`;
+    const rightBot = `<div class="ck-mini-grid g2">
+      <div class="ck-mini-tile"><div class="ck-mini-l">课堂到课率</div><div class="ck-mini-v"><b class="num ck-ok">${m.classAtt}</b><small>%</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">收费完成率</div><div class="ck-mini-v"><b class="num ck-hi">97.6</b><small>%</small></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">等保二级基线</div><div class="ck-mini-v"><b class="num ck-ok">达标</b></div></div>
+      <div class="ck-mini-tile"><div class="ck-mini-l">办公软件正版化</div><div class="ck-mini-v"><b class="num ck-gold">128</b><small>台</small></div></div>
+    </div>`;
+    const midHub = `
+      <div class="ck-std-hub" style="display:flex;flex-direction:column;gap:14px;height:100%;">
+        ${panel("校园数据中台 · 5 大既有子系统数据汇集监控（需求书第 3 项）", `
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
+            <div class="ck-mini-tile"><div class="ck-mini-l">今日数据中台汇集</div><div class="ck-mini-v"><b class="num ck-hi">15,807</b><small>条</small></div></div>
+            <div class="ck-mini-tile"><div class="ck-mini-l">累计汇聚主数据</div><div class="ck-mini-v"><b class="num ck-gold">464.3</b><small>万条</small></div></div>
+            <div class="ck-mini-tile"><div class="ck-mini-l">标准数据一致率</div><div class="ck-mini-v"><b class="num ck-ok">99.5</b><small>%</small></div></div>
+            <div class="ck-mini-tile"><div class="ck-mini-l">5大系统接口在线</div><div class="ck-mini-v"><b class="num ck-ok">100</b><small>%</small></div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;">
+            ${hubs.map(([n, md, cnt, q]) => `
+              <div style="padding:12px;border-radius:6px;border:1px solid rgba(76,154,242,.36);background:rgba(12,38,76,.74);display:flex;flex-direction:column;gap:5px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;"><b style="font-size:13px;color:#EAF5FF;">${n}</b><span style="width:7px;height:7px;border-radius:50%;background:#4CE09A;"></span></div>
+                <span style="font-size:11px;color:#8AB3DC;">${md}</span>
+                <div class="num" style="font-size:15px;font-weight:700;color:#7CD2FF;margin-top:4px;">${cnt}</div>
+                <span style="font-size:11px;color:#6FE2A8;">校验质量 ${q}</span>
+              </div>`).join("")}
+          </div>
+          <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:14px;flex:1;">
+            <div style="padding:14px;border-radius:6px;border:1px solid rgba(76,154,242,.26);background:rgba(8,26,56,.62);">
+              <div style="font-size:13px;color:#CFE7FF;margin-bottom:10px;font-weight:600;">近 7 日中台运行数据汇集量（万条/日）</div>
+              ${bars([
+                { label: "11-28", value: 14.2, display: "14.2 万" },
+                { label: "11-29", value: 13.8, display: "13.8 万" },
+                { label: "11-30", value: 15.1, display: "15.1 万" },
+                { label: "12-01", value: 16.4, display: "16.4 万" },
+                { label: "12-02", value: 15.9, display: "15.9 万" },
+                { label: "12-03", value: 16.8, display: "16.8 万" },
+                { label: "12-04 今日", value: 15.8, display: "15.8 万", tone: "gold" }
+              ])}
+            </div>
+            <div style="padding:14px;border-radius:6px;border:1px solid rgba(76,154,242,.26);background:rgba(8,26,56,.62);display:flex;flex-direction:column;gap:10px;">
+              <div style="font-size:13px;color:#CFE7FF;font-weight:600;">原始需求书 7 项建设覆盖状态</div>
+              ${[
+                ["1. 学生综合管理（8模块全齐）", "已上线"],
+                ["2. 实习信息化（含IM与在线测评）", "已上线"],
+                ["3. 数据中台与5大系统集成汇集", "运行中"],
+                ["4. 财务管理（按日统计与对账）", "运行中"],
+                ["5. 128台办公软件正版化", "100%激活"],
+                ["6. 智慧门户升级与5年运维", "防护正常"],
+                ["7. 等保二级定级加固与测评", "待复测"]
+              ].map(([k, v]) => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(76,154,242,.18);"><span style="color:#C8E2FA;">${k}</span><span style="color:#6CE6A8;font-weight:600;">${v}</span></div>`).join("")}
+            </div>
+          </div>
+        `, { icon: "database-2-line", extra: `<span class="ck-tagline">标准版纯数据分析视图 · 无 3D / 监控 / 剧场超纲项</span>`, flex: 1, top: true })}
+      </div>`;
+    return `<div class="ck-grid-3">
+      <div class="ck-col">
+        ${panel("学生综合管理概况（需求第 1 项）", leftTop, { icon: "user-3-line", flex: 0.9 })}
+        ${panel("5 大专业部在校规模分布", leftBot, { icon: "bar-chart-box-line", flex: 1.1 })}
+      </div>
+      <div class="ck-mid">${midHub}</div>
+      <div class="ck-col">
+        ${panel("学生实习信息化态势（需求第 2 项）", rightTop, { icon: "briefcase-4-line", flex: 1 })}
+        ${panel("教学 · 财务 · 等保合规总览（第 4/5/7 项）", rightBot, { icon: "shield-check-line", flex: 1 })}
+      </div>
+    </div>`;
+  }
+
   function renderAll(root) {
     syncHeaderUI(root);
     const m = metrics();
     const body = $("[data-body]", root);
     if (!body) return;
     if (st.screen === "overview") {
-      if (st.scheme === "A") body.innerHTML = renderSchemeA(m);
+      if (STD) body.innerHTML = renderStandardOverview(m);
+      else if (st.scheme === "A") body.innerHTML = renderSchemeA(m);
       else if (st.scheme === "B") body.innerHTML = renderSchemeB(m);
       else body.innerHTML = renderSchemeC();
     } else if (st.screen === "teach") {
@@ -1919,7 +2021,7 @@
     } else if (st.screen === "intern") {
       body.innerHTML = renderInternScreen(m);
     } else if (st.screen === "safety") {
-      body.innerHTML = renderSafetyScreen(m);
+      body.innerHTML = STD ? renderStandardOverview(m) : renderSafetyScreen(m);
     }
     syncTheaterAudio(root);
   }
@@ -2060,9 +2162,12 @@
         st.dept = st.dept === b.dataset.pickDept ? "all" : b.dataset.pickDept;
         renderAll(el);
       });
-      // 去后台控屏
+      // 去后台控屏 / 数据中台
       on(el, "click", "[data-go-cms]", () => {
         if (window.PC) PC.go("cms/media");
+      });
+      on(el, "click", "[data-go-hub]", () => {
+        if (window.PC) PC.go("stat/hub");
       });
       // 来访迎宾弹窗
       on(el, "click", "[data-welcome-btn]", () => openWelcomeModal(el));

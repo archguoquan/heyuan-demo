@@ -7,7 +7,7 @@
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, steps, form, readForm, toast, chart, tabs } = UI;
   const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, fmtDate, daysAgo, pad, STUDENTS, CLASSES } = DATA;
   const OP = "财务室 · 李*梅";
-  const EXT = UI.ext();
+  const extTag = () => (window.App && App.isStandard && App.isStandard()) ? "" : UI.ext();
   const yuan = n => "¥" + Number(n).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const wan = n => (n / 10000).toFixed(n >= 1e6 ? 1 : 2) + " 万";
 
@@ -22,6 +22,22 @@
     .fe-check > div { border: 1px solid var(--line-2); border-radius: 4px; padding: 10px 12px; }
     .fe-check b { display: block; font-family: var(--font-num); font-size: 20px; margin-top: 2px; }
     .fe-tpl { font-size: 12px; color: var(--fg-3); margin-top: 8px; }
+    .fe-top-filter { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-pc); padding: 12px 16px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .fe-filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .fe-filter-row .ff { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-2); }
+    .fe-quick-btns { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+    .fe-quick-btns .btn.sm.on { background: var(--brand-50); border-color: var(--brand-300); color: var(--brand); font-weight: 600; }
+    .fe-date-stat { display: grid; grid-template-columns: 1fr 1.18fr; gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 1180px) { .fe-date-stat { grid-template-columns: 1fr; } }
+    .fe-bars { display: flex; align-items: flex-end; gap: 8px; height: 176px; padding: 14px 8px 6px; border-bottom: 1px solid var(--line-2); overflow-x: auto; }
+    .fe-bar-col { flex: 1; min-width: 44px; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; cursor: pointer; }
+    .fe-bar-col:hover .fe-bar-fill { opacity: .88; }
+    .fe-bar-col.on .fe-bar-fill { background: var(--accent); }
+    .fe-bar-val { font-size: 10px; font-family: var(--font-num); color: var(--fg-2); white-space: nowrap; }
+    .fe-bar-fill { width: 22px; min-height: 4px; border-radius: 3px 3px 0 0; background: linear-gradient(180deg, #2D6CC0, #1B4B8A); transition: height .25s, background .15s; }
+    .fe-bar-lbl { font-size: 11px; font-family: var(--font-num); color: var(--fg-3); white-space: nowrap; }
+    .fe-stat-tbl-wrap { max-height: 228px; overflow: auto; }
+    .fe-stat-tbl-wrap .tbl th, .fe-stat-tbl-wrap .tbl td { padding: 7px 8px; font-size: 12px; white-space: nowrap; }
   `);
 
   // ---------- 收费项目 ----------
@@ -44,27 +60,72 @@
   // ---------- 批次 ----------
   const newStudents = CLASSES.filter(c => c.grade === "2026级").reduce((s, c) => s + c.size, 0);
   const BATCHES = [
-    { id: "PC202609A", name: "2026 秋季学期住宿费", item: "FY02", month: "2026-09", cover: SCHOOL.boarders, std: 500, rate: 98.9, deadline: "2026-09-30", remind: "已推送", reminds: 3 },
-    { id: "PC202609B", name: "2026 秋季学期教材及作业本费", item: "FY03", month: "2026-09", cover: SCHOOL.students, std: 440, rate: 97.6, deadline: "2026-09-30", remind: "已推送", reminds: 2 },
-    { id: "PC202609C", name: "2026 级新生校服及体检费", item: "FY05", month: "2026-09", cover: newStudents, std: 465, rate: 99.3, deadline: "2026-09-15", remind: "已推送", reminds: 1 },
-    { id: "PC202610A", name: "2026–2027 学年学生意外伤害保险", item: "FY06", month: "2026-10", cover: 4960, std: 80, rate: 95.2, deadline: "2026-10-31", remind: "已推送", reminds: 2 },
-    { id: "PC202612A", name: "2026 年 12 月 1+X 证书考核费", item: "FY08", month: "2026-12", cover: 486, std: 360, rate: 61.3, deadline: "2026-12-15", remind: "已推送", reminds: 1 }
+    { id: "PC202612B", name: "2026 年 12 月补考与工本费补录批次", item: "FY13", month: "2026-12", importDate: "2026-12-04", cover: 146, std: 30, rate: 78.1, deadline: "2026-12-18", remind: "已推送", reminds: 1 },
+    { id: "PC202612A", name: "2026 年 12 月 1+X 证书考核费", item: "FY08", month: "2026-12", importDate: "2026-12-02", cover: 486, std: 360, rate: 64.2, deadline: "2026-12-15", remind: "已推送", reminds: 1 },
+    { id: "PC202611A", name: "2026 年 11 月实训耗材补充批次", item: "FY10", month: "2026-11", importDate: "2026-11-28", cover: 312, std: 300, rate: 91.7, deadline: "2026-12-10", remind: "已推送", reminds: 2 },
+    { id: "PC202610A", name: "2026–2027 学年学生意外伤害保险", item: "FY06", month: "2026-10", importDate: "2026-10-08", cover: 4960, std: 80, rate: 95.2, deadline: "2026-10-31", remind: "已推送", reminds: 2 },
+    { id: "PC202609C", name: "2026 级新生校服及体检费", item: "FY05", month: "2026-09", importDate: "2026-09-05", cover: newStudents, std: 465, rate: 99.3, deadline: "2026-09-15", remind: "已推送", reminds: 1 },
+    { id: "PC202609B", name: "2026 秋季学期教材及作业本费", item: "FY03", month: "2026-09", importDate: "2026-09-03", cover: SCHOOL.students, std: 440, rate: 97.6, deadline: "2026-09-30", remind: "已推送", reminds: 2 },
+    { id: "PC202609A", name: "2026 秋季学期住宿费", item: "FY02", month: "2026-09", importDate: "2026-09-01", cover: SCHOOL.boarders, std: 500, rate: 98.9, deadline: "2026-09-30", remind: "已推送", reminds: 3 }
   ];
-  [["PC202603A", "2026 春季学期住宿费", "FY02", "2026-03", SCHOOL.boarders - 46, 500, 99.6], ["PC202603B", "2026 春季学期教材及作业本费", "FY03", "2026-03", SCHOOL.students - 120, 440, 99.4], ["PC202603C", "2026 春季学期实训耗材费", "FY10", "2026-03", 868, 300, 99.8], ["PC202604A", "2026 年 4 月补考重修费", "FY13", "2026-04", 312, 30, 100], ["PC202605A", "2026 年 5 月 1+X 证书考核费", "FY08", "2026-05", 734, 360, 99.9], ["PC202606A", "2026 年 6 月职业技能等级认定费", "FY09", "2026-06", 1126, 150, 99.7], ["PC202606B", "2026 届毕业生一卡通补卡及清算", "FY12", "2026-06", 58, 20, 100]]
-    .forEach(([id, name, item, month, cover, std, rate]) => BATCHES.push({ id, name, item, month, cover, std, rate, deadline: month + "-28", remind: "已推送", reminds: 2, archived: true }));
+  [["PC202606B", "2026 届毕业生一卡通补卡及清算", "FY12", "2026-06", "2026-06-15", 58, 20, 100], ["PC202606A", "2026 年 6 月职业技能等级认定费", "FY09", "2026-06", "2026-06-03", 1126, 150, 99.7], ["PC202605A", "2026 年 5 月 1+X 证书考核费", "FY08", "2026-05", "2026-05-06", 734, 360, 99.9], ["PC202604A", "2026 年 4 月补考重修费", "FY13", "2026-04", "2026-04-08", 312, 30, 100], ["PC202603C", "2026 春季学期实训耗材费", "FY10", "2026-03", "2026-03-06", 868, 300, 99.8], ["PC202603B", "2026 春季学期教材及作业本费", "FY03", "2026-03", "2026-03-03", SCHOOL.students - 120, 440, 99.4], ["PC202603A", "2026 春季学期住宿费", "FY02", "2026-03", "2026-03-02", SCHOOL.boarders - 46, 500, 99.6]]
+    .forEach(([id, name, item, month, importDate, cover, std, rate]) => BATCHES.push({ id, name, item, month, importDate, cover, std, rate, deadline: month + "-28", remind: "已推送", reminds: 2, archived: true }));
   const TERM = b => b.month >= "2026-09";
-  BATCHES.forEach(b => { b.due = b.cover * b.std; b.paidN = Math.round(b.cover * b.rate / 100); b.paid = b.paidN * b.std; b.createdAt = b.month + "-0" + (b.month.endsWith("12") ? 1 : 3) + " 10:20"; b.by = OP; });
+  BATCHES.forEach(b => { b.due = b.cover * b.std; b.paidN = Math.round(b.cover * b.rate / 100); b.paid = b.paidN * b.std; b.createdAt = `${b.importDate} 10:20`; b.by = OP; });
   const itemOf = code => ITEMS.find(i => i.code === code) || {};
+
+  // ---------- 每日收缴与导入统计聚合（按日期范围 + 粒度实时重算） ----------
+  const DAILY_LEDGER = (() => {
+    const r = makeRng(7211);
+    const rows = [];
+    // 为本学期及近期关键缴费窗口生成逐日流水统计（按批次分布）
+    BATCHES.forEach(b => {
+      const span = b.importDate >= "2026-11-25" ? 3 : 5;
+      const baseDate = new Date(b.importDate + "T00:00:00");
+      let remPaidN = b.paidN;
+      for (let d = 0; d < span; d++) {
+        const dt = new Date(baseDate.getTime() + d * 86400000);
+        if (dt > DATA.TODAY) break;
+        const ds = fmtDate(dt);
+        const share = d === span - 1 ? 1 : (d === 0 ? 0.36 : 0.24 + r.next() * 0.08);
+        const cnt = d === span - 1 ? remPaidN : Math.min(remPaidN, Math.round(b.paidN * share));
+        remPaidN = Math.max(0, remPaidN - cnt);
+        const refundN = (d === 1 && b.cover > 400) ? r.int(0, 2) : 0;
+        rows.push({
+          date: ds, batchId: b.id, item: b.item,
+          importedBatches: d === 0 ? 1 : 0,
+          importRows: d === 0 ? b.cover : 0,
+          dueAmt: d === 0 ? b.due : 0,
+          paidN: cnt, paidAmt: cnt * b.std,
+          refundN, refundAmt: refundN * b.std
+        });
+      }
+    });
+    return rows;
+  })();
+
+  function weekBucket(dateStr) {
+    const d = new Date(dateStr + "T00:00:00");
+    const day = (d.getDay() + 6) % 7;
+    const mon = new Date(d.getTime() - day * 86400000);
+    return fmtDate(mon) + " 周";
+  }
+  function groupKey(dateStr, gran) {
+    if (gran === "month") return dateStr.slice(0, 7);
+    if (gran === "week") return weekBucket(dateStr);
+    return dateStr;
+  }
 
   // ---------- 缴费明细（学生样本） ----------
   const orr = makeRng(7070);
   const ORDERS = [];
+  const bMap = id => BATCHES.find(x => x.id === id) || BATCHES[0];
   STUDENTS.forEach((s, i) => {
-    const list = [BATCHES[1]].concat(s.dorm !== "走读" ? [BATCHES[0]] : []).concat(orr.chance(0.85) ? [BATCHES[3]] : []).concat(i % 4 === 0 ? [BATCHES[4]] : []);
+    const list = [bMap("PC202609B")].concat(s.dorm !== "走读" ? [bMap("PC202609A")] : []).concat(orr.chance(0.85) ? [bMap("PC202610A")] : []).concat(i % 4 === 0 ? [bMap("PC202612A")] : []).concat(i % 6 === 0 ? [bMap("PC202611A")] : []);
     list.forEach(b => {
       const paid = orr.next() * 100 < b.rate || (s.no === PERSONS.student.no);
-      const d = b.id === "PC202612A" ? orr.int(0, 3) : orr.int(62, 90);
-      ORDERS.push({ id: `${paid ? "WX" : "DD"}${fmtDate(daysAgo(d)).replace(/-/g, "")}${String(orr.int(100000, 999999))}`, batch: b.id, batchName: b.name, item: itemOf(b.item).name, no: s.no, name: s.name, cls: s.cls, dept: s.dept, amount: b.std, status: paid ? "已缴" : "未缴", channel: paid ? orr.weighted([["微信小程序", 86], ["现场POS", 9], ["银行转账", 5]]) : "", payAt: paid ? fmtDate(daysAgo(d, orr.int(8, 22), orr.int(0, 59)), true) : "", payer: paid ? orr.weighted([["家长", 74], ["学生本人", 26]]) : "", recon: paid ? (d < 1 ? "待对账" : "已对账") : "", reminds: paid ? 0 : b.reminds });
+      const d = b.id === "PC202612A" ? orr.int(0, 2) : b.id === "PC202611A" ? orr.int(1, 6) : orr.int(30, 90);
+      ORDERS.push({ id: `${paid ? "WX" : "DD"}${fmtDate(daysAgo(d)).replace(/-/g, "")}${String(orr.int(100000, 999999))}`, batch: b.id, batchName: b.name, itemCode: b.item, item: itemOf(b.item).name, no: s.no, name: s.name, cls: s.cls, dept: s.dept, amount: b.std, status: paid ? "已缴" : "未缴", channel: paid ? orr.weighted([["微信小程序", 86], ["现场POS", 9], ["银行转账", 5]]) : "", payDate: paid ? fmtDate(daysAgo(d)) : b.importDate, payAt: paid ? fmtDate(daysAgo(d, orr.int(8, 22), orr.int(0, 59)), true) : "", payer: paid ? orr.weighted([["家长", 74], ["学生本人", 26]]) : "", recon: paid ? (d < 1 ? "待对账" : "已对账") : "", reminds: paid ? 0 : b.reminds });
     });
   });
   const pickOne = ORDERS.find(o => o.status === "已缴" && o.batch === "PC202609B"); if (pickOne) pickOne.status = "已退费", pickOne.refund = "转学退费（教材未领取）";
@@ -77,7 +138,7 @@
   PC.page("fee/items", {
     render(el) {
       el.innerHTML = `
-        ${PC.header({ title: "收费项目", tags: EXT, desc: "收费项目与标准统一维护，按文件依据公示；代收代管项目资金经学校自有商户直达学校账户", actions: `<button class="btn" data-pub>${icon("megaphone-line")}收费公示</button><button class="btn primary" data-add>${icon("add-line")}新增项目</button>` })}
+        ${PC.header({ title: "收费项目", tags: extTag(), desc: "收费项目与标准统一维护，按文件依据公示；代收代管项目资金经学校自有商户直达学校账户（学校会计核算对接财务软件）", actions: `<button class="btn" data-pub>${icon("megaphone-line")}收费公示</button><button class="btn primary" data-add>${icon("add-line")}新增项目</button>` })}
         ${kpis([
           { label: "收费项目", value: ITEMS.length, unit: "项", icon: "price-tag-3-line", foot: `启用 ${ITEMS.filter(i => i.enabled).length} 项` },
           { label: "行政事业性收费", value: ITEMS.filter(i => i.type.startsWith("行政")).length, unit: "项", icon: "government-line" },
@@ -139,41 +200,243 @@
     } });
   }
 
-  // ---------- 批次导入 ----------
+  // ---------- 批次导入（筛选置于统计上方 + 按日期统计数据） ----------
   PC.page("fee/batch", {
     render(el) {
+      const todayStr = fmtDate(DATA.TODAY);
+      const qst = {
+        preset: "term",
+        start: "2026-09-01",
+        end: todayStr,
+        item: "",
+        status: "",
+        q: "",
+        gran: "day",
+        pickedBucket: ""
+      };
+
       el.innerHTML = `
-        ${PC.header({ title: "批次导入", tags: EXT, desc: "财务按月导入待缴名单：系统按学号匹配学籍与家长绑定关系，校验后推送缴费提醒，家长在小程序直接缴费", actions: `<button class="btn" data-tpl>${icon("file-excel-2-line")}下载导入模板</button><button class="btn primary" data-imp>${icon("upload-2-line")}导入缴费名单</button>` })}
+        ${PC.header({ title: "批次导入与按日统计", tags: extTag(), desc: "先按日期范围与项目筛选，实时联动统计卡片、按日期收缴汇总与下方导入批次列表；支持导入待缴名单并校验推送", actions: `<button class="btn" data-exp-daily>${icon("download-2-line")}导出按日统计</button><button class="btn" data-tpl>${icon("file-excel-2-line")}下载导入模板</button><button class="btn primary" data-imp>${icon("upload-2-line")}导入缴费名单</button>` })}
+        <div class="fe-top-filter" data-top-filter>
+          <div class="fe-filter-row">
+            <span class="ff">${icon("calendar-check-line")}<span>日期范围</span>
+              <input class="input" type="date" data-f-start value="${qst.start}" style="width:136px;">
+              <span class="muted">至</span>
+              <input class="input" type="date" data-f-end value="${qst.end}" style="width:136px;">
+            </span>
+            <div class="fe-quick-btns" data-quick>
+              <button class="btn sm" data-p="today">今日</button>
+              <button class="btn sm" data-p="7d">近 7 天</button>
+              <button class="btn sm" data-p="30d">近 30 天</button>
+              <button class="btn sm on" data-p="term">本学期</button>
+              <button class="btn sm" data-p="all">全部</button>
+            </div>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:6px;">
+              <span class="muted" style="font-size:12px;">统计维度</span>
+              <div class="btn-group" data-gran>
+                <button class="btn sm on" data-g="day">按日统计</button>
+                <button class="btn sm" data-g="week">按周统计</button>
+                <button class="btn sm" data-g="month">按月统计</button>
+              </div>
+            </div>
+          </div>
+          <div class="fe-filter-row">
+            <span class="ff"><span>收费项目</span>
+              <select class="select" data-f-item style="width:170px;"><option value="">全部收费项目</option>${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}</option>`).join("")}</select>
+            </span>
+            <span class="ff"><span>批次状态</span>
+              <select class="select" data-f-status style="width:120px;"><option value="">全部状态</option><option value="active">进行中</option><option value="done">已完成(≥95%)</option><option value="archived">已归档</option></select>
+            </span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-f-q placeholder="批次号 / 批次名称" style="width:200px;"></span></span>
+            <button class="btn sm" data-f-reset>${icon("refresh-line")}重置筛选</button>
+            <span class="muted" style="font-size:12px;margin-left:auto;" data-filter-hint></span>
+          </div>
+        </div>
         <div data-kpi></div>
-        <div class="card" data-tbl></div>`;
-      const renderKpi = () => { const TB = BATCHES.filter(TERM); const due = TB.reduce((s, b) => s + b.due, 0), paid = TB.reduce((s, b) => s + b.paid, 0); el.querySelector("[data-kpi]").innerHTML = kpis([
-        { label: "本学期批次", value: TB.length, unit: "批", icon: "stack-line", foot: `累计 ${BATCHES.length} 批（含已归档）` },
-        { label: "应收总额", value: wan(due), icon: "bill-line" },
-        { label: "实收总额", value: wan(paid), icon: "money-cny-circle-line", foot: "经学校自有商户直达学校账户" },
-        { label: "综合缴费率", value: DATA.pct(paid, due), unit: "%", icon: "pie-chart-2-line" },
-        { label: "进行中批次", value: TB.filter(b => b.rate < 90).length, unit: "批", icon: "timer-line", tone: "warn" }
-      ], 5); };
-      renderKpi();
-      const t = table(el.querySelector("[data-tbl]"), {
-        rowKey: "id", pageSize: 10, data: BATCHES,
-        filters: [{ key: "q", placeholder: "批次名称", width: 180, match: (r, v) => r.name.includes(v) }, { key: "month", label: "月份", type: "select", options: [...new Set(BATCHES.map(b => b.month))], width: 110 }, { key: "term", label: "学期", type: "select", options: [{ value: "1", label: "2026–2027 学年第一学期" }, { value: "0", label: "2025–2026 学年第二学期" }], width: 200, match: (r, v) => (v === "1") === TERM(r) }],
+        <div class="fe-date-stat">
+          <div class="card">
+            <div class="card-hd"><h3 data-chart-ttl>按日期收缴与导入趋势</h3><span class="muted" style="font-size:12px;">点击柱条可筛选该日期批次</span></div>
+            <div class="card-bd" data-date-chart></div>
+          </div>
+          <div class="card">
+            <div class="card-hd"><h3>按日期统计汇总</h3><span class="muted" style="font-size:12px;" data-stat-cnt></span></div>
+            <div class="card-bd flush fe-stat-tbl-wrap" data-date-tbl></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-hd"><h3>导入批次明细</h3><span class="muted" style="font-size:12px;" data-batch-cnt></span></div>
+          <div class="card-bd flush" data-tbl></div>
+        </div>`;
+
+      const matchBatch = b => {
+        if (qst.start && b.importDate < qst.start) return false;
+        if (qst.end && b.importDate > qst.end) return false;
+        if (qst.item && b.item !== qst.item) return false;
+        if (qst.status === "archived" && !b.archived) return false;
+        if (qst.status === "active" && (b.archived || b.rate >= 95)) return false;
+        if (qst.status === "done" && (b.archived || b.rate < 95)) return false;
+        if (qst.q && !(b.id + b.name).includes(qst.q)) return false;
+        if (qst.pickedBucket && groupKey(b.importDate, qst.gran) !== qst.pickedBucket) return false;
+        return true;
+      };
+
+      const computeDaily = filteredBatches => {
+        const allowIds = new Set(filteredBatches.map(b => b.id));
+        const map = {};
+        DAILY_LEDGER.forEach(row => {
+          if (qst.start && row.date < qst.start) return;
+          if (qst.end && row.date > qst.end) return;
+          if (qst.item && row.item !== qst.item) return;
+          if (qst.status || qst.q) { if (!allowIds.has(row.batchId)) return; }
+          const k = groupKey(row.date, qst.gran);
+          if (!map[k]) map[k] = { key: k, batches: 0, importRows: 0, dueAmt: 0, paidN: 0, paidAmt: 0, refundN: 0, refundAmt: 0 };
+          map[k].batches += row.importedBatches;
+          map[k].importRows += row.importRows;
+          map[k].dueAmt += row.dueAmt;
+          map[k].paidN += row.paidN;
+          map[k].paidAmt += row.paidAmt;
+          map[k].refundN += row.refundN;
+          map[k].refundAmt += row.refundAmt;
+        });
+        // 补入新向导导入的批次
+        filteredBatches.filter(b => b._fresh).forEach(b => {
+          const k = groupKey(b.importDate, qst.gran);
+          if (!map[k]) map[k] = { key: k, batches: 0, importRows: 0, dueAmt: 0, paidN: 0, paidAmt: 0, refundN: 0, refundAmt: 0 };
+          map[k].batches += 1;
+          map[k].importRows += b.cover;
+          map[k].dueAmt += b.due;
+          map[k].paidN += b.paidN;
+          map[k].paidAmt += b.paid;
+        });
+        return Object.values(map).sort((a, b) => b.key.localeCompare(a.key));
+      };
+
+      let t = null;
+      const refreshAll = () => {
+        const list = BATCHES.filter(matchBatch);
+        const daily = computeDaily(list);
+        const due = list.reduce((s, b) => s + b.due, 0);
+        const paid = list.reduce((s, b) => s + b.paid, 0);
+        const cover = list.reduce((s, b) => s + b.cover, 0);
+        const paidOrderCnt = daily.reduce((s, d) => s + d.paidN, 0);
+        const paidRangeAmt = daily.reduce((s, d) => s + d.paidAmt, 0);
+
+        el.querySelector("[data-filter-hint]").textContent =
+          `当前统计口径：${qst.start || "不限"} ～ ${qst.end || "不限"}${qst.pickedBucket ? ` · 已下钻 ${qst.pickedBucket}` : ""}`;
+        el.querySelector("[data-batch-cnt]").textContent = `共 ${list.length} 个导入批次（已按上方筛选条件同步）`;
+
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "筛选内导入批次", value: list.length, unit: "批", icon: "stack-line", foot: `覆盖 ${fmt(cover)} 人次` },
+          { label: "批次应收总额", value: wan(due), icon: "bill-line", foot: yuan(due) },
+          { label: "区间实收总额", value: wan(paidRangeAmt || paid), icon: "money-cny-circle-line", foot: `入账 ${fmt(paidOrderCnt)} 笔` },
+          { label: "综合缴费率", value: due ? DATA.pct(paid, due) : "0.0", unit: "%", icon: "pie-chart-2-line", foot: "随顶部筛选实时重算" },
+          { label: "进行中批次", value: list.filter(b => !b.archived && b.rate < 95).length, unit: "批", icon: "timer-line", tone: "warn" }
+        ], 5);
+
+        const granLbl = { day: "按日", week: "按周", month: "按月" }[qst.gran];
+        el.querySelector("[data-chart-ttl]").textContent = `${granLbl}收缴与导入金额趋势`;
+        el.querySelector("[data-stat-cnt]").textContent = `共 ${daily.length} 个统计周期`;
+
+        // 柱状趋势图（按时间正序最多展示最近 14 个周期）
+        const chartRows = daily.slice(0, 14).reverse();
+        const maxAmt = Math.max(1, ...chartRows.map(d => d.paidAmt || d.dueAmt));
+        el.querySelector("[data-date-chart]").innerHTML = chartRows.length
+          ? `<div class="fe-bars">${chartRows.map(d => {
+              const v = d.paidAmt || d.dueAmt;
+              const h = Math.max(8, Math.round((v / maxAmt) * 124));
+              const lbl = qst.gran === "day" ? d.key.slice(5) : d.key.replace(/^2026-/, "");
+              return `<div class="fe-bar-col ${qst.pickedBucket === d.key ? "on" : ""}" data-pick-date="${esc(d.key)}" title="${esc(d.key)}：导入 ${d.batches} 批 / 实收 ${yuan(d.paidAmt)}（${fmt(d.paidN)} 笔）">
+                <span class="fe-bar-val">${v >= 10000 ? (v / 10000).toFixed(1) + "万" : v}</span>
+                <div class="fe-bar-fill" style="height:${h}px"></div>
+                <span class="fe-bar-lbl">${esc(lbl)}</span>
+              </div>`;
+            }).join("")}</div>
+            <div class="row between mt8" style="font-size:11px;color:var(--fg-3);">
+              <span>柱高表示各周期实收金额（无实收时按导入应收显示）</span>
+              ${qst.pickedBucket ? `<button class="btn text" data-clear-pick style="font-size:11px;">清除日期下钻 (${esc(qst.pickedBucket)})</button>` : `<span>点击任意日期柱可联动筛选下方批次</span>`}
+            </div>`
+          : UI.empty("当前日期范围内暂无导入或收缴数据");
+
+        // 按日期汇总统计表
+        el.querySelector("[data-date-tbl]").innerHTML = daily.length
+          ? `<table class="tbl"><thead><tr><th>统计周期</th><th style="text-align:right;">导入批次</th><th style="text-align:right;">导入人次</th><th style="text-align:right;">实缴笔数</th><th style="text-align:right;">实收金额</th><th style="text-align:right;">退费</th></tr></thead>
+            <tbody>${daily.map(d => `<tr data-pick-date="${esc(d.key)}" style="cursor:pointer;${qst.pickedBucket === d.key ? "background:var(--brand-50);" : ""}">
+              <td class="num"><b>${esc(d.key)}</b></td>
+              <td class="c-num">${d.batches ? tag(d.batches + " 批", "brand") : `<span class="muted">0</span>`}</td>
+              <td class="c-num">${d.importRows ? fmt(d.importRows) : `<span class="muted">—</span>`}</td>
+              <td class="c-num">${fmt(d.paidN)}</td>
+              <td class="c-num" style="color:var(--brand);font-weight:600;">${yuan(d.paidAmt)}</td>
+              <td class="c-num">${d.refundN ? `<span style="color:var(--danger)">-${yuan(d.refundAmt)}</span>` : `<span class="muted">0</span>`}</td>
+            </tr>`).join("")}</tbody></table>`
+          : UI.empty("暂无按日期统计数据");
+
+        if (t) t.reload();
+      };
+
+      t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: () => BATCHES.filter(matchBatch),
         columns: [
+          { title: "导入日期", render: r => `<span class="num">${r.importDate}</span>` },
           { title: "批次号", render: r => `<span class="num">${r.id}</span>` },
           { title: "批次名称", render: r => esc(r.name) },
-          { title: "月份", render: r => `<span class="num">${r.month}</span>` },
           { title: "覆盖人数", align: "right", render: r => `<span class="num">${fmt(r.cover)}</span>` },
           { title: "应收", align: "right", render: r => `<span class="num">${yuan(r.due)}</span>` },
           { title: "实收", align: "right", render: r => `<span class="num">${yuan(r.paid)}</span>` },
-          { title: "缴费进度", width: 160, render: r => UI.progress(r.rate, r.rate >= 95 ? "ok" : r.rate < 80 ? "warn" : "") },
+          { title: "缴费进度", width: 150, render: r => UI.progress(r.rate, r.rate >= 95 ? "ok" : r.rate < 80 ? "warn" : "") },
           { title: "截止", render: r => `<span class="num">${r.deadline}</span>` },
           { title: "状态", render: r => r.archived ? tag("已归档", "") : tag(`${r.remind} ${r.reminds} 次`, r.remind === "已推送" ? "brand" : "accent") },
           { title: "操作", cls: "c-ops", render: r => ops([r.archived ? null : { op: "remind", text: "催缴" }, { op: "view", text: "详情" }]) }
         ],
-        onRowClick: r => openBatch(r, () => { t.reload(); renderKpi(); }),
-        onOp: (op, r) => op === "remind" ? remindBatch(r, () => { t.reload(); renderKpi(); }) : openBatch(r, () => { t.reload(); renderKpi(); })
+        onRowClick: r => openBatch(r, refreshAll),
+        onOp: (op, r) => op === "remind" ? remindBatch(r, refreshAll) : openBatch(r, refreshAll)
       });
+      refreshAll();
+
+      const syncDateInputs = () => {
+        el.querySelector("[data-f-start]").value = qst.start;
+        el.querySelector("[data-f-end]").value = qst.end;
+        el.querySelectorAll("[data-quick] [data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === qst.preset));
+      };
+      UI.on(el, "click", "[data-quick] [data-p]", (e, b) => {
+        qst.preset = b.dataset.p;
+        qst.pickedBucket = "";
+        if (qst.preset === "today") { qst.start = todayStr; qst.end = todayStr; }
+        else if (qst.preset === "7d") { qst.start = fmtDate(daysAgo(6)); qst.end = todayStr; }
+        else if (qst.preset === "30d") { qst.start = fmtDate(daysAgo(29)); qst.end = todayStr; }
+        else if (qst.preset === "term") { qst.start = "2026-09-01"; qst.end = todayStr; }
+        else { qst.start = ""; qst.end = ""; }
+        syncDateInputs();
+        refreshAll();
+      });
+      UI.on(el, "change", "[data-f-start]", (e, i) => { qst.start = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
+      UI.on(el, "change", "[data-f-end]", (e, i) => { qst.end = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
+      UI.on(el, "change", "[data-f-item]", (e, s) => { qst.item = s.value; qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-status]", (e, s) => { qst.status = s.value; qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "input", "[data-f-q]", (e, i) => { qst.q = i.value.trim(); refreshAll(); });
+      UI.on(el, "click", "[data-gran] [data-g]", (e, b) => {
+        qst.gran = b.dataset.g;
+        qst.pickedBucket = "";
+        el.querySelectorAll("[data-gran] [data-g]").forEach(x => x.classList.toggle("on", x.dataset.g === qst.gran));
+        refreshAll();
+      });
+      UI.on(el, "click", "[data-pick-date]", (e, b) => {
+        const k = b.dataset.pickDate;
+        qst.pickedBucket = qst.pickedBucket === k ? "" : k;
+        refreshAll();
+      });
+      UI.on(el, "click", "[data-clear-pick]", () => { qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "click", "[data-f-reset]", () => {
+        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, item: "", status: "", q: "", gran: "day", pickedBucket: "" });
+        el.querySelector("[data-f-item]").value = "";
+        el.querySelector("[data-f-status]").value = "";
+        el.querySelector("[data-f-q]").value = "";
+        el.querySelectorAll("[data-gran] [data-g]").forEach(x => x.classList.toggle("on", x.dataset.g === "day"));
+        syncDateInputs();
+        refreshAll();
+      });
+      UI.on(el, "click", "[data-exp-daily]", () => { STORE.log(OP, "导出按日期财务统计", `${qst.start || "全期"}至${qst.end || todayStr}（${qst.gran}）`); toast("已导出《财务按日期统计汇总表.xlsx》", "ok"); });
       UI.on(el, "click", "[data-tpl]", () => { STORE.log(OP, "下载导入模板", "缴费名单模板"); toast("已下载《缴费名单导入模板.xlsx》", "ok"); });
-      UI.on(el, "click", "[data-imp]", () => wizard(() => { t.reload(); renderKpi(); }));
+      UI.on(el, "click", "[data-imp]", () => wizard(refreshAll));
     }
   });
   function remindBatch(b, done) {
@@ -230,7 +493,8 @@
       }
       if (st.step === 2) {
         const it = itemOf(st.item); const n = st.rows - (st.drop ? st.errs.length : 0);
-        const b = { id: "PC202612" + String.fromCharCode(66 + BATCHES.filter(x => x.month === "2026-12").length - 1), name: st.name, item: st.item, month: "2026-12", cover: n, std: it.std, rate: 0, deadline: st.deadline, remind: "待推送", reminds: 0, due: n * it.std, paidN: 0, paid: 0, createdAt: nowStr(), by: OP, logs: [] };
+        const impDate = fmtDate(DATA.TODAY);
+        const b = { id: "PC202612" + String.fromCharCode(66 + BATCHES.filter(x => x.month === "2026-12").length), name: st.name, item: st.item, month: impDate.slice(0, 7), importDate: impDate, cover: n, std: it.std, rate: 0, deadline: st.deadline, remind: "待推送", reminds: 0, due: n * it.std, paidN: 0, paid: 0, createdAt: nowStr(), by: OP, logs: [], _fresh: true };
         BATCHES.unshift(b); st.batch = b;
         STORE.log(OP, "导入缴费名单", `${b.id} ${b.name} ${n} 行（剔除异常 ${st.drop ? st.errs.length : 0} 行）`);
         done();
@@ -247,28 +511,53 @@
     });
   }
 
-  // ---------- 缴费明细 ----------
+  // ---------- 缴费明细（同样筛选置于统计上方） ----------
   PC.page("fee/detail", {
     render(el, ctx) {
-      const rows = () => scoped(ORDERS);
+      const todayStr = fmtDate(DATA.TODAY);
+      const qf = { start: "2026-09-01", end: todayStr, batch: "", status: "", channel: "", q: "" };
+      const rows = () => scoped(ORDERS).filter(o => {
+        if (qf.start && o.payDate < qf.start) return false;
+        if (qf.end && o.payDate > qf.end) return false;
+        if (qf.batch && o.batch !== qf.batch) return false;
+        if (qf.status && o.status !== qf.status) return false;
+        if (qf.channel && o.channel !== qf.channel) return false;
+        if (qf.q && !(o.id + o.no + o.name).includes(qf.q)) return false;
+        return true;
+      });
       el.innerHTML = `
-        ${PC.header({ title: "缴费明细", tags: EXT, desc: `按订单查询缴费记录，支持退费登记。当前视角：${ctx.scope.label}（列表为学生样本订单）`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `按日期与批次筛选缴费订单，上方筛选条件实时联动统计卡片与明细表。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        <div class="fe-top-filter">
+          <div class="fe-filter-row">
+            <span class="ff">${icon("calendar-check-line")}<span>日期</span>
+              <input class="input" type="date" data-d-start value="${qf.start}" style="width:136px;">
+              <span class="muted">至</span>
+              <input class="input" type="date" data-d-end value="${qf.end}" style="width:136px;">
+            </span>
+            <span class="ff"><span>批次</span><select class="select" data-d-batch style="width:200px;"><option value="">全部批次</option>${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
+            <span class="ff"><span>状态</span><select class="select" data-d-status style="width:96px;"><option value="">全部</option>${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
+            <span class="ff"><span>渠道</span><select class="select" data-d-channel style="width:116px;"><option value="">全部</option><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-d-q placeholder="订单号 / 学号 / 姓名" style="width:170px;"></span></span>
+            <button class="btn sm" data-d-reset>${icon("refresh-line")}重置</button>
+          </div>
+        </div>
         <div data-kpi></div><div class="card" data-tbl></div>`;
-      const renderKpi = () => { const n = PC.scopeNum; const paidN = Math.round(SCHOOL.students * 0.968); el.querySelector("[data-kpi]").innerHTML = kpis([
-        { label: "应缴人数", value: fmt(n(SCHOOL.students)), unit: "人", icon: "team-line", foot: "教材及作业本费批次" },
-        { label: "已缴人数", value: fmt(n(paidN)), unit: "人", icon: "checkbox-circle-line" },
-        { label: "缴费率", value: DATA.pct(paidN, SCHOOL.students), unit: "%", icon: "pie-chart-2-line" },
-        { label: "今日入账", value: yuan(rows().filter(o => o.payAt && o.payAt.startsWith(fmtDate(DATA.TODAY))).reduce((s, o) => s + o.amount, 0) * (ctx.scope.level === "school" ? 22 : 1)), icon: "money-cny-circle-line", foot: "学校自有商户实时到账" }
-      ], 4); };
+      const renderKpi = () => {
+        const list = rows();
+        const paidList = list.filter(o => o.status === "已缴");
+        const unpaidList = list.filter(o => o.status === "未缴");
+        const paidAmt = paidList.reduce((s, o) => s + o.amount, 0);
+        const dueAmt = list.reduce((s, o) => s + o.amount, 0);
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "筛选订单数", value: fmt(list.length), unit: "笔", icon: "team-line", foot: `应收 ${yuan(dueAmt)}` },
+          { label: "已缴订单", value: fmt(paidList.length), unit: "笔", icon: "checkbox-circle-line", foot: `未缴 ${fmt(unpaidList.length)} 笔` },
+          { label: "缴费率", value: list.length ? DATA.pct(paidList.length, list.length) : "0.0", unit: "%", icon: "pie-chart-2-line" },
+          { label: "筛选区间实收", value: yuan(paidAmt), icon: "money-cny-circle-line", foot: "学校自有商户实时到账" }
+        ], 4);
+      };
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: rows, selectable: true,
-        filters: [
-          { key: "q", placeholder: "订单号 / 学号 / 姓名", width: 180, match: (r, v) => (r.id + r.no + r.name).includes(v) },
-          { key: "batch", label: "批次", type: "select", options: BATCHES.map(b => ({ value: b.id, label: b.name })), width: 200 },
-          { key: "status", label: "状态", type: "select", options: Object.keys(OST), width: 90 },
-          { key: "channel", label: "渠道", type: "select", options: ["微信小程序", "现场POS", "银行转账"], width: 110 }
-        ],
         batchActions: [{ text: "催缴所选未缴", icon: "notification-3-line", onClick: (rs, api) => { const u = rs.filter(o => o.status === "未缴"); u.forEach(o => o.reminds++); STORE.log(OP, "催缴未缴订单", `${u.length} 条`); toast(u.length ? `已向 ${u.length} 名学生及家长推送提醒` : "所选订单均已缴费", u.length ? "ok" : "info"); api.clearSelection(); } }],
         columns: [
           { title: "订单号", render: r => `<span class="num">${r.id}</span>` },
@@ -277,13 +566,30 @@
           { title: "班级", render: r => esc(r.cls) },
           { title: "金额", align: "right", render: r => `<span class="num">${r.amount.toFixed(2)}</span>` },
           { title: "渠道", render: r => r.channel ? `<span class="muted">${r.channel}</span>` : "—" },
-          { title: "缴费时间", render: r => r.payAt ? `<span class="num">${r.payAt.slice(5)}</span>` : "—" },
+          { title: "日期/时间", render: r => `<span class="num">${r.payAt ? r.payAt.slice(5) : r.payDate}</span>` },
           { title: "状态", render: r => tag(r.status, OST[r.status]) },
           { title: "对账", render: r => r.recon ? tag(r.recon, r.recon === "已对账" ? "" : "warn") : "—" },
           { title: "操作", cls: "c-ops", render: r => ops([r.status === "未缴" ? { op: "remind", text: "催缴" } : null, { op: "view", text: "详情" }]) }
         ],
-        onRowClick: r => openOrder(r, () => t.reload()),
-        onOp: (op, r) => { if (op === "remind") { r.reminds++; STORE.log(OP, "单笔催缴", `${r.id} ${r.name}`); toast(`已提醒 ${r.name} 及家长`, "ok"); t.reload(); } else openOrder(r, () => t.reload()); }
+        onRowClick: r => openOrder(r, () => { t.reload(); renderKpi(); }),
+        onOp: (op, r) => { if (op === "remind") { r.reminds++; STORE.log(OP, "单笔催缴", `${r.id} ${r.name}`); toast(`已提醒 ${r.name} 及家长`, "ok"); t.reload(); } else openOrder(r, () => { t.reload(); renderKpi(); }); }
+      });
+      const upd = () => { renderKpi(); t.reload(); };
+      UI.on(el, "change", "[data-d-start]", (e, i) => { qf.start = i.value; upd(); });
+      UI.on(el, "change", "[data-d-end]", (e, i) => { qf.end = i.value; upd(); });
+      UI.on(el, "change", "[data-d-batch]", (e, s) => { qf.batch = s.value; upd(); });
+      UI.on(el, "change", "[data-d-status]", (e, s) => { qf.status = s.value; upd(); });
+      UI.on(el, "change", "[data-d-channel]", (e, s) => { qf.channel = s.value; upd(); });
+      UI.on(el, "input", "[data-d-q]", (e, i) => { qf.q = i.value.trim(); upd(); });
+      UI.on(el, "click", "[data-d-reset]", () => {
+        Object.assign(qf, { start: "2026-09-01", end: todayStr, batch: "", status: "", channel: "", q: "" });
+        el.querySelector("[data-d-start]").value = qf.start;
+        el.querySelector("[data-d-end]").value = qf.end;
+        el.querySelector("[data-d-batch]").value = "";
+        el.querySelector("[data-d-status]").value = "";
+        el.querySelector("[data-d-channel]").value = "";
+        el.querySelector("[data-d-q]").value = "";
+        upd();
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出缴费明细", "缴费明细", "成功", "姓名已脱敏"); toast("已导出《缴费明细.xlsx》", "ok"); });
     }
@@ -315,7 +621,7 @@
   PC.page("fee/recon", {
     render(el, ctx) {
       el.innerHTML = `
-        ${PC.header({ title: "对账催缴", tags: EXT, desc: "T+1 自动下载商户对账单与系统订单逐笔核对；未缴名单按批次一键催缴", actions: `<button class="btn" data-run>${icon("refresh-line")}立即对账</button>` })}
+        ${PC.header({ title: "对账催缴", tags: extTag(), desc: "T+1 自动下载商户对账单与系统订单逐笔核对；未缴名单按批次一键催缴", actions: `<button class="btn" data-run>${icon("refresh-line")}立即对账</button>` })}
         <div data-kpi></div><div class="card" data-tabs style="padding:0 16px 16px;"></div>`;
       const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "近 20 日对账", value: RECON.length, unit: "天", icon: "calendar-check-line" },

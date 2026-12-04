@@ -36,6 +36,13 @@ a { color: var(--brand); text-decoration: none; }
 .topnav .vbtn:hover { background: rgba(255,255,255,.08); color: #fff; }
 .topnav .vbtn.active { background: var(--brand); color: #fff; }
 .topnav .spacer { flex: 1; }
+.edition-sw { display: inline-flex; align-items: center; padding: 2px; border-radius: var(--r-pc); background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); gap: 2px; flex: none; }
+.edition-sw button { height: 26px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent; color: var(--brand-100); font-size: var(--fs-12); display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; transition: background .15s, color .15s; }
+.edition-sw button:hover { color: #fff; background: rgba(255,255,255,.08); }
+.edition-sw button.on[data-ed="standard"] { background: #1B7F5C; color: #fff; font-weight: 600; }
+.edition-sw button.on[data-ed="full"] { background: var(--accent); color: #fff; font-weight: 600; }
+.budget-note { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: var(--r-pc); background: var(--accent-50); border: 1px solid #F2CFA8; color: #8A4505; font-size: var(--fs-12); line-height: 1.5; margin-bottom: 12px; }
+.budget-note .ico { color: var(--accent); flex: none; font-size: 15px; }
 .dropdown { position: relative; }
 .dropdown-menu { position: absolute; right: 0; top: calc(100% + 6px); min-width: 200px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); border-radius: var(--r-pc); box-shadow: var(--shadow-2); padding: 4px; display: none; z-index: 200; }
 .dropdown.open .dropdown-menu { display: block; }

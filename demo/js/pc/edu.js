@@ -428,4 +428,175 @@
       UI.on(el, "click", "[data-exp]", () => exp("技能竞赛获奖台账"));
     }
   });
+
+  // =========================================================
+  // 课程管理（对照需求书第 1 项：课程管理模块）
+  // =========================================================
+  const COURSES = (() => {
+    const out = [];
+    let seq = 1;
+    PUBLIC.forEach((name, i) => out.push({
+      id: "KC" + pad(seq++), name, cat: "公共基础课", dept: "全校公共", hours: i < 3 ? 72 : 36, credit: i < 3 ? 4 : 2,
+      term: "2026–2027 第一学期", book: `中等职业学校《${name}》（高等教育出版社）`, status: "开课中"
+    }));
+    Object.entries(MAJOR).forEach(([dept, list]) => {
+      list.forEach((name, i) => {
+        const isLab = PRACTICE.test(name);
+        out.push({
+          id: "KC" + pad(seq++), name, cat: isLab ? "专业实训课" : "专业核心课", dept,
+          hours: isLab ? 96 : 64, credit: isLab ? 5 : 4, term: "2026–2027 第一学期",
+          book: `国家规划教材《${name}》`, status: i === list.length - 1 ? "待排课" : "开课中"
+        });
+      });
+    });
+    return out;
+  })();
+
+  PC.page("edu/course", {
+    render(el) {
+      const scopedCourses = () => PC.scope.level === "dept"
+        ? COURSES.filter(c => c.dept === PC.scope.dept || c.dept === "全校公共")
+        : COURSES;
+      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护公共基础课、专业核心课与实训实践课程标准、学时学分及教材选用，与课表与成绩模块联动`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      const renderKpi = () => {
+        const L = scopedCourses();
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "开设课程总数", value: L.length, unit: "门", icon: "book-open-line", foot: `开课中 ${L.filter(c => c.status === "开课中").length} 门` },
+          { label: "公共基础课", value: L.filter(c => c.cat === "公共基础课").length, unit: "门", icon: "book-2-line" },
+          { label: "专业核心课", value: L.filter(c => c.cat === "专业核心课").length, unit: "门", icon: "bookmark-line" },
+          { label: "专业实训课", value: L.filter(c => c.cat === "专业实训课").length, unit: "门", icon: "settings-5-line", foot: "与实训教学排期衔接" }
+        ], 4);
+      };
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 12, dataFn: scopedCourses,
+        filters: [
+          { key: "q", placeholder: "课程编码 / 名称 / 教材", width: 200, match: (r, v) => (r.id + r.name + r.book).includes(v) },
+          { key: "cat", label: "类别", type: "select", options: ["公共基础课", "专业核心课", "专业实训课"], width: 130 },
+          { key: "dept", label: "开课部门", type: "select", options: ["全校公共"].concat(deptOpts), width: 150 }
+        ],
+        columns: [
+          { title: "课程编码", width: 88, render: r => `<span class="num">${r.id}</span>` },
+          { title: "课程名称", render: r => `<b>${esc(r.name)}</b>` },
+          { title: "类别", render: r => tag(r.cat, r.cat === "专业实训课" ? "accent" : r.cat === "专业核心课" ? "brand" : "") },
+          { title: "归属专业部", render: r => esc(r.dept) },
+          { title: "总学时", align: "right", render: r => `<span class="num">${r.hours}</span>` },
+          { title: "学分", align: "right", render: r => `<span class="num">${r.credit}</span>` },
+          { title: "选用教材", render: r => `<span class="muted ellipsis" style="max-width:220px;display:inline-block;">${esc(r.book)}</span>` },
+          { title: "状态", render: r => tag(r.status, r.status === "开课中" ? "ok" : "warn") },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "edit", text: "编辑" }, { op: "tt", text: "看课表" }]) }
+        ],
+        onRowClick: r => openCourse(r),
+        onOp: (op, r) => op === "tt" ? PC.go("edu/timetable") : openCourse(r)
+      });
+      function openCourse(r) {
+        const fs = [
+          { key: "name", label: "课程名称", required: true, value: r ? r.name : "" },
+          { key: "cat", label: "课程类别", type: "select", required: true, options: ["公共基础课", "专业核心课", "专业实训课"], value: r ? r.cat : "专业核心课" },
+          { key: "dept", label: "归属专业部", type: "select", required: true, options: ["全校公共"].concat(deptOpts), value: r ? r.dept : deptOpts[0] },
+          { key: "hours", label: "总学时", type: "number", required: true, value: r ? r.hours : 64 },
+          { key: "credit", label: "学分", type: "number", required: true, value: r ? r.credit : 4 },
+          { key: "status", label: "开课状态", type: "select", options: ["开课中", "待排课", "已停开"], value: r ? r.status : "开课中" },
+          { key: "book", label: "选用教材", full: true, value: r ? r.book : "" }
+        ];
+        drawer({
+          title: r ? `编辑课程 · ${r.id}` : "新增课程", width: 640, body: form(fs),
+          footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
+            const v = readForm(d.body, fs); if (!v) return false;
+            v.hours = +v.hours; v.credit = +v.credit;
+            if (r) { Object.assign(r, v); STORE.log(ME, "编辑课程", `${r.id} ${r.name}`); }
+            else { const id = "KC" + pad(COURSES.length + 1); COURSES.unshift({ id, term: SCHOOL.term, ...v }); STORE.log(ME, "新增课程", `${id} ${v.name}`); }
+            toast("课程信息已保存", "ok"); t.reload(); renderKpi();
+          } }]
+        });
+      }
+      UI.on(el, "click", "[data-add]", () => openCourse(null));
+      UI.on(el, "click", "[data-exp]", () => exp("课程标准与开课目录"));
+    }
+  });
+
+  // =========================================================
+  // 教师管理（对照需求书第 1 项：教师管理模块）
+  // =========================================================
+  const TEACHER_ROWS = (() => {
+    const rng = makeRng(1602);
+    return TEACHERS.map((t, i) => {
+      const dept = deptOpts.includes(t.org) ? t.org : rng.pick(deptOpts);
+      const courses = (MAJOR[dept] || PUBLIC).slice(0, 2);
+      const cls = (CLASSES.find(c => c.dept === dept && c.headTeacher === t.name) || {}).name || "";
+      const dual = t.title.includes("实习") || i % 3 === 0;
+      return {
+        id: t.no, no: t.no, name: t.name, gender: t.gender, dept: t.org,
+        teachDept: dept, title: t.title, post: t.post, phone: t.phone,
+        dual, courses: courses.join("、"), cls, evalScore: +(91.2 + rng.next() * 7.8).toFixed(1),
+        weekHours: t.post === "行政" ? rng.int(4, 8) : rng.int(12, 18), status: "在岗"
+      };
+    });
+  })();
+
+  PC.page("edu/teacher", {
+    render(el) {
+      const scopedTeachers = () => PC.scope.level === "dept"
+        ? TEACHER_ROWS.filter(t => t.dept === PC.scope.dept || t.teachDept === PC.scope.dept)
+        : TEACHER_ROWS;
+      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出师资名册</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      const renderKpi = () => {
+        const L = scopedTeachers();
+        const dualN = L.filter(t => t.dual).length;
+        const avgEval = L.length ? (L.reduce((s, t) => s + t.evalScore, 0) / L.length).toFixed(1) : "0.0";
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "教职工总数", value: PC.scopeNum(SCHOOL.teachers, L.length), unit: "人", icon: "team-line", foot: `当前名册样本 ${L.length} 人` },
+          { label: "“双师型”教师占比", value: L.length ? DATA.pct(dualN, L.length) : "0.0", unit: "%", icon: "award-line", foot: `样本双师 ${dualN} 人` },
+          { label: "班主任岗位", value: PC.scopeNum(SCHOOL.headTeachers, 1), unit: "人", icon: "user-star-line" },
+          { label: "平均评教得分", value: avgEval, unit: "分", icon: "star-line", foot: "与教学评价模块联动" }
+        ], 4);
+      };
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: scopedTeachers,
+        filters: [
+          { key: "q", placeholder: "工号 / 姓名 / 任教课程", width: 200, match: (r, v) => (r.no + r.name + r.courses).includes(v) },
+          { key: "dept", label: "所属部门", type: "select", options: [...new Set(TEACHER_ROWS.map(x => x.dept))], width: 150 },
+          { key: "dual", label: "双师型", type: "select", options: [{ value: "1", label: "是" }, { value: "0", label: "否" }], width: 90, match: (r, v) => (v === "1") === r.dual }
+        ],
+        columns: [
+          { title: "工号", width: 92, render: r => `<span class="num">${r.no}</span>` },
+          { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
+          { title: "所属科室 / 专业部", render: r => esc(r.dept) },
+          { title: "职称", render: r => esc(r.title) },
+          { title: "双师型", render: r => r.dual ? tag("双师型", "ok") : `<span class="muted">常规</span>` },
+          { title: "任教课程", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;">${esc(r.courses)}</span>` },
+          { title: "周课时", align: "right", render: r => `<span class="num">${r.weekHours} 节</span>` },
+          { title: "评教均分", align: "right", render: r => `<span class="num" style="color:var(--brand);font-weight:600;">${r.evalScore}</span>` },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "档案" }]) }
+        ],
+        onRowClick: r => openTeacher(r),
+        onOp: (op, r) => openTeacher(r)
+      });
+      function openTeacher(r) {
+        drawer({
+          title: `教师业务档案 · ${esc(r.name)}`, width: 660,
+          body: `${desc([["工号", r.no], ["姓名", esc(r.name)], ["性别", r.gender], ["所属部门", esc(r.dept)], ["岗位类型", esc(r.post)], ["专业技术职称", esc(r.title)], ["双师型认定", r.dual ? tag("已认定双师型", "ok") : "未认定"], ["联系电话", r.phone], ["任教课程", esc(r.courses), true], ["本学期周课时", r.weekHours + " 节"], ["学生评教均分", r.evalScore + " 分"]])}`,
+          footer: [{ text: "关闭" }, { text: "查看评教明细", type: "primary", onClick: () => PC.go("edu/eval") }]
+        });
+      }
+      UI.on(el, "click", "[data-add]", () => {
+        const fs = [
+          { key: "name", label: "教师姓名", required: true },
+          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: deptOpts.concat(["教务科", "学生科", "招生与就业指导科"]) },
+          { key: "title", label: "职称", type: "select", required: true, options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"] },
+          { key: "post", label: "岗位", type: "select", options: ["任课教师", "班主任", "行政"] },
+          { key: "courses", label: "任教课程", full: true, required: true, placeholder: "例：数控车削编程与加工、机械制图" }
+        ];
+        drawer({ title: "新增教师档案", width: 600, body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const no = "T2026" + pad(TEACHER_ROWS.length + 10);
+          TEACHER_ROWS.unshift({ id: no, no, name: maskName(v.name), gender: "男", dept: v.dept, teachDept: v.dept, title: v.title, post: v.post, phone: "138****" + pad(1000 + TEACHER_ROWS.length), dual: v.title.includes("高级"), courses: v.courses, cls: "", evalScore: 94.5, weekHours: 14, status: "在岗" });
+          STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
+          toast("教师档案已录入", "ok"); t.reload(); renderKpi();
+        } }] });
+      });
+      UI.on(el, "click", "[data-exp]", () => exp("全校教职工师资名册"));
+    }
+  });
 })();

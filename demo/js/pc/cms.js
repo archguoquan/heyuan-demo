@@ -2868,7 +2868,7 @@
     { value: "pc:svc/repair", label: "PC 后勤报修工单" },
     { value: "mp:student", label: "微信小程序（学生/招生端）" },
     { value: "mp:parent", label: "微信小程序（家长端）" },
-    { value: "ent", label: "校企合作企业端" },
+    { value: "pc:intern/company", label: "校企协同后台（统一权限）" },
     { value: "cockpit", label: "展厅运行驾驶舱" },
     { value: "toast:该系统已对接校内统一身份认证", label: "站内 SSO 提示（校内子系统）" }
   ];
@@ -2877,7 +2877,7 @@
     if (f) return f.label;
     if (String(t).startsWith("pc:")) return "PC 后台 · " + t.slice(3);
     if (String(t).startsWith("mp:")) return "小程序 · " + t.slice(3);
-    if (t === "ent") return "校企合作企业端";
+    if (t === "ent") return "校企协同后台（统一权限）";
     return "站内提示";
   }
 
@@ -2972,7 +2972,7 @@
         $("[data-kpi]", el).innerHTML = kpis([
           { label: "已启用快速通道", value: chOn.length, unit: `/ ${P.channels.length} 个`, icon: "links-line", foot: "完整收口原官网 9 大入口" },
           { label: "SSO 免密认证入口", value: ssoCnt, unit: "个", icon: "shield-user-line", foot: "校内统一身份认证单点登录" },
-          { label: "面向公众直达入口", value: pubCnt, unit: "个", icon: "global-line", foot: "招生 / 企业端 / 家委会" },
+          { label: "面向公众直达入口", value: pubCnt, unit: "个", icon: "global-line", foot: "招生 / 办事指南 / 家委会" },
           { label: "AI 与 VR 总开关", value: `${P.siteConfig.showAi !== false ? "AI开" : "AI关"} · ${P.siteConfig.showVr !== false ? "VR开" : "VR关"}`, icon: "settings-3-line", foot: `友情链接 ${P.friendLinks.length} 条` }
         ], 4);
       };
@@ -2993,7 +2993,7 @@
               rowKey: "id",
               pager: false,
               dataFn: sortCh,
-              toolbarLeft: `<span class="muted" style="font-size:13px;">点击官网快速通道卡片可直接跳转 PC 后台、小程序或企业端，支持排序与启停</span>`,
+              toolbarLeft: `<span class="muted" style="font-size:13px;">点击官网快速通道卡片可直接跳转 PC 统一后台或小程序，支持排序与启停</span>`,
               toolbar: `<button class="btn primary sm" data-add-ch>${icon("add-line")}新增快速通道</button>`,
               columns: [
                 { title: "序号", width: 54, align: "center", render: r => `<span class="num muted">${r.order}</span>` },

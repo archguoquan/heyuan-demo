@@ -102,7 +102,8 @@
     { id: "R_HT", name: "班主任", code: "head_teacher", builtin: false, count: SCHOOL.headTeachers, desc: "管辖所带班级学籍、假条审批、归寝考勤、德育与实习跟进", scope: "class", scopeVal: "24数控1班", mask: true, mp: ["教师基础办公", "班主任工作台"] },
     { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "个人课表查询、成绩录入、评教查看与教室报修", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
-    { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、催缴与 T+1 对账（扩展）", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] }
+    { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、按日统计、催缴与 T+1 对账", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] },
+    { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
   ];
 
   // 默认功能权限映射（roleId -> Set("path:act")）
@@ -126,7 +127,8 @@
       R_HT: { keys: ["wb", "stu", "xg", "dorm", "intern"], acts: ["查看", "新增", "审核"] },
       R_TEACHER: { keys: ["wb", "edu", "lab", "svc"], acts: ["查看", "新增"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
-      R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] }
+      R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] },
+      R_ENT_COOP: { keys: ["intern"], acts: ["查看", "新增", "编辑"] }
     };
     ROLES.forEach(r => {
       const cfg = map[r.id] || { keys: ["wb"], acts: ["查看"] };
@@ -513,7 +515,8 @@
         const mpOpts = ["教师基础办公", "班主任工作台", "财务代收代缴", "后勤维修调度", "实训管理", "领导驾驶舱"];
         const right = el.querySelector("[data-right]");
         right.innerHTML = `
-          <div class="card"><div class="card-hd"><h3>${esc(r.name)} ${r.builtin ? tag("内置角色", "brand") : tag("自定义")}</h3><div class="row">
+          ${r.outOfBudget ? `<div class="budget-note">${icon("error-warning-line")}<span><b>预算边界记录：</b>「企业协同维护员」账号按需在统一后台赋权开放，<b>不在本期预算范围内</b>；日常合作企业、岗位、协议数据由学校招就科与各专业部在统一 PC 管理端直接维护，不另设独立企业 Web 端。</span></div>` : ""}
+          <div class="card"><div class="card-hd"><h3>${esc(r.name)} ${r.outOfBudget ? tag("不在预算内", "accent") : r.builtin ? tag("内置角色", "brand") : tag("自定义")}</h3><div class="row">
             <button class="btn sm" data-scope>配置数据权限</button>
             <button class="btn sm" data-all-on>全选</button>
             <button class="btn sm" data-all-off>清空</button>
@@ -1309,6 +1312,55 @@
               STORE.log("安全保密员(张*安)", "更新安全策略", `口令≥${POLICY.minLen}位 / 失败${POLICY.maxFail}次锁${POLICY.lockMin}分 / 会话${POLICY.sessionMin}分 / 留存${POLICY.logKeepDays}天`);
               toast("安全策略已生效，并已写入操作审计日志", "ok");
               PC.refreshActive();
+            });
+          }
+        },
+        {
+          key: "djbh", label: "等保二级测评整改",
+          render(box) {
+            const ITEMS = [
+              { id: "DJ01", phase: "定级备案", name: "智慧校园平台等保二级定级报告与公安备案", owner: "信息中心", status: "已完成", note: "备案证明已归档，定级 S2A2G2" },
+              { id: "DJ02", phase: "主机与数据库加固", name: "Linux 主机基线加固、数据库审计与最小权限配置", owner: "信息中心 / 实施团队", status: "已完成", note: "禁用 root 远程登录，开启连接加密" },
+              { id: "DJ03", phase: "数据安全保护", name: "师生敏感字段 SM4 加密存储 + 定时异地容灾备份", owner: "安全保密员", status: "已完成", note: "每日增量 + 每周全量加密备份" },
+              { id: "DJ04", phase: "安全监测与应急", name: "WAF 防护、日志集中留存 ≥180 天与应急演练预案", owner: "信息中心", status: "进行中", note: "已完成预案编制，计划本月演练" },
+              { id: "DJ05", phase: "初测与漏洞整改", name: "第三方等保机构初测 + 系统/中间件/应用漏洞闭环整改", owner: "测评机构 / 实施团队", status: "待复测", note: "初测发现 3 项中低危配置项，已全部整改待复测" }
+            ];
+            table(box, {
+              rowKey: "id", pageSize: 10, data: ITEMS, pager: false,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">对应需求书第 7 项：网络安全等级保护二级定级备案、加固、初测复测与漏洞整改闭环</span>`,
+              columns: [
+                { title: "编号", width: 70, render: r => `<span class="num">${r.id}</span>` },
+                { title: "阶段", width: 130, render: r => tag(r.phase, "brand") },
+                { title: "建设与整改项", render: r => `<b>${esc(r.name)}</b>` },
+                { title: "责任方", width: 140, render: r => esc(r.owner) },
+                { title: "状态", width: 92, render: r => tag(r.status, r.status === "已完成" ? "ok" : r.status === "待复测" ? "accent" : "warn") },
+                { title: "进展说明", render: r => `<span class="muted">${esc(r.note)}</span>` }
+              ]
+            });
+          }
+        },
+        {
+          key: "license", label: "128台软件正版化",
+          render(box) {
+            const LIC = [
+              { id: "ZB01", dept: "党政办公室 / 行政科室", pcs: 26, suite: "WPS 政企正版办公套件 + 正版操作系统", active: 26, expire: "2029-12-31", status: "已激活" },
+              { id: "ZB02", dept: "教务科 / 学生科 / 招就科", pcs: 24, suite: "WPS 政企正版办公套件 + 正版操作系统", active: 24, expire: "2029-12-31", status: "已激活" },
+              { id: "ZB03", dept: "财务室 / 总务科 / 信息中心", pcs: 18, suite: "WPS 政企正版办公套件 + 正版操作系统", active: 18, expire: "2029-12-31", status: "已激活" },
+              { id: "ZB04", dept: "智能制造 & 电子信息专业部办公室", pcs: 28, suite: "WPS 政企正版办公套件 + 正版操作系统", active: 28, expire: "2029-12-31", status: "已激活" },
+              { id: "ZB05", dept: "交通旅游 / 商务管理 / 艺术教育专业部", pcs: 32, suite: "WPS 政企正版办公套件 + 正版操作系统", active: 32, expire: "2029-12-31", status: "已激活" }
+            ];
+            table(box, {
+              rowKey: "id", pageSize: 10, data: LIC, pager: false,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">对应需求书第 5 项：全校 <b>128 台</b>办公电脑办公软件正版化授权台账（激活率 100%）</span>`,
+              columns: [
+                { title: "批次", width: 70, render: r => `<span class="num">${r.id}</span>` },
+                { title: "使用科室 / 专业部", render: r => `<b>${esc(r.dept)}</b>` },
+                { title: "正版化软件内容", render: r => esc(r.suite) },
+                { title: "分配台数", align: "right", render: r => `<span class="num">${r.pcs} 台</span>` },
+                { title: "已激活", align: "right", render: r => `<span class="num" style="color:var(--ok)">${r.active} 台</span>` },
+                { title: "授权有效期", render: r => `<span class="num muted">${r.expire}</span>` },
+                { title: "核验状态", render: r => tag(r.status, "ok") }
+              ]
             });
           }
         }
