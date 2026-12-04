@@ -107,7 +107,8 @@
       birth: `${year - 15 - rng.int(0, 1)}-${pad(rng.int(1, 12))}-${pad(rng.int(1, 28))}`, nation: rng.weighted([["汉族", 92], ["客家（汉族）", 0], ["瑶族", 4], ["畲族", 4]]), politics: rng.chance(0.6) ? "共青团员" : "群众",
       idcard: `4416${pad(rng.int(2, 32))}**********${rng.int(1000, 9999)}`, xjh: `G4416${year}${String(rng.int(100000, 999999))}`, enroll: `${year}-09`, level: (DEPTS.find(d => d.name === s.dept) || { items: [] }).items.find(i => i.name === s.major)?.level || "全日制",
       aid: rng.weighted([["国家免学费", 80], ["国家免学费 + 国家助学金", 20]]), address: `河源市${s.origin}${rng.pick(["新江街道", "仙塘镇", "老隆镇", "紫城镇", "阳明镇", "黄田镇"])}****`,
-      parent: pn[0], rel: pn[1], pphone: pn[2], emergency: `${rng.pick(["叔叔", "姑姑", "舅舅"])} ${maskPhone(rng)}`, bed: s.no === S.no ? S.bed : s.dorm === "走读" ? "—" : rng.int(1, 6) + "号床"
+      parent: s.parentName || pn[0], rel: pn[1], pphone: s.phone || pn[2], emergency: `${rng.pick(["叔叔", "姑姑", "舅舅"])} ${maskPhone(rng)}`, bed: s.no === S.no ? S.bed : s.dorm === "走读" ? "—" : rng.int(1, 6) + "号床",
+      addressReal: s.address || ""
     };
   }
 
@@ -168,7 +169,7 @@
       }
       UI.on(el, "click", "[data-add]", () => editStudent(null, () => { t.reload(); renderKpi(); }));
       UI.on(el, "click", "[data-import]", () => openImport(() => { t.reload(); renderKpi(); }));
-      listen(el, "stu:update moral:add moral:update", () => { t.reload(); renderKpi(); });
+      listen(el, "stu:update enroll:update moral:add moral:update", () => { t.reload(); renderKpi(); });
       bindExport(el, "学籍档案");
     }
   });
@@ -380,9 +381,9 @@
     const seedLog = [{ time: `${b.enroll}-01 09:00`, text: "新生报到，学籍系统建档，统一身份账号开通" }, { time: "2026-09-01 08:30", text: `学年升级：${esc(s.cls)}` }, { time: "2026-12-04 02:00", text: "学籍系统夜间同步，无变更" }];
     x.innerHTML = `
       <div class="stu-sec">学籍信息</div>
-      ${desc([["姓名", `${esc(s.name)} <span class="muted" style="font-size:12px;">实名已脱敏</span>`], ["性别", s.gender], ["出生日期", b.birth], ["民族", b.nation], ["政治面貌", b.politics], ["身份证号", `<span class="num">${b.idcard}</span>`], ["学号", `<span class="num">${s.no}</span>`], ["全国学籍号", `<span class="num">${b.xjh}</span>`], ["入学年月", b.enroll], ["专业", esc(s.major)], ["培养层次", esc(b.level)], ["学制", "三年"], ["专业部", esc(s.dept)], ["班级", esc(s.cls)], ["学籍状态", tag(s.status, STATUS_TONE[s.status] || "")], ["生源地", esc(s.origin)], ["资助情况", esc(b.aid)], ["统一身份", "已开通（学生账号）"]], 3)}
+      ${desc([["姓名", `${esc(s.name)} <span class="muted" style="font-size:12px;">实名已脱敏</span>`], ["性别", s.gender], ["出生日期", b.birth], ["民族", b.nation], ["政治面貌", b.politics], ["身份证号", `<span class="num">${b.idcard}</span>`], ["学号", `<span class="num">${s.no}</span>`], ["全国学籍号", `<span class="num">${b.xjh}</span>`], ["入学年月", b.enroll], ["专业", esc(s.major)], ["培养层次", esc(b.level)], ["学制", "三年"], ["专业部", esc(s.dept)], ["班级", esc(s.cls)], ["学籍状态", tag(s.status, STATUS_TONE[s.status] || "")], ["生源地", esc(s.origin)], ["资助情况", esc(b.aid)], ["统一身份", "已开通（学生账号）"], ...(s.enrollAppId ? [["招生入籍关联", `${esc(s.enrollAppId)} · 通知书 ${esc(s.noticeNo || "—")}${s.regNo ? ` · 报到单 ${esc(s.regNo)}` : ""}`, true]] : [])], 3)}
       <div class="stu-sec">家庭信息</div>
-      ${desc([["监护人", `${esc(b.parent)}（${esc(b.rel)}）`], ["监护人电话", `${esc(b.pphone)} ${s.parentBound ? tag("已绑定微信", "ok") : tag("未绑定")}`], ["紧急联系人", esc(b.emergency)], ["家庭住址", esc(b.address)]])}
+      ${desc([["监护人", `${esc(b.parent)}（${esc(b.rel)}）`], ["监护人电话", `${esc(b.pphone)} ${s.parentBound ? tag("已绑定微信", "ok") : tag("未绑定")}`], ["紧急联系人", esc(b.emergency)], ["家庭住址", esc(b.addressReal || b.address)]])}
       <div class="stu-sec">校园服务</div>
       ${desc([["宿舍床位", `${esc(s.dorm)}${b.bed !== "—" ? " · " + esc(b.bed) : ""}`], ["一卡通", esc(s.card)], ["门禁人脸", "已采集（2026-08-28）"], ["学生证", "已发放"]], 3)}
       <div class="stu-sec">档案变更记录</div>

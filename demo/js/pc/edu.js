@@ -103,6 +103,7 @@
     "语文": ["黄*婷", PERSONS.headTeacher.name],
     "数学": ["邓*"],
     "英语": ["谢*雅"],
+    "艺术": ["黄*婷", "李*文"],
     "思想政治": ["何*平"],
     "体育与健康": ["曾*强"],
     "机械制图": ["李*文", "陈*强"],
@@ -336,6 +337,11 @@
     const grid = DAYS.map((d, di) => BLOCKS.map((b, bi) => {
       if (bi === 4) return { course: "晚自习", teacher: "值班教师", room: hrName, kind: "pub" };
       if (di === 3 && bi === 3) return { course: "班会", teacher: CLASSES.find(c => c.name === cls)?.headTeacher || "班主任", room: hrName, kind: "pub" };
+      if (cls === PERSONS.student.cls) {
+        if (di === 1 && bi === 0) return { course: "艺术", teacher: "黄*婷", room: hrName, kind: "pub" };
+        if (di === 3 && bi === 0) return { course: "英语", teacher: "谢*雅", room: hrName, kind: "pub" };
+        if (di === 4 && bi === 3) return null; // 预留空节用于演示「调至空节」
+      }
       if (di === 4 && bi === 3) return rng.chance(.5) ? null : { course: "社团活动", teacher: "团委", room: hallShared[0] ? hallShared[0].name : hrName, kind: "pub" };
       const isMajor = bi >= 2 ? rng.chance(.75) : rng.chance(.35);
       const course = isMajor ? rng.pick(majors) : rng.pick(PUBLIC);
@@ -350,9 +356,12 @@
     return (TT_CACHE[cls] = grid);
   }
   const cellOf = (cls, week, d, b) => TT_OVERRIDE[`${cls}|${week}|${d}|${b}`] || timetable(cls)[d][b];
+  DOMAIN.getTimetableCell = (cls, week, d, b) => cellOf(cls, week || SCHOOL.week, d, b);
   const IMPORTS = (() => { const rng = makeRng(611); const out = []; for (let i = 0; i < 14; i++) out.push({ id: "DR" + (2026120 - i), time: fmtDate(daysAgo(i * 7 + rng.int(0, 3), 9, rng.int(0, 59)), true), source: i % 4 === 3 ? "Excel 模板" : "正方教务系统", term: i < 12 ? SCHOOL.term : "2025–2026 学年第二学期", classes: i % 4 === 3 ? rng.int(3, 12) : SCHOOL.classes, lessons: i % 4 === 3 ? rng.int(60, 200) : rng.int(3260, 3340), conflict: rng.weighted([[0, 6], [1, 2], [3, 1]]), by: JW, status: "成功" }); return out; })();
 
-  // ---------- 调停课共享数据引擎（PC edu/adjust ↔ PC edu/timetable ↔ 小程序 t-adjust 双向联动） ----------
+  // ---------- 调停课共享数据引擎（对调 / 调至空节 / 同科代授 / 跨科替课 / 停课，PC ↔ 小程序双向联动） ----------
+  const ADJ_TYPES = ["对调", "调至空节", "代课", "停课"];
+  const ADJ_TYPE_TONE = { "对调": "brand", "调至空节": "accent", "调课": "accent", "代课": "ok", "停课": "danger" };
   const ADJ_ST = {
     dept_pending: ["待专业部审核", "warn"],
     edu_pending: ["待教务科审核", "accent"],
@@ -360,20 +369,67 @@
     rejected: ["已驳回", "danger"],
     cancelled: ["已撤回", ""]
   };
+  function adjustTypeLabel(a) {
+    if (a.type === "代课") return a.subMode === "cross" ? "代课·跨科替课" : "代课·同科代授";
+    return a.type;
+  }
   function adjustList() { return DOMAIN.ADJUSTS || []; }
+  function courseKind(cn) { return PUBLIC.includes(cn) ? "pub" : PRACTICE.test(cn) ? "lab" : ""; }
   function applyAdjustToTimetable(a) {
     if (!a || a.status !== "approved" || !a.cls || a.day == null || a.block == null) return;
-    const orig = timetable(a.cls)[a.day] && timetable(a.cls)[a.day][a.block];
-    const kind = (orig && orig.kind) || (PUBLIC.includes(a.course) ? "pub" : PRACTICE.test(a.course) ? "lab" : "");
+    const baseGrid = timetable(a.cls);
+    const orig = baseGrid[a.day] && baseGrid[a.day][a.block];
     const fallbackRoom = (DOMAIN.ROOMS && DOMAIN.ROOMS.ofClass(a.cls)?.name) || "崇德楼 305 智慧录播室";
+    const tWk = a.toWeek || a.week;
+    const tDay = a.toDay != null ? a.toDay : a.day;
+    const tBlk = a.toBlock != null ? a.toBlock : a.block;
     if (a.type === "停课") {
       TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（停课）`, teacher: a.teacher, room: a.makeupPlan ? "待补课" : "—", kind: "pub", type: "停课" };
     } else if (a.type === "代课") {
-      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: a.course, teacher: `${a.subTeacher || a.teacher}（代）`, room: a.toRoom || (orig && orig.room) || fallbackRoom, kind, type: "代课" };
+      // 代课/跨科替课：只替换当前这 1 个节次，绝不改动替课教师原有的其他节次（如周二 1-2 艺术课照常上）
+      if (a.subMode === "cross" && a.subCourse && a.subCourse !== a.course) {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = {
+          course: `${a.subCourse}（替${a.course}）`,
+          teacher: `${a.subTeacher || a.teacher}（替）`,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: courseKind(a.subCourse), type: "替课"
+        };
+      } else {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = {
+          course: a.course,
+          teacher: `${a.subTeacher || a.teacher}（代）`,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: (orig && orig.kind) || courseKind(a.course), type: "代课"
+        };
+      }
+    } else if (a.type === "对调") {
+      // 常规两节互换对调：原节次与目标节次双方课程与教师双向互换
+      const tgtOrig = (a.swapCourse ? { course: a.swapCourse, teacher: a.swapTeacher || "对方教师", room: a.swapRoom || fallbackRoom } : (baseGrid[tDay] && baseGrid[tDay][tBlk]));
+      if (tgtOrig) {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = {
+          course: tgtOrig.course, teacher: tgtOrig.teacher,
+          room: a.swapRoom || tgtOrig.room || fallbackRoom,
+          kind: courseKind(tgtOrig.course), type: "对调"
+        };
+      } else {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已调出", kind: "pub", type: "对调" };
+      }
+      if (tDay != null && tBlk != null) {
+        TT_OVERRIDE[`${a.cls}|${tWk}|${tDay}|${tBlk}`] = {
+          course: a.course, teacher: a.teacher,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: courseKind(a.course), type: "对调"
+        };
+      }
     } else {
-      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已调课", kind: "pub", type: "调课" };
-      if (a.toDay != null && a.toBlock != null) {
-        TT_OVERRIDE[`${a.cls}|${a.toWeek || a.week}|${a.toDay}|${a.toBlock}`] = { course: a.course, teacher: a.teacher, room: a.toRoom || (orig && orig.room) || fallbackRoom, kind, type: "调入" };
+      // 调至空节（单向移课）
+      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已移至空节", kind: "pub", type: "调出" };
+      if (tDay != null && tBlk != null) {
+        TT_OVERRIDE[`${a.cls}|${tWk}|${tDay}|${tBlk}`] = {
+          course: a.course, teacher: a.teacher,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: courseKind(a.course), type: "调入"
+        };
       }
     }
   }
@@ -384,32 +440,59 @@
     const tWk = a.toWeek || a.week;
     const tDay = a.toDay != null ? a.toDay : a.day;
     const tBlk = a.toBlock != null ? a.toBlock : a.block;
-    if (a.type === "调课" && a.toDay != null && a.toBlock != null && a.cls) {
-      const target = timetable(a.cls)[a.toDay] && timetable(a.cls)[a.toDay][a.toBlock];
-      if (target && !(a.toWeek === a.week && a.toDay === a.day && a.toBlock === a.block)) {
-        notes.push(`目标节次（第 ${tWk} 周 ${DAYS[tDay]} ${BLOCKS[tBlk][0]}）原排有「${target.course}」，终审通过后将按调课方案自动覆盖`);
+    const isSameSlot = tWk === a.week && tDay === a.day && tBlk === a.block;
+
+    if (a.type === "对调" && a.cls) {
+      if (isSameSlot) notes.push("对调的原节次与目标节次相同，请选择不同的对调节次");
+      const target = timetable(a.cls)[tDay] && timetable(a.cls)[tDay][tBlk];
+      const swCourse = a.swapCourse || (target && target.course);
+      const swTeacher = a.swapTeacher || (target && target.teacher);
+      if (!swCourse) {
+        notes.push(`目标节次（第 ${tWk} 周 ${DAYS[tDay]} ${BLOCKS[tBlk][0]}）当前为空节，无需对调，建议改为「调至空节」`);
+      } else {
+        if (!a.peerConfirmed) notes.push(`对调涉及对方课程「${swCourse}（${swTeacher}）」，终审前须确认对方教师已知情同意两边互换`);
+        // 核验本方教师在目标节次是否在其他班有课
+        const myBusy = CLASSES.slice(0, 24).find(c => c.name !== a.cls && cellOf(c.name, tWk, tDay, tBlk)?.teacher === a.teacher);
+        if (myBusy) notes.push(`本方教师「${a.teacher}」在目标节次（${DAYS[tDay]} ${BLOCKS[tBlk][0]}）已排有 ${myBusy.name} 的课，存在教师冲突`);
+        // 核验对方教师在原节次是否在其他班有课
+        if (swTeacher && swTeacher !== a.teacher) {
+          const peerBusy = CLASSES.slice(0, 24).find(c => c.name !== a.cls && cellOf(c.name, a.week, a.day, a.block)?.teacher === swTeacher);
+          if (peerBusy) notes.push(`对方教师「${swTeacher}」在原节次（${DAYS[a.day]} ${BLOCKS[a.block][0]}）已排有 ${peerBusy.name} 的课，存在双向时间冲突`);
+        }
+      }
+    }
+    if ((a.type === "调至空节" || a.type === "调课") && a.cls && tDay != null && tBlk != null) {
+      if (isSameSlot) notes.push("调课原节次与目标节次相同，请重新选择目标节次");
+      const target = timetable(a.cls)[tDay] && timetable(a.cls)[tDay][tBlk];
+      if (target && !isSameSlot) {
+        notes.push(`目标节次（第 ${tWk} 周 ${DAYS[tDay]} ${BLOCKS[tBlk][0]}）原排有「${target.course}（${target.teacher}）」，不可直接覆盖！常规调课应改为「对调」两边互换，或另选空节`);
       }
     }
     if (a.type === "代课" && a.subTeacher) {
-      const busy = adjustList().find(x => x.id !== a.id && x.status === "approved" && x.week === a.week && x.day === a.day && x.block === a.block && (x.teacher === a.subTeacher || x.subTeacher === a.subTeacher));
-      if (busy) notes.push(`代课教师「${a.subTeacher}」同节次存在其他调代课记录（${busy.cls}）`);
+      const busyAdj = adjustList().find(x => x.id !== a.id && x.status === "approved" && x.week === a.week && x.day === a.day && x.block === a.block && (x.teacher === a.subTeacher || x.subTeacher === a.subTeacher));
+      if (busyAdj) notes.push(`代/替课教师「${a.subTeacher}」同节次存在其他调代课记录（${busyAdj.cls}）`);
+      const busyCls = CLASSES.slice(0, 24).find(c => c.name !== a.cls && cellOf(c.name, a.week, a.day, a.block)?.teacher === a.subTeacher);
+      if (busyCls) notes.push(`代/替课教师「${a.subTeacher}」在第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]} 原排有 ${busyCls.name} 的课，请注意核实`);
     }
     if (a.type === "停课" && !a.makeupPlan) {
-      notes.push("停课申请尚未填写补课计划，建议提醒教师补充补课时间或改派代课");
+      notes.push("停课申请尚未填写补课计划，建议提醒教师补充补课时间或改为同科代授 / 跨科替课");
     }
     if (a.toRoom && a.type !== "停课") {
       const rm = classroomList().find(r => r.name === a.toRoom);
+      const checkDay = a.type === "代课" ? a.day : tDay;
+      const checkBlk = a.type === "代课" ? a.block : tBlk;
+      const checkWk = a.type === "代课" ? a.week : tWk;
       if (rm && rm.status !== "可用") {
         notes.push(`目标上课地点「${rm.name}」当前状态为【${rm.status}】${rm.note ? `（${rm.note}）` : ""}，请更换其他可用地点`);
-      } else if (rm && rm.usageMode === "shared" && tDay != null && tBlk != null) {
+      } else if (rm && rm.usageMode === "shared" && checkDay != null && checkBlk != null) {
         const occCls = [];
         CLASSES.slice(0, 24).forEach(c => {
           if (c.name === a.cls) return;
-          const cell = cellOf(c.name, tWk, tDay, tBlk);
+          const cell = cellOf(c.name, checkWk, checkDay, checkBlk);
           if (cell && cell.room === rm.name) occCls.push(c.name);
         });
         adjustList().forEach(x => {
-          if (x.id !== a.id && x.status === "approved" && x.type !== "停课" && x.toRoom === rm.name && (x.toWeek || x.week) === tWk && (x.toDay != null ? x.toDay : x.day) === tDay && (x.toBlock != null ? x.toBlock : x.block) === tBlk && !occCls.includes(x.cls)) {
+          if (x.id !== a.id && x.status === "approved" && x.type !== "停课" && x.toRoom === rm.name && (x.toWeek || x.week) === checkWk && (x.toDay != null ? x.toDay : x.day) === checkDay && (x.toBlock != null ? x.toBlock : x.block) === checkBlk && !occCls.includes(x.cls)) {
             occCls.push(x.cls);
           }
         });
@@ -420,8 +503,8 @@
       } else if (rm && rm.usageMode === "homeroom" && rm.boundClass && rm.boundClass !== a.cls) {
         if (!rm.allowBorrow) {
           notes.push(`「${rm.name}」为「${rm.boundClass}」固定课室且已设为禁止借用，请改选本班课室或可用公用场地`);
-        } else if (tDay != null && tBlk != null) {
-          const ownerCell = cellOf(rm.boundClass, tWk, tDay, tBlk);
+        } else if (checkDay != null && checkBlk != null) {
+          const ownerCell = cellOf(rm.boundClass, checkWk, checkDay, checkBlk);
           if (ownerCell && ownerCell.room === rm.name) {
             notes.push(`借用他班课室冲突：「${rm.name}」目标节次正由原归属班级「${rm.boundClass}」使用（${ownerCell.course}）`);
           }
@@ -521,7 +604,7 @@
       title: `调停课详情 · ${a.id}`, width: 760,
       body: `
         <div class="row wrap" style="gap:8px;margin-bottom:14px;">
-          ${tag(a.type, a.type === "停课" ? "danger" : a.type === "代课" ? "brand" : "accent")}
+          ${tag(adjustTypeLabel(a), ADJ_TYPE_TONE[a.type] || "accent")}
           ${tag(stInfo[0], stInfo[1])}
           ${tag(a.source || "PC 课表", a.source === "微信小程序" ? "ok" : "")}
           <b style="font-size:15px;">${esc(a.cls)} · ${esc(a.course)}</b>
@@ -530,17 +613,27 @@
         ${conflictBox}
         <div class="mt12">${desc([
           ["申请单号", `<span class="num">${esc(a.id)}</span>`],
+          ["调整方式", tag(adjustTypeLabel(a), ADJ_TYPE_TONE[a.type] || "accent")],
           ["所属专业部", esc(a.dept || clsDept(a.cls))],
           ["涉及班级", `${esc(a.cls)} <button class="btn text" data-go-tt="${esc(a.cls)}">查看班级课表</button>`],
           ["原授课教师", esc(a.teacher)],
-          ["原上课时间", esc(a.from || `第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]}`)],
-          ["调整后安排", esc(a.to || "—")],
-          ["代课教师", esc(a.subTeacher || "—")],
-          ["补课计划", esc(a.makeupPlan || "—")],
+          ["原上课节次", esc(a.from || `第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]}`)],
+          ["调整后安排", esc(a.to || "—"), true],
+          ...(a.type === "对调" ? [
+            ["对调对象课程", esc(a.swapCourse ? `${a.swapCourse}（${a.swapTeacher || "对方教师"}）` : "—")],
+            ["对方教师确认", a.peerConfirmed ? tag("已确认同意互换", "ok") : tag("待对方确认", "warn")]
+          ] : []),
+          ...(a.type === "代课" ? [
+            ["代 / 替课方式", a.subMode === "cross" ? tag("跨科替课（仅改本节，不动其他节次）", "brand") : tag("同科代授", "ok")],
+            ["实际代/替上课程", esc(a.subCourse || a.course)],
+            ["代 / 替课教师", esc(a.subTeacher || "—")],
+            ["上课地点", esc(a.toRoom || "—")]
+          ] : a.type !== "停课" ? [["目标上课地点", esc(a.toRoom || "—")]] : []),
+          ...(a.type === "停课" ? [["补课计划", esc(a.makeupPlan || "—")]] : []),
           ["申请来源", esc(a.source || "PC 课表")],
           ["提交时间", `<span class="num">${esc(a.time || "")}</span>`],
-          ["调整原因", esc(a.reason)],
-          ...(a.rejectReason ? [["驳回理由", `<span style="color:var(--danger);font-weight:500;">${esc(a.rejectReason)}</span>`]] : [])
+          ["调整原因", esc(a.reason), true],
+          ...(a.rejectReason ? [["驳回理由", `<span style="color:var(--danger);font-weight:500;">${esc(a.rejectReason)}</span>`, true]] : [])
         ])}</div>
         ${canApp ? `<div class="card mt12"><div class="card-hd"><h3>审核意见</h3></div><div class="card-bd">${form(auditFields)}</div></div>` : ""}
         <div class="card mt12"><div class="card-hd"><h3>审批流转日志</h3></div><div class="card-bd">${timeline(a.logs || [{ time: a.time, text: `${esc(a.applicant || a.teacher)} 提交申请` }])}</div></div>`,
@@ -554,11 +647,20 @@
     const initCls = (preset.cls && allowCls.includes(preset.cls)) ? preset.cls : (allowCls[0] || CLASSES[0].name);
     const curDept = clsDept(initCls);
     const cOpts = courseSelectOptions(curDept);
-    const initCourse = preset.course && COURSES.some(c => c.name === preset.course) ? preset.course : (cOpts[0] ? cOpts[0].value : "数控车削编程与加工");
+    const initDayIdx = preset.day != null ? preset.day : 1; // 默认周二（演示艺术 ⇄ 英语对调）
+    const initBlkIdx = preset.block != null ? preset.block : 0; // 第 1-2 节
+    const initWk = preset.week || SCHOOL.week;
+    const origCell = cellOf(initCls, initWk, initDayIdx, initBlkIdx);
+    const initCourse = (preset.course && COURSES.some(c => c.name === preset.course))
+      ? preset.course
+      : (origCell && COURSES.some(c => c.name === origCell.course) ? origCell.course : (cOpts[0] ? cOpts[0].value : "艺术"));
     if (preset.course && !cOpts.some(o => o.value === preset.course)) cOpts.unshift({ value: preset.course, label: preset.course });
     const boundTeachers = courseTeachers(initCourse);
-    const initTeacher = preset.teacher && boundTeachers.includes(preset.teacher) ? preset.teacher : (boundTeachers[0] || preset.teacher || PERSONS.headTeacher.name);
+    const initTeacher = (preset.teacher && boundTeachers.includes(preset.teacher))
+      ? preset.teacher
+      : (origCell && origCell.course === initCourse && origCell.teacher ? origCell.teacher.replace(/（.*?）/g, "") : (boundTeachers[0] || preset.teacher || PERSONS.headTeacher.name));
     const initTeacherOpts = courseBoundTeacherOptions(initCourse, initTeacher);
+    const initSubCourse = COURSES.some(c => c.name === "艺术") ? "艺术" : (cOpts[0] ? cOpts[0].value : "语文");
     const initSubOpts = subTeacherOptionsForCourse(initCourse, initTeacher);
     const initSmartRoom = smartRoomOptions(initCls, { courseName: initCourse, includeOtherHomerooms: false, extraRoom: preset.room || "" });
     const roomOpts = initSmartRoom.options;
@@ -566,57 +668,90 @@
     const isFinal = PC.perm.canFinalApproveAdjust();
     const actor = (PC.persona && PC.persona().user) || ME;
     const weekOpts = [...Array(20)].map((_, i) => ({ value: String(i + 1), label: `第 ${i + 1} 周` }));
+    const initType = ADJ_TYPES.includes(preset.type) ? preset.type : "对调";
+    const initToDay = preset.toDay != null ? DAYS[preset.toDay] : (initDayIdx === 1 ? "周四" : DAYS[(initDayIdx + 2) % 5]);
+    const initToBlk = preset.toBlock != null ? BLOCKS[preset.toBlock][0] : BLOCKS[initBlkIdx][0];
+
     const f = [
-      { key: "type", label: "调整方式", type: "radio", required: true, options: ["调课", "代课", "停课"], value: preset.type || "调课" },
+      { key: "type", label: "调整方式（对调=两节互换 · 代课含跨科替课且不动他节）", type: "radio", full: true, required: true, options: ADJ_TYPES, value: initType },
       { key: "cls", label: "涉及班级", type: "select", required: true, options: allowCls, value: initCls },
-      { key: "course", label: "选择 / 搜索课程（选课后自动筛选对应授课教师）", type: "select", required: true, options: cOpts, value: initCourse },
-      { key: "teacher", label: "原授课教师（按所选课程自动筛选）", type: "select", required: true, options: initTeacherOpts, value: initTeacher, hint: `已关联「${initCourse}」的 ${boundTeachers.length} 位授课教师` },
-      { key: "week", label: "原周次", type: "select", required: true, options: weekOpts, value: String(preset.week || SCHOOL.week) },
-      { key: "day", label: "原星期", type: "select", required: true, options: DAYS, value: preset.day != null ? DAYS[preset.day] : "周三" },
-      { key: "block", label: "原节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: preset.block != null ? BLOCKS[preset.block][0] : BLOCKS[0][0] },
-      { key: "subTeacher", label: "代课教师（优先推荐同课程授课教师）", type: "select", options: initSubOpts, value: "" },
-      { key: "toDay", label: "调至星期（调课填写）", type: "select", options: DAYS, value: preset.day != null ? DAYS[(preset.day + 1) % 5] : "周四" },
-      { key: "toBlock", label: "调至节次（调课填写）", type: "select", options: BLOCKS.map(b => b[0]), value: BLOCKS[2][0] },
-      { key: "toRoom", label: "上课地点（智能置顶本班课室 + 公用场地）", type: "select", required: true, options: roomOpts, value: initRoom, hint: `智能精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmartRoom.hiddenHomeroomCount} 间他班课室）` },
-      { key: "makeupPlan", label: "补课计划（停课建议填写）", type: "input", placeholder: "例：第 15 周周三 7-8 节补课" },
+      { key: "week", label: "周次", type: "select", required: true, options: weekOpts, value: String(initWk) },
+      { key: "day", label: "原星期", type: "select", required: true, options: DAYS, value: DAYS[initDayIdx] },
+      { key: "block", label: "原节次（切换自动读取本节排课）", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: BLOCKS[initBlkIdx][0] },
+      { key: "course", label: "原课程（支持搜索 · 自动筛选授课教师）", type: "select", required: true, options: cOpts, value: initCourse },
+      { key: "teacher", label: "原授课教师（按课程自动联动）", type: "select", required: true, options: initTeacherOpts, value: initTeacher, hint: `已关联「${initCourse}」的 ${boundTeachers.length} 位授课教师` },
+      { key: "toDay", label: "目标星期（对调 / 调至空节）", type: "select", options: DAYS, value: initToDay },
+      { key: "toBlock", label: "目标节次（自动读取该节原排课）", type: "select", options: BLOCKS.map(b => b[0]), value: initToBlk },
+      { key: "subMode", label: "代课方式（不改动替课教师其他节次）", type: "radio", full: true, options: ["同科代授", "跨科替课"], value: "同科代授" },
+      { key: "subCourse", label: "替上课程（跨科替课必填，如英语课换上艺术课）", type: "select", options: cOpts, value: initSubCourse },
+      { key: "subTeacher", label: "代 / 替课教师（按所选课程自动推荐）", type: "select", options: initSubOpts, value: "" },
+      { key: "toRoom", label: "上课地点（智能置顶本班课室 + 公用场地）", type: "select", options: roomOpts, value: initRoom, hint: `智能精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmartRoom.hiddenHomeroomCount} 间他班课室）` },
+      { key: "makeupPlan", label: "补课计划（停课建议填写）", type: "input", placeholder: "例：第 15 周周三 7-8 节在崇德楼 204 补课" },
       ...(isFinal ? [{ key: "mode", label: "登记方式", type: "radio", options: ["教务直接生效", "提交审批流转"], value: "教务直接生效" }] : []),
-      { key: "reason", label: "调停课原因", type: "textarea", full: true, required: true, placeholder: "请填写外出教研、竞赛指导、病事假或场地调整等具体原因" }
+      { key: "reason", label: "调停课 / 替课原因", type: "textarea", full: true, required: true, placeholder: "请填写外出教研、竞赛指导、协商对调或跨科替课的具体说明" }
     ];
     const mRef = modal({
-      title: isFinal ? "教务调停课登记 / 发起申请" : "发起调停课申请",
-      width: 780,
-      body: form(f),
+      title: isFinal ? "教务调停课登记 / 发起申请" : "发起调停课 / 代替课申请",
+      width: 800,
+      body: `<div data-adj-preview style="margin-bottom:12px;"></div>${form(f)}`,
       footer: [{ text: "取消" }, { text: isFinal ? "提交保存" : "提交审核", type: "primary", onClick: m => {
         const v = readForm(m.body, f); if (!v) return false;
         const ce = PC.perm.allowClass(v.cls); if (ce) { toast(ce, "danger"); return false; }
-        if (v.type === "代课" && !v.subTeacher) { toast("选择「代课」时请选择代课教师", "warn"); return false; }
-        const rmCheck = classroomList().find(r => r.name === v.toRoom);
-        if (v.type !== "停课" && rmCheck && rmCheck.status !== "可用") {
-          toast(`上课地点「${rmCheck.name}」当前${rmCheck.status}，请重新选择可用场地`, "warn");
-          return false;
-        }
         const di = DAYS.indexOf(v.day);
         const bi = BLOCKS.findIndex(b => b[0] === v.block);
         const toDi = DAYS.indexOf(v.toDay);
         const toBi = BLOCKS.findIndex(b => b[0] === v.toBlock);
         const wk = +v.week || SCHOOL.week;
+        const isSameSlot = di === toDi && bi === toBi;
+        const tgtCell = cellOf(v.cls, wk, toDi, toBi);
+
+        if (v.type === "对调") {
+          if (isSameSlot) { toast("对调的原节次与目标节次不能相同", "warn"); return false; }
+          if (!tgtCell) { toast("目标节次当前为空节，请切换为「调至空节」或选择已有课程的对调节次", "warn"); return false; }
+        }
+        if (v.type === "调至空节") {
+          if (isSameSlot) { toast("目标节次不能与原节次相同", "warn"); return false; }
+          if (tgtCell) { toast(`目标节次原排有「${tgtCell.course}（${tgtCell.teacher}）」，常规两节课应改为「对调」互换`, "warn"); return false; }
+        }
+        const isCrossSub = v.type === "代课" && v.subMode === "跨科替课";
+        if (v.type === "代课" && !v.subTeacher) { toast("请选择代 / 替课教师", "warn"); return false; }
+        if (isCrossSub && !v.subCourse) { toast("跨科替课请选择替上的课程", "warn"); return false; }
+        const rmCheck = classroomList().find(r => r.name === v.toRoom);
+        if (v.type !== "停课" && rmCheck && rmCheck.status !== "可用") {
+          toast(`上课地点「${rmCheck.name}」当前${rmCheck.status}，请重新选择可用场地`, "warn");
+          return false;
+        }
+
         const directOk = isFinal && v.mode === "教务直接生效";
         const isDeptHead = PC.persona && PC.persona().key && PC.persona().key.startsWith("dept_");
         const status = directOk ? "approved" : isDeptHead ? "edu_pending" : "dept_pending";
+        const swapCourse = v.type === "对调" && tgtCell ? tgtCell.course.replace(/（.*?）/g, "") : "";
+        const swapTeacher = v.type === "对调" && tgtCell ? tgtCell.teacher.replace(/（.*?）/g, "") : "";
+        const swapRoom = v.type === "对调" && tgtCell ? tgtCell.room : "";
+        const realSubCourse = v.type === "代课" ? (isCrossSub ? v.subCourse : v.course) : "";
         const toTxt = v.type === "停课"
           ? `停课${v.makeupPlan ? `（${v.makeupPlan}）` : ""}`
-          : v.type === "代课"
-            ? `代课教师：${v.subTeacher}${v.toRoom ? ` · ${v.toRoom}` : ""}`
-            : `第 ${wk} 周 ${v.toDay} ${v.toBlock}${v.toRoom ? ` · ${v.toRoom}` : ""}`;
+          : v.type === "对调"
+            ? `双向对调 ⇄ 第 ${wk} 周 ${v.toDay} ${v.toBlock} · ${swapCourse}（${swapTeacher}）`
+            : v.type === "代课"
+              ? (isCrossSub
+                ? `跨科替课：由 ${v.subTeacher} 替上「${realSubCourse}」 · ${v.toRoom}（不动其他节次）`
+                : `同科代授：由 ${v.subTeacher} 代授「${v.course}」 · ${v.toRoom}`)
+              : `移至空节 → 第 ${wk} 周 ${v.toDay} ${v.toBlock} · ${v.toRoom}`;
         const tNow = nowStr();
         const rec = {
           id: STORE.seq("TK2026"),
-          type: v.type, cls: v.cls, dept: clsDept(v.cls),
+          type: v.type, subMode: v.type === "代课" ? (isCrossSub ? "cross" : "same") : "",
+          cls: v.cls, dept: clsDept(v.cls),
           course: v.course, teacher: v.teacher, applicant: actor,
           week: wk, day: di, block: bi,
-          from: `第 ${wk} 周 ${v.day} ${v.block}`,
-          toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: v.toRoom || "", subTeacher: v.subTeacher || "",
-          to: toTxt, reason: v.reason, makeupPlan: v.makeupPlan || "",
+          from: `第 ${wk} 周 ${v.day} ${v.block} · ${v.course}（${v.teacher}）`,
+          toWeek: wk, toDay: v.type === "代课" ? di : toDi, toBlock: v.type === "代课" ? bi : toBi,
+          toRoom: v.type === "停课" ? "" : (v.toRoom || ""),
+          swapCourse, swapTeacher, swapRoom, peerConfirmed: v.type === "对调" || v.type === "代课",
+          subTeacher: v.type === "代课" ? (v.subTeacher || "") : "",
+          subCourse: realSubCourse,
+          to: toTxt, reason: v.reason, makeupPlan: v.type === "停课" ? (v.makeupPlan || "") : "",
           source: preset.source || (directOk ? "教务登记" : "PC 申请"),
           status,
           deptReviewer: directOk ? `${actor}（教务直登）` : isDeptHead ? `${actor}（专业部）` : "",
@@ -625,60 +760,180 @@
           eduAt: directOk ? tNow : "",
           rejectReason: "", time: tNow,
           logs: directOk
-            ? [{ time: tNow, text: `${actor} 教务登记${v.type}并直接生效，课表已更新并通知师生`, tone: "ok" }]
+            ? [{ time: tNow, text: `${actor} 教务登记【${adjustTypeLabel({ type: v.type, subMode: isCrossSub ? "cross" : "same" })}】并直接生效：${toTxt}`, tone: "ok" }]
             : isDeptHead
-              ? [{ time: tNow, text: `${actor} 发起${v.type}申请（专业部已确认），转教务科终审` }]
-              : [{ time: tNow, text: `${actor} 提交${v.type}申请（${v.cls} · ${v.course}），待专业部审核` }]
+              ? [{ time: tNow, text: `${actor} 发起【${v.type}】申请（专业部已确认），转教务科终审` }]
+              : [{ time: tNow, text: `${actor} 提交【${v.type}】申请（${v.cls} · ${v.course}），待专业部审核` }]
         };
         adjustList().unshift(rec);
         if (directOk) applyAdjustToTimetable(rec);
         STORE.log(actor, directOk ? `登记${v.type}` : `申请${v.type}`, `${rec.id} ${rec.cls} ${rec.course}`);
         STORE.emit("course:adjust", { adjust: rec, action: directOk ? "approved" : "submit", actor });
         if (directOk) STORE.emit("timetable:update", { cls: rec.cls, week: rec.week, adjustId: rec.id });
-        toast(directOk ? `已登记${v.type}并同步更新课表` : `已提交${v.type}申请（${rec.id}），已推送审核`, "ok");
+        toast(directOk ? `已登记「${adjustTypeLabel(rec)}」并同步更新课表` : `已提交「${adjustTypeLabel(rec)}」申请（${rec.id}），已推送审核`, "ok");
         onDone && onDone(rec);
       } }]
     });
-    const clsSel = mRef.body.querySelector("select[name='cls']");
-    const cSel = mRef.body.querySelector("select[name='course']");
-    const tSel = mRef.body.querySelector("select[name='teacher']");
-    const subSel = mRef.body.querySelector("select[name='subTeacher']");
-    const roomSel = mRef.body.querySelector("select[name='toRoom']");
+
+    const body = mRef.body;
+    const prevBox = body.querySelector("[data-adj-preview]");
+    const clsSel = body.querySelector("select[name='cls']");
+    const wkSel = body.querySelector("select[name='week']");
+    const daySel = body.querySelector("select[name='day']");
+    const blkSel = body.querySelector("select[name='block']");
+    const cSel = body.querySelector("select[name='course']");
+    const tSel = body.querySelector("select[name='teacher']");
+    const toDaySel = body.querySelector("select[name='toDay']");
+    const toBlkSel = body.querySelector("select[name='toBlock']");
+    const subCourseSel = body.querySelector("select[name='subCourse']");
+    const subSel = body.querySelector("select[name='subTeacher']");
+    const roomSel = body.querySelector("select[name='toRoom']");
     const tHint = tSel && (tSel.closest(".fi") || tSel.parentElement) && (tSel.closest(".fi") || tSel.parentElement).querySelector(".hint");
-    const smartRoom = bindSmartRoomField(mRef.body, roomSel, () => ({
+
+    const curType = () => (body.querySelector("input[name='type']:checked") || {}).value || "对调";
+    const curSubMode = () => (body.querySelector("input[name='subMode']:checked") || {}).value || "同科代授";
+    const fiOf = key => body.querySelector(`.fi[data-k="${key}"]`);
+    const setShow = (key, visible) => { const el = fiOf(key); if (el) el.style.display = visible ? "" : "none"; };
+
+    const smartRoom = bindSmartRoomField(body, roomSel, () => ({
       cls: (clsSel && clsSel.value) || initCls,
-      course: (cSel && cSel.value) || initCourse,
+      course: (curType() === "代课" && curSubMode() === "跨科替课" && subCourseSel) ? subCourseSel.value : ((cSel && cSel.value) || initCourse),
       extraRoom: preset.room || ""
     }));
-    if (clsSel) {
-      clsSel.addEventListener("change", () => {
-        const res = smartRoom.rebuild(false);
-        if (res && res.homeroom) toast(`已自动置顶「${clsSel.value}」本班课室：${res.homeroom.name}`, "info");
-      });
-    }
+
+    const syncSubTeachers = () => {
+      if (!subSel) return;
+      const isCross = curType() === "代课" && curSubMode() === "跨科替课";
+      const targetCourse = isCross && subCourseSel ? subCourseSel.value : (cSel ? cSel.value : initCourse);
+      const excludeT = isCross ? "" : (tSel ? tSel.value : "");
+      const opts = isCross
+        ? [{ value: "", label: "请选择替课教师" }, ...courseBoundTeacherOptions(targetCourse)]
+        : subTeacherOptionsForCourse(targetCourse, excludeT);
+      const defaultPick = isCross ? (courseTeachers(targetCourse)[0] || "") : "";
+      setSelectOptions(subSel, opts, defaultPick);
+    };
+
+    const syncOrigFromTimetable = () => {
+      if (!clsSel || !daySel || !blkSel || !cSel || !tSel) return;
+      const di = DAYS.indexOf(daySel.value);
+      const bi = BLOCKS.findIndex(b => b[0] === blkSel.value);
+      const wk = +(wkSel && wkSel.value) || SCHOOL.week;
+      const cell = cellOf(clsSel.value, wk, di, bi);
+      if (cell && cell.course) {
+        const cleanC = cell.course.replace(/（.*?）/g, "");
+        const cleanT = (cell.teacher || "").replace(/（.*?）/g, "");
+        if (COURSES.some(c => c.name === cleanC)) {
+          setSelectOptions(cSel, courseSelectOptions(clsDept(clsSel.value)), cleanC);
+          const linked = courseTeachers(cleanC);
+          const pickT = linked.includes(cleanT) ? cleanT : (linked[0] || cleanT);
+          setSelectOptions(tSel, courseBoundTeacherOptions(cleanC, pickT), pickT);
+          if (tHint) tHint.textContent = `已自动读取本节排课「${cleanC}」并筛选 ${linked.length} 位授课教师`;
+        }
+      }
+    };
+
+    const updateModeAndPreview = () => {
+      const tp = curType();
+      const sm = curSubMode();
+      const isSub = tp === "代课";
+      const isCross = isSub && sm === "跨科替课";
+      const isSwapOrEmpty = tp === "对调" || tp === "调至空节";
+      setShow("toDay", isSwapOrEmpty);
+      setShow("toBlock", isSwapOrEmpty);
+      setShow("subMode", isSub);
+      setShow("subCourse", isCross);
+      setShow("subTeacher", isSub);
+      setShow("toRoom", tp !== "停课");
+      setShow("makeupPlan", tp === "停课");
+
+      const clsName = (clsSel && clsSel.value) || initCls;
+      const wk = +(wkSel && wkSel.value) || SCHOOL.week;
+      const di = DAYS.indexOf(daySel.value), bi = BLOCKS.findIndex(b => b[0] === blkSel.value);
+      const toDi = DAYS.indexOf(toDaySel.value), toBi = BLOCKS.findIndex(b => b[0] === toBlkSel.value);
+      const cn = cSel.value, tn = tSel.value;
+      const tgt = cellOf(clsName, wk, toDi, toBi);
+
+      if (tp === "对调") {
+        if (di === toDi && bi === toBi) {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;">${icon("alarm-warning-line")} <b>原节次与目标节次相同</b>，请选择需要两边互换的目标星期与节次。</div>`;
+        } else if (tgt) {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg);line-height:1.65;">
+            <div style="font-weight:600;color:var(--brand);display:flex;align-items:center;gap:6px;">${icon("exchange-line")} 双向对调预览（生效后两边课程自动互换）</div>
+            <div style="margin-top:4px;"><b>${esc(daySel.value)} ${esc(blkSel.value)}</b>：${esc(cn)}（${esc(tn)}） &nbsp;<b style="color:var(--brand);">⇄</b>&nbsp; <b>${esc(toDaySel.value)} ${esc(toBlkSel.value)}</b>：${esc(tgt.course)}（${esc(tgt.teacher)} · ${esc(tgt.room)}）</div>
+            <div style="font-size:12px;color:var(--fg-2);margin-top:2px;">互换结果：${esc(daySel.value)} ${esc(blkSel.value)} 改上 <b>${esc(tgt.course)}（${esc(tgt.teacher)}）</b>，${esc(toDaySel.value)} ${esc(toBlkSel.value)} 改上 <b>${esc(cn)}（${esc(tn)}）</b>。</div>
+          </div>`;
+        } else {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <span>${icon("information-line")} <b>${esc(toDaySel.value)} ${esc(toBlkSel.value)} 当前为空节无排课</b>，无需与对方对调，建议直接走「调至空节」。</span>
+            <button type="button" class="btn sm primary" data-sw-type="调至空节">切换为「调至空节」</button>
+          </div>`;
+        }
+      } else if (tp === "调至空节") {
+        if (tgt && !(di === toDi && bi === toBi)) {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <span>${icon("alarm-warning-line")} <b>冲突拦截：</b>${esc(toDaySel.value)} ${esc(toBlkSel.value)} 原排有「<b>${esc(tgt.course)}（${esc(tgt.teacher)}）</b>」，不可直接覆盖！常规调课应改为两边「对调」。</span>
+            <button type="button" class="btn sm primary" data-sw-type="对调">一键转为「对调」</button>
+          </div>`;
+        } else {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--ok-50,#ecfdf5);border:1px solid var(--ok-200,#a7f3d0);font-size:12.5px;color:#065f46;">${icon("checkbox-circle-line")} <b>空节校验通过：</b>${esc(toDaySel.value)} ${esc(toBlkSel.value)} 当前无课，单向移入后原 ${esc(daySel.value)} ${esc(blkSel.value)} 置空。</div>`;
+        }
+      } else if (tp === "代课") {
+        const subT = (subSel && subSel.value) || "待选教师";
+        const subC = isCross && subCourseSel ? subCourseSel.value : cn;
+        prevBox.innerHTML = isCross
+          ? `<div style="padding:10px 12px;border-radius:6px;background:var(--ok-50,#ecfdf5);border:1px solid var(--ok-200,#a7f3d0);font-size:12.5px;color:#065f46;line-height:1.6;">
+              <div>${icon("swap-line")} <b>跨科替课（不调课）：</b>仅将 <b>${esc(daySel.value)} ${esc(blkSel.value)}</b> 的「${esc(cn)}（${esc(tn)}）」替换为 <b>${esc(subT)}</b> 替上「<b>${esc(subC)}</b>」。</div>
+              <div style="font-size:12px;margin-top:2px;">说明：${esc(subT)} 老师原定其他节次（如周二 1-2 节${esc(subC)}）保持照常上课，不做对调！</div>
+            </div>`
+          : `<div style="padding:10px 12px;border-radius:6px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg);">${icon("user-follow-line")} <b>同科代授：</b>${esc(daySel.value)} ${esc(blkSel.value)}「${esc(cn)}」由 <b>${esc(subT)}</b> 代上，课程与其它节次均不变。</div>`;
+      } else {
+        prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line-2);font-size:12.5px;color:var(--fg-2);">${icon("information-line")} <b>停课安排：</b>暂停 ${esc(daySel.value)} ${esc(blkSel.value)}「${esc(cn)}」，建议填写拟补课计划，或改用「代课（含跨科替课）」。</div>`;
+      }
+    };
+
+    UI.on(body, "click", "[data-sw-type]", (e, b) => {
+      const targetRadio = body.querySelector(`input[name='type'][value='${b.dataset.swType}']`);
+      if (targetRadio) { targetRadio.checked = true; updateModeAndPreview(); }
+    });
+    body.querySelectorAll("input[name='type']").forEach(r => r.addEventListener("change", () => {
+      if (curType() === "代课") syncSubTeachers();
+      smartRoom.rebuild(false);
+      updateModeAndPreview();
+    }));
+    body.querySelectorAll("input[name='subMode']").forEach(r => r.addEventListener("change", () => {
+      syncSubTeachers();
+      smartRoom.rebuild(false);
+      updateModeAndPreview();
+    }));
+    if (clsSel) clsSel.addEventListener("change", () => { syncOrigFromTimetable(); smartRoom.rebuild(false); updateModeAndPreview(); });
+    if (daySel) daySel.addEventListener("change", () => { syncOrigFromTimetable(); updateModeAndPreview(); });
+    if (blkSel) blkSel.addEventListener("change", () => { syncOrigFromTimetable(); updateModeAndPreview(); });
+    if (wkSel) wkSel.addEventListener("change", updateModeAndPreview);
+    if (toDaySel) toDaySel.addEventListener("change", updateModeAndPreview);
+    if (toBlkSel) toBlkSel.addEventListener("change", updateModeAndPreview);
+    if (subCourseSel) subCourseSel.addEventListener("change", () => {
+      syncSubTeachers();
+      smartRoom.rebuild(false);
+      updateModeAndPreview();
+    });
+    if (subSel) subSel.addEventListener("change", updateModeAndPreview);
     if (cSel && tSel) {
       cSel.addEventListener("change", () => {
         const cn = cSel.value;
         const linked = courseTeachers(cn);
-        const newTOpts = courseBoundTeacherOptions(cn);
         const pickT = linked[0] || "";
-        setSelectOptions(tSel, newTOpts, pickT);
+        setSelectOptions(tSel, courseBoundTeacherOptions(cn), pickT);
         if (tHint) tHint.textContent = `已按「${cn}」自动筛选 ${linked.length} 位对应授课教师`;
-        if (subSel) {
-          const newSubOpts = subTeacherOptionsForCourse(cn, pickT);
-          setSelectOptions(subSel, newSubOpts, "");
-        }
+        if (curType() === "代课" && curSubMode() === "同科代授") syncSubTeachers();
         smartRoom.rebuild(false);
-        toast(`已按「${cn}」筛选授课教师：${linked.join("、")}`, "info");
+        updateModeAndPreview();
       });
       tSel.addEventListener("change", () => {
-        if (subSel) {
-          const curSub = UI.getValues(subSel)[0] || "";
-          const newSubOpts = subTeacherOptionsForCourse(cSel.value, tSel.value);
-          setSelectOptions(subSel, newSubOpts, curSub === tSel.value ? "" : curSub);
-        }
+        if (curType() === "代课" && curSubMode() === "同科代授") syncSubTeachers();
+        updateModeAndPreview();
       });
     }
+    updateModeAndPreview();
   }
   PC.openAdjustModal = openAdjustModal;
 
@@ -805,11 +1060,11 @@
           { title: "批次", render: r => `<span class="num">${r.id}</span>` }, { title: "导入时间", render: r => `<span class="num">${r.time}</span>` }, { title: "数据来源", key: "source" }, { title: "学期", key: "term" },
           { title: "班级数", align: "center", render: r => `<span class="num">${r.classes}</span>` }, { title: "课时条目", align: "center", render: r => `<span class="num">${fmt(r.lessons)}</span>` },
           { title: "冲突", align: "center", render: r => r.conflict ? `<span class="num" style="color:var(--accent)">${r.conflict}</span>` : `<span class="muted">0</span>` }, { title: "操作人", key: "by" }, { title: "结果", render: r => tag(r.status, "ok") }] }) },
-        { key: "adj", label: "调停课记录（实时同步调停课管理）", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(adjustList()), pageSize: 6, filters: [{ key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 100 }, { key: "status", label: "状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 130 }, { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 150 }], columns: [
+        { key: "adj", label: "调停课记录（实时同步调停课管理）", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(adjustList()), pageSize: 6, filters: [{ key: "type", label: "方式", type: "select", options: ADJ_TYPES, width: 105 }, { key: "status", label: "状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 130 }, { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 150 }], columns: [
           { title: "单号", width: 120, render: r => `<span class="num">${esc(r.id)}</span>` },
           { title: "班级 / 课程", render: r => `<b>${esc(r.cls)}</b> · ${esc(r.course)}` },
           { title: "原时间", render: r => esc(r.from || `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}`) },
-          { title: "方式", width: 76, render: r => tag(r.type, r.type === "停课" ? "danger" : r.type === "代课" ? "brand" : "accent") },
+          { title: "方式", width: 105, render: r => tag(adjustTypeLabel(r), ADJ_TYPE_TONE[r.type] || "accent") },
           { title: "审批状态", width: 112, render: r => { const stI = ADJ_ST[r.status] || [r.status, ""]; return tag(stI[0], stI[1]); } },
           { title: "来源", width: 96, render: r => tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "") },
           { title: "操作", width: 96, render: r => ops([{ op: "view", text: PC.perm.canApproveAdjust(r) ? "审批" : "详情" }]) }
@@ -918,14 +1173,15 @@
         const pendEdu = rows.filter(a => a.status === "edu_pending");
         const weekOk = rows.filter(a => a.status === "approved" && a.week === SCHOOL.week);
         const mpCnt = rows.filter(a => a.source === "微信小程序").length;
-        const cTiao = rows.filter(a => a.type === "调课").length;
+        const cSwap = rows.filter(a => a.type === "对调").length;
+        const cEmpty = rows.filter(a => a.type === "调至空节" || a.type === "调课").length;
         const cDai = rows.filter(a => a.type === "代课").length;
         const cTing = rows.filter(a => a.type === "停课").length;
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "待审核申请", value: pendAll.length, unit: "条", icon: "time-line", tone: pendAll.length ? "warn" : "", foot: `专业部待审 ${rows.filter(a => a.status === "dept_pending").length} · 教务待终审 ${pendEdu.length}` },
-          { label: "待教务科终审", value: pendEdu.length, unit: "条", icon: "file-list-3-line", tone: pendEdu.length ? "brand" : "", foot: "终审通过自动回写课表" },
+          { label: "待教务科终审", value: pendEdu.length, unit: "条", icon: "file-list-3-line", tone: pendEdu.length ? "brand" : "", foot: "终审通过双向自动回写课表" },
           { label: "本周已生效调停课", value: weekOk.length, unit: "次", icon: "checkbox-circle-line", foot: `第 ${SCHOOL.week} 周 · 已通知师生` },
-          { label: "累计调 / 代 / 停", value: rows.length, unit: "条", icon: "exchange-line", foot: `调课 ${cTiao} · 代课 ${cDai} · 停课 ${cTing}` },
+          { label: "对调 / 空节 / 代替 / 停", value: rows.length, unit: "条", icon: "exchange-line", foot: `对调 ${cSwap} · 空节 ${cEmpty} · 代/替 ${cDai} · 停 ${cTing}` },
           { label: "小程序前端提交", value: mpCnt, unit: "条", icon: "smartphone-line", foot: "与微信小程序实时互通" }
         ], 5);
       };
@@ -959,14 +1215,14 @@
           ] : [],
           filters: [
             { key: "status", label: "审批状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 140 },
-            { key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 105 },
+            { key: "type", label: "方式", type: "select", options: ADJ_TYPES, width: 112 },
             ...(PC.scope.level === "school" ? [{ key: "dept", label: "专业部", type: "select", options: deptOpts, width: 150 }] : []),
             { key: "source", label: "来源", type: "select", options: ["微信小程序", "PC 课表", "PC 申请", "教务登记"], width: 120 },
-            { key: "q", placeholder: "单号 / 班级 / 课程 / 教师 / 原因", match: (r, v) => (r.id + r.cls + r.course + r.teacher + (r.subTeacher || "") + r.reason).includes(v), width: 210 }
+            { key: "q", placeholder: "单号 / 班级 / 课程 / 教师 / 原因", match: (r, v) => (r.id + r.cls + r.course + r.teacher + (r.subTeacher || "") + (r.swapCourse || "") + (r.subCourse || "") + r.reason).includes(v), width: 210 }
           ],
           columns: [
-            { title: "申请单号 / 来源", width: 118, render: r => `<div class="num" style="font-weight:600;font-size:12px;">${esc(r.id)}</div><div class="mt4">${tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "")}</div>` },
-            { title: "方式", width: 58, render: r => tag(r.type, r.type === "停课" ? "danger" : r.type === "代课" ? "brand" : "accent") },
+            { title: "申请单号 / 来源", width: 116, render: r => `<div class="num" style="font-weight:600;font-size:12px;">${esc(r.id)}</div><div class="mt4">${tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "")}</div>` },
+            { title: "方式", width: 98, render: r => tag(adjustTypeLabel(r), ADJ_TYPE_TONE[r.type] || "accent") },
             { title: "班级与课程", width: 162, render: r => `<b>${esc(r.cls)}</b> · ${esc(r.course)}<div class="muted" style="font-size:12px;">${esc(r.dept.replace("专业部", ""))} · ${esc(r.teacher)}</div>` },
             { title: "原时间 → 调整后安排", render: r => `<div style="font-size:12px;">${esc(r.from || `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}`)}</div><div style="font-size:12px;color:var(--brand);margin-top:2px;">→ ${esc(r.to || "—")}</div>` },
             { title: "原因说明", render: r => `<div class="ellipsis" style="max-width:148px;" title="${esc(r.reason)}">${esc(r.reason)}</div><div class="muted num" style="font-size:11.5px;">${esc(r.applicant || r.teacher)} · ${(r.time || "").slice(5)}</div>` },
@@ -1012,22 +1268,24 @@
         const deptNames = DEPTS.map(d => d.short);
         const byDept = tp => DEPTS.map(d => rows.filter(r => r.dept === d.name && r.type === tp).length);
         const typeItems = [
-          { label: "调课", value: rows.filter(r => r.type === "调课").length, color: "#1B4B8A" },
-          { label: "代课", value: rows.filter(r => r.type === "代课").length, color: "#3AD1C5" },
+          { label: "对调", value: rows.filter(r => r.type === "对调").length, color: "#1B4B8A" },
+          { label: "调至空节", value: rows.filter(r => r.type === "调至空节" || r.type === "调课").length, color: "#4EA8FF" },
+          { label: "代课/替课", value: rows.filter(r => r.type === "代课").length, color: "#3AD1C5" },
           { label: "停课", value: rows.filter(r => r.type === "停课").length, color: "#E8710A" }
-        ];
+        ].filter(x => x.value > 0);
         const statusItems = Object.entries(ADJ_ST).map(([k, [lb]], i) => ({
           label: lb, value: rows.filter(r => r.status === k).length,
           color: ["#E89A14", "#1B4B8A", "#2F8F5B", "#C23B30", "#8A94A6"][i]
         })).filter(x => x.value > 0);
         bd.innerHTML = `<div class="grid g2 mt12">
-          ${card("各专业部调课 / 代课 / 停课分布（柱形图）", `
+          ${card("各专业部对调 / 空节 / 代替课 / 停课分布（柱形图）", `
             ${chart.bar({ labels: deptNames, height: 220, showVal: true, series: [
-              { name: "调课", data: byDept("调课"), color: "#1B4B8A" },
-              { name: "代课", data: byDept("代课"), color: "#3AD1C5" },
+              { name: "对调", data: byDept("对调"), color: "#1B4B8A" },
+              { name: "调至空节", data: byDept("调至空节"), color: "#4EA8FF" },
+              { name: "代/替课", data: byDept("代课"), color: "#3AD1C5" },
               { name: "停课", data: byDept("停课"), color: "#E8710A" }
             ] })}
-            ${chart.legend([{ label: "调课", color: "#1B4B8A" }, { label: "代课", color: "#3AD1C5" }, { label: "停课", color: "#E8710A" }])}`)}
+            ${chart.legend([{ label: "对调", color: "#1B4B8A" }, { label: "调至空节", color: "#4EA8FF" }, { label: "代/替课", color: "#3AD1C5" }, { label: "停课", color: "#E8710A" }])}`)}
           ${card("调整方式与审批状态结构（扇形图）", `
             <div class="grid g2" style="align-items:center;gap:16px;padding:10px 0;">
               <div class="col" style="align-items:center;gap:10px;">

@@ -4,7 +4,7 @@
    ========================================================= */
 (function () {
   "use strict";
-  const { PERSONS: P, makeRng, genName, maskName, CLASSES, DEPTS, fmtDate, daysAgo } = DATA;
+  const { PERSONS: P, makeRng, genName, maskName, CLASSES, STUDENTS, DEPTS, fmtDate, daysAgo, pad } = DATA;
   const rng = makeRng(4242);
   const dt = (n, h, m) => fmtDate(daysAgo(n, h, m), true);
 
@@ -351,44 +351,84 @@
   };
 
   // ---------- 调停课管理共享数据（小程序 t-adjust ↔ PC edu/adjust ↔ 课表管理双向实时同步） ----------
+  // type: "对调"(两节互换) | "调至空节"(移至空节) | "代课"(subMode: "same"同科代授 | "cross"跨科替课，不动其他节次) | "停课"
   // status: dept_pending(待专业部审核) | edu_pending(待教务科审核) | approved(已通过) | rejected(已驳回) | cancelled(已撤回)
   const ADJ_DAYS = ["周一", "周二", "周三", "周四", "周五"];
   const ADJ_BLOCKS = ["第 1-2 节", "第 3-4 节", "第 5-6 节", "第 7-8 节", "晚自习"];
   const ADJUSTS = [
     {
-      id: "TK2026120401", type: "调课", cls: P.student.cls, dept: P.student.dept,
-      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
-      week: 14, day: 2, block: 0, from: "第 14 周 周三 第 1-2 节",
-      toWeek: 14, toDay: 3, toBlock: 2, toRoom: "数控实训室 E101", subTeacher: "",
-      to: "第 14 周 周四 第 5-6 节 · 数控实训室 E101",
-      reason: "参加河源市技能竞赛数控赛项裁判工作协调会，已与教研组核对场地空闲。",
+      id: "TK2026120401", type: "对调", subMode: "", cls: P.student.cls, dept: P.student.dept,
+      course: "艺术", teacher: "黄*婷", applicant: "黄*婷",
+      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节 · 艺术（黄*婷）",
+      toWeek: 14, toDay: 3, toBlock: 0, toRoom: "崇德楼 204",
+      swapCourse: "英语", swapTeacher: "谢*雅", swapRoom: "崇德楼 204", peerConfirmed: true,
+      subTeacher: "", subCourse: "",
+      to: "双向对调 ⇄ 第 14 周 周四 第 1-2 节 · 英语（谢*雅 · 崇德楼 204）",
+      reason: "周二上午参加全市中职艺术教研观摩，已与英语谢*雅老师协商一致，将周二 1-2 节艺术与周四 1-2 节英语两边互换对调。",
       makeupPlan: "", source: "微信小程序", status: "edu_pending",
       deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(0, 10, 15),
       eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 9, 24),
       logs: [
-        { time: dt(0, 9, 24), text: `${P.headTeacher.name} 通过微信小程序提交调课申请（${P.student.cls} · 数控车削编程与加工）` },
-        { time: dt(0, 10, 15), text: "智能制造专业部主任 陈*国 初审通过：场地无冲突，转教务科终审", tone: "ok" }
+        { time: dt(0, 9, 24), text: `黄*婷 通过微信小程序提交对调申请：${P.student.cls} 周二 1-2 节「艺术」⇄ 周四 1-2 节「英语（谢*雅）」` },
+        { time: dt(0, 9, 45), text: "对方授课教师 谢*雅 已线上确认同意互换节次", tone: "ok" },
+        { time: dt(0, 10, 15), text: "智能制造专业部主任 陈*国 初审通过：双向时间与课室无冲突，转教务科终审", tone: "ok" }
       ]
     },
     {
-      id: "TK2026120402", type: "代课", cls: P.student.cls, dept: P.student.dept,
-      course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
-      week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节",
-      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "崇德楼 305 智慧录播室", subTeacher: "罗*辉",
-      to: "代课教师：罗*辉 · 崇德楼 305 智慧录播室",
-      reason: "外出陪同学生参加市级职业院校技能抽测，已提前与罗*辉老师完成教案交接。",
+      id: "TK2026120402", type: "代课", subMode: "cross", cls: P.student.cls, dept: P.student.dept,
+      course: "英语", teacher: "谢*雅", applicant: "谢*雅",
+      week: 14, day: 3, block: 0, from: "第 14 周 周四 第 1-2 节 · 英语（谢*雅）",
+      toWeek: 14, toDay: 3, toBlock: 0, toRoom: "崇德楼 204",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: true,
+      subTeacher: "黄*婷", subCourse: "艺术",
+      to: "跨科替课：由 黄*婷 替上「艺术」 · 崇德楼 204（周二原艺术课照常上，不做对调）",
+      reason: "周四上午赴市教育局参加英语命题会无空授课，请艺术老师黄*婷周四 1-2 节跨科替上艺术课（周二 1-2 节原艺术课正常照上，无需调课）。",
       makeupPlan: "", source: "微信小程序", status: "dept_pending",
       deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 42),
       logs: [
-        { time: dt(0, 13, 42), text: "陈*强 通过微信小程序提交代课申请，拟由罗*辉代授" }
+        { time: dt(0, 13, 42), text: "谢*雅 通过微信小程序提交跨科替课申请：周四 1-2 节英语由 黄*婷 替上「艺术」（不动其他节次）" }
       ]
     },
     {
-      id: "TK2026120403", type: "停课", cls: P.student.cls, dept: P.student.dept,
+      id: "TK2026120403", type: "代课", subMode: "same", cls: P.student.cls, dept: P.student.dept,
+      course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
+      week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节 · CAD/CAM 应用（陈*强）",
+      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "信息楼 402 CAD 机房",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: true,
+      subTeacher: "罗*辉", subCourse: "CAD/CAM 应用",
+      to: "同科代授：由 罗*辉 代授「CAD/CAM 应用」 · 信息楼 402 CAD 机房",
+      reason: "外出陪同学生参加市级职业院校技能抽测，已提前与同课程罗*辉老师完成教案交接。",
+      makeupPlan: "", source: "微信小程序", status: "dept_pending",
+      deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 11, 26),
+      logs: [
+        { time: dt(0, 11, 26), text: "陈*强 通过微信小程序提交同科代课申请，拟由罗*辉代授 CAD/CAM 应用" }
+      ]
+    },
+    {
+      id: "TK2026120404", type: "调至空节", subMode: "", cls: P.student.cls, dept: P.student.dept,
+      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
+      week: 14, day: 2, block: 0, from: "第 14 周 周三 第 1-2 节 · 数控车削编程与加工",
+      toWeek: 14, toDay: 4, toBlock: 3, toRoom: "数控实训室 E101",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: false,
+      subTeacher: "", subCourse: "",
+      to: "移至空节 → 第 14 周 周五 第 7-8 节 · 数控实训室 E101",
+      reason: "参加河源市技能竞赛数控赛项裁判协调会，核实周五第 7-8 节本班及 E101 实训室均空闲，单向调至该空节。",
+      makeupPlan: "", source: "微信小程序", status: "edu_pending",
+      deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(0, 14, 20),
+      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 55),
+      logs: [
+        { time: dt(0, 13, 55), text: `${P.headTeacher.name} 提交调至空节申请（${P.student.cls} · 数控车削编程与加工 → 周五 7-8 节空节）` },
+        { time: dt(0, 14, 20), text: "智能制造专业部初审通过：目标空节及 E101 无占用，转教务科终审", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120405", type: "停课", subMode: "", cls: P.student.cls, dept: P.student.dept,
       course: "语文", teacher: "黄*婷", applicant: "黄*婷",
-      week: 14, day: 3, block: 0, from: "第 14 周 周四 第 1-2 节",
-      toWeek: 15, toDay: 2, toBlock: 3, toRoom: "崇德楼 204", subTeacher: "",
-      to: "停课（拟第 15 周周三 第 7-8 节补课）",
+      week: 14, day: 3, block: 2, from: "第 14 周 周四 第 5-6 节 · 语文（黄*婷）",
+      toWeek: 15, toDay: 2, toBlock: 3, toRoom: "崇德楼 204",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: false,
+      subTeacher: "", subCourse: "",
+      to: "停课（拟第 15 周周三 第 7-8 节在崇德楼 204 补课）",
       reason: "赴广州参加省中职公共基础课新课标专题教研培训。",
       makeupPlan: "第 15 周周三 第 7-8 节在崇德楼 204 补课 2 课时", source: "PC 课表", status: "dept_pending",
       deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 11, 8),
@@ -397,42 +437,31 @@
       ]
     },
     {
-      id: "TK2026120404", type: "调课", cls: "24汽修1班", dept: "交通旅游专业部",
-      course: "汽车发动机构造与维修", teacher: "邓*勇", applicant: "邓*勇",
-      week: 14, day: 3, block: 1, from: "第 14 周 周四 第 3-4 节",
-      toWeek: 14, toDay: 4, toBlock: 2, toRoom: "尚技楼 G103", subTeacher: "",
-      to: "第 14 周 周五 第 5-6 节 · 尚技楼 G103",
-      reason: "G103 汽车维修实训室上午进行举升机安全年检，调整至周五下午实训。",
-      makeupPlan: "", source: "微信小程序", status: "edu_pending",
-      deptReviewer: "邓*勇（交通旅游专业部）", deptAt: dt(0, 14, 20),
-      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 55),
-      logs: [
-        { time: dt(0, 13, 55), text: "邓*勇 提交调课申请（24汽修1班 · 汽车发动机构造与维修）" },
-        { time: dt(0, 14, 20), text: "交通旅游专业部初审通过，转教务科终审", tone: "ok" }
-      ]
-    },
-    {
-      id: "TK2026120301", type: "调课", cls: "24数控2班", dept: "智能制造专业部",
+      id: "TK2026120301", type: "对调", subMode: "", cls: "25数控1班", dept: "智能制造专业部",
       course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
-      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节",
-      toWeek: 14, toDay: 2, toBlock: 1, toRoom: "数控实训室 E101", subTeacher: "",
-      to: "第 14 周 周三 第 3-4 节 · 数控实训室 E101",
-      reason: "参加河源市技能竞赛裁判培训，提前向教务科报备调课。",
+      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节 · 数控车削编程与加工",
+      toWeek: 14, toDay: 2, toBlock: 1, toRoom: "数控实训室 E101",
+      swapCourse: "数学", swapTeacher: "邓*", swapRoom: "崇德楼 205", peerConfirmed: true,
+      subTeacher: "", subCourse: "",
+      to: "双向对调 ⇄ 第 14 周 周三 第 3-4 节 · 数学（邓*）",
+      reason: "参加河源市技能竞赛裁判培训，与数学邓*老师商定两边对调节次。",
       makeupPlan: "", source: "微信小程序", status: "approved",
       deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(2, 11, 20),
       eduReviewer: "教务科 · 吴*平", eduAt: dt(2, 15, 10), rejectReason: "", time: dt(2, 9, 40),
       logs: [
-        { time: dt(2, 9, 40), text: `${P.headTeacher.name} 通过微信小程序提交调课申请` },
+        { time: dt(2, 9, 40), text: `${P.headTeacher.name} 通过微信小程序提交对调申请` },
         { time: dt(2, 11, 20), text: "智能制造专业部初审通过", tone: "ok" },
-        { time: dt(2, 15, 10), text: "教务科终审通过，课表已自动更新并通知师生", tone: "ok" }
+        { time: dt(2, 15, 10), text: "教务科终审通过，两节课程已双向互换并通知师生", tone: "ok" }
       ]
     },
     {
-      id: "TK2026120202", type: "代课", cls: "25电商1班", dept: "商务管理专业部",
+      id: "TK2026120202", type: "代课", subMode: "same", cls: "25电商1班", dept: "商务管理专业部",
       course: "直播营销实务", teacher: "罗*芬", applicant: "罗*芬",
-      week: 14, day: 0, block: 2, from: "第 14 周 周一 第 5-6 节",
-      toWeek: 14, toDay: 0, toBlock: 2, toRoom: "崇德楼 C105", subTeacher: "谢*雅",
-      to: "代课教师：谢*雅 · 崇德楼 C105",
+      week: 14, day: 0, block: 2, from: "第 14 周 周一 第 5-6 节 · 直播营销实务",
+      toWeek: 14, toDay: 0, toBlock: 2, toRoom: "崇德楼 C105",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: true,
+      subTeacher: "谢*雅", subCourse: "直播营销实务",
+      to: "同科代授：由 谢*雅 代授 · 崇德楼 C105",
       reason: "赴合作企业回访顶岗实习学生，委托同专业部教师代课。",
       makeupPlan: "", source: "PC 课表", status: "approved",
       deptReviewer: "罗*芬（商务管理专业部）", deptAt: dt(3, 14, 10),
@@ -444,19 +473,21 @@
       ]
     },
     {
-      id: "TK2026120103", type: "停课", cls: "25幼保1班", dept: "艺术教育专业部",
+      id: "TK2026120103", type: "停课", subMode: "", cls: "25幼保1班", dept: "艺术教育专业部",
       course: "乐理与视唱", teacher: "曾*强", applicant: "曾*强",
-      week: 13, day: 4, block: 2, from: "第 13 周 周五 第 5-6 节",
-      toWeek: 14, toDay: 1, toBlock: 3, toRoom: "明德楼 A402", subTeacher: "",
+      week: 13, day: 4, block: 2, from: "第 13 周 周五 第 5-6 节 · 乐理与视唱",
+      toWeek: 14, toDay: 1, toBlock: 3, toRoom: "明德楼 A402",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: false,
+      subTeacher: "", subCourse: "",
       to: "停课（未附补课方案，已驳回）",
       reason: "个人事务临时请假。",
       makeupPlan: "", source: "微信小程序", status: "rejected",
       deptReviewer: "艺术教育专业部", deptAt: dt(4, 10, 45),
-      eduReviewer: "教务科 · 吴*平", eduAt: dt(4, 14, 18), rejectReason: "停课须提前明确补课时间或安排同教研组代课教师，请补充后重新提交。", time: dt(4, 9, 12),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(4, 14, 18), rejectReason: "停课须提前明确补课时间或安排同教研组代课 / 跨科替课，请补充后重新提交。", time: dt(4, 9, 12),
       logs: [
         { time: dt(4, 9, 12), text: "曾*强 通过微信小程序提交停课申请" },
-        { time: dt(4, 10, 45), text: "艺术教育专业部初审意见：建议改为代课或补充补课时间" },
-        { time: dt(4, 14, 18), text: "教务科驳回：停课须提前明确补课时间或安排代课教师", tone: "danger" }
+        { time: dt(4, 10, 45), text: "艺术教育专业部初审意见：建议改为跨科替课或补充补课时间" },
+        { time: dt(4, 14, 18), text: "教务科驳回：停课须提前明确补课时间或安排代课/替课教师", tone: "danger" }
       ]
     }
   ];
@@ -469,25 +500,38 @@
     "商务管理专业部": ["电子商务基础", "网店运营", "基础会计"],
     "艺术教育专业部": ["幼儿卫生保健", "美术基础", "服装结构制图"]
   };
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     const c = adjRng.pick(CLASSES);
-    const tp = adjRng.pick(["调课", "代课", "停课"]);
+    const tp = adjRng.pick(["对调", "调至空节", "代课", "停课"]);
+    const subMode = tp === "代课" ? (i % 2 === 0 ? "cross" : "same") : "";
     const wk = 14 - Math.floor((i + 2) / 3);
     const di = adjRng.int(0, 4), bi = adjRng.int(0, 3);
     const toDi = (di + 1) % 5, toBi = (bi + 1) % 4;
     const tName = maskName(genName(adjRng));
     const subT = tp === "代课" ? maskName(genName(adjRng)) : "";
+    const swapT = tp === "对调" ? maskName(genName(adjRng)) : "";
     const course = adjRng.pick(adjCourses[c.dept] || ["语文", "数学"]);
+    const swapCourse = tp === "对调" ? adjRng.pick(["语文", "数学", "英语", "思想政治"]) : "";
+    const subCourse = tp === "代课" ? (subMode === "cross" ? adjRng.pick(["艺术", "历史", "体育与健康"]) : course) : "";
     const st = i === 0 ? "dept_pending" : "approved";
     const tStr = dt(i + 2, 10, adjRng.int(10, 55));
     const deptShared = SHARED_ROOMS.filter(r => r.status === "可用" && (r.openScope === c.dept || r.openScope === "全校共用"));
     const pickRoom = /加工|维修|配置|技艺|制图/.test(course) && deptShared.length ? adjRng.pick(deptShared).name : (c.homeroom || "崇德楼 305 智慧录播室");
+    const toStr = tp === "停课"
+      ? `停课（第 ${wk + 1} 周补课）`
+      : tp === "对调"
+        ? `双向对调 ⇄ 第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${swapCourse}（${swapT}）`
+        : tp === "代课"
+          ? (subMode === "cross" ? `跨科替课：由 ${subT} 替上「${subCourse}」 · ${pickRoom}` : `同科代授：由 ${subT} 代授 · ${pickRoom}`)
+          : `移至空节 → 第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${pickRoom}`;
     ADJUSTS.push({
       id: "TK202611" + String(28 - i).padStart(2, "0") + "0" + (i + 1),
-      type: tp, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
-      week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]}`,
-      toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: pickRoom, subTeacher: subT,
-      to: tp === "停课" ? `停课（第 ${wk + 1} 周补课）` : tp === "代课" ? `代课教师：${subT} · ${pickRoom}` : `第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${pickRoom}`,
+      type: tp, subMode, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
+      week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]} · ${course}`,
+      toWeek: wk, toDay: tp === "代课" ? di : toDi, toBlock: tp === "代课" ? bi : toBi, toRoom: pickRoom,
+      swapCourse, swapTeacher: swapT, swapRoom: c.homeroom || pickRoom, peerConfirmed: tp === "对调" || tp === "代课",
+      subTeacher: subT, subCourse,
+      to: toStr,
       reason: adjRng.pick(adjReasons), makeupPlan: tp === "停课" ? `第 ${wk + 1} 周晚自习前补足 2 课时` : "",
       source: i % 2 === 0 ? "微信小程序" : "教务登记", status: st,
       deptReviewer: st === "approved" ? `${c.dept}主任` : "", deptAt: st === "approved" ? tStr : "",
@@ -498,6 +542,375 @@
         : [{ time: tStr, text: `${tName} 提交${tp}申请（${c.name} · ${course}），待专业部审核` }]
     });
   }
+
+  // ---------- 招生全周期共享引擎（定时开放窗口 ↔ 预报名 ↔ 录取查询 ↔ 在线注册报到 ↔ 学籍档案建档） ----------
+  const ENROLL = (() => {
+    const YEAR = 2026;
+    const config = {
+      year: YEAR,
+      batchName: `${YEAR}年秋季招生批次`,
+      reportDate: `${YEAR} 年 8 月 30 日至 31 日`,
+      hotline: "0762-3692345 / 3692678",
+      windows: {
+        apply: { key: "apply", title: "招生计划与在线预报名", period: "每年 5–6 月定时开启", start: `${YEAR}-05-01`, end: `${YEAR}-06-30`, enabled: true, desc: "定期发布当年在招专业计划并开放线上预报名通道，支持第一/第二志愿与服从调剂登记。" },
+        query: { key: "query", title: "录取结果在线查询", period: "每年 7–8 月定时开启", start: `${YEAR}-07-15`, end: `${YEAR}-08-25`, enabled: true, desc: "凭姓名、报名号或中考准考证号查询是否被本校录取，实时预览电子录取通知书。" },
+        register: { key: "register", title: "录取新生在线注册报到", period: "每年 8 月下旬定时开启", start: `${YEAR}-08-18`, end: `${YEAR}-08-31`, enabled: true, desc: "已录取新生完善学籍采集、确认住宿与代收费并生成报到码，后台一键分班转入学籍档案。" }
+      }
+    };
+
+    const pr = makeRng(6060);
+    const items = [];
+    DATA.DEPTS.forEach(d => d.items.forEach(it => {
+      items.push({
+        id: "ZS" + String(items.length + 1).padStart(2, "0"),
+        dept: d.name, deptShort: d.short, name: it.name, level: it.level,
+        plan: it.plan, count: it.count,
+        admitted: Math.min(it.plan, Math.round(it.count * (0.78 + pr.next() * 0.12))),
+        years: it.level === "全日制" ? 3 : it.level === "三二分段" ? "3+2" : "3+4",
+        partner: it.level === "三二分段" ? pr.pick(["河源职业技术学院", "广东科学技术职业学院", "广州番禺职业技术学院"]) : it.level === "3+4中本贯通" ? "韶关学院" : "",
+        status: "招生中", fee: it.level === "全日制" ? "免学费" : "免学费（中职段）"
+      });
+    }));
+
+    const COUNTIES = [
+      ["源城区", 72, "上城 新江 东埔 高埔岗 源西 源南 埔前 宝源 越王 明珠"],
+      ["东源县", 68, "仙塘 蓝口 黄村 曾田 柳城 义合 船塘 顺天 康禾 灯塔 骆湖 上莞 涧头 新港 半江 双江 锡场"],
+      ["龙川县", 84, "老隆 佗城 鹤市 黄布 通衢 登云 丰稔 赤光 车田 贝岭 细坳 上坪 岩镇 新田 四都 黎咀 义都 麻布岗 紫市 田心 龙母 回龙"],
+      ["紫金县", 70, "紫城 龙窝 九和 上义 蓝塘 凤安 义容 古竹 临江 柏埔 黄塘 敬梓 水墩 南岭 苏区 瓦溪 好义 中坝"],
+      ["和平县", 52, "阳明 彭寨 东水 林寨 热水 礼士 合水 公白 古寨 上陵 优胜 贝墩 青州 大坝 长塘 下车 浰源"],
+      ["连平县", 46, "元善 内莞 陂头 溪山 隆街 田源 油溪 忠信 高莞 大湖 三角 绣缎"],
+      ["江东新区", 21, "城东 临江 古竹 江东 东江 桂山"],
+      ["市直", 32, ""]
+    ];
+    const SUF = ["中学", "初级中学", "第二中学", "实验学校", "镇中心学校", "第一中学", "第三中学", "九年一贯制学校", "明德学校", "育才学校", "培英学校"];
+    const schools = [];
+    const sr = makeRng(6161);
+    COUNTIES.forEach(([cty, n, towns]) => {
+      const seen = new Set();
+      const T = towns.split(" ").filter(Boolean);
+      const MS = ["实验", "外国语", "东华", "正德", "宏达", "博文", "龙岭", "育才", "启明", "星源", "田家炳", "卓越", "中英文", "广州大学附属", "华南师大附属", "明珠"];
+      for (let i = 0; i < n; i++) {
+        let name;
+        if (cty === "市直") name = i < 16 ? `河源市第${["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六"][i]}中学` : `河源市${MS[i - 16]}学校`;
+        else { do { name = (cty === "源城区" ? "河源市" : cty.replace(/县|区|新区/, "")) + sr.pick(T) + sr.pick(SUF); } while (seen.has(name)); }
+        seen.add(name);
+        const grads = sr.int(80, cty === "市直" || cty === "源城区" ? 620 : 380);
+        const ap = Math.round(grads * (0.03 + sr.next() * 0.09));
+        schools.push({
+          id: "SY" + String(schools.length + 1).padStart(3, "0"), name, county: cty,
+          type: sr.chance(0.86) ? "公办" : "民办",
+          kind: name.includes("九年") || name.includes("实验学校") ? "九年一贯制" : name.includes("镇中心") ? "完全小学附设初中" : "初级中学",
+          grads, applied: ap, admitted: Math.round(ap * (0.72 + sr.next() * 0.2)),
+          contact: maskName(genName(sr)), phone: DATA.maskPhone(sr), base: sr.chance(0.18),
+          hist: Array.from({ length: 7 }, () => Math.max(0, Math.round(ap * (0.6 + sr.next() * 0.7)))),
+          visit: sr.chance(0.6) ? fmtDate(new Date(YEAR, sr.int(2, 10), sr.int(1, 28))) : ""
+        });
+      }
+    });
+
+    const ar = makeRng(6262);
+    const apps = [];
+    const findItem = (name, level) => items.find(x => x.name === name && (!level || x.level === level)) || items[0];
+
+    // 4 位典型演示新生（覆盖「已录取待注册 / 已在线注册待建档 / 已注册入籍建档 / 审核中」4 种完整状态）
+    const stuCls26Rob = CLASSES.find(c => c.grade === "2026级" && c.major === "工业机器人技术应用") || CLASSES.find(c => c.grade === "2026级") || CLASSES[0];
+    const preArchivedNo = "2026010101";
+    if (!STUDENTS.some(s => s.no === preArchivedNo)) {
+      STUDENTS.unshift({
+        no: preArchivedNo, fullName: "王嘉诚", name: "王*诚", gender: "男",
+        dept: stuCls26Rob.dept, deptShort: stuCls26Rob.deptShort, cls: stuCls26Rob.name, major: stuCls26Rob.major, grade: "2026级",
+        dorm: "2栋306", moral: 100, parentBound: true, card: "正常", status: "在校",
+        phone: "139****6612", origin: "源城区", psych: "正常",
+        enrollAppId: "BM20260003", noticeNo: "HYLG20260003", regNo: "BD20260003"
+      });
+    }
+
+    const demoPins = [
+      {
+        id: "BM20260001", examNo: "2026010821", fullName: "张明宇", name: "张*宇", gender: "男",
+        idno: "4416022011****3618", idTail: "3618", school: "河源市第二中学", county: "源城区", score: 586,
+        item: findItem("数控技术应用", "3+4中本贯通"), alt: findItem("数控技术应用", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-05-18 10:22`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "张*军", phone: "138****3618", status: "已录取", reason: "",
+        notice: "已查看", noticeNo: "HYLG20260001", sentAt: `${YEAR}-08-05 09:00`,
+        regStatus: "已录取待注册", regInfo: null, studentNo: "", assignedCls: "", assignedDorm: ""
+      },
+      {
+        id: "BM20260002", examNo: "2026010952", fullName: "李思琪", name: "李*琪", gender: "女",
+        idno: "4416252011****204X", idTail: "204X", school: "东源县仙塘中学", county: "东源县", score: 542,
+        item: findItem("电子商务", "全日制"), alt: findItem("直播电商服务", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-05-24 15:10`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "李*梅", phone: "137****2041", status: "已录取", reason: "",
+        notice: "已在线注册", noticeNo: "HYLG20260002", sentAt: `${YEAR}-08-05 09:00`,
+        regStatus: "已注册待建档",
+        regInfo: {
+          regNo: "BD20260002", regTime: `${YEAR}-08-21 14:18`,
+          guardian: "李丽梅", guardianPhone: "137****2041", hukou: "东源县",
+          address: "河源市东源县仙塘镇蝴蝶岭大道****", needDorm: true, uniformSize: "M",
+          feeTotal: 1456, feeDetail: "学费免缴 · 住宿费600元 · 教材费386元 · 校服320元 · 医保150元", feeConfirmed: true
+        },
+        studentNo: "", assignedCls: "", assignedDorm: ""
+      },
+      {
+        id: "BM20260003", examNo: "2026011066", fullName: "王嘉诚", name: "王*诚", gender: "男",
+        idno: "4416022011****7715", idTail: "7715", school: "河源市第一中学", county: "源城区", score: 568,
+        item: findItem("工业机器人技术应用", "三二分段"), alt: findItem("工业机器人技术应用", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-05-12 09:35`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "王*强", phone: "139****6612", status: "已录取", reason: "",
+        notice: "已报到入籍", noticeNo: "HYLG20260003", sentAt: `${YEAR}-08-05 09:00`,
+        regStatus: "已入籍建档",
+        regInfo: {
+          regNo: "BD20260003", regTime: `${YEAR}-08-19 10:05`,
+          guardian: "王志强", guardianPhone: "139****6612", hukou: "源城区",
+          address: "河源市源城区文明路****", needDorm: true, uniformSize: "L",
+          feeTotal: 1456, feeDetail: "学费免缴 · 住宿费600元 · 教材费386元 · 校服320元 · 医保150元", feeConfirmed: true
+        },
+        studentNo: preArchivedNo, assignedCls: stuCls26Rob.name, assignedDorm: "2栋306"
+      },
+      {
+        id: "BM20260004", examNo: "2026011288", fullName: "赵浩然", name: "赵*然", gender: "男",
+        idno: "4416222011****4519", idTail: "4519", school: "龙川县老隆中学", county: "龙川县", score: 495,
+        item: findItem("汽车运用与维修", "全日制"), alt: findItem("新能源汽车运用与维修", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-06-15 16:40`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "赵*华", phone: "136****4519", status: "待审核", reason: "",
+        notice: "", noticeNo: "", sentAt: "",
+        regStatus: "待审核", regInfo: null, studentNo: "", assignedCls: "", assignedDorm: ""
+      }
+    ];
+    demoPins.forEach(p => { p.dept = p.item.dept; apps.push(p); });
+
+    for (let i = 0; i < 164; i++) {
+      const it = ar.pick(items); const sc = ar.pick(schools); const full = genName(ar);
+      const mo = ar.int(5, 6), dd = ar.int(1, 28);
+      const status = i < 20 ? "待审核" : ar.weighted([["已录取", 72], ["已通过", 16], ["已退回", 6]]);
+      const tail = String(ar.int(1000, 9999));
+      const examNo = `2026${String(200001 + i * 11).slice(-6)}`;
+      let notice = "", regStatus = status === "待审核" ? "待审核" : status === "已退回" ? "已退回" : "待发通知书";
+      let regInfo = null, studentNo = "", assignedCls = "", assignedDorm = "";
+      if (status === "已录取") {
+        notice = ar.weighted([["已报到入籍", 45], ["已在线注册", 25], ["已查看", 18], ["已发送", 12]]);
+        if (notice === "已报到入籍") {
+          regStatus = "已入籍建档";
+          const c26 = CLASSES.find(c => c.grade === "2026级" && c.major === it.name) || CLASSES.find(c => c.grade === "2026级" && c.dept === it.dept) || CLASSES[0];
+          const stuMatch = STUDENTS.find(s => s.cls === c26.name);
+          studentNo = stuMatch ? stuMatch.no : `2026${String(i + 200).padStart(6, "0")}`;
+          assignedCls = c26.name;
+          assignedDorm = ar.chance(0.75) ? `${ar.int(1, 6)}栋${ar.int(1, 5)}${String(ar.int(1, 18)).padStart(2, "0")}` : "走读";
+          regInfo = { regNo: `BD${YEAR}${String(i + 10).padStart(4, "0")}`, regTime: `${YEAR}-08-${pad(ar.int(19, 29))} ${pad(ar.int(9, 17))}:${pad(ar.int(10, 55))}`, guardian: maskName(genName(ar)), guardianPhone: DATA.maskPhone(ar), hukou: sc.county, address: `河源市${sc.county}****`, needDorm: assignedDorm !== "走读", uniformSize: ar.pick(["S", "M", "L", "XL"]), feeTotal: assignedDorm !== "走读" ? 1456 : 856, feeConfirmed: true };
+        } else if (notice === "已在线注册") {
+          regStatus = "已注册待建档";
+          const needDorm = ar.chance(0.78);
+          regInfo = { regNo: `BD${YEAR}${String(i + 10).padStart(4, "0")}`, regTime: `${YEAR}-08-${pad(ar.int(20, 29))} ${pad(ar.int(9, 18))}:${pad(ar.int(10, 55))}`, guardian: maskName(genName(ar)), guardianPhone: DATA.maskPhone(ar), hukou: sc.county, address: `河源市${sc.county}****`, needDorm, uniformSize: ar.pick(["S", "M", "L", "XL"]), feeTotal: needDorm ? 1456 : 856, feeConfirmed: true };
+        } else {
+          regStatus = "已录取待注册";
+        }
+      } else if (status === "已通过") {
+        notice = "未生成";
+      }
+      const docs = { "户口簿": true, "初中毕业证明": ar.chance(0.9), "近期免冠照片": true, "中考成绩单": ar.chance(0.93) };
+      apps.push({
+        id: `BM${YEAR}${String(10100 + i * 7).slice(1)}`, examNo, fullName: full, name: maskName(full),
+        gender: ar.chance(0.56) ? "男" : "女", idno: `4416${pad(ar.int(2, 25))}2011****${tail}`, idTail: tail,
+        school: sc.name, county: sc.county, score: ar.int(360, 690), item: it, dept: it.dept,
+        alt: ar.pick(items.filter(x => x.dept === it.dept)), obey: ar.chance(0.8),
+        channel: ar.weighted([["招生小程序", 62], ["现场报名", 23], ["初中学校推荐", 15]]),
+        time: `${YEAR}-${pad(mo)}-${pad(dd)} ${pad(ar.int(8, 21))}:${pad(ar.int(0, 59))}`,
+        docs, missing: Object.keys(docs).filter(k => !docs[k]),
+        parent: maskName(genName(ar)), phone: DATA.maskPhone(ar),
+        status, reason: status === "已退回" ? ar.pick(["初中毕业证明未上传", "身份证号与户口簿不一致", "报名专业已满额，未勾选服从调剂"]) : "",
+        notice, noticeNo: status === "已录取" ? `HYLG${YEAR}${String(i + 10).padStart(4, "0")}` : "",
+        sentAt: status === "已录取" ? `${YEAR}-08-05 09:00` : "",
+        regStatus, regInfo, studentNo, assignedCls, assignedDorm
+      });
+    }
+
+    const nowTs = () => {
+      const d = new Date();
+      return `${fmtDate(DATA.TODAY)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
+    return {
+      config, items, apps, schools, counties: COUNTIES, demoPins,
+      isOpen(stageKey) {
+        const w = config.windows[stageKey];
+        if (!w) return { open: false, statusText: "未配置", window: null };
+        return { open: !!w.enabled, statusText: w.enabled ? `开放中（${w.start.slice(5)} 至 ${w.end.slice(5)}）` : `已关闭（${w.period}）`, window: w };
+      },
+      setWindow(stageKey, patch = {}, actor = P.officer.name) {
+        const w = config.windows[stageKey];
+        if (!w) return null;
+        Object.assign(w, patch);
+        if (window.STORE) {
+          STORE.log(actor, "配置招生通道窗口", `${w.title}：${w.enabled ? "开启" : "关闭"}（${w.start} ~ ${w.end}）`);
+          STORE.emit("enroll:config", { stageKey, window: w, config });
+        }
+        return w;
+      },
+      submitApply(payload = {}, actor = "招生小程序") {
+        if (!config.windows.apply.enabled && actor === "招生小程序") {
+          return { ok: false, msg: `当前「${config.windows.apply.title}」通道未开放（开放时间：${config.windows.apply.start} 至 ${config.windows.apply.end}）` };
+        }
+        const matchIt = items.find(x => x.id === payload.itemId || x.name === payload.major) || items[0];
+        const altIt = items.find(x => x.id === payload.altId || x.name === payload.altMajor) || items.find(x => x.dept === matchIt.dept && x !== matchIt) || matchIt;
+        const rawName = (payload.fullName || payload.name || "新报名学生").trim();
+        const idNum = `BM${YEAR}${String(8000 + apps.length * 3).slice(-4)}`;
+        const examNo = (payload.examNo || "").trim() || `2026${String(310000 + apps.length * 7).slice(-6)}`;
+        const phoneMasked = String(payload.phone || "138****0000").replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+        const rec = {
+          id: idNum, examNo, fullName: rawName, name: rawName.includes("*") ? rawName : maskName(rawName),
+          gender: payload.gender || "男",
+          idno: `4416022011****${String(1000 + (apps.length * 17) % 8999)}`,
+          idTail: String(1000 + (apps.length * 17) % 8999),
+          school: payload.school || "河源市第二中学", county: payload.county || "源城区",
+          score: +payload.score || 520, item: matchIt, dept: matchIt.dept, alt: altIt,
+          obey: payload.obey !== false, channel: payload.channel || "招生小程序",
+          time: payload.time || nowTs(),
+          docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+          parent: payload.parent ? (payload.parent.includes("*") ? payload.parent : maskName(payload.parent)) : (rawName[0] + "*家长"),
+          phone: phoneMasked, status: "待审核", reason: "", notice: "", noticeNo: "", sentAt: "",
+          regStatus: "待审核", regInfo: null, studentNo: "", assignedCls: "", assignedDorm: ""
+        };
+        apps.unshift(rec);
+        matchIt.count++;
+        if (window.STORE) {
+          STORE.log(actor, "提交新生预报名", `${rec.id} ${rec.name} · ${matchIt.name}`);
+          STORE.emit("enroll:update", { record: rec, action: "apply" });
+          STORE.emit("enroll:synced", { record: rec });
+        }
+        return { ok: true, record: rec };
+      },
+      queryAdmission(keyword) {
+        const kw = String(keyword || "").trim();
+        if (!kw) return { ok: false, msg: "请输入姓名、准考证号、报名号或通知书编号" };
+        if (!config.windows.query.enabled) {
+          return { ok: false, closed: true, msg: `当前「${config.windows.query.title}」通道暂未开放（${config.windows.query.start} 至 ${config.windows.query.end}）` };
+        }
+        const low = kw.toLowerCase();
+        const matches = apps.filter(a =>
+          (a.fullName && a.fullName === kw) ||
+          (a.name && a.name === kw) ||
+          (a.id && a.id.toLowerCase() === low) ||
+          (a.examNo && a.examNo.toLowerCase() === low) ||
+          (a.noticeNo && a.noticeNo.toLowerCase() === low) ||
+          (a.idTail && kw.length >= 4 && a.idTail.toLowerCase() === low) ||
+          (a.fullName && a.fullName.includes(kw))
+        );
+        const hit = matches.find(a => a.status === "已录取") || matches[0] || null;
+        return { ok: true, found: !!hit, record: hit };
+      },
+      sendNotice(list, actor = P.officer.name) {
+        const arr = Array.isArray(list) ? list : [list];
+        let cnt = 0;
+        arr.forEach(a => {
+          if (!a) return;
+          a.status = "已录取";
+          if (!a.noticeNo) a.noticeNo = `HYLG${YEAR}${String(apps.indexOf(a) + 101).padStart(4, "0")}`;
+          if (!a.notice || a.notice === "未生成") a.notice = "已发送";
+          if (!a.regStatus || a.regStatus === "待发通知书" || a.regStatus === "待审核") a.regStatus = "已录取待注册";
+          a.sentAt = nowTs();
+          cnt++;
+        });
+        if (cnt && window.STORE) {
+          STORE.log(actor, "发放电子录取通知书", `${cnt} 份`);
+          STORE.emit("enroll:update", { action: "sendNotice", count: cnt });
+        }
+        return cnt;
+      },
+      submitRegister(appId, regData = {}, actor = "招生小程序") {
+        if (!config.windows.register.enabled && actor === "招生小程序") {
+          return { ok: false, msg: `当前「${config.windows.register.title}」通道暂未开放（${config.windows.register.start} 至 ${config.windows.register.end}）` };
+        }
+        const a = apps.find(x => x.id === appId || x.noticeNo === appId || x.examNo === appId);
+        if (!a) return { ok: false, msg: "未找到对应的录取记录" };
+        if (a.status !== "已录取") return { ok: false, msg: "仅已正式录取的新生可办理在线注册报到" };
+        const needDorm = regData.needDorm !== false;
+        const feeTotal = needDorm ? 1456 : 856;
+        const regNo = (a.regInfo && a.regInfo.regNo) || `BD${YEAR}${String(1000 + apps.indexOf(a) * 3 + 5).slice(-4)}`;
+        a.regInfo = {
+          regNo,
+          regTime: nowTs(),
+          guardian: (regData.guardian || a.parent || "").trim(),
+          guardianPhone: String(regData.guardianPhone || a.phone || "").replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+          hukou: regData.hukou || a.county || "源城区",
+          address: (regData.address || `河源市${a.county || "源城区"}****`).trim(),
+          needDorm,
+          uniformSize: regData.uniformSize || "L",
+          medicalNote: (regData.medicalNote || "无特殊病史").trim(),
+          feeTotal,
+          feeDetail: needDorm ? "学费免缴 · 住宿费600元 · 教材费386元 · 校服320元 · 医保150元" : "学费免缴 · 走读免住宿费 · 教材费386元 · 校服320元 · 医保150元",
+          feeConfirmed: true
+        };
+        a.notice = "已在线注册";
+        a.regStatus = "已注册待建档";
+        if (window.STORE) {
+          STORE.log(actor, "新生在线注册报到", `${a.name}（${a.noticeNo} · ${regNo}）`);
+          STORE.emit("enroll:update", { record: a, action: "register" });
+        }
+        return { ok: true, record: a };
+      },
+      archiveToStudent(appId, { clsName = "", dorm = "", actor = P.officer.name } = {}) {
+        const a = apps.find(x => x.id === appId);
+        if (!a) return { ok: false, msg: "未找到录取记录" };
+        if (a.status !== "已录取") return { ok: false, msg: "仅已录取新生可建档入籍" };
+        if (a.studentNo && STUDENTS.some(s => s.no === a.studentNo)) {
+          return { ok: true, existed: true, studentNo: a.studentNo, record: a };
+        }
+        const cObj = (clsName && CLASSES.find(c => c.name === clsName))
+          || CLASSES.find(c => c.grade === "2026级" && c.major === a.item.name)
+          || CLASSES.find(c => c.grade === "2026级" && c.dept === a.dept)
+          || CLASSES.find(c => c.dept === a.dept)
+          || CLASSES[0];
+        const deptIdx = Math.max(1, DATA.DEPTS.findIndex(d => d.name === cObj.dept) + 1);
+        let stuNo = `2026${String(deptIdx).padStart(2, "0")}${String(9100 + STUDENTS.length).slice(-4)}`;
+        while (STUDENTS.some(s => s.no === stuNo)) stuNo = String(+stuNo + 1);
+        const needDorm = a.regInfo ? a.regInfo.needDorm : true;
+        const finalDorm = dorm || (needDorm ? `${(STUDENTS.length % 6) + 1}栋${2 + (STUDENTS.length % 4)}${String(1 + (STUDENTS.length % 18)).padStart(2, "0")}` : "走读");
+        const stuRec = {
+          no: stuNo,
+          fullName: a.fullName || a.name,
+          name: a.name,
+          gender: a.gender || "男",
+          dept: cObj.dept,
+          deptShort: cObj.deptShort,
+          cls: cObj.name,
+          major: cObj.major,
+          grade: cObj.grade || "2026级",
+          dorm: finalDorm,
+          moral: 100,
+          parentBound: true,
+          card: "正常",
+          status: "在校",
+          phone: (a.regInfo && a.regInfo.guardianPhone) || a.phone,
+          origin: (a.regInfo && a.regInfo.hukou) || a.county || "源城区",
+          psych: "正常",
+          enrollAppId: a.id,
+          noticeNo: a.noticeNo || "",
+          regNo: (a.regInfo && a.regInfo.regNo) || "",
+          parentName: (a.regInfo && a.regInfo.guardian) || a.parent || "",
+          address: (a.regInfo && a.regInfo.address) || ""
+        };
+        STUDENTS.unshift(stuRec);
+        cObj.size = (cObj.size || 45) + 1;
+        DATA.SCHOOL.students = (DATA.SCHOOL.students || 5312) + 1;
+        a.studentNo = stuNo;
+        a.assignedCls = cObj.name;
+        a.assignedDorm = finalDorm;
+        a.notice = "已报到入籍";
+        a.regStatus = "已入籍建档";
+        a.archivedAt = nowTs();
+        if (window.STORE) {
+          STORE.log(actor, "新生报到建档入籍", `${a.name}（${a.noticeNo}）→ 学号 ${stuNo} / ${cObj.name}`);
+          STORE.emit("enroll:update", { record: a, student: stuRec, action: "archive" });
+          STORE.emit("stu:update", { student: stuRec, from: "enroll" });
+        }
+        return { ok: true, student: stuRec, studentNo: stuNo, record: a };
+      }
+    };
+  })();
 
   // ---------- 门户与融媒 CMS 共享数据（对齐 www.hylgxx.net 实测结构，PC cms/* 编辑 → 官网 & 小程序 & 大屏实时同步） ----------
   const S = DATA.SCHOOL;
@@ -989,6 +1402,6 @@
     }
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ROOMS, ADJUSTS, PORTAL, SCREEN, IM };
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ROOMS, ADJUSTS, ENROLL, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();

@@ -5962,7 +5962,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
    ========================================================= */
 (function () {
   "use strict";
-  const { PERSONS: P, makeRng, genName, maskName, CLASSES, DEPTS, fmtDate, daysAgo } = DATA;
+  const { PERSONS: P, makeRng, genName, maskName, CLASSES, STUDENTS, DEPTS, fmtDate, daysAgo, pad } = DATA;
   const rng = makeRng(4242);
   const dt = (n, h, m) => fmtDate(daysAgo(n, h, m), true);
 
@@ -6309,44 +6309,84 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   };
 
   // ---------- 调停课管理共享数据（小程序 t-adjust ↔ PC edu/adjust ↔ 课表管理双向实时同步） ----------
+  // type: "对调"(两节互换) | "调至空节"(移至空节) | "代课"(subMode: "same"同科代授 | "cross"跨科替课，不动其他节次) | "停课"
   // status: dept_pending(待专业部审核) | edu_pending(待教务科审核) | approved(已通过) | rejected(已驳回) | cancelled(已撤回)
   const ADJ_DAYS = ["周一", "周二", "周三", "周四", "周五"];
   const ADJ_BLOCKS = ["第 1-2 节", "第 3-4 节", "第 5-6 节", "第 7-8 节", "晚自习"];
   const ADJUSTS = [
     {
-      id: "TK2026120401", type: "调课", cls: P.student.cls, dept: P.student.dept,
-      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
-      week: 14, day: 2, block: 0, from: "第 14 周 周三 第 1-2 节",
-      toWeek: 14, toDay: 3, toBlock: 2, toRoom: "数控实训室 E101", subTeacher: "",
-      to: "第 14 周 周四 第 5-6 节 · 数控实训室 E101",
-      reason: "参加河源市技能竞赛数控赛项裁判工作协调会，已与教研组核对场地空闲。",
+      id: "TK2026120401", type: "对调", subMode: "", cls: P.student.cls, dept: P.student.dept,
+      course: "艺术", teacher: "黄*婷", applicant: "黄*婷",
+      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节 · 艺术（黄*婷）",
+      toWeek: 14, toDay: 3, toBlock: 0, toRoom: "崇德楼 204",
+      swapCourse: "英语", swapTeacher: "谢*雅", swapRoom: "崇德楼 204", peerConfirmed: true,
+      subTeacher: "", subCourse: "",
+      to: "双向对调 ⇄ 第 14 周 周四 第 1-2 节 · 英语（谢*雅 · 崇德楼 204）",
+      reason: "周二上午参加全市中职艺术教研观摩，已与英语谢*雅老师协商一致，将周二 1-2 节艺术与周四 1-2 节英语两边互换对调。",
       makeupPlan: "", source: "微信小程序", status: "edu_pending",
       deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(0, 10, 15),
       eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 9, 24),
       logs: [
-        { time: dt(0, 9, 24), text: `${P.headTeacher.name} 通过微信小程序提交调课申请（${P.student.cls} · 数控车削编程与加工）` },
-        { time: dt(0, 10, 15), text: "智能制造专业部主任 陈*国 初审通过：场地无冲突，转教务科终审", tone: "ok" }
+        { time: dt(0, 9, 24), text: `黄*婷 通过微信小程序提交对调申请：${P.student.cls} 周二 1-2 节「艺术」⇄ 周四 1-2 节「英语（谢*雅）」` },
+        { time: dt(0, 9, 45), text: "对方授课教师 谢*雅 已线上确认同意互换节次", tone: "ok" },
+        { time: dt(0, 10, 15), text: "智能制造专业部主任 陈*国 初审通过：双向时间与课室无冲突，转教务科终审", tone: "ok" }
       ]
     },
     {
-      id: "TK2026120402", type: "代课", cls: P.student.cls, dept: P.student.dept,
-      course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
-      week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节",
-      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "崇德楼 305 智慧录播室", subTeacher: "罗*辉",
-      to: "代课教师：罗*辉 · 崇德楼 305 智慧录播室",
-      reason: "外出陪同学生参加市级职业院校技能抽测，已提前与罗*辉老师完成教案交接。",
+      id: "TK2026120402", type: "代课", subMode: "cross", cls: P.student.cls, dept: P.student.dept,
+      course: "英语", teacher: "谢*雅", applicant: "谢*雅",
+      week: 14, day: 3, block: 0, from: "第 14 周 周四 第 1-2 节 · 英语（谢*雅）",
+      toWeek: 14, toDay: 3, toBlock: 0, toRoom: "崇德楼 204",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: true,
+      subTeacher: "黄*婷", subCourse: "艺术",
+      to: "跨科替课：由 黄*婷 替上「艺术」 · 崇德楼 204（周二原艺术课照常上，不做对调）",
+      reason: "周四上午赴市教育局参加英语命题会无空授课，请艺术老师黄*婷周四 1-2 节跨科替上艺术课（周二 1-2 节原艺术课正常照上，无需调课）。",
       makeupPlan: "", source: "微信小程序", status: "dept_pending",
       deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 42),
       logs: [
-        { time: dt(0, 13, 42), text: "陈*强 通过微信小程序提交代课申请，拟由罗*辉代授" }
+        { time: dt(0, 13, 42), text: "谢*雅 通过微信小程序提交跨科替课申请：周四 1-2 节英语由 黄*婷 替上「艺术」（不动其他节次）" }
       ]
     },
     {
-      id: "TK2026120403", type: "停课", cls: P.student.cls, dept: P.student.dept,
+      id: "TK2026120403", type: "代课", subMode: "same", cls: P.student.cls, dept: P.student.dept,
+      course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
+      week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节 · CAD/CAM 应用（陈*强）",
+      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "信息楼 402 CAD 机房",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: true,
+      subTeacher: "罗*辉", subCourse: "CAD/CAM 应用",
+      to: "同科代授：由 罗*辉 代授「CAD/CAM 应用」 · 信息楼 402 CAD 机房",
+      reason: "外出陪同学生参加市级职业院校技能抽测，已提前与同课程罗*辉老师完成教案交接。",
+      makeupPlan: "", source: "微信小程序", status: "dept_pending",
+      deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 11, 26),
+      logs: [
+        { time: dt(0, 11, 26), text: "陈*强 通过微信小程序提交同科代课申请，拟由罗*辉代授 CAD/CAM 应用" }
+      ]
+    },
+    {
+      id: "TK2026120404", type: "调至空节", subMode: "", cls: P.student.cls, dept: P.student.dept,
+      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
+      week: 14, day: 2, block: 0, from: "第 14 周 周三 第 1-2 节 · 数控车削编程与加工",
+      toWeek: 14, toDay: 4, toBlock: 3, toRoom: "数控实训室 E101",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: false,
+      subTeacher: "", subCourse: "",
+      to: "移至空节 → 第 14 周 周五 第 7-8 节 · 数控实训室 E101",
+      reason: "参加河源市技能竞赛数控赛项裁判协调会，核实周五第 7-8 节本班及 E101 实训室均空闲，单向调至该空节。",
+      makeupPlan: "", source: "微信小程序", status: "edu_pending",
+      deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(0, 14, 20),
+      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 55),
+      logs: [
+        { time: dt(0, 13, 55), text: `${P.headTeacher.name} 提交调至空节申请（${P.student.cls} · 数控车削编程与加工 → 周五 7-8 节空节）` },
+        { time: dt(0, 14, 20), text: "智能制造专业部初审通过：目标空节及 E101 无占用，转教务科终审", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120405", type: "停课", subMode: "", cls: P.student.cls, dept: P.student.dept,
       course: "语文", teacher: "黄*婷", applicant: "黄*婷",
-      week: 14, day: 3, block: 0, from: "第 14 周 周四 第 1-2 节",
-      toWeek: 15, toDay: 2, toBlock: 3, toRoom: "崇德楼 204", subTeacher: "",
-      to: "停课（拟第 15 周周三 第 7-8 节补课）",
+      week: 14, day: 3, block: 2, from: "第 14 周 周四 第 5-6 节 · 语文（黄*婷）",
+      toWeek: 15, toDay: 2, toBlock: 3, toRoom: "崇德楼 204",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: false,
+      subTeacher: "", subCourse: "",
+      to: "停课（拟第 15 周周三 第 7-8 节在崇德楼 204 补课）",
       reason: "赴广州参加省中职公共基础课新课标专题教研培训。",
       makeupPlan: "第 15 周周三 第 7-8 节在崇德楼 204 补课 2 课时", source: "PC 课表", status: "dept_pending",
       deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 11, 8),
@@ -6355,42 +6395,31 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       ]
     },
     {
-      id: "TK2026120404", type: "调课", cls: "24汽修1班", dept: "交通旅游专业部",
-      course: "汽车发动机构造与维修", teacher: "邓*勇", applicant: "邓*勇",
-      week: 14, day: 3, block: 1, from: "第 14 周 周四 第 3-4 节",
-      toWeek: 14, toDay: 4, toBlock: 2, toRoom: "尚技楼 G103", subTeacher: "",
-      to: "第 14 周 周五 第 5-6 节 · 尚技楼 G103",
-      reason: "G103 汽车维修实训室上午进行举升机安全年检，调整至周五下午实训。",
-      makeupPlan: "", source: "微信小程序", status: "edu_pending",
-      deptReviewer: "邓*勇（交通旅游专业部）", deptAt: dt(0, 14, 20),
-      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 55),
-      logs: [
-        { time: dt(0, 13, 55), text: "邓*勇 提交调课申请（24汽修1班 · 汽车发动机构造与维修）" },
-        { time: dt(0, 14, 20), text: "交通旅游专业部初审通过，转教务科终审", tone: "ok" }
-      ]
-    },
-    {
-      id: "TK2026120301", type: "调课", cls: "24数控2班", dept: "智能制造专业部",
+      id: "TK2026120301", type: "对调", subMode: "", cls: "25数控1班", dept: "智能制造专业部",
       course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
-      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节",
-      toWeek: 14, toDay: 2, toBlock: 1, toRoom: "数控实训室 E101", subTeacher: "",
-      to: "第 14 周 周三 第 3-4 节 · 数控实训室 E101",
-      reason: "参加河源市技能竞赛裁判培训，提前向教务科报备调课。",
+      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节 · 数控车削编程与加工",
+      toWeek: 14, toDay: 2, toBlock: 1, toRoom: "数控实训室 E101",
+      swapCourse: "数学", swapTeacher: "邓*", swapRoom: "崇德楼 205", peerConfirmed: true,
+      subTeacher: "", subCourse: "",
+      to: "双向对调 ⇄ 第 14 周 周三 第 3-4 节 · 数学（邓*）",
+      reason: "参加河源市技能竞赛裁判培训，与数学邓*老师商定两边对调节次。",
       makeupPlan: "", source: "微信小程序", status: "approved",
       deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(2, 11, 20),
       eduReviewer: "教务科 · 吴*平", eduAt: dt(2, 15, 10), rejectReason: "", time: dt(2, 9, 40),
       logs: [
-        { time: dt(2, 9, 40), text: `${P.headTeacher.name} 通过微信小程序提交调课申请` },
+        { time: dt(2, 9, 40), text: `${P.headTeacher.name} 通过微信小程序提交对调申请` },
         { time: dt(2, 11, 20), text: "智能制造专业部初审通过", tone: "ok" },
-        { time: dt(2, 15, 10), text: "教务科终审通过，课表已自动更新并通知师生", tone: "ok" }
+        { time: dt(2, 15, 10), text: "教务科终审通过，两节课程已双向互换并通知师生", tone: "ok" }
       ]
     },
     {
-      id: "TK2026120202", type: "代课", cls: "25电商1班", dept: "商务管理专业部",
+      id: "TK2026120202", type: "代课", subMode: "same", cls: "25电商1班", dept: "商务管理专业部",
       course: "直播营销实务", teacher: "罗*芬", applicant: "罗*芬",
-      week: 14, day: 0, block: 2, from: "第 14 周 周一 第 5-6 节",
-      toWeek: 14, toDay: 0, toBlock: 2, toRoom: "崇德楼 C105", subTeacher: "谢*雅",
-      to: "代课教师：谢*雅 · 崇德楼 C105",
+      week: 14, day: 0, block: 2, from: "第 14 周 周一 第 5-6 节 · 直播营销实务",
+      toWeek: 14, toDay: 0, toBlock: 2, toRoom: "崇德楼 C105",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: true,
+      subTeacher: "谢*雅", subCourse: "直播营销实务",
+      to: "同科代授：由 谢*雅 代授 · 崇德楼 C105",
       reason: "赴合作企业回访顶岗实习学生，委托同专业部教师代课。",
       makeupPlan: "", source: "PC 课表", status: "approved",
       deptReviewer: "罗*芬（商务管理专业部）", deptAt: dt(3, 14, 10),
@@ -6402,19 +6431,21 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       ]
     },
     {
-      id: "TK2026120103", type: "停课", cls: "25幼保1班", dept: "艺术教育专业部",
+      id: "TK2026120103", type: "停课", subMode: "", cls: "25幼保1班", dept: "艺术教育专业部",
       course: "乐理与视唱", teacher: "曾*强", applicant: "曾*强",
-      week: 13, day: 4, block: 2, from: "第 13 周 周五 第 5-6 节",
-      toWeek: 14, toDay: 1, toBlock: 3, toRoom: "明德楼 A402", subTeacher: "",
+      week: 13, day: 4, block: 2, from: "第 13 周 周五 第 5-6 节 · 乐理与视唱",
+      toWeek: 14, toDay: 1, toBlock: 3, toRoom: "明德楼 A402",
+      swapCourse: "", swapTeacher: "", swapRoom: "", peerConfirmed: false,
+      subTeacher: "", subCourse: "",
       to: "停课（未附补课方案，已驳回）",
       reason: "个人事务临时请假。",
       makeupPlan: "", source: "微信小程序", status: "rejected",
       deptReviewer: "艺术教育专业部", deptAt: dt(4, 10, 45),
-      eduReviewer: "教务科 · 吴*平", eduAt: dt(4, 14, 18), rejectReason: "停课须提前明确补课时间或安排同教研组代课教师，请补充后重新提交。", time: dt(4, 9, 12),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(4, 14, 18), rejectReason: "停课须提前明确补课时间或安排同教研组代课 / 跨科替课，请补充后重新提交。", time: dt(4, 9, 12),
       logs: [
         { time: dt(4, 9, 12), text: "曾*强 通过微信小程序提交停课申请" },
-        { time: dt(4, 10, 45), text: "艺术教育专业部初审意见：建议改为代课或补充补课时间" },
-        { time: dt(4, 14, 18), text: "教务科驳回：停课须提前明确补课时间或安排代课教师", tone: "danger" }
+        { time: dt(4, 10, 45), text: "艺术教育专业部初审意见：建议改为跨科替课或补充补课时间" },
+        { time: dt(4, 14, 18), text: "教务科驳回：停课须提前明确补课时间或安排代课/替课教师", tone: "danger" }
       ]
     }
   ];
@@ -6427,25 +6458,38 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     "商务管理专业部": ["电子商务基础", "网店运营", "基础会计"],
     "艺术教育专业部": ["幼儿卫生保健", "美术基础", "服装结构制图"]
   };
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 6; i++) {
     const c = adjRng.pick(CLASSES);
-    const tp = adjRng.pick(["调课", "代课", "停课"]);
+    const tp = adjRng.pick(["对调", "调至空节", "代课", "停课"]);
+    const subMode = tp === "代课" ? (i % 2 === 0 ? "cross" : "same") : "";
     const wk = 14 - Math.floor((i + 2) / 3);
     const di = adjRng.int(0, 4), bi = adjRng.int(0, 3);
     const toDi = (di + 1) % 5, toBi = (bi + 1) % 4;
     const tName = maskName(genName(adjRng));
     const subT = tp === "代课" ? maskName(genName(adjRng)) : "";
+    const swapT = tp === "对调" ? maskName(genName(adjRng)) : "";
     const course = adjRng.pick(adjCourses[c.dept] || ["语文", "数学"]);
+    const swapCourse = tp === "对调" ? adjRng.pick(["语文", "数学", "英语", "思想政治"]) : "";
+    const subCourse = tp === "代课" ? (subMode === "cross" ? adjRng.pick(["艺术", "历史", "体育与健康"]) : course) : "";
     const st = i === 0 ? "dept_pending" : "approved";
     const tStr = dt(i + 2, 10, adjRng.int(10, 55));
     const deptShared = SHARED_ROOMS.filter(r => r.status === "可用" && (r.openScope === c.dept || r.openScope === "全校共用"));
     const pickRoom = /加工|维修|配置|技艺|制图/.test(course) && deptShared.length ? adjRng.pick(deptShared).name : (c.homeroom || "崇德楼 305 智慧录播室");
+    const toStr = tp === "停课"
+      ? `停课（第 ${wk + 1} 周补课）`
+      : tp === "对调"
+        ? `双向对调 ⇄ 第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${swapCourse}（${swapT}）`
+        : tp === "代课"
+          ? (subMode === "cross" ? `跨科替课：由 ${subT} 替上「${subCourse}」 · ${pickRoom}` : `同科代授：由 ${subT} 代授 · ${pickRoom}`)
+          : `移至空节 → 第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${pickRoom}`;
     ADJUSTS.push({
       id: "TK202611" + String(28 - i).padStart(2, "0") + "0" + (i + 1),
-      type: tp, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
-      week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]}`,
-      toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: pickRoom, subTeacher: subT,
-      to: tp === "停课" ? `停课（第 ${wk + 1} 周补课）` : tp === "代课" ? `代课教师：${subT} · ${pickRoom}` : `第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${pickRoom}`,
+      type: tp, subMode, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
+      week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]} · ${course}`,
+      toWeek: wk, toDay: tp === "代课" ? di : toDi, toBlock: tp === "代课" ? bi : toBi, toRoom: pickRoom,
+      swapCourse, swapTeacher: swapT, swapRoom: c.homeroom || pickRoom, peerConfirmed: tp === "对调" || tp === "代课",
+      subTeacher: subT, subCourse,
+      to: toStr,
       reason: adjRng.pick(adjReasons), makeupPlan: tp === "停课" ? `第 ${wk + 1} 周晚自习前补足 2 课时` : "",
       source: i % 2 === 0 ? "微信小程序" : "教务登记", status: st,
       deptReviewer: st === "approved" ? `${c.dept}主任` : "", deptAt: st === "approved" ? tStr : "",
@@ -6456,6 +6500,375 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         : [{ time: tStr, text: `${tName} 提交${tp}申请（${c.name} · ${course}），待专业部审核` }]
     });
   }
+
+  // ---------- 招生全周期共享引擎（定时开放窗口 ↔ 预报名 ↔ 录取查询 ↔ 在线注册报到 ↔ 学籍档案建档） ----------
+  const ENROLL = (() => {
+    const YEAR = 2026;
+    const config = {
+      year: YEAR,
+      batchName: `${YEAR}年秋季招生批次`,
+      reportDate: `${YEAR} 年 8 月 30 日至 31 日`,
+      hotline: "0762-3692345 / 3692678",
+      windows: {
+        apply: { key: "apply", title: "招生计划与在线预报名", period: "每年 5–6 月定时开启", start: `${YEAR}-05-01`, end: `${YEAR}-06-30`, enabled: true, desc: "定期发布当年在招专业计划并开放线上预报名通道，支持第一/第二志愿与服从调剂登记。" },
+        query: { key: "query", title: "录取结果在线查询", period: "每年 7–8 月定时开启", start: `${YEAR}-07-15`, end: `${YEAR}-08-25`, enabled: true, desc: "凭姓名、报名号或中考准考证号查询是否被本校录取，实时预览电子录取通知书。" },
+        register: { key: "register", title: "录取新生在线注册报到", period: "每年 8 月下旬定时开启", start: `${YEAR}-08-18`, end: `${YEAR}-08-31`, enabled: true, desc: "已录取新生完善学籍采集、确认住宿与代收费并生成报到码，后台一键分班转入学籍档案。" }
+      }
+    };
+
+    const pr = makeRng(6060);
+    const items = [];
+    DATA.DEPTS.forEach(d => d.items.forEach(it => {
+      items.push({
+        id: "ZS" + String(items.length + 1).padStart(2, "0"),
+        dept: d.name, deptShort: d.short, name: it.name, level: it.level,
+        plan: it.plan, count: it.count,
+        admitted: Math.min(it.plan, Math.round(it.count * (0.78 + pr.next() * 0.12))),
+        years: it.level === "全日制" ? 3 : it.level === "三二分段" ? "3+2" : "3+4",
+        partner: it.level === "三二分段" ? pr.pick(["河源职业技术学院", "广东科学技术职业学院", "广州番禺职业技术学院"]) : it.level === "3+4中本贯通" ? "韶关学院" : "",
+        status: "招生中", fee: it.level === "全日制" ? "免学费" : "免学费（中职段）"
+      });
+    }));
+
+    const COUNTIES = [
+      ["源城区", 72, "上城 新江 东埔 高埔岗 源西 源南 埔前 宝源 越王 明珠"],
+      ["东源县", 68, "仙塘 蓝口 黄村 曾田 柳城 义合 船塘 顺天 康禾 灯塔 骆湖 上莞 涧头 新港 半江 双江 锡场"],
+      ["龙川县", 84, "老隆 佗城 鹤市 黄布 通衢 登云 丰稔 赤光 车田 贝岭 细坳 上坪 岩镇 新田 四都 黎咀 义都 麻布岗 紫市 田心 龙母 回龙"],
+      ["紫金县", 70, "紫城 龙窝 九和 上义 蓝塘 凤安 义容 古竹 临江 柏埔 黄塘 敬梓 水墩 南岭 苏区 瓦溪 好义 中坝"],
+      ["和平县", 52, "阳明 彭寨 东水 林寨 热水 礼士 合水 公白 古寨 上陵 优胜 贝墩 青州 大坝 长塘 下车 浰源"],
+      ["连平县", 46, "元善 内莞 陂头 溪山 隆街 田源 油溪 忠信 高莞 大湖 三角 绣缎"],
+      ["江东新区", 21, "城东 临江 古竹 江东 东江 桂山"],
+      ["市直", 32, ""]
+    ];
+    const SUF = ["中学", "初级中学", "第二中学", "实验学校", "镇中心学校", "第一中学", "第三中学", "九年一贯制学校", "明德学校", "育才学校", "培英学校"];
+    const schools = [];
+    const sr = makeRng(6161);
+    COUNTIES.forEach(([cty, n, towns]) => {
+      const seen = new Set();
+      const T = towns.split(" ").filter(Boolean);
+      const MS = ["实验", "外国语", "东华", "正德", "宏达", "博文", "龙岭", "育才", "启明", "星源", "田家炳", "卓越", "中英文", "广州大学附属", "华南师大附属", "明珠"];
+      for (let i = 0; i < n; i++) {
+        let name;
+        if (cty === "市直") name = i < 16 ? `河源市第${["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六"][i]}中学` : `河源市${MS[i - 16]}学校`;
+        else { do { name = (cty === "源城区" ? "河源市" : cty.replace(/县|区|新区/, "")) + sr.pick(T) + sr.pick(SUF); } while (seen.has(name)); }
+        seen.add(name);
+        const grads = sr.int(80, cty === "市直" || cty === "源城区" ? 620 : 380);
+        const ap = Math.round(grads * (0.03 + sr.next() * 0.09));
+        schools.push({
+          id: "SY" + String(schools.length + 1).padStart(3, "0"), name, county: cty,
+          type: sr.chance(0.86) ? "公办" : "民办",
+          kind: name.includes("九年") || name.includes("实验学校") ? "九年一贯制" : name.includes("镇中心") ? "完全小学附设初中" : "初级中学",
+          grads, applied: ap, admitted: Math.round(ap * (0.72 + sr.next() * 0.2)),
+          contact: maskName(genName(sr)), phone: DATA.maskPhone(sr), base: sr.chance(0.18),
+          hist: Array.from({ length: 7 }, () => Math.max(0, Math.round(ap * (0.6 + sr.next() * 0.7)))),
+          visit: sr.chance(0.6) ? fmtDate(new Date(YEAR, sr.int(2, 10), sr.int(1, 28))) : ""
+        });
+      }
+    });
+
+    const ar = makeRng(6262);
+    const apps = [];
+    const findItem = (name, level) => items.find(x => x.name === name && (!level || x.level === level)) || items[0];
+
+    // 4 位典型演示新生（覆盖「已录取待注册 / 已在线注册待建档 / 已注册入籍建档 / 审核中」4 种完整状态）
+    const stuCls26Rob = CLASSES.find(c => c.grade === "2026级" && c.major === "工业机器人技术应用") || CLASSES.find(c => c.grade === "2026级") || CLASSES[0];
+    const preArchivedNo = "2026010101";
+    if (!STUDENTS.some(s => s.no === preArchivedNo)) {
+      STUDENTS.unshift({
+        no: preArchivedNo, fullName: "王嘉诚", name: "王*诚", gender: "男",
+        dept: stuCls26Rob.dept, deptShort: stuCls26Rob.deptShort, cls: stuCls26Rob.name, major: stuCls26Rob.major, grade: "2026级",
+        dorm: "2栋306", moral: 100, parentBound: true, card: "正常", status: "在校",
+        phone: "139****6612", origin: "源城区", psych: "正常",
+        enrollAppId: "BM20260003", noticeNo: "HYLG20260003", regNo: "BD20260003"
+      });
+    }
+
+    const demoPins = [
+      {
+        id: "BM20260001", examNo: "2026010821", fullName: "张明宇", name: "张*宇", gender: "男",
+        idno: "4416022011****3618", idTail: "3618", school: "河源市第二中学", county: "源城区", score: 586,
+        item: findItem("数控技术应用", "3+4中本贯通"), alt: findItem("数控技术应用", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-05-18 10:22`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "张*军", phone: "138****3618", status: "已录取", reason: "",
+        notice: "已查看", noticeNo: "HYLG20260001", sentAt: `${YEAR}-08-05 09:00`,
+        regStatus: "已录取待注册", regInfo: null, studentNo: "", assignedCls: "", assignedDorm: ""
+      },
+      {
+        id: "BM20260002", examNo: "2026010952", fullName: "李思琪", name: "李*琪", gender: "女",
+        idno: "4416252011****204X", idTail: "204X", school: "东源县仙塘中学", county: "东源县", score: 542,
+        item: findItem("电子商务", "全日制"), alt: findItem("直播电商服务", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-05-24 15:10`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "李*梅", phone: "137****2041", status: "已录取", reason: "",
+        notice: "已在线注册", noticeNo: "HYLG20260002", sentAt: `${YEAR}-08-05 09:00`,
+        regStatus: "已注册待建档",
+        regInfo: {
+          regNo: "BD20260002", regTime: `${YEAR}-08-21 14:18`,
+          guardian: "李丽梅", guardianPhone: "137****2041", hukou: "东源县",
+          address: "河源市东源县仙塘镇蝴蝶岭大道****", needDorm: true, uniformSize: "M",
+          feeTotal: 1456, feeDetail: "学费免缴 · 住宿费600元 · 教材费386元 · 校服320元 · 医保150元", feeConfirmed: true
+        },
+        studentNo: "", assignedCls: "", assignedDorm: ""
+      },
+      {
+        id: "BM20260003", examNo: "2026011066", fullName: "王嘉诚", name: "王*诚", gender: "男",
+        idno: "4416022011****7715", idTail: "7715", school: "河源市第一中学", county: "源城区", score: 568,
+        item: findItem("工业机器人技术应用", "三二分段"), alt: findItem("工业机器人技术应用", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-05-12 09:35`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "王*强", phone: "139****6612", status: "已录取", reason: "",
+        notice: "已报到入籍", noticeNo: "HYLG20260003", sentAt: `${YEAR}-08-05 09:00`,
+        regStatus: "已入籍建档",
+        regInfo: {
+          regNo: "BD20260003", regTime: `${YEAR}-08-19 10:05`,
+          guardian: "王志强", guardianPhone: "139****6612", hukou: "源城区",
+          address: "河源市源城区文明路****", needDorm: true, uniformSize: "L",
+          feeTotal: 1456, feeDetail: "学费免缴 · 住宿费600元 · 教材费386元 · 校服320元 · 医保150元", feeConfirmed: true
+        },
+        studentNo: preArchivedNo, assignedCls: stuCls26Rob.name, assignedDorm: "2栋306"
+      },
+      {
+        id: "BM20260004", examNo: "2026011288", fullName: "赵浩然", name: "赵*然", gender: "男",
+        idno: "4416222011****4519", idTail: "4519", school: "龙川县老隆中学", county: "龙川县", score: 495,
+        item: findItem("汽车运用与维修", "全日制"), alt: findItem("新能源汽车运用与维修", "全日制"), obey: true,
+        channel: "招生小程序", time: `${YEAR}-06-15 16:40`,
+        docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+        parent: "赵*华", phone: "136****4519", status: "待审核", reason: "",
+        notice: "", noticeNo: "", sentAt: "",
+        regStatus: "待审核", regInfo: null, studentNo: "", assignedCls: "", assignedDorm: ""
+      }
+    ];
+    demoPins.forEach(p => { p.dept = p.item.dept; apps.push(p); });
+
+    for (let i = 0; i < 164; i++) {
+      const it = ar.pick(items); const sc = ar.pick(schools); const full = genName(ar);
+      const mo = ar.int(5, 6), dd = ar.int(1, 28);
+      const status = i < 20 ? "待审核" : ar.weighted([["已录取", 72], ["已通过", 16], ["已退回", 6]]);
+      const tail = String(ar.int(1000, 9999));
+      const examNo = `2026${String(200001 + i * 11).slice(-6)}`;
+      let notice = "", regStatus = status === "待审核" ? "待审核" : status === "已退回" ? "已退回" : "待发通知书";
+      let regInfo = null, studentNo = "", assignedCls = "", assignedDorm = "";
+      if (status === "已录取") {
+        notice = ar.weighted([["已报到入籍", 45], ["已在线注册", 25], ["已查看", 18], ["已发送", 12]]);
+        if (notice === "已报到入籍") {
+          regStatus = "已入籍建档";
+          const c26 = CLASSES.find(c => c.grade === "2026级" && c.major === it.name) || CLASSES.find(c => c.grade === "2026级" && c.dept === it.dept) || CLASSES[0];
+          const stuMatch = STUDENTS.find(s => s.cls === c26.name);
+          studentNo = stuMatch ? stuMatch.no : `2026${String(i + 200).padStart(6, "0")}`;
+          assignedCls = c26.name;
+          assignedDorm = ar.chance(0.75) ? `${ar.int(1, 6)}栋${ar.int(1, 5)}${String(ar.int(1, 18)).padStart(2, "0")}` : "走读";
+          regInfo = { regNo: `BD${YEAR}${String(i + 10).padStart(4, "0")}`, regTime: `${YEAR}-08-${pad(ar.int(19, 29))} ${pad(ar.int(9, 17))}:${pad(ar.int(10, 55))}`, guardian: maskName(genName(ar)), guardianPhone: DATA.maskPhone(ar), hukou: sc.county, address: `河源市${sc.county}****`, needDorm: assignedDorm !== "走读", uniformSize: ar.pick(["S", "M", "L", "XL"]), feeTotal: assignedDorm !== "走读" ? 1456 : 856, feeConfirmed: true };
+        } else if (notice === "已在线注册") {
+          regStatus = "已注册待建档";
+          const needDorm = ar.chance(0.78);
+          regInfo = { regNo: `BD${YEAR}${String(i + 10).padStart(4, "0")}`, regTime: `${YEAR}-08-${pad(ar.int(20, 29))} ${pad(ar.int(9, 18))}:${pad(ar.int(10, 55))}`, guardian: maskName(genName(ar)), guardianPhone: DATA.maskPhone(ar), hukou: sc.county, address: `河源市${sc.county}****`, needDorm, uniformSize: ar.pick(["S", "M", "L", "XL"]), feeTotal: needDorm ? 1456 : 856, feeConfirmed: true };
+        } else {
+          regStatus = "已录取待注册";
+        }
+      } else if (status === "已通过") {
+        notice = "未生成";
+      }
+      const docs = { "户口簿": true, "初中毕业证明": ar.chance(0.9), "近期免冠照片": true, "中考成绩单": ar.chance(0.93) };
+      apps.push({
+        id: `BM${YEAR}${String(10100 + i * 7).slice(1)}`, examNo, fullName: full, name: maskName(full),
+        gender: ar.chance(0.56) ? "男" : "女", idno: `4416${pad(ar.int(2, 25))}2011****${tail}`, idTail: tail,
+        school: sc.name, county: sc.county, score: ar.int(360, 690), item: it, dept: it.dept,
+        alt: ar.pick(items.filter(x => x.dept === it.dept)), obey: ar.chance(0.8),
+        channel: ar.weighted([["招生小程序", 62], ["现场报名", 23], ["初中学校推荐", 15]]),
+        time: `${YEAR}-${pad(mo)}-${pad(dd)} ${pad(ar.int(8, 21))}:${pad(ar.int(0, 59))}`,
+        docs, missing: Object.keys(docs).filter(k => !docs[k]),
+        parent: maskName(genName(ar)), phone: DATA.maskPhone(ar),
+        status, reason: status === "已退回" ? ar.pick(["初中毕业证明未上传", "身份证号与户口簿不一致", "报名专业已满额，未勾选服从调剂"]) : "",
+        notice, noticeNo: status === "已录取" ? `HYLG${YEAR}${String(i + 10).padStart(4, "0")}` : "",
+        sentAt: status === "已录取" ? `${YEAR}-08-05 09:00` : "",
+        regStatus, regInfo, studentNo, assignedCls, assignedDorm
+      });
+    }
+
+    const nowTs = () => {
+      const d = new Date();
+      return `${fmtDate(DATA.TODAY)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
+    return {
+      config, items, apps, schools, counties: COUNTIES, demoPins,
+      isOpen(stageKey) {
+        const w = config.windows[stageKey];
+        if (!w) return { open: false, statusText: "未配置", window: null };
+        return { open: !!w.enabled, statusText: w.enabled ? `开放中（${w.start.slice(5)} 至 ${w.end.slice(5)}）` : `已关闭（${w.period}）`, window: w };
+      },
+      setWindow(stageKey, patch = {}, actor = P.officer.name) {
+        const w = config.windows[stageKey];
+        if (!w) return null;
+        Object.assign(w, patch);
+        if (window.STORE) {
+          STORE.log(actor, "配置招生通道窗口", `${w.title}：${w.enabled ? "开启" : "关闭"}（${w.start} ~ ${w.end}）`);
+          STORE.emit("enroll:config", { stageKey, window: w, config });
+        }
+        return w;
+      },
+      submitApply(payload = {}, actor = "招生小程序") {
+        if (!config.windows.apply.enabled && actor === "招生小程序") {
+          return { ok: false, msg: `当前「${config.windows.apply.title}」通道未开放（开放时间：${config.windows.apply.start} 至 ${config.windows.apply.end}）` };
+        }
+        const matchIt = items.find(x => x.id === payload.itemId || x.name === payload.major) || items[0];
+        const altIt = items.find(x => x.id === payload.altId || x.name === payload.altMajor) || items.find(x => x.dept === matchIt.dept && x !== matchIt) || matchIt;
+        const rawName = (payload.fullName || payload.name || "新报名学生").trim();
+        const idNum = `BM${YEAR}${String(8000 + apps.length * 3).slice(-4)}`;
+        const examNo = (payload.examNo || "").trim() || `2026${String(310000 + apps.length * 7).slice(-6)}`;
+        const phoneMasked = String(payload.phone || "138****0000").replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+        const rec = {
+          id: idNum, examNo, fullName: rawName, name: rawName.includes("*") ? rawName : maskName(rawName),
+          gender: payload.gender || "男",
+          idno: `4416022011****${String(1000 + (apps.length * 17) % 8999)}`,
+          idTail: String(1000 + (apps.length * 17) % 8999),
+          school: payload.school || "河源市第二中学", county: payload.county || "源城区",
+          score: +payload.score || 520, item: matchIt, dept: matchIt.dept, alt: altIt,
+          obey: payload.obey !== false, channel: payload.channel || "招生小程序",
+          time: payload.time || nowTs(),
+          docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true }, missing: [],
+          parent: payload.parent ? (payload.parent.includes("*") ? payload.parent : maskName(payload.parent)) : (rawName[0] + "*家长"),
+          phone: phoneMasked, status: "待审核", reason: "", notice: "", noticeNo: "", sentAt: "",
+          regStatus: "待审核", regInfo: null, studentNo: "", assignedCls: "", assignedDorm: ""
+        };
+        apps.unshift(rec);
+        matchIt.count++;
+        if (window.STORE) {
+          STORE.log(actor, "提交新生预报名", `${rec.id} ${rec.name} · ${matchIt.name}`);
+          STORE.emit("enroll:update", { record: rec, action: "apply" });
+          STORE.emit("enroll:synced", { record: rec });
+        }
+        return { ok: true, record: rec };
+      },
+      queryAdmission(keyword) {
+        const kw = String(keyword || "").trim();
+        if (!kw) return { ok: false, msg: "请输入姓名、准考证号、报名号或通知书编号" };
+        if (!config.windows.query.enabled) {
+          return { ok: false, closed: true, msg: `当前「${config.windows.query.title}」通道暂未开放（${config.windows.query.start} 至 ${config.windows.query.end}）` };
+        }
+        const low = kw.toLowerCase();
+        const matches = apps.filter(a =>
+          (a.fullName && a.fullName === kw) ||
+          (a.name && a.name === kw) ||
+          (a.id && a.id.toLowerCase() === low) ||
+          (a.examNo && a.examNo.toLowerCase() === low) ||
+          (a.noticeNo && a.noticeNo.toLowerCase() === low) ||
+          (a.idTail && kw.length >= 4 && a.idTail.toLowerCase() === low) ||
+          (a.fullName && a.fullName.includes(kw))
+        );
+        const hit = matches.find(a => a.status === "已录取") || matches[0] || null;
+        return { ok: true, found: !!hit, record: hit };
+      },
+      sendNotice(list, actor = P.officer.name) {
+        const arr = Array.isArray(list) ? list : [list];
+        let cnt = 0;
+        arr.forEach(a => {
+          if (!a) return;
+          a.status = "已录取";
+          if (!a.noticeNo) a.noticeNo = `HYLG${YEAR}${String(apps.indexOf(a) + 101).padStart(4, "0")}`;
+          if (!a.notice || a.notice === "未生成") a.notice = "已发送";
+          if (!a.regStatus || a.regStatus === "待发通知书" || a.regStatus === "待审核") a.regStatus = "已录取待注册";
+          a.sentAt = nowTs();
+          cnt++;
+        });
+        if (cnt && window.STORE) {
+          STORE.log(actor, "发放电子录取通知书", `${cnt} 份`);
+          STORE.emit("enroll:update", { action: "sendNotice", count: cnt });
+        }
+        return cnt;
+      },
+      submitRegister(appId, regData = {}, actor = "招生小程序") {
+        if (!config.windows.register.enabled && actor === "招生小程序") {
+          return { ok: false, msg: `当前「${config.windows.register.title}」通道暂未开放（${config.windows.register.start} 至 ${config.windows.register.end}）` };
+        }
+        const a = apps.find(x => x.id === appId || x.noticeNo === appId || x.examNo === appId);
+        if (!a) return { ok: false, msg: "未找到对应的录取记录" };
+        if (a.status !== "已录取") return { ok: false, msg: "仅已正式录取的新生可办理在线注册报到" };
+        const needDorm = regData.needDorm !== false;
+        const feeTotal = needDorm ? 1456 : 856;
+        const regNo = (a.regInfo && a.regInfo.regNo) || `BD${YEAR}${String(1000 + apps.indexOf(a) * 3 + 5).slice(-4)}`;
+        a.regInfo = {
+          regNo,
+          regTime: nowTs(),
+          guardian: (regData.guardian || a.parent || "").trim(),
+          guardianPhone: String(regData.guardianPhone || a.phone || "").replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+          hukou: regData.hukou || a.county || "源城区",
+          address: (regData.address || `河源市${a.county || "源城区"}****`).trim(),
+          needDorm,
+          uniformSize: regData.uniformSize || "L",
+          medicalNote: (regData.medicalNote || "无特殊病史").trim(),
+          feeTotal,
+          feeDetail: needDorm ? "学费免缴 · 住宿费600元 · 教材费386元 · 校服320元 · 医保150元" : "学费免缴 · 走读免住宿费 · 教材费386元 · 校服320元 · 医保150元",
+          feeConfirmed: true
+        };
+        a.notice = "已在线注册";
+        a.regStatus = "已注册待建档";
+        if (window.STORE) {
+          STORE.log(actor, "新生在线注册报到", `${a.name}（${a.noticeNo} · ${regNo}）`);
+          STORE.emit("enroll:update", { record: a, action: "register" });
+        }
+        return { ok: true, record: a };
+      },
+      archiveToStudent(appId, { clsName = "", dorm = "", actor = P.officer.name } = {}) {
+        const a = apps.find(x => x.id === appId);
+        if (!a) return { ok: false, msg: "未找到录取记录" };
+        if (a.status !== "已录取") return { ok: false, msg: "仅已录取新生可建档入籍" };
+        if (a.studentNo && STUDENTS.some(s => s.no === a.studentNo)) {
+          return { ok: true, existed: true, studentNo: a.studentNo, record: a };
+        }
+        const cObj = (clsName && CLASSES.find(c => c.name === clsName))
+          || CLASSES.find(c => c.grade === "2026级" && c.major === a.item.name)
+          || CLASSES.find(c => c.grade === "2026级" && c.dept === a.dept)
+          || CLASSES.find(c => c.dept === a.dept)
+          || CLASSES[0];
+        const deptIdx = Math.max(1, DATA.DEPTS.findIndex(d => d.name === cObj.dept) + 1);
+        let stuNo = `2026${String(deptIdx).padStart(2, "0")}${String(9100 + STUDENTS.length).slice(-4)}`;
+        while (STUDENTS.some(s => s.no === stuNo)) stuNo = String(+stuNo + 1);
+        const needDorm = a.regInfo ? a.regInfo.needDorm : true;
+        const finalDorm = dorm || (needDorm ? `${(STUDENTS.length % 6) + 1}栋${2 + (STUDENTS.length % 4)}${String(1 + (STUDENTS.length % 18)).padStart(2, "0")}` : "走读");
+        const stuRec = {
+          no: stuNo,
+          fullName: a.fullName || a.name,
+          name: a.name,
+          gender: a.gender || "男",
+          dept: cObj.dept,
+          deptShort: cObj.deptShort,
+          cls: cObj.name,
+          major: cObj.major,
+          grade: cObj.grade || "2026级",
+          dorm: finalDorm,
+          moral: 100,
+          parentBound: true,
+          card: "正常",
+          status: "在校",
+          phone: (a.regInfo && a.regInfo.guardianPhone) || a.phone,
+          origin: (a.regInfo && a.regInfo.hukou) || a.county || "源城区",
+          psych: "正常",
+          enrollAppId: a.id,
+          noticeNo: a.noticeNo || "",
+          regNo: (a.regInfo && a.regInfo.regNo) || "",
+          parentName: (a.regInfo && a.regInfo.guardian) || a.parent || "",
+          address: (a.regInfo && a.regInfo.address) || ""
+        };
+        STUDENTS.unshift(stuRec);
+        cObj.size = (cObj.size || 45) + 1;
+        DATA.SCHOOL.students = (DATA.SCHOOL.students || 5312) + 1;
+        a.studentNo = stuNo;
+        a.assignedCls = cObj.name;
+        a.assignedDorm = finalDorm;
+        a.notice = "已报到入籍";
+        a.regStatus = "已入籍建档";
+        a.archivedAt = nowTs();
+        if (window.STORE) {
+          STORE.log(actor, "新生报到建档入籍", `${a.name}（${a.noticeNo}）→ 学号 ${stuNo} / ${cObj.name}`);
+          STORE.emit("enroll:update", { record: a, student: stuRec, action: "archive" });
+          STORE.emit("stu:update", { student: stuRec, from: "enroll" });
+        }
+        return { ok: true, student: stuRec, studentNo: stuNo, record: a };
+      }
+    };
+  })();
 
   // ---------- 门户与融媒 CMS 共享数据（对齐 www.hylgxx.net 实测结构，PC cms/* 编辑 → 官网 & 小程序 & 大屏实时同步） ----------
   const S = DATA.SCHOOL;
@@ -6947,7 +7360,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ROOMS, ADJUSTS, PORTAL, SCREEN, IM };
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ROOMS, ADJUSTS, ENROLL, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();
 
@@ -7848,7 +8261,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           <button class="mp-btn ghost lg block" ${A("login-sso")}>${icon("shield-keyhole-line")}统一身份认证登录</button>
         </div>
         <div class="mp-login-tip">首次登录请使用统一身份认证账号绑定微信；家长与企业导师使用学校登记的手机号。</div>
-        <button class="mp-login-enroll" ${A("enroll")}>${icon("school-line")}<span><b>新生报名</b><small>2027 年秋季招生 · 免登录</small></span>${icon("arrow-right-s-line")}</button>
+        <button class="mp-login-enroll" ${A("enroll")}>${icon("school-line")}<span><b>招生服务大厅</b><small>招生计划 · 预报名 · 录取查询 · 在线注册（免登录）</small></span>${icon("arrow-right-s-line")}</button>
         <div class="mp-login-ft">登录即表示同意《用户服务协议》和《个人信息保护指引》</div>
       </div>`;
     },
@@ -7894,35 +8307,290 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
   page("enroll", {
-    title: "新生报名",
-    render() {
-      return `<div class="mp-enroll-hd"><b>2027 年秋季招生</b><span>${SC.depts} 个专业部 · ${SC.majors} 个在招专业 · ${SC.enrollItems} 个招生项目</span></div>
-        ${sec("专业部", cells(DATA.DEPTS.map(d => ({ icon: "building-2-line", t: esc(d.name), s: esc(d.majors.slice(0, 4).join("、") + (d.majors.length > 4 ? " 等" : "")), r: d.majors.length + " 个专业", act: "dept", v: d.key }))))}
-        ${sec("招生咨询", kv([["咨询地点", "行政楼 1F 招生办"], ["校址", esc(SC.campus)], ["报名时间", "2027 年 3 月起"]]))}`;
+    title: "招生服务大厅", deps: /^enroll:/,
+    render(p) {
+      const EN = D.ENROLL;
+      const tab = p.tab || "plan"; // plan | apply | query | register
+      const ws = EN.config.windows;
+      const winList = [ws.apply, ws.query, ws.register];
+      const regBadge = { "待发通知书": "", "已录取待注册": "warn", "已注册待建档": "brand", "已入籍建档": "ok" };
+
+      const closedCard = w => `<div class="mp-card" style="text-align:center;padding:24px 16px;">
+          <div style="font-size:34px;color:var(--fg-4);margin-bottom:8px;">${icon("time-line")}</div>
+          <b style="font-size:15px;">${esc(w.title)}通道暂未开放</b>
+          <div class="mp-li-s mt8">${esc(w.period)} · ${esc(w.start)} 至 ${esc(w.end)}</div>
+          <div class="mp-li-s mt4" style="line-height:1.6;">${esc(w.desc)}</div>
+          <div class="mp-note mt12">${icon("information-line")}通道开关由学校招就科在 PC 端「招生计划与通道管理」按年度招生节点定时启停。</div>
+        </div>`;
+
+      let content = "";
+      if (tab === "plan") {
+        content = `${sec("年度开放日程（同步后台定时开关）", cells(winList.map(w => ({
+            icon: w.enabled ? "checkbox-circle-line" : "time-line",
+            t: esc(w.title),
+            s: `${esc(w.period)} · <span class="num">${esc(w.start.slice(5))} 至 ${esc(w.end.slice(5))}</span>`,
+            r: tag(w.enabled ? "开放中" : "暂未开放", w.enabled ? "ok" : ""),
+            act: "swTab", v: w.key
+          }))), `<span class="mp-sec-ex">${esc(EN.config.year)} 季</span>`, "card")}
+          ${sec("在招专业部（35 个招生项目）", cells(DATA.DEPTS.map(d => ({
+            icon: "building-2-line",
+            t: esc(d.name),
+            s: esc(d.majors.slice(0, 3).join("、") + (d.majors.length > 3 ? ` 等 ${d.majors.length} 专业` : "")),
+            r: d.items.length + " 项", act: "dept", v: d.key
+          }))), "", "card")}
+          ${sec("招生办咨询", kv([["招生热线", `<span class="num">${esc(EN.config.hotline)}</span>`], ["报到时间", esc(EN.config.reportDate)], ["校址", esc(SC.campus)]]), "", "card")}`;
+      } else if (tab === "apply") {
+        if (!ws.apply.enabled) {
+          content = closedCard(ws.apply);
+        } else if (p.appliedRec) {
+          const r = p.appliedRec;
+          content = `<div class="mp-result">${icon("checkbox-circle-line")}<b>预报名提交成功</b>
+              <span>报名号 <b class="num">${esc(r.id)}</b> · 准考证号 <b class="num">${esc(r.examNo)}</b></span>
+              <div class="mp-card" style="width:100%;text-align:left;margin-top:12px;">${kv([
+                ["考生姓名", esc(r.name)], ["毕业初中", esc(r.school)], ["第一志愿", `${esc(r.item.name)}（${esc(r.item.level)}）`],
+                ["第二志愿", `${esc(r.alt.name)}（${esc(r.alt.level)}）`], ["当前状态", tag("待审核", "warn")]
+              ])}</div>
+              <div class="mp-foot2" style="width:100%;margin-top:12px;">
+                <button class="mp-btn ghost block" data-act="goQueryWith" data-v="${esc(r.id)}">查看录取进度</button>
+                <button class="mp-btn primary block" data-act="resetApply">继续填报</button>
+              </div></div>`;
+        } else {
+          const itemOpts = EN.items.filter(x => x.status !== "暂停").map(x => [x.id, `${x.name}（${x.level} · 余${Math.max(0, x.plan - x.count)}）`]);
+          const counties = EN.counties.map(c => c[0]);
+          content = `<div class="mp-banner ok">${icon("calendar-check-line")}<span>预报名通道开放中 · ${esc(ws.apply.start.slice(5))} 至 ${esc(ws.apply.end.slice(5))}</span></div>
+            <div class="mp-form card">
+              ${field("学生姓名", `<input class="mp-input" name="fullName" placeholder="请输入考生真实姓名">`, true)}
+              ${field("性别与中考总分", `<div class="mp-dt">${sel("gender", ["男", "女"], "男")}<input class="mp-input" name="score" type="number" placeholder="中考总分(选填)" value="535"></div>`)}
+              ${field("中考准考证号", `<input class="mp-input" name="examNo" placeholder="如：2026011520（选填，留空自动生成）">`)}
+              ${field("毕业初中与县区", `<div class="mp-dt"><input class="mp-input" name="school" placeholder="如：河源市第二中学">${sel("county", counties, "源城区")}</div>`, true)}
+              ${field("第一志愿专业", sel("itemId", itemOpts, itemOpts[0] ? itemOpts[0][0] : ""), true)}
+              ${field("第二志愿专业", sel("altId", itemOpts, itemOpts[1] ? itemOpts[1][0] : ""))}
+              ${field("服从专业调剂", chips("obey", ["服从调剂", "不服从"], "服从调剂"))}
+              ${field("监护人姓名与手机", `<div class="mp-dt"><input class="mp-input" name="parent" placeholder="家长姓名"><input class="mp-input" name="phone" placeholder="11位手机号"></div>`, true)}
+            </div>
+            <div class="mp-pad"><button class="mp-btn primary lg block" data-act="submitApply">提交在线预报名</button></div>`;
+        }
+      } else if (tab === "query") {
+        if (!ws.query.enabled) {
+          content = closedCard(ws.query);
+        } else {
+          const res = p.qRes;
+          let resHtml = "";
+          if (res) {
+            if (!res.found) {
+              resHtml = `<div class="mp-card" style="text-align:center;padding:20px 14px;">
+                <div style="font-size:30px;color:var(--fg-4);">${icon("search-line")}</div>
+                <b style="display:block;margin-top:6px;">暂未查到「${esc(p.qKey)}」的本校录取记录</b>
+                <div class="mp-li-s mt6">请核对姓名、报名号或中考准考证号是否正确；如参与补录可致电招生办 <span class="num">${esc(EN.config.hotline)}</span>。</div>
+              </div>`;
+            } else {
+              const a = res.record;
+              if (a.status === "已录取") {
+                const isArch = a.regStatus === "已入籍建档";
+                const isReg = a.regStatus === "已注册待建档";
+                resHtml = `<div class="mp-card" style="border:1.5px solid var(--brand-200,#bfdbfe);background:linear-gradient(180deg,rgba(27,75,138,.05),#fff 42%);">
+                  <div class="row between">
+                    <b style="color:var(--brand);font-size:15px;">${icon("award-line")} 恭喜！已被本校正式录取</b>
+                    ${tag(a.regStatus, regBadge[a.regStatus] || "ok")}
+                  </div>
+                  <div class="mt12">${kv([
+                    ["考生姓名", `<b>${esc(a.name)}</b>（${a.gender}）`],
+                    ["录取通知书号", `<span class="num">${esc(a.noticeNo)}</span>`],
+                    ["中考准考证号", `<span class="num">${esc(a.examNo || "—")}</span>`],
+                    ["录取专业部", esc(a.item.dept)],
+                    ["录取专业", `<b>${esc(a.item.name)}（${esc(a.item.level)}）</b>`],
+                    ["学制 / 学费", `${a.item.years}${typeof a.item.years === "number" ? " 年" : ""} · ${esc(a.item.fee)}`],
+                    ["报到时间", esc(EN.config.reportDate)],
+                    ...(isArch ? [["正式学号 / 班级", `<b class="num" style="color:var(--ok);">${esc(a.studentNo)}</b> · ${esc(a.assignedCls)}（${esc(a.assignedDorm)}）`]] : [])
+                  ])}</div>
+                  <div class="mt12">
+                    ${isArch
+                      ? `<div class="mp-banner ok" style="margin:0;">${icon("checkbox-circle-line")}<span>已完成注册报到并建档入籍，可使用学号 <b class="num">${esc(a.studentNo)}</b> 登录学生端！</span></div>`
+                      : isReg
+                        ? `<button class="mp-btn ghost lg block" data-act="goRegister" data-v="${esc(a.id)}">${icon("qr-code-line")}查看我的电子报到凭证</button>`
+                        : `<button class="mp-btn primary lg block" data-act="goRegister" data-v="${esc(a.id)}">${icon("user-follow-line")}立即办理新生在线注册报到</button>`}
+                  </div>
+                </div>`;
+              } else {
+                const tone = a.status === "已退回" ? "danger" : "warn";
+                resHtml = `<div class="mp-card">
+                  <div class="row between"><b>${esc(a.name)} · 报名进度查询</b>${tag(a.status, tone)}</div>
+                  <div class="mt8">${kv([
+                    ["报名号", `<span class="num">${esc(a.id)}</span>`],
+                    ["准考证号", `<span class="num">${esc(a.examNo || "—")}</span>`],
+                    ["申报第一志愿", `${esc(a.item.name)}（${esc(a.item.level)}）`],
+                    ["审核进度", a.status === "已通过" ? "审核已通过，正在分批生成电子录取通知书" : a.status === "已退回" ? `已退回：${esc(a.reason)}` : "招生办审核中，请留意短信及小程序通知"]
+                  ])}</div>
+                </div>`;
+              }
+            }
+          }
+          content = `<div class="mp-form card">
+              ${field("查询条件（姓名 / 报名号 / 准考证号 / 通知书号）", `<input class="mp-input" name="qKey" value="${esc(p.qKey || "")}" placeholder="如：张明宇 或 2026010821 或 BM20260001">`, true)}
+              ${field("快捷示例（点击一键查询）", `<div class="mp-quick">
+                <button type="button" data-act="qDemo" data-v="张明宇">张明宇（已录取待注册）</button>
+                <button type="button" data-act="qDemo" data-v="李思琪">李思琪（已注册待建档）</button>
+                <button type="button" data-act="qDemo" data-v="王嘉诚">王嘉诚（已建档入籍）</button>
+                <button type="button" data-act="qDemo" data-v="赵浩然">赵浩然（审核中）</button>
+                <button type="button" data-act="qDemo" data-v="林未录">林未录（未录取）</button>
+              </div>`)}
+              <div class="mt12"><button class="mp-btn primary lg block" data-act="doQuery">${icon("search-line")}查询录取结果</button></div>
+            </div>
+            ${resHtml}`;
+        }
+      } else {
+        // tab === "register"：录取新生在线注册报到系统
+        if (!ws.register.enabled) {
+          content = closedCard(ws.register);
+        } else {
+          const app = p.regAppId ? EN.apps.find(x => x.id === p.regAppId) : null;
+          if (!app) {
+            content = `<div class="mp-banner ok">${icon("user-follow-line")}<span>新生在线注册报到通道开放中 · 仅限本校已正式录取新生办理</span></div>
+              <div class="mp-form card">
+                ${field("核验录取身份（姓名 / 准考证号 / 通知书号）", `<input class="mp-input" name="regKey" value="${esc(p.regKey || "")}" placeholder="请输入已录取考生姓名或通知书编号">`, true)}
+                ${field("快捷核验示例", `<div class="mp-quick">
+                  <button type="button" data-act="regDemo" data-v="BM20260001">张明宇（待在线注册）</button>
+                  <button type="button" data-act="regDemo" data-v="BM20260002">李思琪（查看已注册凭证）</button>
+                  <button type="button" data-act="regDemo" data-v="BM20260003">王嘉诚（已建档入籍）</button>
+                </div>`)}
+                <div class="mt12"><button class="mp-btn primary lg block" data-act="verifyReg">核验录取资格并进入注册</button></div>
+              </div>`;
+          } else if (app.regInfo) {
+            const ri = app.regInfo;
+            const isArch = app.regStatus === "已入籍建档";
+            content = `<div class="mp-card" style="text-align:center;">
+                <div class="row between" style="margin-bottom:8px;"><b>电子注册报到凭证</b>${tag(app.regStatus, regBadge[app.regStatus] || "ok")}</div>
+                <div style="display:inline-block;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;margin:6px 0;">${qr(20260830 + EN.apps.indexOf(app), 124)}</div>
+                <div class="num" style="font-size:13px;font-weight:600;color:var(--brand);">报到单号：${esc(ri.regNo)}</div>
+                <div class="mp-li-s mt4">入校报到时向迎新志愿服务点出示此码核验</div>
+                <div class="mt12" style="text-align:left;">${kv([
+                  ["新生姓名", `<b>${esc(app.name)}</b>（${app.gender}）`],
+                  ["录取专业", `${esc(app.item.name)}（${esc(app.item.level)}）`],
+                  ["通知书号", `<span class="num">${esc(app.noticeNo)}</span>`],
+                  ["住宿与校服", `${ri.needDorm ? "申请住校" : "走读"} · 尺码 ${esc(ri.uniformSize)}`],
+                  ["监护人", `${esc(ri.guardian)} ${esc(ri.guardianPhone)}`],
+                  ["家庭住址", esc(ri.address)],
+                  ["缴费确认", `<b class="num">¥${ri.feeTotal}</b>（学费国家免缴）`],
+                  ["注册时间", `<span class="num">${esc(ri.regTime)}</span>`],
+                  ...(isArch ? [["正式学籍档案", `<b class="num" style="color:var(--ok);">${esc(app.studentNo)}</b> · ${esc(app.assignedCls)} · ${esc(app.assignedDorm)}`]] : [])
+                ])}</div>
+                <div class="mp-note mt12" style="text-align:left;">${icon("information-line")}${isArch ? "学校招就科与学生科已完成分班建档，学籍已同步至「学生管理 → 学籍档案」。" : "注册信息已实时同步至 PC 后台「录取通知与报到」，等待招就科分班并一键建档入籍。"}</div>
+                <button class="mp-btn ghost sm block mt12" data-act="clearReg">切换其他新生核验</button>
+              </div>`;
+          } else {
+            const needDorm = p.regDorm !== "走读";
+            const feeTotal = needDorm ? 1456 : 856;
+            content = `<div class="mp-card" style="background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);">
+                <div class="row between"><b>${esc(app.name)} · 已通过录取资格核验</b><button class="mp-link" data-act="clearReg">切换</button></div>
+                <div class="mp-li-s mt4">${esc(app.item.dept)} · <b>${esc(app.item.name)}（${esc(app.item.level)}）</b> · 通知书 <span class="num">${esc(app.noticeNo)}</span></div>
+              </div>
+              <div class="mp-form card">
+                ${field("监护人姓名与手机", `<div class="mp-dt"><input class="mp-input" name="guardian" value="${esc(p.guardian || app.parent || "")}" placeholder="监护人姓名"><input class="mp-input" name="guardianPhone" value="${esc(p.guardianPhone || app.phone || "")}" placeholder="手机号"></div>`, true)}
+                ${field("户籍所在县区", sel("hukou", EN.counties.map(c => c[0]), p.hukou || app.county || "源城区"), true)}
+                ${field("家庭现住址", `<input class="mp-input" name="address" value="${esc(p.address || `河源市${app.county || "源城区"}新江街道88号`)}" placeholder="用于学籍档案登记">`, true)}
+                ${field("住宿意愿", chips("needDorm", ["申请住校", "走读"], needDorm ? "申请住校" : "走读"), true, needDorm ? "住校生 600 元/学期，报到分班后自动分配床位" : "走读生免收住宿费")}
+                ${field("校服尺码", chips("uniformSize", ["S", "M", "L", "XL", "XXL"], p.uniformSize || "L"), true)}
+                ${field("健康与过敏备注", `<input class="mp-input" name="medicalNote" value="${esc(p.medicalNote || "无特殊病史")}" placeholder="如有过敏或慢性病请注明">`)}
+                ${field("入学缴费确认（国家免学费）", `<div style="font-size:12px;line-height:1.7;color:var(--fg-2);background:var(--surface-2);padding:8px 10px;border-radius:6px;">
+                  <div>学费：<b>¥0.00（国家免学费政策）</b></div>
+                  <div>住宿费：<b>${needDorm ? "¥600.00" : "¥0.00（走读）"}</b> · 教材代收：¥386 · 校服：¥320 · 医保：¥150</div>
+                  <div style="margin-top:4px;color:var(--brand);font-weight:600;">合计代收费：<span class="num">¥${feeTotal}.00</span>（确认后生成电子报到凭证）</div>
+                </div>`)}
+              </div>
+              <div class="mp-pad"><button class="mp-btn primary lg block" data-act="submitReg">确认提交在线注册报到</button></div>`;
+          }
+        }
+      }
+
+      return `<div class="mp-enroll-hd"><b>${esc(EN.config.batchName)}</b><span>${SC.depts} 个专业部 · ${SC.majors} 个在招专业 · 定期开放招生全流程</span></div>
+        <div class="mp-sticky">${seg([["plan", "招生计划"], ["apply", "预报名"], ["query", "查录取"], ["register", "注册报到"]], tab, "swTab")}</div>
+        ${content}
+        <div class="mp-gap"></div>`;
     },
-    foot: () => `<button class="mp-btn primary lg block" data-act="apply">在线报名登记</button>`,
+    after(body, p) {
+      const dormChips = body.querySelector('.mp-chips[data-name="needDorm"]');
+      if (dormChips) {
+        dormChips.addEventListener("chip", e => {
+          p.regDorm = e.detail;
+          p.guardian = val(body, "guardian");
+          p.guardianPhone = val(body, "guardianPhone");
+          p.hukou = val(body, "hukou");
+          p.address = val(body, "address");
+          p.uniformSize = chipVal(body, "uniformSize") || "L";
+          p.medicalNote = val(body, "medicalNote");
+          refresh();
+        });
+      }
+    },
     acts: {
+      swTab(el, p) { p.tab = el.dataset.v; refresh(); },
       dept(el) {
         const d = DATA.DEPTS.find(x => x.key === el.dataset.v);
-        sheet({ title: d.name, body: cells(d.items.map(it => ({ t: esc(it.name), s: esc(it.level), r: `计划 ${it.plan} 人` }))) });
+        const list = D.ENROLL.items.filter(x => x.dept === d.name);
+        sheet({ title: d.name, body: cells(list.map(it => ({ t: esc(it.name), s: `${esc(it.level)} · 计划 ${it.plan} / 已报 ${it.count}`, r: tag(it.status === "暂停" ? "暂停" : it.count >= it.plan ? "已满额" : "招生中", it.status === "暂停" ? "" : it.count >= it.plan ? "warn" : "ok") }))) });
       },
-      apply() {
-        const majors = [...new Set(DATA.DEPTS.flatMap(d => d.majors))];
-        sheet({
-          title: "报名登记",
-          body: `<div class="mp-form">${field("学生姓名", `<input class="mp-input" name="n" placeholder="请输入">`, true)}${field("联系电话", `<input class="mp-input" name="t" placeholder="家长或本人手机号">`, true)}
-            ${field("毕业初中", `<input class="mp-input" name="s" placeholder="如：河源市第二中学">`)}${field("意向专业", sel("m", majors, majors[0]), true)}</div>
-            <button class="mp-btn primary block mt16" data-ok>提交</button>`,
-          mount(m, ctx) {
-            m.querySelector("[data-ok]").onclick = () => {
-              if (!val(m, "n") || !val(m, "t")) return toast("请填写姓名和电话", "warn");
-              const item = { id: "BM" + (2027000 + seq()), name: DATA.maskName(val(m, "n")), phone: val(m, "t"), school: val(m, "s"), major: val(m, "m"), time: now() };
-              audit("提交招生报名登记", item.id, "姓名、电话脱敏存储");
-              ctx.close(); toast("已提交");
-              emit("enroll:add", { item }, "新生报名登记", `${item.name} · 意向 ${item.major}`, [pcT("新生报名 / 报名登记与审核", "enroll/apply")]);
-            };
-          }
-        });
+      submitApply(el, p, body) {
+        const fullName = val(body, "fullName"), school = val(body, "school"), phone = val(body, "phone"), parent = val(body, "parent");
+        if (!fullName || !school || !phone) return toast("请填写学生姓名、毕业初中与联系电话", "warn");
+        const res = D.ENROLL.submitApply({
+          fullName, gender: val(body, "gender") || "男", score: val(body, "score") || 520,
+          examNo: val(body, "examNo"), school, county: val(body, "county") || "源城区",
+          itemId: val(body, "itemId"), altId: val(body, "altId"),
+          obey: chipVal(body, "obey") !== "不服从", parent: parent || (fullName[0] + "家长"), phone
+        }, "招生小程序");
+        if (!res.ok) return toast(res.msg, "warn");
+        p.appliedRec = res.record;
+        audit("提交招生预报名", res.record.id, "姓名、电话脱敏存储");
+        emit("enroll:add", { item: res.record }, "新生预报名登记", `${res.record.name} · ${res.record.item.name}（${res.record.id}）`, [pcT("新生报名 / 报名登记与审核", "enroll/apply")]);
+        toast("预报名已提交"); refresh();
+      },
+      resetApply(el, p) { p.appliedRec = null; refresh(); },
+      goQueryWith(el, p) {
+        p.tab = "query"; p.qKey = el.dataset.v;
+        p.qRes = D.ENROLL.queryAdmission(p.qKey);
+        refresh();
+      },
+      qDemo(el, p) {
+        p.qKey = el.dataset.v;
+        p.qRes = D.ENROLL.queryAdmission(p.qKey);
+        refresh();
+      },
+      doQuery(el, p, body) {
+        const kw = val(body, "qKey");
+        if (!kw) return toast("请输入姓名、报名号或准考证号", "warn");
+        const r = D.ENROLL.queryAdmission(kw);
+        if (!r.ok) return toast(r.msg, "warn");
+        p.qKey = kw; p.qRes = r; refresh();
+      },
+      goRegister(el, p) {
+        p.tab = "register"; p.regAppId = el.dataset.v; p.regDorm = "申请住校"; refresh();
+      },
+      regDemo(el, p) {
+        p.regAppId = el.dataset.v; p.regDorm = "申请住校"; refresh();
+      },
+      verifyReg(el, p, body) {
+        const kw = val(body, "regKey");
+        if (!kw) return toast("请输入姓名、准考证号或通知书编号", "warn");
+        const r = D.ENROLL.queryAdmission(kw);
+        if (!r.ok) return toast(r.msg, "warn");
+        if (!r.found || r.record.status !== "已录取") return toast("未查到该考生的正式录取记录，暂不可办理注册报到", "warn");
+        p.regAppId = r.record.id; p.regDorm = "申请住校"; refresh();
+      },
+      clearReg(el, p) { p.regAppId = ""; p.regKey = ""; refresh(); },
+      submitReg(el, p, body) {
+        const guardian = val(body, "guardian"), guardianPhone = val(body, "guardianPhone"), address = val(body, "address");
+        if (!guardian || !guardianPhone || !address) return toast("请补全监护人姓名、电话和家庭住址", "warn");
+        const res = D.ENROLL.submitRegister(p.regAppId, {
+          guardian, guardianPhone, hukou: val(body, "hukou") || "源城区", address,
+          needDorm: chipVal(body, "needDorm") !== "走读",
+          uniformSize: chipVal(body, "uniformSize") || "L",
+          medicalNote: val(body, "medicalNote")
+        }, "招生小程序");
+        if (!res.ok) return toast(res.msg, "warn");
+        audit("新生在线注册报到", `${res.record.name} ${res.record.regInfo.regNo}`);
+        emit("enroll:register", { record: res.record }, "新生在线注册报到", `${res.record.name} · ${res.record.item.name} · ${res.record.regInfo.regNo}`, [pcT("新生报名 / 录取通知与建档", "enroll/admit"), pcT("学生管理 / 学籍档案", "stu/list")]);
+        toast("在线注册报到成功！电子报到凭证已生成");
+        refresh();
       }
     }
   });
@@ -9471,37 +10139,33 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
   page("t-adjust", {
-    title: "调停课申请", deps: /^course:adjust|^room:/,
+    title: "调停课 / 代替课申请", deps: /^course:adjust|^room:/,
     render() {
       const courses = (D.COURSES && D.COURSES.length) ? D.COURSES : [
+        { name: "艺术", dept: "全校公共", teachers: ["黄*婷", "李*文"] },
+        { name: "英语", dept: "全校公共", teachers: ["谢*雅"] },
         { name: "数控车削编程与加工", dept: "智能制造专业部", teachers: [HT.name, "陈*强", "罗*辉"] },
-        { name: "CAD/CAM 应用", dept: "智能制造专业部", teachers: ["罗*辉", "陈*强"] },
-        { name: "机械制图", dept: "智能制造专业部", teachers: ["李*文", "陈*强"] },
-        { name: "语文", dept: "全校公共", teachers: ["黄*婷", HT.name] }
+        { name: "CAD/CAM 应用", dept: "智能制造专业部", teachers: ["罗*辉", "陈*强"] }
       ];
       const getCT = cn => (D.courseTeachers ? D.courseTeachers(cn) : ((courses.find(x => x.name === cn) || {}).teachers || [HT.name]));
-      const initCourse = courses.find(c => c.name === "数控车削编程与加工") ? "数控车削编程与加工" : courses[0].name;
+      const initDay = 1, initBlk = 0; // 默认周二 1-2 节（艺术），便于演示对调周四 1-2 节英语或跨科替课
+      const origCell = D.getTimetableCell ? D.getTimetableCell(HT.cls, SC.week, initDay, initBlk) : null;
+      const initCourse = (origCell && courses.some(c => c.name === origCell.course)) ? origCell.course : (courses.find(c => c.name === "艺术") ? "艺术" : courses[0].name);
       const initTeachers = getCT(initCourse);
-      const initTeacher = initTeachers[0] || HT.name;
+      const initTeacher = (origCell && origCell.course === initCourse && origCell.teacher) ? origCell.teacher.replace(/（.*?）/g, "") : (initTeachers[0] || HT.name);
       const allT = D.IM && D.IM.allTeachers ? D.IM.allTeachers() : [];
       const buildSubOpts = (cn, excl) => {
         const bound = getCT(cn).filter(n => n !== excl);
-        const out = [["", "不指定（调课 / 停课无需选择）"]];
+        const out = [["", "请选择代 / 替课教师"]];
         const seen = new Set([excl]);
-        bound.forEach(n => { seen.add(n); out.push([n, `【同课程推荐】${n}`]); });
+        bound.forEach(n => { seen.add(n); out.push([n, `【本课授课推荐】${n}`]); });
         allT.filter(t => !seen.has(t.name)).slice(0, 14).forEach(t => { seen.add(t.name); out.push([t.name, `${t.name}（${t.dept}）`]); });
         return out;
       };
       const smartRoom = (clsName, courseName, kw = "") => {
-        if (D.ROOMS && D.ROOMS.optionsForClass) {
-          return D.ROOMS.optionsForClass(clsName, { courseName, query: kw });
-        }
+        if (D.ROOMS && D.ROOMS.optionsForClass) return D.ROOMS.optionsForClass(clsName, { courseName, query: kw });
         const avail = (D.CLASSROOMS || []).filter(r => r.status === "可用");
-        return {
-          options: avail.map(r => ({ value: r.name, label: `${r.name} · ${r.type} · ${r.capacity}座` })),
-          defaultRoom: avail[0] ? avail[0].name : "崇德楼 204",
-          hrWarn: "", hiddenHomeroomCount: 0
-        };
+        return { options: avail.map(r => ({ value: r.name, label: `${r.name} · ${r.type} · ${r.capacity}座` })), defaultRoom: avail[0] ? avail[0].name : "崇德楼 204", hrWarn: "", hiddenHomeroomCount: 0 };
       };
       const initSmart = smartRoom(HT.cls, initCourse, "");
       const roomOpts = initSmart.options.length
@@ -9510,22 +10174,38 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const clsOpts = DATA.CLASSES.filter(c => c.dept === HT.dept).slice(0, 8).map(c => [c.name, `${c.name}（${c.deptShort}）`]);
       const dayOpts = ["周一", "周二", "周三", "周四", "周五"].map((d, i) => [String(i), d]);
       const blkOpts = BLOCKS.slice(0, 4).map((b, i) => [String(i), b[0]]);
+      const courseOpts = courses.map(c => [c.name, `${c.name}（${c.dept === "全校公共" ? "公共课" : c.dept.replace("专业部", "")}）`]);
       const list = myAdjusts();
       return `<div class="mp-form card">
-          ${field("类型", chips("type", ["调课", "停课", "代课"], "调课"), true)}
-          ${field("搜索并选择课程", `<input class="mp-input" name="courseQ" placeholder="输入课程名 / 专业部关键词实时筛选..." style="margin-bottom:6px;">${sel("course", courses.map(c => [c.name, `${c.name}（${c.dept === "全校公共" ? "公共课" : c.dept.replace("专业部", "")}）`]), initCourse)}`, true, "选定课程后自动按该课程筛选授课老师")}
+          ${field("调整方式", chips("type", ["对调", "调至空节", "代课", "停课"], "对调"), true, "常规两节互换选「对调」；替上其他课且不动原排课选「代课 → 跨科替课」")}
+          <div data-mp-adj-preview style="margin:6px 0 8px;"></div>
+          ${field("涉及班级与原时段", `<div class="mp-dt">${sel("cls", clsOpts, HT.cls)}${sel("fromDay", dayOpts, String(initDay))}${sel("fromBlk", blkOpts, String(initBlk))}</div>`, true, "切换班级/原时段自动读取课表排课")}
+          ${field("原课程（支持搜索）", `<input class="mp-input" name="courseQ" placeholder="输入课程名 / 专业部关键词实时筛选..." style="margin-bottom:6px;">${sel("course", courseOpts, initCourse)}`, true)}
           ${field("原授课教师（按课程联动）", sel("teacher", initTeachers.map(n => [n, `【本课授课】${n}`]), initTeacher), true, `已匹配「${esc(initCourse)}」${initTeachers.length} 位授课老师`)}
-          ${field("涉及班级与原时段", `<div class="mp-dt">${sel("cls", clsOpts, HT.cls)}${sel("fromDay", dayOpts, "0")}${sel("fromBlk", blkOpts, "0")}</div>`, true)}
-          ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课可填写拟补课时间")}
-          ${field("代课教师（优先同课程）", sel("sub", buildSubOpts(initCourse, initTeacher), ""), false, "选择「代课」时必填")}
-          ${field("上课地点（置顶本班课室 + 公用场地）", `<div data-mp-hr-warn style="${initSmart.hrWarn ? "" : "display:none;"}margin-bottom:6px;padding:6px 8px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;">${esc(initSmart.hrWarn || "")}</div><input class="mp-input" name="roomQ" placeholder="输入房号 / 班名可按需检索借用他班空闲课室..." style="margin-bottom:6px;">${sel("room", roomOpts, initSmart.defaultRoom || roomOpts[0][0])}`, true, `精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmart.hiddenHomeroomCount} 间他班课室）`)}
-          ${field("原因", `<textarea class="mp-input ta" name="reason" placeholder="请填写调停课原因"></textarea>`, true)}
+          <div data-sec-target>
+            ${field("目标节次（对调 / 调至空节）", `<div class="mp-dt">${sel("toDay", dayOpts, "3")}${sel("toBlk", blkOpts, "0")}</div>`, true, "系统自动读取目标节次原排课并提示互换或冲突")}
+          </div>
+          <div data-sec-sub style="display:none;">
+            ${field("代课方式（不动其他节次）", chips("subMode", ["同科代授", "跨科替课"], "同科代授"), true, "例：周四英语老师没空，请艺术老师来替上艺术课（周二原艺术课照常上）选「跨科替课」")}
+            <div data-sec-subcourse style="display:none;">
+              ${field("替上课程（跨科替课）", sel("subCourse", courseOpts, courses.some(c => c.name === "艺术") ? "艺术" : courses[0].name), true, "选定替上课程后自动筛选该课程授课教师")}
+            </div>
+            ${field("代 / 替课教师", sel("sub", buildSubOpts(initCourse, initTeacher), ""), true)}
+          </div>
+          <div data-sec-room>
+            ${field("上课地点（置顶本班课室 + 公用场地）", `<div data-mp-hr-warn style="${initSmart.hrWarn ? "" : "display:none;"}margin-bottom:6px;padding:6px 8px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;">${esc(initSmart.hrWarn || "")}</div><input class="mp-input" name="roomQ" placeholder="输入房号 / 班名可按需检索借用他班空闲课室..." style="margin-bottom:6px;">${sel("room", roomOpts, initSmart.defaultRoom || roomOpts[0][0])}`, true, `精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmart.hiddenHomeroomCount} 间他班课室）`)}
+          </div>
+          <div data-sec-makeup style="display:none;">
+            ${field("拟补课计划", `<input class="mp-input" name="makeupPlan" placeholder="例：第 15 周周三 7-8 节在本班课室补课">`, false)}
+          </div>
+          ${field("原因说明", `<textarea class="mp-input ta" name="reason" placeholder="请填写调课/对调/跨科替课原因"></textarea>`, true)}
         </div>
         ${sec(`申请记录（${list.length} 条 · 与 PC 后台实时同步）`, list.length ? cells(list.map(a => {
           const stI = ADJ_ST_MP[a.status] || [a.status, "warn"];
+          const tpLbl = a.type === "代课" ? (a.subMode === "cross" ? "跨科替课" : "同科代授") : a.type;
           return {
             icon: "swap-line",
-            t: `${esc(a.type)} · ${esc(a.course)} · ${esc(a.cls || "")}`,
+            t: `${esc(tpLbl)} · ${esc(a.course)} · ${esc(a.cls || "")}`,
             s: `${esc(a.from)} → ${esc(a.to)}${a.rejectReason ? ` · 驳回：${esc(a.rejectReason)}` : ""}`,
             r: tag(stI[0], stI[1])
           };
@@ -9535,21 +10215,36 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const courses = (D.COURSES && D.COURSES.length) ? D.COURSES : [];
       const getCT = cn => (D.courseTeachers ? D.courseTeachers(cn) : [HT.name]);
       const allT = D.IM && D.IM.allTeachers ? D.IM.allTeachers() : [];
+      const DAYS_MP = ["周一", "周二", "周三", "周四", "周五"];
       const cQ = body.querySelector("input[name='courseQ']");
       const cSel = body.querySelector("select[name='course']");
       const clsSel = body.querySelector("select[name='cls']");
+      const fDaySel = body.querySelector("select[name='fromDay']");
+      const fBlkSel = body.querySelector("select[name='fromBlk']");
+      const tDaySel = body.querySelector("select[name='toDay']");
+      const tBlkSel = body.querySelector("select[name='toBlk']");
       const tSel = body.querySelector("select[name='teacher']");
+      const subCSel = body.querySelector("select[name='subCourse']");
       const subSel = body.querySelector("select[name='sub']");
       const rQ = body.querySelector("input[name='roomQ']");
       const rSel = body.querySelector("select[name='room']");
       const rWarn = body.querySelector("[data-mp-hr-warn]");
-      const tHint = tSel && tSel.closest(".mp-field") && tSel.closest(".mp-field").querySelector(".mp-hint");
-      const rHint = rSel && rSel.closest(".mp-field") && rSel.closest(".mp-field").querySelector(".mp-hint");
+      const prevBox = body.querySelector("[data-mp-adj-preview]");
+      const secTarget = body.querySelector("[data-sec-target]");
+      const secSub = body.querySelector("[data-sec-sub]");
+      const secSubC = body.querySelector("[data-sec-subcourse]");
+      const secRoom = body.querySelector("[data-sec-room]");
+      const secMakeup = body.querySelector("[data-sec-makeup]");
+      const tHint = tSel && tSel.closest(".mp-fi") && tSel.closest(".mp-fi").querySelector(".mp-fi-h");
+      const rHint = rSel && rSel.closest(".mp-fi") && rSel.closest(".mp-fi").querySelector(".mp-fi-h");
+
+      const getType = () => chipVal(body, "type") || "对调";
+      const getSubMode = () => chipVal(body, "subMode") || "同科代授";
 
       const syncSmartRooms = (fromQuery = false) => {
         if (!rSel) return;
         const clsName = (clsSel && clsSel.value) || HT.cls;
-        const cn = (cSel && cSel.value) || "";
+        const cn = (getType() === "代课" && getSubMode() === "跨科替课" && subCSel) ? subCSel.value : ((cSel && cSel.value) || "");
         const kw = (rQ && rQ.value.trim()) || "";
         if (D.ROOMS && D.ROOMS.optionsForClass) {
           const res = D.ROOMS.optionsForClass(clsName, { courseName: cn, query: kw });
@@ -9559,18 +10254,80 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           rSel.innerHTML = filtered.length
             ? filtered.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")
             : `<option value="">未找到匹配场地（可清空搜索恢复本班+公用场地）</option>`;
-          if (!fromQuery && res.defaultRoom && filtered.some(o => o.value === res.defaultRoom)) {
-            rSel.value = res.defaultRoom;
-          }
-          if (rWarn) {
-            rWarn.style.display = res.hrWarn ? "block" : "none";
-            rWarn.textContent = res.hrWarn || "";
-          }
+          if (!fromQuery && res.defaultRoom && filtered.some(o => o.value === res.defaultRoom)) rSel.value = res.defaultRoom;
+          if (rWarn) { rWarn.style.display = res.hrWarn ? "block" : "none"; rWarn.textContent = res.hrWarn || ""; }
           if (rHint) {
             rHint.textContent = kw
               ? `按「${kw}」检索到 ${filtered.length} 间可用场地（含可借用他班课室）`
               : `精选 ${filtered.length} 间（本班课室 + 可用公用场地，已隐藏 ${res.hiddenHomeroomCount} 间他班课室）`;
           }
+        }
+      };
+
+      const syncSubTeachers = () => {
+        if (!subSel) return;
+        const isCross = getType() === "代课" && getSubMode() === "跨科替课";
+        const cn = isCross && subCSel ? subCSel.value : (cSel ? cSel.value : "");
+        const excl = isCross ? "" : (tSel ? tSel.value : "");
+        const bound = getCT(cn).filter(n => n !== excl);
+        const seen = new Set([excl]);
+        const opts = [["", isCross ? "请选择替课教师" : "请选择代课教师"]];
+        bound.forEach(n => { seen.add(n); opts.push([n, `【${isCross ? "替课" : "同科"}推荐】${n}`]); });
+        allT.filter(t => !seen.has(t.name)).slice(0, 14).forEach(t => { seen.add(t.name); opts.push([t.name, `${t.name}（${t.dept}）`]); });
+        subSel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+        if (isCross && bound.length) subSel.value = bound[0];
+      };
+
+      const syncOrigFromSlot = () => {
+        if (!D.getTimetableCell || !clsSel || !fDaySel || !fBlkSel || !cSel || !tSel) return;
+        const cell = D.getTimetableCell(clsSel.value, SC.week, +fDaySel.value, +fBlkSel.value);
+        if (cell && cell.course) {
+          const cleanC = cell.course.replace(/（.*?）/g, "");
+          const cleanT = (cell.teacher || "").replace(/（.*?）/g, "");
+          if (courses.some(c => c.name === cleanC)) {
+            cSel.value = cleanC;
+            const ts = getCT(cleanC);
+            tSel.innerHTML = ts.map(n => `<option value="${esc(n)}">【本课授课】${esc(n)}</option>`).join("");
+            tSel.value = ts.includes(cleanT) ? cleanT : (ts[0] || "");
+            if (tHint) tHint.textContent = `已自动读取本节排课「${cleanC}」`;
+          }
+        }
+      };
+
+      const updatePreview = () => {
+        const tp = getType();
+        const sm = getSubMode();
+        const isSub = tp === "代课";
+        const isCross = isSub && sm === "跨科替课";
+        if (secTarget) secTarget.style.display = (tp === "对调" || tp === "调至空节") ? "" : "none";
+        if (secSub) secSub.style.display = isSub ? "" : "none";
+        if (secSubC) secSubC.style.display = isCross ? "" : "none";
+        if (secRoom) secRoom.style.display = tp !== "停课" ? "" : "none";
+        if (secMakeup) secMakeup.style.display = tp === "停课" ? "" : "none";
+
+        if (!prevBox) return;
+        const clsName = (clsSel && clsSel.value) || HT.cls;
+        const di = +(fDaySel && fDaySel.value || 0), bi = +(fBlkSel && fBlkSel.value || 0);
+        const toDi = +(tDaySel && tDaySel.value || 0), toBi = +(tBlkSel && tBlkSel.value || 0);
+        const cn = cSel ? cSel.value : "", tn = tSel ? tSel.value : "";
+        const tgt = D.getTimetableCell ? D.getTimetableCell(clsName, SC.week, toDi, toBi) : null;
+
+        if (tp === "对调") {
+          prevBox.innerHTML = tgt
+            ? `<div class="mp-banner" style="margin:0;background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;">${icon("exchange-line")}<span><b>双向对调：</b>${DAYS_MP[di]} ${BLOCKS[bi][0]}「${esc(cn)}」⇄ ${DAYS_MP[toDi]} ${BLOCKS[toBi][0]}「${esc(tgt.course)}（${esc(tgt.teacher)}）」，生效后两边互换。</span></div>`
+            : `<div class="mp-banner warn" style="margin:0;">${icon("information-line")}<span>${DAYS_MP[toDi]} ${BLOCKS[toBi][0]} 当前为空节，建议直接切换为「调至空节」。</span></div>`;
+        } else if (tp === "调至空节") {
+          prevBox.innerHTML = tgt
+            ? `<div class="mp-banner warn" style="margin:0;">${icon("alarm-warning-line")}<span>冲突：${DAYS_MP[toDi]} ${BLOCKS[toBi][0]} 原排「${esc(tgt.course)}（${esc(tgt.teacher)}）」，不可覆盖，请改选「对调」或另选空节。</span></div>`
+            : `<div class="mp-banner ok" style="margin:0;">${icon("checkbox-circle-line")}<span>${DAYS_MP[toDi]} ${BLOCKS[toBi][0]} 当前空闲，单向移入后原节次置空。</span></div>`;
+        } else if (tp === "代课") {
+          const sc = isCross && subCSel ? subCSel.value : cn;
+          const st = (subSel && subSel.value) || "待选老师";
+          prevBox.innerHTML = isCross
+            ? `<div class="mp-banner ok" style="margin:0;">${icon("swap-line")}<span><b>跨科替课（不调课）：</b>仅将 ${DAYS_MP[di]} ${BLOCKS[bi][0]}「${esc(cn)}」换由 ${esc(st)} 替上「${esc(sc)}」，替课教师原其它节次照常上！</span></div>`
+            : `<div class="mp-banner" style="margin:0;background:#eff6ff;color:#1e3a8a;border:1px solid #bfdbfe;">${icon("user-follow-line")}<span><b>同科代授：</b>${DAYS_MP[di]} ${BLOCKS[bi][0]}「${esc(cn)}」由 ${esc(st)} 代上，不改动其他节次。</span></div>`;
+        } else {
+          prevBox.innerHTML = `<div class="mp-note" style="margin:0;">${icon("information-line")}暂停 ${DAYS_MP[di]} ${BLOCKS[bi][0]}「${esc(cn)}」，建议填写拟补课时间。</div>`;
         }
       };
 
@@ -9581,19 +10338,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         tSel.innerHTML = ts.map(n => `<option value="${esc(n)}">【本课授课】${esc(n)}</option>`).join("");
         if (ts.length) tSel.value = ts[0];
         if (tHint) tHint.textContent = `已匹配「${cn}」${ts.length} 位授课老师`;
-        syncSubByTeacher();
+        if (getType() === "代课" && getSubMode() === "同科代授") syncSubTeachers();
         syncSmartRooms(false);
+        updatePreview();
       };
-      const syncSubByTeacher = () => {
-        if (!cSel || !tSel || !subSel) return;
-        const cn = cSel.value, excl = tSel.value;
-        const bound = getCT(cn).filter(n => n !== excl);
-        const seen = new Set([excl]);
-        const opts = [["", "不指定（调课 / 停课无需选择）"]];
-        bound.forEach(n => { seen.add(n); opts.push([n, `【同课程推荐】${n}`]); });
-        allT.filter(t => !seen.has(t.name)).slice(0, 14).forEach(t => { seen.add(t.name); opts.push([t.name, `${t.name}（${t.dept}）`]); });
-        subSel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
-      };
+
+      const typeW = body.querySelector('.mp-chips[data-name="type"]');
+      if (typeW) typeW.addEventListener("chip", () => { if (getType() === "代课") syncSubTeachers(); syncSmartRooms(false); updatePreview(); });
+      const smW = body.querySelector('.mp-chips[data-name="subMode"]');
+      if (smW) smW.addEventListener("chip", () => { syncSubTeachers(); syncSmartRooms(false); updatePreview(); });
       if (cQ && cSel && courses.length) {
         cQ.addEventListener("input", () => {
           const kw = cQ.value.trim().toLowerCase();
@@ -9607,48 +10360,76 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         });
       }
       if (cSel) cSel.addEventListener("change", syncTeachersByCourse);
-      if (clsSel) clsSel.addEventListener("change", () => syncSmartRooms(false));
-      if (tSel) tSel.addEventListener("change", syncSubByTeacher);
-      if (rQ && rSel) {
-        rQ.addEventListener("input", () => syncSmartRooms(true));
-      }
+      if (clsSel) clsSel.addEventListener("change", () => { syncOrigFromSlot(); syncSmartRooms(false); updatePreview(); });
+      if (fDaySel) fDaySel.addEventListener("change", () => { syncOrigFromSlot(); updatePreview(); });
+      if (fBlkSel) fBlkSel.addEventListener("change", () => { syncOrigFromSlot(); updatePreview(); });
+      if (tDaySel) tDaySel.addEventListener("change", updatePreview);
+      if (tBlkSel) tBlkSel.addEventListener("change", updatePreview);
+      if (tSel) tSel.addEventListener("change", () => { if (getType() === "代课" && getSubMode() === "同科代授") syncSubTeachers(); updatePreview(); });
+      if (subCSel) subCSel.addEventListener("change", () => { syncSubTeachers(); syncSmartRooms(false); updatePreview(); });
+      if (subSel) subSel.addEventListener("change", updatePreview);
+      if (rQ && rSel) rQ.addEventListener("input", () => syncSmartRooms(true));
+      updatePreview();
     },
     foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交专业部 / 教务科审核</button>`,
     acts: {
       submit(el, p, body) {
-        const courseName = val(body, "course"); if (!courseName) return toast("请选择课程", "warn");
+        const DAYS_MP = ["周一", "周二", "周三", "周四", "周五"];
+        const courseName = val(body, "course"); if (!courseName) return toast("请选择原课程", "warn");
         const teacherName = val(body, "teacher") || HT.name;
         const roomName = val(body, "room");
         const reason = val(body, "reason"); if (!reason) return toast("请填写原因", "warn");
-        const type = chipVal(body, "type");
+        const type = chipVal(body, "type") || "对调";
+        const subModeVal = chipVal(body, "subMode") || "同科代授";
+        const isCross = type === "代课" && subModeVal === "跨科替课";
         const subT = val(body, "sub");
-        if (type === "代课" && !subT) return toast("请选择代课教师", "warn");
-        if (type !== "停课" && !roomName) return toast("请选择上课地点", "warn");
+        const subCourse = isCross ? val(body, "subCourse") : courseName;
         const di = +(val(body, "fromDay") || 0), bi = +(val(body, "fromBlk") || 0);
+        const toDi = +(val(body, "toDay") || 0), toBi = +(val(body, "toBlk") || 0);
         const clsName = val(body, "cls") || HT.cls;
+        const tgtCell = D.getTimetableCell ? D.getTimetableCell(clsName, SC.week, toDi, toBi) : null;
+
+        if (type === "对调") {
+          if (di === toDi && bi === toBi) return toast("对调的原节次与目标节次不能相同", "warn");
+          if (!tgtCell) return toast("目标节次当前为空节，请切换为「调至空节」", "warn");
+        }
+        if (type === "调至空节") {
+          if (di === toDi && bi === toBi) return toast("目标节次不能与原节次相同", "warn");
+          if (tgtCell) return toast(`目标节次原排有「${tgtCell.course}」，请切换为「对调」两边互换`, "warn");
+        }
+        if (type === "代课" && !subT) return toast("请选择代 / 替课教师", "warn");
+        if (type !== "停课" && !roomName) return toast("请选择上课地点", "warn");
+
         const clsObj = DATA.CLASSES.find(x => x.name === clsName);
-        const dStr = val(body, "d"), bStr = val(body, "b");
-        const toDi = Math.max(0, Math.min(4, new Date(dStr).getDay() - 1));
-        const toBi = Math.max(0, PERIODS.indexOf(bStr));
+        const makeupPlan = val(body, "makeupPlan");
         const nowT = now();
+        const swapCourse = type === "对调" && tgtCell ? tgtCell.course.replace(/（.*?）/g, "") : "";
+        const swapTeacher = type === "对调" && tgtCell ? tgtCell.teacher.replace(/（.*?）/g, "") : "";
+        const swapRoom = type === "对调" && tgtCell ? tgtCell.room : "";
         const toTxt = type === "停课"
-          ? `停课（拟 ${dStr.slice(5)} ${bStr} 补课）`
-          : type === "代课"
-            ? `代课教师：${subT} · ${roomName}`
-            : `${dStr.slice(5)} 周${WD(dStr)} ${bStr} · ${roomName}`;
+          ? `停课${makeupPlan ? `（${makeupPlan}）` : ""}`
+          : type === "对调"
+            ? `双向对调 ⇄ 第 ${SC.week} 周 ${DAYS_MP[toDi]} ${BLOCKS[toBi][0]} · ${swapCourse}（${swapTeacher}）`
+            : type === "代课"
+              ? (isCross ? `跨科替课：由 ${subT} 替上「${subCourse}」 · ${roomName}（不动其他节次）` : `同科代授：由 ${subT} 代授 · ${roomName}`)
+              : `移至空节 → 第 ${SC.week} 周 ${DAYS_MP[toDi]} ${BLOCKS[toBi][0]} · ${roomName}`;
         const a = {
-          id: "TK2026" + seq(), type, cls: clsName, dept: (clsObj && clsObj.dept) || HT.dept,
+          id: "TK2026" + seq(), type, subMode: type === "代课" ? (isCross ? "cross" : "same") : "",
+          cls: clsName, dept: (clsObj && clsObj.dept) || HT.dept,
           course: courseName, teacher: teacherName, applicant: HT.name,
           week: SC.week, day: di, block: bi,
-          from: `第 ${SC.week} 周 周${"一二三四五"[di]} ${BLOCKS[bi][0]}`,
-          toWeek: SC.week, toDay: toDi, toBlock: toBi, toRoom: roomName || "", subTeacher: subT || "",
-          to: toTxt, reason, makeupPlan: type === "停课" ? `拟 ${dStr.slice(5)} ${bStr} 补课` : "",
+          from: `第 ${SC.week} 周 ${DAYS_MP[di]} ${BLOCKS[bi][0]} · ${courseName}（${teacherName}）`,
+          toWeek: SC.week, toDay: type === "代课" ? di : toDi, toBlock: type === "代课" ? bi : toBi,
+          toRoom: type === "停课" ? "" : (roomName || ""),
+          swapCourse, swapTeacher, swapRoom, peerConfirmed: type === "对调" || type === "代课",
+          subTeacher: type === "代课" ? (subT || "") : "", subCourse: type === "代课" ? subCourse : "",
+          to: toTxt, reason, makeupPlan: type === "停课" ? makeupPlan : "",
           source: "微信小程序", status: "dept_pending",
           deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: nowT,
-          logs: [{ time: nowT, text: `${HT.name} 通过微信小程序提交${type}申请（${clsName} · ${courseName} · ${roomName || "停课"}）` }]
+          logs: [{ time: nowT, text: `${HT.name} 通过微信小程序提交【${type === "代课" ? (isCross ? "跨科替课" : "同科代授") : type}】申请：${toTxt}` }]
         };
         D.ADJUSTS.unshift(a); audit("提交调停课申请", `${a.cls} ${a.course}`);
-        emit("course:adjust", { adjust: a, action: "submit", teacher: HT.name }, "调停课申请", `${a.type} · ${a.cls} ${a.course} · ${a.from} → ${a.to}`, [pcT("教学教务 / 调停课管理", "edu/adjust")]);
+        emit("course:adjust", { adjust: a, action: "submit", teacher: HT.name }, `${type}申请`, `${a.cls} ${a.course} · ${a.to}`, [pcT("教学教务 / 调停课管理", "edu/adjust")]);
         toast("已提交审核，PC 调停课管理已同步"); refresh();
       }
     }
@@ -10575,7 +11356,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     sideL.innerHTML = `
       <div class="mp-panel"><div class="mp-panel-hd"><h3>演示角色</h3><span class="muted">${S.role ? "已登录" : "未登录"}</span></div>
         <div class="mp-roles">${Object.entries(ROLES).map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
-        <button class="btn sm block mt8" data-enroll-open>${icon("graduation-cap-line")}新生报名入口（免登录）</button>
+        <button class="btn sm block mt8" data-enroll-open>${icon("graduation-cap-line")}招生服务大厅（计划/查录取/注册）</button>
         <button class="btn sm block mt8" data-logout ${S.role ? "" : "disabled"}>${icon("logout-box-r-line")}退出到登录页</button></div>
       ${midPanel}
       ${l ? `<div class="mp-panel"><div class="mp-panel-hd"><h3>电子假条进度</h3><span class="num muted">${esc(l.id)}</span></div>
@@ -14216,7 +14997,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       birth: `${year - 15 - rng.int(0, 1)}-${pad(rng.int(1, 12))}-${pad(rng.int(1, 28))}`, nation: rng.weighted([["汉族", 92], ["客家（汉族）", 0], ["瑶族", 4], ["畲族", 4]]), politics: rng.chance(0.6) ? "共青团员" : "群众",
       idcard: `4416${pad(rng.int(2, 32))}**********${rng.int(1000, 9999)}`, xjh: `G4416${year}${String(rng.int(100000, 999999))}`, enroll: `${year}-09`, level: (DEPTS.find(d => d.name === s.dept) || { items: [] }).items.find(i => i.name === s.major)?.level || "全日制",
       aid: rng.weighted([["国家免学费", 80], ["国家免学费 + 国家助学金", 20]]), address: `河源市${s.origin}${rng.pick(["新江街道", "仙塘镇", "老隆镇", "紫城镇", "阳明镇", "黄田镇"])}****`,
-      parent: pn[0], rel: pn[1], pphone: pn[2], emergency: `${rng.pick(["叔叔", "姑姑", "舅舅"])} ${maskPhone(rng)}`, bed: s.no === S.no ? S.bed : s.dorm === "走读" ? "—" : rng.int(1, 6) + "号床"
+      parent: s.parentName || pn[0], rel: pn[1], pphone: s.phone || pn[2], emergency: `${rng.pick(["叔叔", "姑姑", "舅舅"])} ${maskPhone(rng)}`, bed: s.no === S.no ? S.bed : s.dorm === "走读" ? "—" : rng.int(1, 6) + "号床",
+      addressReal: s.address || ""
     };
   }
 
@@ -14277,7 +15059,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       }
       UI.on(el, "click", "[data-add]", () => editStudent(null, () => { t.reload(); renderKpi(); }));
       UI.on(el, "click", "[data-import]", () => openImport(() => { t.reload(); renderKpi(); }));
-      listen(el, "stu:update moral:add moral:update", () => { t.reload(); renderKpi(); });
+      listen(el, "stu:update enroll:update moral:add moral:update", () => { t.reload(); renderKpi(); });
       bindExport(el, "学籍档案");
     }
   });
@@ -14489,9 +15271,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const seedLog = [{ time: `${b.enroll}-01 09:00`, text: "新生报到，学籍系统建档，统一身份账号开通" }, { time: "2026-09-01 08:30", text: `学年升级：${esc(s.cls)}` }, { time: "2026-12-04 02:00", text: "学籍系统夜间同步，无变更" }];
     x.innerHTML = `
       <div class="stu-sec">学籍信息</div>
-      ${desc([["姓名", `${esc(s.name)} <span class="muted" style="font-size:12px;">实名已脱敏</span>`], ["性别", s.gender], ["出生日期", b.birth], ["民族", b.nation], ["政治面貌", b.politics], ["身份证号", `<span class="num">${b.idcard}</span>`], ["学号", `<span class="num">${s.no}</span>`], ["全国学籍号", `<span class="num">${b.xjh}</span>`], ["入学年月", b.enroll], ["专业", esc(s.major)], ["培养层次", esc(b.level)], ["学制", "三年"], ["专业部", esc(s.dept)], ["班级", esc(s.cls)], ["学籍状态", tag(s.status, STATUS_TONE[s.status] || "")], ["生源地", esc(s.origin)], ["资助情况", esc(b.aid)], ["统一身份", "已开通（学生账号）"]], 3)}
+      ${desc([["姓名", `${esc(s.name)} <span class="muted" style="font-size:12px;">实名已脱敏</span>`], ["性别", s.gender], ["出生日期", b.birth], ["民族", b.nation], ["政治面貌", b.politics], ["身份证号", `<span class="num">${b.idcard}</span>`], ["学号", `<span class="num">${s.no}</span>`], ["全国学籍号", `<span class="num">${b.xjh}</span>`], ["入学年月", b.enroll], ["专业", esc(s.major)], ["培养层次", esc(b.level)], ["学制", "三年"], ["专业部", esc(s.dept)], ["班级", esc(s.cls)], ["学籍状态", tag(s.status, STATUS_TONE[s.status] || "")], ["生源地", esc(s.origin)], ["资助情况", esc(b.aid)], ["统一身份", "已开通（学生账号）"], ...(s.enrollAppId ? [["招生入籍关联", `${esc(s.enrollAppId)} · 通知书 ${esc(s.noticeNo || "—")}${s.regNo ? ` · 报到单 ${esc(s.regNo)}` : ""}`, true]] : [])], 3)}
       <div class="stu-sec">家庭信息</div>
-      ${desc([["监护人", `${esc(b.parent)}（${esc(b.rel)}）`], ["监护人电话", `${esc(b.pphone)} ${s.parentBound ? tag("已绑定微信", "ok") : tag("未绑定")}`], ["紧急联系人", esc(b.emergency)], ["家庭住址", esc(b.address)]])}
+      ${desc([["监护人", `${esc(b.parent)}（${esc(b.rel)}）`], ["监护人电话", `${esc(b.pphone)} ${s.parentBound ? tag("已绑定微信", "ok") : tag("未绑定")}`], ["紧急联系人", esc(b.emergency)], ["家庭住址", esc(b.addressReal || b.address)]])}
       <div class="stu-sec">校园服务</div>
       ${desc([["宿舍床位", `${esc(s.dorm)}${b.bed !== "—" ? " · " + esc(b.bed) : ""}`], ["一卡通", esc(s.card)], ["门禁人脸", "已采集（2026-08-28）"], ["学生证", "已发放"]], 3)}
       <div class="stu-sec">档案变更记录</div>
@@ -16934,6 +17716,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     "语文": ["黄*婷", PERSONS.headTeacher.name],
     "数学": ["邓*"],
     "英语": ["谢*雅"],
+    "艺术": ["黄*婷", "李*文"],
     "思想政治": ["何*平"],
     "体育与健康": ["曾*强"],
     "机械制图": ["李*文", "陈*强"],
@@ -17167,6 +17950,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const grid = DAYS.map((d, di) => BLOCKS.map((b, bi) => {
       if (bi === 4) return { course: "晚自习", teacher: "值班教师", room: hrName, kind: "pub" };
       if (di === 3 && bi === 3) return { course: "班会", teacher: CLASSES.find(c => c.name === cls)?.headTeacher || "班主任", room: hrName, kind: "pub" };
+      if (cls === PERSONS.student.cls) {
+        if (di === 1 && bi === 0) return { course: "艺术", teacher: "黄*婷", room: hrName, kind: "pub" };
+        if (di === 3 && bi === 0) return { course: "英语", teacher: "谢*雅", room: hrName, kind: "pub" };
+        if (di === 4 && bi === 3) return null; // 预留空节用于演示「调至空节」
+      }
       if (di === 4 && bi === 3) return rng.chance(.5) ? null : { course: "社团活动", teacher: "团委", room: hallShared[0] ? hallShared[0].name : hrName, kind: "pub" };
       const isMajor = bi >= 2 ? rng.chance(.75) : rng.chance(.35);
       const course = isMajor ? rng.pick(majors) : rng.pick(PUBLIC);
@@ -17181,9 +17969,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     return (TT_CACHE[cls] = grid);
   }
   const cellOf = (cls, week, d, b) => TT_OVERRIDE[`${cls}|${week}|${d}|${b}`] || timetable(cls)[d][b];
+  DOMAIN.getTimetableCell = (cls, week, d, b) => cellOf(cls, week || SCHOOL.week, d, b);
   const IMPORTS = (() => { const rng = makeRng(611); const out = []; for (let i = 0; i < 14; i++) out.push({ id: "DR" + (2026120 - i), time: fmtDate(daysAgo(i * 7 + rng.int(0, 3), 9, rng.int(0, 59)), true), source: i % 4 === 3 ? "Excel 模板" : "正方教务系统", term: i < 12 ? SCHOOL.term : "2025–2026 学年第二学期", classes: i % 4 === 3 ? rng.int(3, 12) : SCHOOL.classes, lessons: i % 4 === 3 ? rng.int(60, 200) : rng.int(3260, 3340), conflict: rng.weighted([[0, 6], [1, 2], [3, 1]]), by: JW, status: "成功" }); return out; })();
 
-  // ---------- 调停课共享数据引擎（PC edu/adjust ↔ PC edu/timetable ↔ 小程序 t-adjust 双向联动） ----------
+  // ---------- 调停课共享数据引擎（对调 / 调至空节 / 同科代授 / 跨科替课 / 停课，PC ↔ 小程序双向联动） ----------
+  const ADJ_TYPES = ["对调", "调至空节", "代课", "停课"];
+  const ADJ_TYPE_TONE = { "对调": "brand", "调至空节": "accent", "调课": "accent", "代课": "ok", "停课": "danger" };
   const ADJ_ST = {
     dept_pending: ["待专业部审核", "warn"],
     edu_pending: ["待教务科审核", "accent"],
@@ -17191,20 +17982,67 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     rejected: ["已驳回", "danger"],
     cancelled: ["已撤回", ""]
   };
+  function adjustTypeLabel(a) {
+    if (a.type === "代课") return a.subMode === "cross" ? "代课·跨科替课" : "代课·同科代授";
+    return a.type;
+  }
   function adjustList() { return DOMAIN.ADJUSTS || []; }
+  function courseKind(cn) { return PUBLIC.includes(cn) ? "pub" : PRACTICE.test(cn) ? "lab" : ""; }
   function applyAdjustToTimetable(a) {
     if (!a || a.status !== "approved" || !a.cls || a.day == null || a.block == null) return;
-    const orig = timetable(a.cls)[a.day] && timetable(a.cls)[a.day][a.block];
-    const kind = (orig && orig.kind) || (PUBLIC.includes(a.course) ? "pub" : PRACTICE.test(a.course) ? "lab" : "");
+    const baseGrid = timetable(a.cls);
+    const orig = baseGrid[a.day] && baseGrid[a.day][a.block];
     const fallbackRoom = (DOMAIN.ROOMS && DOMAIN.ROOMS.ofClass(a.cls)?.name) || "崇德楼 305 智慧录播室";
+    const tWk = a.toWeek || a.week;
+    const tDay = a.toDay != null ? a.toDay : a.day;
+    const tBlk = a.toBlock != null ? a.toBlock : a.block;
     if (a.type === "停课") {
       TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（停课）`, teacher: a.teacher, room: a.makeupPlan ? "待补课" : "—", kind: "pub", type: "停课" };
     } else if (a.type === "代课") {
-      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: a.course, teacher: `${a.subTeacher || a.teacher}（代）`, room: a.toRoom || (orig && orig.room) || fallbackRoom, kind, type: "代课" };
+      // 代课/跨科替课：只替换当前这 1 个节次，绝不改动替课教师原有的其他节次（如周二 1-2 艺术课照常上）
+      if (a.subMode === "cross" && a.subCourse && a.subCourse !== a.course) {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = {
+          course: `${a.subCourse}（替${a.course}）`,
+          teacher: `${a.subTeacher || a.teacher}（替）`,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: courseKind(a.subCourse), type: "替课"
+        };
+      } else {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = {
+          course: a.course,
+          teacher: `${a.subTeacher || a.teacher}（代）`,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: (orig && orig.kind) || courseKind(a.course), type: "代课"
+        };
+      }
+    } else if (a.type === "对调") {
+      // 常规两节互换对调：原节次与目标节次双方课程与教师双向互换
+      const tgtOrig = (a.swapCourse ? { course: a.swapCourse, teacher: a.swapTeacher || "对方教师", room: a.swapRoom || fallbackRoom } : (baseGrid[tDay] && baseGrid[tDay][tBlk]));
+      if (tgtOrig) {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = {
+          course: tgtOrig.course, teacher: tgtOrig.teacher,
+          room: a.swapRoom || tgtOrig.room || fallbackRoom,
+          kind: courseKind(tgtOrig.course), type: "对调"
+        };
+      } else {
+        TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已调出", kind: "pub", type: "对调" };
+      }
+      if (tDay != null && tBlk != null) {
+        TT_OVERRIDE[`${a.cls}|${tWk}|${tDay}|${tBlk}`] = {
+          course: a.course, teacher: a.teacher,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: courseKind(a.course), type: "对调"
+        };
+      }
     } else {
-      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已调课", kind: "pub", type: "调课" };
-      if (a.toDay != null && a.toBlock != null) {
-        TT_OVERRIDE[`${a.cls}|${a.toWeek || a.week}|${a.toDay}|${a.toBlock}`] = { course: a.course, teacher: a.teacher, room: a.toRoom || (orig && orig.room) || fallbackRoom, kind, type: "调入" };
+      // 调至空节（单向移课）
+      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已移至空节", kind: "pub", type: "调出" };
+      if (tDay != null && tBlk != null) {
+        TT_OVERRIDE[`${a.cls}|${tWk}|${tDay}|${tBlk}`] = {
+          course: a.course, teacher: a.teacher,
+          room: a.toRoom || (orig && orig.room) || fallbackRoom,
+          kind: courseKind(a.course), type: "调入"
+        };
       }
     }
   }
@@ -17215,32 +18053,59 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const tWk = a.toWeek || a.week;
     const tDay = a.toDay != null ? a.toDay : a.day;
     const tBlk = a.toBlock != null ? a.toBlock : a.block;
-    if (a.type === "调课" && a.toDay != null && a.toBlock != null && a.cls) {
-      const target = timetable(a.cls)[a.toDay] && timetable(a.cls)[a.toDay][a.toBlock];
-      if (target && !(a.toWeek === a.week && a.toDay === a.day && a.toBlock === a.block)) {
-        notes.push(`目标节次（第 ${tWk} 周 ${DAYS[tDay]} ${BLOCKS[tBlk][0]}）原排有「${target.course}」，终审通过后将按调课方案自动覆盖`);
+    const isSameSlot = tWk === a.week && tDay === a.day && tBlk === a.block;
+
+    if (a.type === "对调" && a.cls) {
+      if (isSameSlot) notes.push("对调的原节次与目标节次相同，请选择不同的对调节次");
+      const target = timetable(a.cls)[tDay] && timetable(a.cls)[tDay][tBlk];
+      const swCourse = a.swapCourse || (target && target.course);
+      const swTeacher = a.swapTeacher || (target && target.teacher);
+      if (!swCourse) {
+        notes.push(`目标节次（第 ${tWk} 周 ${DAYS[tDay]} ${BLOCKS[tBlk][0]}）当前为空节，无需对调，建议改为「调至空节」`);
+      } else {
+        if (!a.peerConfirmed) notes.push(`对调涉及对方课程「${swCourse}（${swTeacher}）」，终审前须确认对方教师已知情同意两边互换`);
+        // 核验本方教师在目标节次是否在其他班有课
+        const myBusy = CLASSES.slice(0, 24).find(c => c.name !== a.cls && cellOf(c.name, tWk, tDay, tBlk)?.teacher === a.teacher);
+        if (myBusy) notes.push(`本方教师「${a.teacher}」在目标节次（${DAYS[tDay]} ${BLOCKS[tBlk][0]}）已排有 ${myBusy.name} 的课，存在教师冲突`);
+        // 核验对方教师在原节次是否在其他班有课
+        if (swTeacher && swTeacher !== a.teacher) {
+          const peerBusy = CLASSES.slice(0, 24).find(c => c.name !== a.cls && cellOf(c.name, a.week, a.day, a.block)?.teacher === swTeacher);
+          if (peerBusy) notes.push(`对方教师「${swTeacher}」在原节次（${DAYS[a.day]} ${BLOCKS[a.block][0]}）已排有 ${peerBusy.name} 的课，存在双向时间冲突`);
+        }
+      }
+    }
+    if ((a.type === "调至空节" || a.type === "调课") && a.cls && tDay != null && tBlk != null) {
+      if (isSameSlot) notes.push("调课原节次与目标节次相同，请重新选择目标节次");
+      const target = timetable(a.cls)[tDay] && timetable(a.cls)[tDay][tBlk];
+      if (target && !isSameSlot) {
+        notes.push(`目标节次（第 ${tWk} 周 ${DAYS[tDay]} ${BLOCKS[tBlk][0]}）原排有「${target.course}（${target.teacher}）」，不可直接覆盖！常规调课应改为「对调」两边互换，或另选空节`);
       }
     }
     if (a.type === "代课" && a.subTeacher) {
-      const busy = adjustList().find(x => x.id !== a.id && x.status === "approved" && x.week === a.week && x.day === a.day && x.block === a.block && (x.teacher === a.subTeacher || x.subTeacher === a.subTeacher));
-      if (busy) notes.push(`代课教师「${a.subTeacher}」同节次存在其他调代课记录（${busy.cls}）`);
+      const busyAdj = adjustList().find(x => x.id !== a.id && x.status === "approved" && x.week === a.week && x.day === a.day && x.block === a.block && (x.teacher === a.subTeacher || x.subTeacher === a.subTeacher));
+      if (busyAdj) notes.push(`代/替课教师「${a.subTeacher}」同节次存在其他调代课记录（${busyAdj.cls}）`);
+      const busyCls = CLASSES.slice(0, 24).find(c => c.name !== a.cls && cellOf(c.name, a.week, a.day, a.block)?.teacher === a.subTeacher);
+      if (busyCls) notes.push(`代/替课教师「${a.subTeacher}」在第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]} 原排有 ${busyCls.name} 的课，请注意核实`);
     }
     if (a.type === "停课" && !a.makeupPlan) {
-      notes.push("停课申请尚未填写补课计划，建议提醒教师补充补课时间或改派代课");
+      notes.push("停课申请尚未填写补课计划，建议提醒教师补充补课时间或改为同科代授 / 跨科替课");
     }
     if (a.toRoom && a.type !== "停课") {
       const rm = classroomList().find(r => r.name === a.toRoom);
+      const checkDay = a.type === "代课" ? a.day : tDay;
+      const checkBlk = a.type === "代课" ? a.block : tBlk;
+      const checkWk = a.type === "代课" ? a.week : tWk;
       if (rm && rm.status !== "可用") {
         notes.push(`目标上课地点「${rm.name}」当前状态为【${rm.status}】${rm.note ? `（${rm.note}）` : ""}，请更换其他可用地点`);
-      } else if (rm && rm.usageMode === "shared" && tDay != null && tBlk != null) {
+      } else if (rm && rm.usageMode === "shared" && checkDay != null && checkBlk != null) {
         const occCls = [];
         CLASSES.slice(0, 24).forEach(c => {
           if (c.name === a.cls) return;
-          const cell = cellOf(c.name, tWk, tDay, tBlk);
+          const cell = cellOf(c.name, checkWk, checkDay, checkBlk);
           if (cell && cell.room === rm.name) occCls.push(c.name);
         });
         adjustList().forEach(x => {
-          if (x.id !== a.id && x.status === "approved" && x.type !== "停课" && x.toRoom === rm.name && (x.toWeek || x.week) === tWk && (x.toDay != null ? x.toDay : x.day) === tDay && (x.toBlock != null ? x.toBlock : x.block) === tBlk && !occCls.includes(x.cls)) {
+          if (x.id !== a.id && x.status === "approved" && x.type !== "停课" && x.toRoom === rm.name && (x.toWeek || x.week) === checkWk && (x.toDay != null ? x.toDay : x.day) === checkDay && (x.toBlock != null ? x.toBlock : x.block) === checkBlk && !occCls.includes(x.cls)) {
             occCls.push(x.cls);
           }
         });
@@ -17251,8 +18116,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       } else if (rm && rm.usageMode === "homeroom" && rm.boundClass && rm.boundClass !== a.cls) {
         if (!rm.allowBorrow) {
           notes.push(`「${rm.name}」为「${rm.boundClass}」固定课室且已设为禁止借用，请改选本班课室或可用公用场地`);
-        } else if (tDay != null && tBlk != null) {
-          const ownerCell = cellOf(rm.boundClass, tWk, tDay, tBlk);
+        } else if (checkDay != null && checkBlk != null) {
+          const ownerCell = cellOf(rm.boundClass, checkWk, checkDay, checkBlk);
           if (ownerCell && ownerCell.room === rm.name) {
             notes.push(`借用他班课室冲突：「${rm.name}」目标节次正由原归属班级「${rm.boundClass}」使用（${ownerCell.course}）`);
           }
@@ -17352,7 +18217,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       title: `调停课详情 · ${a.id}`, width: 760,
       body: `
         <div class="row wrap" style="gap:8px;margin-bottom:14px;">
-          ${tag(a.type, a.type === "停课" ? "danger" : a.type === "代课" ? "brand" : "accent")}
+          ${tag(adjustTypeLabel(a), ADJ_TYPE_TONE[a.type] || "accent")}
           ${tag(stInfo[0], stInfo[1])}
           ${tag(a.source || "PC 课表", a.source === "微信小程序" ? "ok" : "")}
           <b style="font-size:15px;">${esc(a.cls)} · ${esc(a.course)}</b>
@@ -17361,17 +18226,27 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ${conflictBox}
         <div class="mt12">${desc([
           ["申请单号", `<span class="num">${esc(a.id)}</span>`],
+          ["调整方式", tag(adjustTypeLabel(a), ADJ_TYPE_TONE[a.type] || "accent")],
           ["所属专业部", esc(a.dept || clsDept(a.cls))],
           ["涉及班级", `${esc(a.cls)} <button class="btn text" data-go-tt="${esc(a.cls)}">查看班级课表</button>`],
           ["原授课教师", esc(a.teacher)],
-          ["原上课时间", esc(a.from || `第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]}`)],
-          ["调整后安排", esc(a.to || "—")],
-          ["代课教师", esc(a.subTeacher || "—")],
-          ["补课计划", esc(a.makeupPlan || "—")],
+          ["原上课节次", esc(a.from || `第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]}`)],
+          ["调整后安排", esc(a.to || "—"), true],
+          ...(a.type === "对调" ? [
+            ["对调对象课程", esc(a.swapCourse ? `${a.swapCourse}（${a.swapTeacher || "对方教师"}）` : "—")],
+            ["对方教师确认", a.peerConfirmed ? tag("已确认同意互换", "ok") : tag("待对方确认", "warn")]
+          ] : []),
+          ...(a.type === "代课" ? [
+            ["代 / 替课方式", a.subMode === "cross" ? tag("跨科替课（仅改本节，不动其他节次）", "brand") : tag("同科代授", "ok")],
+            ["实际代/替上课程", esc(a.subCourse || a.course)],
+            ["代 / 替课教师", esc(a.subTeacher || "—")],
+            ["上课地点", esc(a.toRoom || "—")]
+          ] : a.type !== "停课" ? [["目标上课地点", esc(a.toRoom || "—")]] : []),
+          ...(a.type === "停课" ? [["补课计划", esc(a.makeupPlan || "—")]] : []),
           ["申请来源", esc(a.source || "PC 课表")],
           ["提交时间", `<span class="num">${esc(a.time || "")}</span>`],
-          ["调整原因", esc(a.reason)],
-          ...(a.rejectReason ? [["驳回理由", `<span style="color:var(--danger);font-weight:500;">${esc(a.rejectReason)}</span>`]] : [])
+          ["调整原因", esc(a.reason), true],
+          ...(a.rejectReason ? [["驳回理由", `<span style="color:var(--danger);font-weight:500;">${esc(a.rejectReason)}</span>`, true]] : [])
         ])}</div>
         ${canApp ? `<div class="card mt12"><div class="card-hd"><h3>审核意见</h3></div><div class="card-bd">${form(auditFields)}</div></div>` : ""}
         <div class="card mt12"><div class="card-hd"><h3>审批流转日志</h3></div><div class="card-bd">${timeline(a.logs || [{ time: a.time, text: `${esc(a.applicant || a.teacher)} 提交申请` }])}</div></div>`,
@@ -17385,11 +18260,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const initCls = (preset.cls && allowCls.includes(preset.cls)) ? preset.cls : (allowCls[0] || CLASSES[0].name);
     const curDept = clsDept(initCls);
     const cOpts = courseSelectOptions(curDept);
-    const initCourse = preset.course && COURSES.some(c => c.name === preset.course) ? preset.course : (cOpts[0] ? cOpts[0].value : "数控车削编程与加工");
+    const initDayIdx = preset.day != null ? preset.day : 1; // 默认周二（演示艺术 ⇄ 英语对调）
+    const initBlkIdx = preset.block != null ? preset.block : 0; // 第 1-2 节
+    const initWk = preset.week || SCHOOL.week;
+    const origCell = cellOf(initCls, initWk, initDayIdx, initBlkIdx);
+    const initCourse = (preset.course && COURSES.some(c => c.name === preset.course))
+      ? preset.course
+      : (origCell && COURSES.some(c => c.name === origCell.course) ? origCell.course : (cOpts[0] ? cOpts[0].value : "艺术"));
     if (preset.course && !cOpts.some(o => o.value === preset.course)) cOpts.unshift({ value: preset.course, label: preset.course });
     const boundTeachers = courseTeachers(initCourse);
-    const initTeacher = preset.teacher && boundTeachers.includes(preset.teacher) ? preset.teacher : (boundTeachers[0] || preset.teacher || PERSONS.headTeacher.name);
+    const initTeacher = (preset.teacher && boundTeachers.includes(preset.teacher))
+      ? preset.teacher
+      : (origCell && origCell.course === initCourse && origCell.teacher ? origCell.teacher.replace(/（.*?）/g, "") : (boundTeachers[0] || preset.teacher || PERSONS.headTeacher.name));
     const initTeacherOpts = courseBoundTeacherOptions(initCourse, initTeacher);
+    const initSubCourse = COURSES.some(c => c.name === "艺术") ? "艺术" : (cOpts[0] ? cOpts[0].value : "语文");
     const initSubOpts = subTeacherOptionsForCourse(initCourse, initTeacher);
     const initSmartRoom = smartRoomOptions(initCls, { courseName: initCourse, includeOtherHomerooms: false, extraRoom: preset.room || "" });
     const roomOpts = initSmartRoom.options;
@@ -17397,57 +18281,90 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const isFinal = PC.perm.canFinalApproveAdjust();
     const actor = (PC.persona && PC.persona().user) || ME;
     const weekOpts = [...Array(20)].map((_, i) => ({ value: String(i + 1), label: `第 ${i + 1} 周` }));
+    const initType = ADJ_TYPES.includes(preset.type) ? preset.type : "对调";
+    const initToDay = preset.toDay != null ? DAYS[preset.toDay] : (initDayIdx === 1 ? "周四" : DAYS[(initDayIdx + 2) % 5]);
+    const initToBlk = preset.toBlock != null ? BLOCKS[preset.toBlock][0] : BLOCKS[initBlkIdx][0];
+
     const f = [
-      { key: "type", label: "调整方式", type: "radio", required: true, options: ["调课", "代课", "停课"], value: preset.type || "调课" },
+      { key: "type", label: "调整方式（对调=两节互换 · 代课含跨科替课且不动他节）", type: "radio", full: true, required: true, options: ADJ_TYPES, value: initType },
       { key: "cls", label: "涉及班级", type: "select", required: true, options: allowCls, value: initCls },
-      { key: "course", label: "选择 / 搜索课程（选课后自动筛选对应授课教师）", type: "select", required: true, options: cOpts, value: initCourse },
-      { key: "teacher", label: "原授课教师（按所选课程自动筛选）", type: "select", required: true, options: initTeacherOpts, value: initTeacher, hint: `已关联「${initCourse}」的 ${boundTeachers.length} 位授课教师` },
-      { key: "week", label: "原周次", type: "select", required: true, options: weekOpts, value: String(preset.week || SCHOOL.week) },
-      { key: "day", label: "原星期", type: "select", required: true, options: DAYS, value: preset.day != null ? DAYS[preset.day] : "周三" },
-      { key: "block", label: "原节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: preset.block != null ? BLOCKS[preset.block][0] : BLOCKS[0][0] },
-      { key: "subTeacher", label: "代课教师（优先推荐同课程授课教师）", type: "select", options: initSubOpts, value: "" },
-      { key: "toDay", label: "调至星期（调课填写）", type: "select", options: DAYS, value: preset.day != null ? DAYS[(preset.day + 1) % 5] : "周四" },
-      { key: "toBlock", label: "调至节次（调课填写）", type: "select", options: BLOCKS.map(b => b[0]), value: BLOCKS[2][0] },
-      { key: "toRoom", label: "上课地点（智能置顶本班课室 + 公用场地）", type: "select", required: true, options: roomOpts, value: initRoom, hint: `智能精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmartRoom.hiddenHomeroomCount} 间他班课室）` },
-      { key: "makeupPlan", label: "补课计划（停课建议填写）", type: "input", placeholder: "例：第 15 周周三 7-8 节补课" },
+      { key: "week", label: "周次", type: "select", required: true, options: weekOpts, value: String(initWk) },
+      { key: "day", label: "原星期", type: "select", required: true, options: DAYS, value: DAYS[initDayIdx] },
+      { key: "block", label: "原节次（切换自动读取本节排课）", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: BLOCKS[initBlkIdx][0] },
+      { key: "course", label: "原课程（支持搜索 · 自动筛选授课教师）", type: "select", required: true, options: cOpts, value: initCourse },
+      { key: "teacher", label: "原授课教师（按课程自动联动）", type: "select", required: true, options: initTeacherOpts, value: initTeacher, hint: `已关联「${initCourse}」的 ${boundTeachers.length} 位授课教师` },
+      { key: "toDay", label: "目标星期（对调 / 调至空节）", type: "select", options: DAYS, value: initToDay },
+      { key: "toBlock", label: "目标节次（自动读取该节原排课）", type: "select", options: BLOCKS.map(b => b[0]), value: initToBlk },
+      { key: "subMode", label: "代课方式（不改动替课教师其他节次）", type: "radio", full: true, options: ["同科代授", "跨科替课"], value: "同科代授" },
+      { key: "subCourse", label: "替上课程（跨科替课必填，如英语课换上艺术课）", type: "select", options: cOpts, value: initSubCourse },
+      { key: "subTeacher", label: "代 / 替课教师（按所选课程自动推荐）", type: "select", options: initSubOpts, value: "" },
+      { key: "toRoom", label: "上课地点（智能置顶本班课室 + 公用场地）", type: "select", options: roomOpts, value: initRoom, hint: `智能精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmartRoom.hiddenHomeroomCount} 间他班课室）` },
+      { key: "makeupPlan", label: "补课计划（停课建议填写）", type: "input", placeholder: "例：第 15 周周三 7-8 节在崇德楼 204 补课" },
       ...(isFinal ? [{ key: "mode", label: "登记方式", type: "radio", options: ["教务直接生效", "提交审批流转"], value: "教务直接生效" }] : []),
-      { key: "reason", label: "调停课原因", type: "textarea", full: true, required: true, placeholder: "请填写外出教研、竞赛指导、病事假或场地调整等具体原因" }
+      { key: "reason", label: "调停课 / 替课原因", type: "textarea", full: true, required: true, placeholder: "请填写外出教研、竞赛指导、协商对调或跨科替课的具体说明" }
     ];
     const mRef = modal({
-      title: isFinal ? "教务调停课登记 / 发起申请" : "发起调停课申请",
-      width: 780,
-      body: form(f),
+      title: isFinal ? "教务调停课登记 / 发起申请" : "发起调停课 / 代替课申请",
+      width: 800,
+      body: `<div data-adj-preview style="margin-bottom:12px;"></div>${form(f)}`,
       footer: [{ text: "取消" }, { text: isFinal ? "提交保存" : "提交审核", type: "primary", onClick: m => {
         const v = readForm(m.body, f); if (!v) return false;
         const ce = PC.perm.allowClass(v.cls); if (ce) { toast(ce, "danger"); return false; }
-        if (v.type === "代课" && !v.subTeacher) { toast("选择「代课」时请选择代课教师", "warn"); return false; }
-        const rmCheck = classroomList().find(r => r.name === v.toRoom);
-        if (v.type !== "停课" && rmCheck && rmCheck.status !== "可用") {
-          toast(`上课地点「${rmCheck.name}」当前${rmCheck.status}，请重新选择可用场地`, "warn");
-          return false;
-        }
         const di = DAYS.indexOf(v.day);
         const bi = BLOCKS.findIndex(b => b[0] === v.block);
         const toDi = DAYS.indexOf(v.toDay);
         const toBi = BLOCKS.findIndex(b => b[0] === v.toBlock);
         const wk = +v.week || SCHOOL.week;
+        const isSameSlot = di === toDi && bi === toBi;
+        const tgtCell = cellOf(v.cls, wk, toDi, toBi);
+
+        if (v.type === "对调") {
+          if (isSameSlot) { toast("对调的原节次与目标节次不能相同", "warn"); return false; }
+          if (!tgtCell) { toast("目标节次当前为空节，请切换为「调至空节」或选择已有课程的对调节次", "warn"); return false; }
+        }
+        if (v.type === "调至空节") {
+          if (isSameSlot) { toast("目标节次不能与原节次相同", "warn"); return false; }
+          if (tgtCell) { toast(`目标节次原排有「${tgtCell.course}（${tgtCell.teacher}）」，常规两节课应改为「对调」互换`, "warn"); return false; }
+        }
+        const isCrossSub = v.type === "代课" && v.subMode === "跨科替课";
+        if (v.type === "代课" && !v.subTeacher) { toast("请选择代 / 替课教师", "warn"); return false; }
+        if (isCrossSub && !v.subCourse) { toast("跨科替课请选择替上的课程", "warn"); return false; }
+        const rmCheck = classroomList().find(r => r.name === v.toRoom);
+        if (v.type !== "停课" && rmCheck && rmCheck.status !== "可用") {
+          toast(`上课地点「${rmCheck.name}」当前${rmCheck.status}，请重新选择可用场地`, "warn");
+          return false;
+        }
+
         const directOk = isFinal && v.mode === "教务直接生效";
         const isDeptHead = PC.persona && PC.persona().key && PC.persona().key.startsWith("dept_");
         const status = directOk ? "approved" : isDeptHead ? "edu_pending" : "dept_pending";
+        const swapCourse = v.type === "对调" && tgtCell ? tgtCell.course.replace(/（.*?）/g, "") : "";
+        const swapTeacher = v.type === "对调" && tgtCell ? tgtCell.teacher.replace(/（.*?）/g, "") : "";
+        const swapRoom = v.type === "对调" && tgtCell ? tgtCell.room : "";
+        const realSubCourse = v.type === "代课" ? (isCrossSub ? v.subCourse : v.course) : "";
         const toTxt = v.type === "停课"
           ? `停课${v.makeupPlan ? `（${v.makeupPlan}）` : ""}`
-          : v.type === "代课"
-            ? `代课教师：${v.subTeacher}${v.toRoom ? ` · ${v.toRoom}` : ""}`
-            : `第 ${wk} 周 ${v.toDay} ${v.toBlock}${v.toRoom ? ` · ${v.toRoom}` : ""}`;
+          : v.type === "对调"
+            ? `双向对调 ⇄ 第 ${wk} 周 ${v.toDay} ${v.toBlock} · ${swapCourse}（${swapTeacher}）`
+            : v.type === "代课"
+              ? (isCrossSub
+                ? `跨科替课：由 ${v.subTeacher} 替上「${realSubCourse}」 · ${v.toRoom}（不动其他节次）`
+                : `同科代授：由 ${v.subTeacher} 代授「${v.course}」 · ${v.toRoom}`)
+              : `移至空节 → 第 ${wk} 周 ${v.toDay} ${v.toBlock} · ${v.toRoom}`;
         const tNow = nowStr();
         const rec = {
           id: STORE.seq("TK2026"),
-          type: v.type, cls: v.cls, dept: clsDept(v.cls),
+          type: v.type, subMode: v.type === "代课" ? (isCrossSub ? "cross" : "same") : "",
+          cls: v.cls, dept: clsDept(v.cls),
           course: v.course, teacher: v.teacher, applicant: actor,
           week: wk, day: di, block: bi,
-          from: `第 ${wk} 周 ${v.day} ${v.block}`,
-          toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: v.toRoom || "", subTeacher: v.subTeacher || "",
-          to: toTxt, reason: v.reason, makeupPlan: v.makeupPlan || "",
+          from: `第 ${wk} 周 ${v.day} ${v.block} · ${v.course}（${v.teacher}）`,
+          toWeek: wk, toDay: v.type === "代课" ? di : toDi, toBlock: v.type === "代课" ? bi : toBi,
+          toRoom: v.type === "停课" ? "" : (v.toRoom || ""),
+          swapCourse, swapTeacher, swapRoom, peerConfirmed: v.type === "对调" || v.type === "代课",
+          subTeacher: v.type === "代课" ? (v.subTeacher || "") : "",
+          subCourse: realSubCourse,
+          to: toTxt, reason: v.reason, makeupPlan: v.type === "停课" ? (v.makeupPlan || "") : "",
           source: preset.source || (directOk ? "教务登记" : "PC 申请"),
           status,
           deptReviewer: directOk ? `${actor}（教务直登）` : isDeptHead ? `${actor}（专业部）` : "",
@@ -17456,60 +18373,180 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           eduAt: directOk ? tNow : "",
           rejectReason: "", time: tNow,
           logs: directOk
-            ? [{ time: tNow, text: `${actor} 教务登记${v.type}并直接生效，课表已更新并通知师生`, tone: "ok" }]
+            ? [{ time: tNow, text: `${actor} 教务登记【${adjustTypeLabel({ type: v.type, subMode: isCrossSub ? "cross" : "same" })}】并直接生效：${toTxt}`, tone: "ok" }]
             : isDeptHead
-              ? [{ time: tNow, text: `${actor} 发起${v.type}申请（专业部已确认），转教务科终审` }]
-              : [{ time: tNow, text: `${actor} 提交${v.type}申请（${v.cls} · ${v.course}），待专业部审核` }]
+              ? [{ time: tNow, text: `${actor} 发起【${v.type}】申请（专业部已确认），转教务科终审` }]
+              : [{ time: tNow, text: `${actor} 提交【${v.type}】申请（${v.cls} · ${v.course}），待专业部审核` }]
         };
         adjustList().unshift(rec);
         if (directOk) applyAdjustToTimetable(rec);
         STORE.log(actor, directOk ? `登记${v.type}` : `申请${v.type}`, `${rec.id} ${rec.cls} ${rec.course}`);
         STORE.emit("course:adjust", { adjust: rec, action: directOk ? "approved" : "submit", actor });
         if (directOk) STORE.emit("timetable:update", { cls: rec.cls, week: rec.week, adjustId: rec.id });
-        toast(directOk ? `已登记${v.type}并同步更新课表` : `已提交${v.type}申请（${rec.id}），已推送审核`, "ok");
+        toast(directOk ? `已登记「${adjustTypeLabel(rec)}」并同步更新课表` : `已提交「${adjustTypeLabel(rec)}」申请（${rec.id}），已推送审核`, "ok");
         onDone && onDone(rec);
       } }]
     });
-    const clsSel = mRef.body.querySelector("select[name='cls']");
-    const cSel = mRef.body.querySelector("select[name='course']");
-    const tSel = mRef.body.querySelector("select[name='teacher']");
-    const subSel = mRef.body.querySelector("select[name='subTeacher']");
-    const roomSel = mRef.body.querySelector("select[name='toRoom']");
+
+    const body = mRef.body;
+    const prevBox = body.querySelector("[data-adj-preview]");
+    const clsSel = body.querySelector("select[name='cls']");
+    const wkSel = body.querySelector("select[name='week']");
+    const daySel = body.querySelector("select[name='day']");
+    const blkSel = body.querySelector("select[name='block']");
+    const cSel = body.querySelector("select[name='course']");
+    const tSel = body.querySelector("select[name='teacher']");
+    const toDaySel = body.querySelector("select[name='toDay']");
+    const toBlkSel = body.querySelector("select[name='toBlock']");
+    const subCourseSel = body.querySelector("select[name='subCourse']");
+    const subSel = body.querySelector("select[name='subTeacher']");
+    const roomSel = body.querySelector("select[name='toRoom']");
     const tHint = tSel && (tSel.closest(".fi") || tSel.parentElement) && (tSel.closest(".fi") || tSel.parentElement).querySelector(".hint");
-    const smartRoom = bindSmartRoomField(mRef.body, roomSel, () => ({
+
+    const curType = () => (body.querySelector("input[name='type']:checked") || {}).value || "对调";
+    const curSubMode = () => (body.querySelector("input[name='subMode']:checked") || {}).value || "同科代授";
+    const fiOf = key => body.querySelector(`.fi[data-k="${key}"]`);
+    const setShow = (key, visible) => { const el = fiOf(key); if (el) el.style.display = visible ? "" : "none"; };
+
+    const smartRoom = bindSmartRoomField(body, roomSel, () => ({
       cls: (clsSel && clsSel.value) || initCls,
-      course: (cSel && cSel.value) || initCourse,
+      course: (curType() === "代课" && curSubMode() === "跨科替课" && subCourseSel) ? subCourseSel.value : ((cSel && cSel.value) || initCourse),
       extraRoom: preset.room || ""
     }));
-    if (clsSel) {
-      clsSel.addEventListener("change", () => {
-        const res = smartRoom.rebuild(false);
-        if (res && res.homeroom) toast(`已自动置顶「${clsSel.value}」本班课室：${res.homeroom.name}`, "info");
-      });
-    }
+
+    const syncSubTeachers = () => {
+      if (!subSel) return;
+      const isCross = curType() === "代课" && curSubMode() === "跨科替课";
+      const targetCourse = isCross && subCourseSel ? subCourseSel.value : (cSel ? cSel.value : initCourse);
+      const excludeT = isCross ? "" : (tSel ? tSel.value : "");
+      const opts = isCross
+        ? [{ value: "", label: "请选择替课教师" }, ...courseBoundTeacherOptions(targetCourse)]
+        : subTeacherOptionsForCourse(targetCourse, excludeT);
+      const defaultPick = isCross ? (courseTeachers(targetCourse)[0] || "") : "";
+      setSelectOptions(subSel, opts, defaultPick);
+    };
+
+    const syncOrigFromTimetable = () => {
+      if (!clsSel || !daySel || !blkSel || !cSel || !tSel) return;
+      const di = DAYS.indexOf(daySel.value);
+      const bi = BLOCKS.findIndex(b => b[0] === blkSel.value);
+      const wk = +(wkSel && wkSel.value) || SCHOOL.week;
+      const cell = cellOf(clsSel.value, wk, di, bi);
+      if (cell && cell.course) {
+        const cleanC = cell.course.replace(/（.*?）/g, "");
+        const cleanT = (cell.teacher || "").replace(/（.*?）/g, "");
+        if (COURSES.some(c => c.name === cleanC)) {
+          setSelectOptions(cSel, courseSelectOptions(clsDept(clsSel.value)), cleanC);
+          const linked = courseTeachers(cleanC);
+          const pickT = linked.includes(cleanT) ? cleanT : (linked[0] || cleanT);
+          setSelectOptions(tSel, courseBoundTeacherOptions(cleanC, pickT), pickT);
+          if (tHint) tHint.textContent = `已自动读取本节排课「${cleanC}」并筛选 ${linked.length} 位授课教师`;
+        }
+      }
+    };
+
+    const updateModeAndPreview = () => {
+      const tp = curType();
+      const sm = curSubMode();
+      const isSub = tp === "代课";
+      const isCross = isSub && sm === "跨科替课";
+      const isSwapOrEmpty = tp === "对调" || tp === "调至空节";
+      setShow("toDay", isSwapOrEmpty);
+      setShow("toBlock", isSwapOrEmpty);
+      setShow("subMode", isSub);
+      setShow("subCourse", isCross);
+      setShow("subTeacher", isSub);
+      setShow("toRoom", tp !== "停课");
+      setShow("makeupPlan", tp === "停课");
+
+      const clsName = (clsSel && clsSel.value) || initCls;
+      const wk = +(wkSel && wkSel.value) || SCHOOL.week;
+      const di = DAYS.indexOf(daySel.value), bi = BLOCKS.findIndex(b => b[0] === blkSel.value);
+      const toDi = DAYS.indexOf(toDaySel.value), toBi = BLOCKS.findIndex(b => b[0] === toBlkSel.value);
+      const cn = cSel.value, tn = tSel.value;
+      const tgt = cellOf(clsName, wk, toDi, toBi);
+
+      if (tp === "对调") {
+        if (di === toDi && bi === toBi) {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;">${icon("alarm-warning-line")} <b>原节次与目标节次相同</b>，请选择需要两边互换的目标星期与节次。</div>`;
+        } else if (tgt) {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg);line-height:1.65;">
+            <div style="font-weight:600;color:var(--brand);display:flex;align-items:center;gap:6px;">${icon("exchange-line")} 双向对调预览（生效后两边课程自动互换）</div>
+            <div style="margin-top:4px;"><b>${esc(daySel.value)} ${esc(blkSel.value)}</b>：${esc(cn)}（${esc(tn)}） &nbsp;<b style="color:var(--brand);">⇄</b>&nbsp; <b>${esc(toDaySel.value)} ${esc(toBlkSel.value)}</b>：${esc(tgt.course)}（${esc(tgt.teacher)} · ${esc(tgt.room)}）</div>
+            <div style="font-size:12px;color:var(--fg-2);margin-top:2px;">互换结果：${esc(daySel.value)} ${esc(blkSel.value)} 改上 <b>${esc(tgt.course)}（${esc(tgt.teacher)}）</b>，${esc(toDaySel.value)} ${esc(toBlkSel.value)} 改上 <b>${esc(cn)}（${esc(tn)}）</b>。</div>
+          </div>`;
+        } else {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <span>${icon("information-line")} <b>${esc(toDaySel.value)} ${esc(toBlkSel.value)} 当前为空节无排课</b>，无需与对方对调，建议直接走「调至空节」。</span>
+            <button type="button" class="btn sm primary" data-sw-type="调至空节">切换为「调至空节」</button>
+          </div>`;
+        }
+      } else if (tp === "调至空节") {
+        if (tgt && !(di === toDi && bi === toBi)) {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <span>${icon("alarm-warning-line")} <b>冲突拦截：</b>${esc(toDaySel.value)} ${esc(toBlkSel.value)} 原排有「<b>${esc(tgt.course)}（${esc(tgt.teacher)}）</b>」，不可直接覆盖！常规调课应改为两边「对调」。</span>
+            <button type="button" class="btn sm primary" data-sw-type="对调">一键转为「对调」</button>
+          </div>`;
+        } else {
+          prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--ok-50,#ecfdf5);border:1px solid var(--ok-200,#a7f3d0);font-size:12.5px;color:#065f46;">${icon("checkbox-circle-line")} <b>空节校验通过：</b>${esc(toDaySel.value)} ${esc(toBlkSel.value)} 当前无课，单向移入后原 ${esc(daySel.value)} ${esc(blkSel.value)} 置空。</div>`;
+        }
+      } else if (tp === "代课") {
+        const subT = (subSel && subSel.value) || "待选教师";
+        const subC = isCross && subCourseSel ? subCourseSel.value : cn;
+        prevBox.innerHTML = isCross
+          ? `<div style="padding:10px 12px;border-radius:6px;background:var(--ok-50,#ecfdf5);border:1px solid var(--ok-200,#a7f3d0);font-size:12.5px;color:#065f46;line-height:1.6;">
+              <div>${icon("swap-line")} <b>跨科替课（不调课）：</b>仅将 <b>${esc(daySel.value)} ${esc(blkSel.value)}</b> 的「${esc(cn)}（${esc(tn)}）」替换为 <b>${esc(subT)}</b> 替上「<b>${esc(subC)}</b>」。</div>
+              <div style="font-size:12px;margin-top:2px;">说明：${esc(subT)} 老师原定其他节次（如周二 1-2 节${esc(subC)}）保持照常上课，不做对调！</div>
+            </div>`
+          : `<div style="padding:10px 12px;border-radius:6px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg);">${icon("user-follow-line")} <b>同科代授：</b>${esc(daySel.value)} ${esc(blkSel.value)}「${esc(cn)}」由 <b>${esc(subT)}</b> 代上，课程与其它节次均不变。</div>`;
+      } else {
+        prevBox.innerHTML = `<div style="padding:10px 12px;border-radius:6px;background:var(--surface-2);border:1px solid var(--line-2);font-size:12.5px;color:var(--fg-2);">${icon("information-line")} <b>停课安排：</b>暂停 ${esc(daySel.value)} ${esc(blkSel.value)}「${esc(cn)}」，建议填写拟补课计划，或改用「代课（含跨科替课）」。</div>`;
+      }
+    };
+
+    UI.on(body, "click", "[data-sw-type]", (e, b) => {
+      const targetRadio = body.querySelector(`input[name='type'][value='${b.dataset.swType}']`);
+      if (targetRadio) { targetRadio.checked = true; updateModeAndPreview(); }
+    });
+    body.querySelectorAll("input[name='type']").forEach(r => r.addEventListener("change", () => {
+      if (curType() === "代课") syncSubTeachers();
+      smartRoom.rebuild(false);
+      updateModeAndPreview();
+    }));
+    body.querySelectorAll("input[name='subMode']").forEach(r => r.addEventListener("change", () => {
+      syncSubTeachers();
+      smartRoom.rebuild(false);
+      updateModeAndPreview();
+    }));
+    if (clsSel) clsSel.addEventListener("change", () => { syncOrigFromTimetable(); smartRoom.rebuild(false); updateModeAndPreview(); });
+    if (daySel) daySel.addEventListener("change", () => { syncOrigFromTimetable(); updateModeAndPreview(); });
+    if (blkSel) blkSel.addEventListener("change", () => { syncOrigFromTimetable(); updateModeAndPreview(); });
+    if (wkSel) wkSel.addEventListener("change", updateModeAndPreview);
+    if (toDaySel) toDaySel.addEventListener("change", updateModeAndPreview);
+    if (toBlkSel) toBlkSel.addEventListener("change", updateModeAndPreview);
+    if (subCourseSel) subCourseSel.addEventListener("change", () => {
+      syncSubTeachers();
+      smartRoom.rebuild(false);
+      updateModeAndPreview();
+    });
+    if (subSel) subSel.addEventListener("change", updateModeAndPreview);
     if (cSel && tSel) {
       cSel.addEventListener("change", () => {
         const cn = cSel.value;
         const linked = courseTeachers(cn);
-        const newTOpts = courseBoundTeacherOptions(cn);
         const pickT = linked[0] || "";
-        setSelectOptions(tSel, newTOpts, pickT);
+        setSelectOptions(tSel, courseBoundTeacherOptions(cn), pickT);
         if (tHint) tHint.textContent = `已按「${cn}」自动筛选 ${linked.length} 位对应授课教师`;
-        if (subSel) {
-          const newSubOpts = subTeacherOptionsForCourse(cn, pickT);
-          setSelectOptions(subSel, newSubOpts, "");
-        }
+        if (curType() === "代课" && curSubMode() === "同科代授") syncSubTeachers();
         smartRoom.rebuild(false);
-        toast(`已按「${cn}」筛选授课教师：${linked.join("、")}`, "info");
+        updateModeAndPreview();
       });
       tSel.addEventListener("change", () => {
-        if (subSel) {
-          const curSub = UI.getValues(subSel)[0] || "";
-          const newSubOpts = subTeacherOptionsForCourse(cSel.value, tSel.value);
-          setSelectOptions(subSel, newSubOpts, curSub === tSel.value ? "" : curSub);
-        }
+        if (curType() === "代课" && curSubMode() === "同科代授") syncSubTeachers();
+        updateModeAndPreview();
       });
     }
+    updateModeAndPreview();
   }
   PC.openAdjustModal = openAdjustModal;
 
@@ -17636,11 +18673,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { title: "批次", render: r => `<span class="num">${r.id}</span>` }, { title: "导入时间", render: r => `<span class="num">${r.time}</span>` }, { title: "数据来源", key: "source" }, { title: "学期", key: "term" },
           { title: "班级数", align: "center", render: r => `<span class="num">${r.classes}</span>` }, { title: "课时条目", align: "center", render: r => `<span class="num">${fmt(r.lessons)}</span>` },
           { title: "冲突", align: "center", render: r => r.conflict ? `<span class="num" style="color:var(--accent)">${r.conflict}</span>` : `<span class="muted">0</span>` }, { title: "操作人", key: "by" }, { title: "结果", render: r => tag(r.status, "ok") }] }) },
-        { key: "adj", label: "调停课记录（实时同步调停课管理）", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(adjustList()), pageSize: 6, filters: [{ key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 100 }, { key: "status", label: "状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 130 }, { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 150 }], columns: [
+        { key: "adj", label: "调停课记录（实时同步调停课管理）", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(adjustList()), pageSize: 6, filters: [{ key: "type", label: "方式", type: "select", options: ADJ_TYPES, width: 105 }, { key: "status", label: "状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 130 }, { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 150 }], columns: [
           { title: "单号", width: 120, render: r => `<span class="num">${esc(r.id)}</span>` },
           { title: "班级 / 课程", render: r => `<b>${esc(r.cls)}</b> · ${esc(r.course)}` },
           { title: "原时间", render: r => esc(r.from || `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}`) },
-          { title: "方式", width: 76, render: r => tag(r.type, r.type === "停课" ? "danger" : r.type === "代课" ? "brand" : "accent") },
+          { title: "方式", width: 105, render: r => tag(adjustTypeLabel(r), ADJ_TYPE_TONE[r.type] || "accent") },
           { title: "审批状态", width: 112, render: r => { const stI = ADJ_ST[r.status] || [r.status, ""]; return tag(stI[0], stI[1]); } },
           { title: "来源", width: 96, render: r => tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "") },
           { title: "操作", width: 96, render: r => ops([{ op: "view", text: PC.perm.canApproveAdjust(r) ? "审批" : "详情" }]) }
@@ -17749,14 +18786,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const pendEdu = rows.filter(a => a.status === "edu_pending");
         const weekOk = rows.filter(a => a.status === "approved" && a.week === SCHOOL.week);
         const mpCnt = rows.filter(a => a.source === "微信小程序").length;
-        const cTiao = rows.filter(a => a.type === "调课").length;
+        const cSwap = rows.filter(a => a.type === "对调").length;
+        const cEmpty = rows.filter(a => a.type === "调至空节" || a.type === "调课").length;
         const cDai = rows.filter(a => a.type === "代课").length;
         const cTing = rows.filter(a => a.type === "停课").length;
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "待审核申请", value: pendAll.length, unit: "条", icon: "time-line", tone: pendAll.length ? "warn" : "", foot: `专业部待审 ${rows.filter(a => a.status === "dept_pending").length} · 教务待终审 ${pendEdu.length}` },
-          { label: "待教务科终审", value: pendEdu.length, unit: "条", icon: "file-list-3-line", tone: pendEdu.length ? "brand" : "", foot: "终审通过自动回写课表" },
+          { label: "待教务科终审", value: pendEdu.length, unit: "条", icon: "file-list-3-line", tone: pendEdu.length ? "brand" : "", foot: "终审通过双向自动回写课表" },
           { label: "本周已生效调停课", value: weekOk.length, unit: "次", icon: "checkbox-circle-line", foot: `第 ${SCHOOL.week} 周 · 已通知师生` },
-          { label: "累计调 / 代 / 停", value: rows.length, unit: "条", icon: "exchange-line", foot: `调课 ${cTiao} · 代课 ${cDai} · 停课 ${cTing}` },
+          { label: "对调 / 空节 / 代替 / 停", value: rows.length, unit: "条", icon: "exchange-line", foot: `对调 ${cSwap} · 空节 ${cEmpty} · 代/替 ${cDai} · 停 ${cTing}` },
           { label: "小程序前端提交", value: mpCnt, unit: "条", icon: "smartphone-line", foot: "与微信小程序实时互通" }
         ], 5);
       };
@@ -17790,14 +18828,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           ] : [],
           filters: [
             { key: "status", label: "审批状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 140 },
-            { key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 105 },
+            { key: "type", label: "方式", type: "select", options: ADJ_TYPES, width: 112 },
             ...(PC.scope.level === "school" ? [{ key: "dept", label: "专业部", type: "select", options: deptOpts, width: 150 }] : []),
             { key: "source", label: "来源", type: "select", options: ["微信小程序", "PC 课表", "PC 申请", "教务登记"], width: 120 },
-            { key: "q", placeholder: "单号 / 班级 / 课程 / 教师 / 原因", match: (r, v) => (r.id + r.cls + r.course + r.teacher + (r.subTeacher || "") + r.reason).includes(v), width: 210 }
+            { key: "q", placeholder: "单号 / 班级 / 课程 / 教师 / 原因", match: (r, v) => (r.id + r.cls + r.course + r.teacher + (r.subTeacher || "") + (r.swapCourse || "") + (r.subCourse || "") + r.reason).includes(v), width: 210 }
           ],
           columns: [
-            { title: "申请单号 / 来源", width: 118, render: r => `<div class="num" style="font-weight:600;font-size:12px;">${esc(r.id)}</div><div class="mt4">${tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "")}</div>` },
-            { title: "方式", width: 58, render: r => tag(r.type, r.type === "停课" ? "danger" : r.type === "代课" ? "brand" : "accent") },
+            { title: "申请单号 / 来源", width: 116, render: r => `<div class="num" style="font-weight:600;font-size:12px;">${esc(r.id)}</div><div class="mt4">${tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "")}</div>` },
+            { title: "方式", width: 98, render: r => tag(adjustTypeLabel(r), ADJ_TYPE_TONE[r.type] || "accent") },
             { title: "班级与课程", width: 162, render: r => `<b>${esc(r.cls)}</b> · ${esc(r.course)}<div class="muted" style="font-size:12px;">${esc(r.dept.replace("专业部", ""))} · ${esc(r.teacher)}</div>` },
             { title: "原时间 → 调整后安排", render: r => `<div style="font-size:12px;">${esc(r.from || `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}`)}</div><div style="font-size:12px;color:var(--brand);margin-top:2px;">→ ${esc(r.to || "—")}</div>` },
             { title: "原因说明", render: r => `<div class="ellipsis" style="max-width:148px;" title="${esc(r.reason)}">${esc(r.reason)}</div><div class="muted num" style="font-size:11.5px;">${esc(r.applicant || r.teacher)} · ${(r.time || "").slice(5)}</div>` },
@@ -17843,22 +18881,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const deptNames = DEPTS.map(d => d.short);
         const byDept = tp => DEPTS.map(d => rows.filter(r => r.dept === d.name && r.type === tp).length);
         const typeItems = [
-          { label: "调课", value: rows.filter(r => r.type === "调课").length, color: "#1B4B8A" },
-          { label: "代课", value: rows.filter(r => r.type === "代课").length, color: "#3AD1C5" },
+          { label: "对调", value: rows.filter(r => r.type === "对调").length, color: "#1B4B8A" },
+          { label: "调至空节", value: rows.filter(r => r.type === "调至空节" || r.type === "调课").length, color: "#4EA8FF" },
+          { label: "代课/替课", value: rows.filter(r => r.type === "代课").length, color: "#3AD1C5" },
           { label: "停课", value: rows.filter(r => r.type === "停课").length, color: "#E8710A" }
-        ];
+        ].filter(x => x.value > 0);
         const statusItems = Object.entries(ADJ_ST).map(([k, [lb]], i) => ({
           label: lb, value: rows.filter(r => r.status === k).length,
           color: ["#E89A14", "#1B4B8A", "#2F8F5B", "#C23B30", "#8A94A6"][i]
         })).filter(x => x.value > 0);
         bd.innerHTML = `<div class="grid g2 mt12">
-          ${card("各专业部调课 / 代课 / 停课分布（柱形图）", `
+          ${card("各专业部对调 / 空节 / 代替课 / 停课分布（柱形图）", `
             ${chart.bar({ labels: deptNames, height: 220, showVal: true, series: [
-              { name: "调课", data: byDept("调课"), color: "#1B4B8A" },
-              { name: "代课", data: byDept("代课"), color: "#3AD1C5" },
+              { name: "对调", data: byDept("对调"), color: "#1B4B8A" },
+              { name: "调至空节", data: byDept("调至空节"), color: "#4EA8FF" },
+              { name: "代/替课", data: byDept("代课"), color: "#3AD1C5" },
               { name: "停课", data: byDept("停课"), color: "#E8710A" }
             ] })}
-            ${chart.legend([{ label: "调课", color: "#1B4B8A" }, { label: "代课", color: "#3AD1C5" }, { label: "停课", color: "#E8710A" }])}`)}
+            ${chart.legend([{ label: "对调", color: "#1B4B8A" }, { label: "调至空节", color: "#4EA8FF" }, { label: "代/替课", color: "#3AD1C5" }, { label: "停课", color: "#E8710A" }])}`)}
           ${card("调整方式与审批状态结构（扇形图）", `
             <div class="grid g2" style="align-items:center;gap:16px;padding:10px 0;">
               <div class="col" style="align-items:center;gap:10px;">
@@ -23270,20 +24310,41 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 <script>
 /* js/pc/enroll.js */
 /* =========================================================
-   PC · 新生报名系统（需求第3项集成优化子系统）：招生计划 / 报名登记与审核 / 生源学校库 / 录取通知与报到
+   PC · 新生报名系统（需求第3项集成优化子系统）：
+   招生计划（含年度定时开放窗口控制）/ 报名登记与审核 / 生源学校库 / 录取通知·在线注册与学籍建档
    口径：35 个招生项目 = 26 个专业 × 培养层次（DATA.DEPTS）；生源学校 445 所（DATA.SCHOOL.feederSchools）
    ========================================================= */
 (function () {
   "use strict";
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, form, readForm, toast, chart, tabs } = UI;
-  const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, maskName, genName, fmtDate, pad } = DATA;
+  const { SCHOOL, DEPTS, CLASSES, fmt, PERSONS, makeRng, maskName, fmtDate, pad } = DATA;
+  const EN = DOMAIN.ENROLL;
+  const ITEMS = EN.items;
+  const SCHOOLS = EN.schools;
+  const COUNTIES = EN.counties;
+  const APPS = EN.apps;
   const OP = PERSONS.officer.name;
-  const YEAR = 2026;
+  const YEAR = EN.config.year;
+
   // 招生数据无班级维度：班级视角按所属专业部过滤
-  const scoped = rows => PC.scope.level === "class" ? rows.filter(r => r.dept === ((DATA.CLASSES.find(c => c.name === PC.scope.cls) || {}).dept)) : PC.scopeFilter(rows);
+  const scoped = rows => PC.scope.level === "class" ? rows.filter(r => r.dept === ((CLASSES.find(c => c.name === PC.scope.cls) || {}).dept)) : PC.scopeFilter(rows);
+  const itemLabel = i => `${i.name}（${i.level}）`;
+  const ST = { "待审核": "accent", "已退回": "danger", "已通过": "brand", "已录取": "ok" };
+  const REG_ST = { "待发通知书": "", "已录取待注册": "warn", "已注册待建档": "brand", "已入籍建档": "ok" };
+  let tick = 0;
+  const nowStr = () => `${fmtDate(DATA.TODAY)} ${pad(16)}:${pad(30 + (tick++ % 29))}`;
 
   UI.style("enroll", `
     .page-root .grid.g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .en-win-card { border: 1px solid var(--line-2); border-radius: var(--r-pc); padding: 12px 14px; background: var(--surface); display: flex; flex-direction: column; gap: 6px; }
+    .en-win-card.on { border-color: var(--brand-200, #bfdbfe); background: linear-gradient(180deg, rgba(27,75,138,.035), #fff); }
+    .en-win-card.off { background: var(--surface-2); opacity: .88; }
+    .en-win-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .en-win-hd b { font-size: 13.5px; color: var(--fg); }
+    .en-win-meta { font-size: 12px; color: var(--fg-2); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .en-win-desc { font-size: 11.5px; color: var(--fg-3); line-height: 1.5; }
+    .en-win-ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; padding-top: 8px; border-top: 1px dashed var(--line-2); }
+    .en-link { color: var(--brand); cursor: pointer; } .en-link:hover { text-decoration: underline; }
     .en-notice { width: 560px; margin: 0 auto; background: #fff; border: 1px solid var(--line); padding: 36px 44px 30px; position: relative; font-size: 14px; line-height: 2; color: var(--fg); box-shadow: var(--shadow-1); }
     .en-notice::before { content: ""; position: absolute; inset: 8px; border: 1px solid var(--brand-100); pointer-events: none; }
     .en-notice .hd { text-align: center; color: var(--brand); }
@@ -23300,117 +24361,61 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     .en-notice .seal { position: absolute; right: 0; top: -34px; width: 92px; height: 92px; border: 2px solid rgba(194,59,48,.55); border-radius: 50%; color: rgba(194,59,48,.6); display: grid; place-items: center; font-size: 12px; transform: rotate(-12deg); }
   `);
 
-  // ---------- 招生项目 ----------
-  const pr = makeRng(6060);
-  const ITEMS = [];
-  DEPTS.forEach(d => d.items.forEach(it => {
-    ITEMS.push({ id: "ZS" + String(ITEMS.length + 1).padStart(2, "0"), dept: d.name, deptShort: d.short, name: it.name, level: it.level, plan: it.plan, count: it.count, admitted: Math.min(it.plan, Math.round(it.count * (0.78 + pr.next() * 0.12))), years: it.level === "全日制" ? 3 : it.level === "三二分段" ? "3+2" : "3+4", partner: it.level === "三二分段" ? pr.pick(["河源职业技术学院", "广东科学技术职业学院", "广州番禺职业技术学院"]) : it.level === "3+4中本贯通" ? "韶关学院" : "", status: "招生中", fee: it.level === "全日制" ? "免学费" : "免学费（中职段）" });
-  }));
-  const regTotal = () => ITEMS.reduce((s, i) => s + i.count, 0);
-  const itemLabel = i => `${i.name}（${i.level}）`;
-
-  // ---------- 生源学校（445 所，8 个县区） ----------
-  const COUNTIES = [
-    ["源城区", 72, "上城 新江 东埔 高埔岗 源西 源南 埔前 宝源 越王 明珠"],
-    ["东源县", 68, "仙塘 蓝口 黄村 曾田 柳城 义合 船塘 顺天 康禾 灯塔 骆湖 上莞 涧头 新港 半江 双江 锡场"],
-    ["龙川县", 84, "老隆 佗城 鹤市 黄布 通衢 登云 丰稔 赤光 车田 贝岭 细坳 上坪 岩镇 新田 四都 黎咀 义都 麻布岗 紫市 田心 龙母 回龙"],
-    ["紫金县", 70, "紫城 龙窝 九和 上义 蓝塘 凤安 义容 古竹 临江 柏埔 黄塘 敬梓 水墩 南岭 苏区 瓦溪 好义 中坝"],
-    ["和平县", 52, "阳明 彭寨 东水 林寨 热水 礼士 合水 公白 古寨 上陵 优胜 贝墩 青州 大坝 长塘 下车 浰源"],
-    ["连平县", 46, "元善 内莞 陂头 溪山 隆街 田源 油溪 忠信 高莞 大湖 三角 绣缎"],
-    ["江东新区", 21, "城东 临江 古竹 江东 东江 桂山"],
-    ["市直", 32, ""]
-  ];
-  const SUF = ["中学", "初级中学", "第二中学", "实验学校", "镇中心学校", "第一中学", "第三中学", "九年一贯制学校", "明德学校", "育才学校", "培英学校"];
-  const SCHOOLS = [];
-  const sr = makeRng(6161);
-  COUNTIES.forEach(([cty, n, towns]) => {
-    const seen = new Set();
-    const T = towns.split(" ").filter(Boolean);
-    const MS = ["实验", "外国语", "东华", "正德", "宏达", "博文", "龙岭", "育才", "启明", "星源", "田家炳", "卓越", "中英文", "广州大学附属", "华南师大附属", "明珠"];
-    for (let i = 0; i < n; i++) {
-      let name;
-      if (cty === "市直") name = i < 16 ? `河源市第${["一", "二", "三", "四", "五", "六", "七", "八", "九", "十", "十一", "十二", "十三", "十四", "十五", "十六"][i]}中学` : `河源市${MS[i - 16]}学校`;
-      else { do { name = (cty === "源城区" ? "河源市" : cty.replace(/县|区|新区/, "")) + sr.pick(T) + sr.pick(SUF); } while (seen.has(name)); }
-      seen.add(name);
-      const grads = sr.int(80, cty === "市直" || cty === "源城区" ? 620 : 380);
-      const ap = Math.round(grads * (0.03 + sr.next() * 0.09));
-      SCHOOLS.push({ id: "SY" + String(SCHOOLS.length + 1).padStart(3, "0"), name, county: cty, type: sr.chance(0.86) ? "公办" : "民办", kind: name.includes("九年") || name.includes("实验学校") ? "九年一贯制" : name.includes("镇中心") ? "完全小学附设初中" : "初级中学", grads, applied: ap, admitted: Math.round(ap * (0.72 + sr.next() * 0.2)), contact: maskName(genName(sr)), phone: DATA.maskPhone(sr), base: sr.chance(0.18), hist: Array.from({ length: 7 }, () => Math.max(0, Math.round(ap * (0.6 + sr.next() * 0.7)))), visit: sr.chance(0.6) ? fmtDate(new Date(2026, sr.int(2, 10), sr.int(1, 28))) : "" });
-    }
-  });
-
-  // ---------- 报名记录 ----------
-  const ar = makeRng(6262);
-  const APPS = [];
-  const ST = { "待审核": "accent", "已退回": "danger", "已通过": "brand", "已录取": "ok" };
-  for (let i = 0; i < 168; i++) {
-    const it = ar.pick(ITEMS); const sc = ar.pick(SCHOOLS); const full = genName(ar);
-    const mo = ar.int(5, 8), dd = ar.int(1, 28);
-    const status = i < 22 ? "待审核" : ar.weighted([["已录取", 72], ["已通过", 16], ["已退回", 6]]);
-    APPS.push({
-      id: `BM${YEAR}${String(10000 + i * 7).slice(1)}`, name: maskName(full), gender: ar.chance(0.56) ? "男" : "女", idno: `4416${ar.int(2, 25)}20${ar.int(10, 11)}****${String(ar.int(0, 9999)).padStart(4, "0")}`,
-      school: sc.name, county: sc.county, score: ar.int(360, 690), item: it, dept: it.dept, alt: ar.pick(ITEMS.filter(x => x.dept === it.dept)), obey: ar.chance(0.8),
-      channel: ar.weighted([["招生小程序", 62], ["现场报名", 23], ["初中学校推荐", 15]]), time: `${YEAR}-${pad(mo)}-${pad(dd)} ${pad(ar.int(8, 21))}:${pad(ar.int(0, 59))}`,
-      docs: { "户口簿": true, "初中毕业证明": ar.chance(0.9), "近期免冠照片": true, "中考成绩单": ar.chance(0.93) }, parent: maskName(genName(ar)), phone: DATA.maskPhone(ar),
-      status, reason: status === "已退回" ? ar.pick(["初中毕业证明未上传", "身份证号与户口簿不一致", "报名专业已满额，未勾选服从调剂"]) : "",
-      notice: status === "已录取" ? ar.weighted([["已报到", 70], ["已查看", 18], ["已发送", 12]]) : status === "已通过" ? "未生成" : "", noticeNo: ""
-    });
-  }
-  APPS.forEach((a, i) => { a.missing = Object.keys(a.docs).filter(k => !a.docs[k]); if (a.status === "已录取") a.noticeNo = `HYLG${YEAR}${String(i + 1).padStart(4, "0")}`; if (a.status === "待审核") a.time = `${YEAR}-08-${pad(20 + (i % 10))} ${pad(9 + (i % 10))}:${pad((i * 7) % 60)}`; });
-  APPS.sort((a, b) => (a.status === "待审核" ? 0 : 1) - (b.status === "待审核" ? 0 : 1) || b.time.localeCompare(a.time));
-  let tick = 0; const nowStr = () => `${fmtDate(DATA.TODAY)} ${pad(16)}:${pad(30 + (tick++ % 29))}`;
-
-  // 接收小程序免登录「新生报名」提交并实时入库
-  STORE.on("enroll:add", ({ item }) => {
-    if (!item) return;
-    const matchIt = ITEMS.find(x => x.name === item.major) || ITEMS[0];
-    const rec = {
-      id: item.id || `BM${YEAR}${String(9000 + APPS.length).slice(-4)}`,
-      name: item.name || "新报名学生",
-      gender: item.gender || "男",
-      idno: "4416022011****" + String(1000 + (APPS.length * 13) % 8999),
-      school: item.school || "河源市第二中学",
-      county: "源城区",
-      score: +(item.score) || 520,
-      item: matchIt,
-      dept: matchIt.dept,
-      alt: ITEMS.find(x => x.dept === matchIt.dept && x !== matchIt) || matchIt,
-      obey: true,
-      channel: "招生小程序",
-      time: item.time || nowStr(),
-      docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
-      missing: [],
-      parent: item.name ? item.name[0] + "*家长" : "学生家长",
-      phone: item.phone || "138****0000",
-      status: "待审核",
-      reason: "",
-      notice: "",
-      noticeNo: ""
-    };
-    APPS.unshift(rec);
-    matchIt.count++;
-    STORE.emit("enroll:synced", { record: rec });
-  });
-
-  // ---------- 招生计划 ----------
+  // ---------- 招生计划（含年度定时开放窗口控制） ----------
   PC.page("enroll/plan", {
     render(el, ctx) {
       const rows = () => scoped(ITEMS);
       el.innerHTML = `
-        ${PC.header({ title: "招生计划", desc: `${YEAR} 年招生计划：${SCHOOL.depts} 个专业部 · ${SCHOOL.majors} 个专业 · ${SCHOOL.enrollItems} 个招生项目（专业 × 培养层次）`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增招生项目</button>` })}
+        ${PC.header({ title: "招生计划与通道管理", desc: `${EN.config.batchName}：${SCHOOL.depts} 个专业部 · ${SCHOOL.majors} 个专业 · ${SCHOOL.enrollItems} 个招生项目；支持按年度周期定时开启预报名、录取查询与新生注册报到通道`, actions: `<button class="btn" data-go-admit>${icon("user-follow-line")}录取与注册建档</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增招生项目</button>` })}
         <div data-kpi></div>
+        <div class="card" data-win-wrap></div>
         <div class="grid" style="grid-template-columns:minmax(0,1fr) 380px;align-items:start;"><div class="card" data-tbl></div><div data-side></div></div>`;
+
+      const renderWindows = () => {
+        const ws = [EN.config.windows.apply, EN.config.windows.query, EN.config.windows.register];
+        el.querySelector("[data-win-wrap]").innerHTML = `
+          <div class="card-hd">
+            <h3>${icon("calendar-schedule-line")} 招生季定时开放窗口控制（实时联动小程序招生大厅）</h3>
+            <span class="muted" style="font-size:12px;">当前批次：${esc(EN.config.batchName)} · 关闭通道后前端自动拦截提交并展示开放时间表</span>
+          </div>
+          <div class="card-bd">
+            <div class="grid g3" style="gap:12px;">
+              ${ws.map((w, idx) => `
+                <div class="en-win-card ${w.enabled ? "on" : "off"}">
+                  <div class="en-win-hd">
+                    <b>${idx + 1}. ${esc(w.title)}</b>
+                    ${w.enabled ? tag("开放中", "ok") : tag("已关闭", "")}
+                  </div>
+                  <div class="en-win-meta">
+                    ${tag(w.period, "brand")}
+                    <span class="num">${esc(w.start)} 至 ${esc(w.end)}</span>
+                  </div>
+                  <div class="en-win-desc">${esc(w.desc)}</div>
+                  <div class="en-win-ft">
+                    <button class="btn sm" data-win-edit="${w.key}">${icon("edit-line")}配置时间</button>
+                    <button class="btn sm ${w.enabled ? "" : "primary"}" data-win-toggle="${w.key}">${icon(w.enabled ? "forbid-line" : "play-circle-line")}${w.enabled ? "关闭通道" : "立即开启"}</button>
+                  </div>
+                </div>`).join("")}
+            </div>
+          </div>`;
+      };
+
       const renderTop = () => {
-        const R = rows(); const plan = R.reduce((s, i) => s + i.plan, 0), cnt = R.reduce((s, i) => s + i.count, 0);
+        const R = rows();
+        const plan = R.reduce((s, i) => s + i.plan, 0), cnt = R.reduce((s, i) => s + i.count, 0);
+        const openWinCnt = Object.values(EN.config.windows).filter(w => w.enabled).length;
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "招生项目", value: R.length, unit: "个", icon: "graduation-cap-line", foot: ctx.scope.level === "school" ? `${SCHOOL.majors} 个专业 × 培养层次` : ctx.scope.label },
           { label: "计划招生", value: fmt(plan), unit: "人", icon: "flag-line" },
-          { label: "报名登记", value: fmt(cnt), unit: "人", icon: "user-add-line", foot: ctx.scope.level === "school" ? `其中自主招生登记 ${fmt(SCHOOL.enroll2026)} 人` : "" },
-          { label: "登记 / 计划", value: DATA.pct(cnt, plan), unit: "%", icon: "pie-chart-2-line" },
+          { label: "预报名登记", value: fmt(cnt), unit: "人", icon: "user-add-line", foot: ctx.scope.level === "school" ? `登记完成率 ${DATA.pct(cnt, plan)}%` : "" },
+          { label: "定时开放通道", value: `${openWinCnt} / 3`, unit: "个", icon: "time-line", tone: openWinCnt ? "brand" : "warn", foot: "预报名 / 查录取 / 在线注册" },
           { label: "已满额项目", value: R.filter(i => i.count >= i.plan).length, unit: "个", icon: "checkbox-circle-line", tone: "warn", foot: "满额后仅接受服从调剂" }
         ], 5);
         el.querySelector("[data-side]").innerHTML = card("各专业部计划完成", chart.bar({ labels: DEPTS.map(d => d.short), series: [{ name: "计划", data: DEPTS.map(d => ITEMS.filter(i => i.dept === d.name).reduce((s, i) => s + i.plan, 0)), color: "#B9CBE3" }, { name: "登记", data: DEPTS.map(d => ITEMS.filter(i => i.dept === d.name).reduce((s, i) => s + i.count, 0)) }], height: 200 }) + chart.legend([{ label: "计划", color: "#B9CBE3" }, { label: "登记" }])) + `<div class="mt12">${card("培养层次结构", `<div class="row" style="gap:16px;">${chart.donut({ items: ["全日制", "三二分段", "3+4中本贯通"].map((l, i) => ({ label: l, value: ITEMS.filter(x => x.level === l).length, color: ["#1B4B8A", "#4A73AA", "#8BA7CC"][i] })), center: [ITEMS.length, "招生项目"], size: 120 })}${chart.legend(["全日制", "三二分段", "3+4中本贯通"].map((l, i) => ({ label: l, value: ITEMS.filter(x => x.level === l).length, color: ["#1B4B8A", "#4A73AA", "#8BA7CC"][i] })))}</div>`)}</div>`;
       };
       renderTop();
+      renderWindows();
+
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: rows, selectable: true,
         filters: [
@@ -23419,7 +24424,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { key: "level", label: "层次", type: "select", options: ["全日制", "三二分段", "3+4中本贯通"], width: 120 },
           { key: "full", label: "进度", type: "select", options: [{ value: "full", label: "已满额" }, { value: "low", label: "低于 80%" }], width: 100, match: (r, v) => v === "full" ? r.count >= r.plan : r.count / r.plan < 0.8 }
         ],
-        batchActions: [{ text: "暂停招生", icon: "forbid-line", onClick: (rs, api) => { rs.forEach(r => (r.status = "暂停")); STORE.log(OP, "暂停招生项目", rs.map(r => r.id).join(",")); toast(`已暂停 ${rs.length} 个项目，小程序报名入口同步关闭`, "warn"); api.clearSelection(); } }, { text: "恢复招生", icon: "play-circle-line", onClick: (rs, api) => { rs.forEach(r => (r.status = "招生中")); STORE.log(OP, "恢复招生项目", rs.map(r => r.id).join(",")); toast(`已恢复 ${rs.length} 个项目`, "ok"); api.clearSelection(); } }],
+        batchActions: [
+          { text: "暂停招生", icon: "forbid-line", onClick: (rs, api) => { rs.forEach(r => (r.status = "暂停")); STORE.log(OP, "暂停招生项目", rs.map(r => r.id).join(",")); STORE.emit("enroll:config", {}); toast(`已暂停 ${rs.length} 个项目，小程序报名入口同步关闭`, "warn"); api.clearSelection(); } },
+          { text: "恢复招生", icon: "play-circle-line", onClick: (rs, api) => { rs.forEach(r => (r.status = "招生中")); STORE.log(OP, "恢复招生项目", rs.map(r => r.id).join(",")); STORE.emit("enroll:config", {}); toast(`已恢复 ${rs.length} 个项目`, "ok"); api.clearSelection(); } }
+        ],
         columns: [
           { title: "编号", width: 56, render: r => `<span class="num">${r.id}</span>` },
           { title: "专业部", render: r => `<span class="muted">${esc(r.deptShort)}</span>` },
@@ -23434,10 +24442,41 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         onRowClick: r => openItem(r, () => { t.reload(); renderTop(); }),
         onOp: (op, r) => op === "edit" ? adjust(r, () => { t.reload(); renderTop(); }) : openItem(r, () => { t.reload(); renderTop(); })
       });
+
+      UI.on(el, "click", "[data-win-toggle]", (e, b) => {
+        const k = b.dataset.winToggle;
+        const w = EN.config.windows[k];
+        if (!w) return;
+        EN.setWindow(k, { enabled: !w.enabled }, OP);
+        renderWindows(); renderTop();
+        toast(`「${w.title}」通道已${w.enabled ? "开启" : "关闭"}，招生小程序实时生效`, w.enabled ? "ok" : "warn");
+      });
+      UI.on(el, "click", "[data-win-edit]", (e, b) => {
+        const k = b.dataset.winEdit;
+        const w = EN.config.windows[k];
+        if (!w) return;
+        const f = [
+          { key: "period", label: "年度开启周期说明", type: "input", required: true, value: w.period, placeholder: "例：每年 5–6 月定时开启" },
+          { key: "start", label: "开始日期", type: "date", required: true, value: w.start },
+          { key: "end", label: "截止日期", type: "date", required: true, value: w.end },
+          { key: "enabled", label: "当前通道开关", type: "radio", required: true, options: ["开放中", "已关闭"], value: w.enabled ? "开放中" : "已关闭" },
+          { key: "desc", label: "前端展示说明", type: "textarea", full: true, value: w.desc }
+        ];
+        modal({
+          title: `配置招生通道时间 · ${w.title}`, width: 640, body: form(f),
+          footer: [{ text: "取消" }, { text: "保存配置", type: "primary", onClick: m => {
+            const v = readForm(m.body, f); if (!v) return false;
+            EN.setWindow(k, { period: v.period, start: v.start, end: v.end, enabled: v.enabled === "开放中", desc: v.desc }, OP);
+            renderWindows(); renderTop();
+            toast(`已更新「${w.title}」开放窗口并同步前端`, "ok");
+          } }]
+        });
+      });
+      UI.on(el, "click", "[data-go-admit]", () => PC.go("enroll/admit"));
       UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出招生计划", `${YEAR} 年招生计划`); toast(`已导出《${YEAR} 年招生计划表.xlsx》`, "ok"); });
       UI.on(el, "click", "[data-add]", () => {
         const f = [{ key: "dept", label: "专业部", type: "select", required: true, options: DEPTS.map(d => d.name) }, { key: "name", label: "专业名称", type: "input", required: true, placeholder: "须为教育部《中职专业目录》内专业" }, { key: "level", label: "培养层次", type: "select", required: true, options: ["全日制", "三二分段", "3+4中本贯通"] }, { key: "plan", label: "计划人数", type: "number", required: true }, { key: "partner", label: "对口高校", type: "input", placeholder: "三二分段 / 中本贯通填写" }, { key: "doc", label: "备案文件", type: "upload", placeholder: "市教育局备案回执" }];
-        drawer({ title: "新增招生项目", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const dp = DEPTS.find(x => x.name === v.dept); const it = { id: "ZS" + String(ITEMS.length + 1).padStart(2, "0"), dept: v.dept, deptShort: dp.short, name: v.name, level: v.level, plan: +v.plan, count: 0, admitted: 0, years: v.level === "全日制" ? 3 : v.level === "三二分段" ? "3+2" : "3+4", partner: v.partner, status: "招生中", fee: "免学费" }; ITEMS.push(it); STORE.log(OP, "新增招生项目", `${it.id} ${itemLabel(it)}`); toast("已新增招生项目，门户与招生小程序同步上线", "ok"); t.reload(); renderTop(); } }] });
+        drawer({ title: "新增招生项目", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const dp = DEPTS.find(x => x.name === v.dept); const it = { id: "ZS" + String(ITEMS.length + 1).padStart(2, "0"), dept: v.dept, deptShort: dp.short, name: v.name, level: v.level, plan: +v.plan, count: 0, admitted: 0, years: v.level === "全日制" ? 3 : v.level === "三二分段" ? "3+2" : "3+4", partner: v.partner, status: "招生中", fee: "免学费" }; ITEMS.push(it); STORE.log(OP, "新增招生项目", `${it.id} ${itemLabel(it)}`); STORE.emit("enroll:config", {}); toast("已新增招生项目，门户与招生小程序同步上线", "ok"); t.reload(); renderTop(); } }] });
       });
     }
   });
@@ -23468,7 +24507,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     render(el) {
       const rows = () => scoped(APPS);
       el.innerHTML = `
-        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、Excel 批量导入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
+        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序定期预报名汇入、Excel 批量导入与现场代录审核；审核通过或直接录取后自动进入「录取查询与在线注册」库", actions: `<button class="btn" data-go-admit>${icon("user-follow-line")}录取与注册建档</button><button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待审核", value: R.filter(a => a.status === "待审核").length, unit: "人", icon: "time-line", tone: "warn" },
@@ -23481,27 +24520,30 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: rows, selectable: true,
         filters: [
-          { key: "q", placeholder: "报名号 / 姓名 / 毕业学校", width: 190, match: (r, v) => (r.id + r.name + r.school).includes(v) },
+          { key: "q", placeholder: "报名号 / 准考证号 / 姓名 / 学校", width: 210, match: (r, v) => (r.id + (r.examNo || "") + r.name + (r.fullName || "") + r.school).includes(v) },
           { key: "status", label: "状态", type: "select", options: Object.keys(ST), width: 100 },
           { key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 140 },
           { key: "county", label: "县区", type: "select", options: COUNTIES.map(c => c[0]), width: 110 }
         ],
-        batchActions: [{ text: "批量审核通过", icon: "check-line", onClick: (rs, api) => { const ok = rs.filter(a => a.status === "待审核" && !a.missing.length); ok.forEach(a => { a.status = "已通过"; a.notice = "未生成"; a.auditAt = nowStr(); a.auditor = OP; }); STORE.log(OP, "批量审核报名", `${ok.length} 人通过`); toast(ok.length < rs.length ? `已通过 ${ok.length} 人；${rs.length - ok.length} 人材料不全或非待审核，已跳过` : `已审核通过 ${ok.length} 人`, ok.length < rs.length ? "warn" : "ok"); api.clearSelection(); renderKpi(); } }],
+        batchActions: [
+          { text: "批量审核通过", icon: "check-line", onClick: (rs, api) => { const ok = rs.filter(a => a.status === "待审核" && !a.missing.length); ok.forEach(a => { a.status = "已通过"; a.notice = "未生成"; a.regStatus = "待发通知书"; a.auditAt = nowStr(); a.auditor = OP; }); STORE.log(OP, "批量审核报名", `${ok.length} 人通过`); STORE.emit("enroll:update", {}); toast(ok.length < rs.length ? `已通过 ${ok.length} 人；${rs.length - ok.length} 人材料不全或非待审核，已跳过` : `已审核通过 ${ok.length} 人`, ok.length < rs.length ? "warn" : "ok"); api.clearSelection(); renderKpi(); } },
+          { text: "批量通过并录取", icon: "send-plane-line", type: "primary", onClick: (rs, api) => { const ok = rs.filter(a => (a.status === "待审核" || a.status === "已通过") && !a.missing.length); ok.forEach(a => { a.auditAt = nowStr(); a.auditor = OP; }); EN.sendNotice(ok, OP); toast(ok.length ? `已正式录取并推送 ${ok.length} 人通知书，现可在小程序查询录取并在线注册` : "无可录取记录", ok.length ? "ok" : "warn"); api.clearSelection(); renderKpi(); } }
+        ],
         columns: [
-          { title: "报名号", render: r => `<span class="num">${r.id}</span>` },
+          { title: "报名号 / 准考证号", width: 136, render: r => `<div class="num">${r.id}</div><div class="muted num" style="font-size:11px;">${esc(r.examNo || "—")}</div>` },
           { title: "姓名", render: r => `${esc(r.name)} <span class="muted">${r.gender}</span>` },
-          { title: "毕业学校", render: r => `<div class="ellipsis" style="max-width:180px;">${esc(r.school)}</div>` },
+          { title: "毕业学校", render: r => `<div class="ellipsis" style="max-width:165px;">${esc(r.school)}</div>` },
           { title: "县区", render: r => `<span class="muted">${r.county}</span>` },
           { title: "中考总分", align: "right", render: r => `<span class="num">${r.score}</span>` },
-          { title: "第一志愿", render: r => `<div class="ellipsis" style="max-width:210px;">${esc(itemLabel(r.item))}</div>` },
+          { title: "第一志愿", render: r => `<div class="ellipsis" style="max-width:190px;">${esc(itemLabel(r.item))}</div>` },
           { title: "材料", render: r => r.missing.length ? tag(`缺 ${r.missing.length} 项`, "warn") : tag("齐全", "ok") },
-          { title: "渠道", render: r => `<span class="muted">${r.channel}</span>` },
           { title: "状态", render: r => tag(r.status, ST[r.status]) },
-          { title: "操作", cls: "c-ops", render: r => ops(r.status === "待审核" ? [{ op: "pass", text: "通过" }, { op: "back", text: "退回", danger: true }] : [{ op: "view", text: "查看" }]) }
+          { title: "操作", cls: "c-ops", render: r => ops(r.status === "待审核" ? [{ op: "pass", text: "通过" }, { op: "admit", text: "录取" }, { op: "back", text: "退回", danger: true }] : [{ op: "view", text: "查看" }]) }
         ],
         onRowClick: r => openApp(r, reload),
-        onOp: (op, r) => op === "pass" ? pass(r, reload) : op === "back" ? back(r, reload) : openApp(r, reload)
+        onOp: (op, r) => op === "pass" ? pass(r, reload) : op === "admit" ? admitNow(r, reload) : op === "back" ? back(r, reload) : openApp(r, reload)
       });
+      UI.on(el, "click", "[data-go-admit]", () => PC.go("enroll/admit"));
       UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名登记与审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
       UI.on(el, "click", "[data-import]", () => {
         const CTYS = COUNTIES.map(c => c[0]);
@@ -23551,20 +24593,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           onTemplateDownload: fn => STORE.log(OP, "下载新生报名导入模板", fn),
           onCommit(validRows, { fileName, badCount }) {
             validRows.forEach(r => {
-              const it = ITEMS.find(x => x.name === r.major || itemLabel(x) === r.major) || ITEMS[0];
-              const rec = {
-                id: `BM${YEAR}${String(8200 + APPS.length * 3).slice(-4)}`,
-                name: maskName(r.name), gender: r.gender || "男",
-                idno: `4416022011****${String(1000 + (APPS.length * 19) % 8999)}`,
-                school: r.school, county: CTYS.includes(r.county) ? r.county : "源城区", score: +r.score || 500,
-                item: it, dept: it.dept, alt: ITEMS.find(x => x.dept === it.dept && x !== it) || it,
-                obey: true, channel: ["招生小程序", "现场报名", "初中学校推荐"].includes(r.channel) ? r.channel : "初中学校推荐",
-                time: nowStr(),
-                docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
-                missing: [], parent: maskName(r.parent), phone: r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
-                status: "待审核", reason: "", notice: "", noticeNo: ""
-              };
-              APPS.unshift(rec); it.count++;
+              EN.submitApply({
+                fullName: r.name, gender: r.gender || "男", school: r.school,
+                county: CTYS.includes(r.county) ? r.county : "源城区", score: +r.score || 500,
+                major: r.major, channel: ["招生小程序", "现场报名", "初中学校推荐"].includes(r.channel) ? r.channel : "初中学校推荐",
+                parent: r.parent, phone: r.phone
+              }, OP);
             });
             STORE.log(OP, "Excel 批量导入新生报名", `${validRows.length} 人（${fileName}）`, "成功", "身份证号、电话已脱敏");
             reload();
@@ -23577,6 +24611,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const f = [
           { key: "name", label: "学生姓名", type: "input", required: true, placeholder: "请输入学生姓名" },
           { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: "男" },
+          { key: "examNo", label: "中考准考证号", type: "input", placeholder: "留空自动生成" },
           { key: "school", label: "毕业初中", type: "input", required: true, placeholder: "如：河源市第二中学" },
           { key: "county", label: "所属县区", type: "select", required: true, options: COUNTIES.map(c => c[0]), value: "源城区" },
           { key: "score", label: "中考总分", type: "number", required: true, value: 520 },
@@ -23590,49 +24625,49 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           footer: [{ text: "取消" }, {
             text: "提交登记", type: "primary", onClick: d => {
               const v = readForm(d.body, f); if (!v) return false;
-              const it = ITEMS.find(x => x.id === v.itemId) || ITEMS[0];
-              const rec = {
-                id: `BM${YEAR}${String(8000 + APPS.length * 3).slice(-4)}`,
-                name: maskName(v.name), gender: v.gender || "男",
-                idno: `4416022011****${String(1000 + (APPS.length * 17) % 8999)}`,
-                school: v.school, county: v.county, score: +v.score || 500,
-                item: it, dept: it.dept, alt: ITEMS.find(x => x.dept === it.dept && x !== it) || it,
-                obey: true, channel: v.channel, time: nowStr(),
-                docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
-                missing: [], parent: maskName(v.parent), phone: v.phone,
-                status: "待审核", reason: "", notice: "", noticeNo: ""
-              };
-              APPS.unshift(rec); it.count++;
-              STORE.log(OP, "新增现场报名登记", `${rec.id} ${rec.name} · ${itemLabel(it)}`);
-              toast(`已登记 ${rec.name} 的报名信息，等待审核`, "ok");
-              reload();
+              const res = EN.submitApply({
+                fullName: v.name, gender: v.gender, examNo: v.examNo, school: v.school,
+                county: v.county, score: +v.score || 500, itemId: v.itemId,
+                channel: v.channel, parent: v.parent, phone: v.phone
+              }, OP);
+              if (res.ok) {
+                toast(`已登记 ${res.record.name}（${res.record.id}）的报名信息，等待审核`, "ok");
+                reload();
+              }
             }
           }]
         });
       });
-      const offSync = STORE.on("enroll:synced", () => { if (!el.isConnected) { offSync(); return; } reload(); });
+      const offSync = STORE.on("enroll:update", () => { if (!el.isConnected) { offSync(); return; } reload(); });
     }
   });
   function pass(a, done) {
     if (a.missing.length) { toast(`材料不全（缺：${a.missing.join("、")}），请退回补交`, "warn"); return false; }
-    a.status = "已通过"; a.notice = "未生成"; a.auditAt = nowStr(); a.auditor = OP;
-    STORE.log(OP, "报名审核通过", `${a.id} ${a.name}`); toast(`${a.name} 审核通过，已进入录取通知`, "ok"); done();
+    a.status = "已通过"; a.notice = "未生成"; a.regStatus = "待发通知书"; a.auditAt = nowStr(); a.auditor = OP;
+    STORE.log(OP, "报名审核通过", `${a.id} ${a.name}`); STORE.emit("enroll:update", { record: a });
+    toast(`${a.name} 审核通过，已进入录取通知队列`, "ok"); done();
+  }
+  function admitNow(a, done) {
+    if (a.missing.length) { toast(`材料不全（缺：${a.missing.join("、")}），请退回补交`, "warn"); return false; }
+    a.auditAt = nowStr(); a.auditor = OP;
+    EN.sendNotice([a], OP);
+    toast(`${a.name} 已正式录取（${a.noticeNo}），现可在小程序「录取查询」核验并办理在线注册`, "ok"); done();
   }
   function back(a, done) {
     const f = [{ key: "reason", label: "退回原因", type: "select", required: true, options: ["初中毕业证明未上传", "身份证号与户口簿不一致", "照片不符合要求", "报名专业已满额，请改报或勾选服从调剂", "其他"], value: a.missing.length ? "初中毕业证明未上传" : "" }, { key: "note", label: "补充说明", type: "textarea", full: true }];
-    modal({ title: `退回报名 · ${a.id}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认退回", type: "danger", onClick: m => { const v = readForm(m.body, f); if (!v) return false; a.status = "已退回"; a.reason = v.reason + (v.note ? "；" + v.note : ""); a.auditAt = nowStr(); a.auditor = OP; STORE.log(OP, "报名审核退回", `${a.id} ${v.reason}`); toast("已退回，招生小程序已通知家长补交", "warn"); done(); } }] });
+    modal({ title: `退回报名 · ${a.id}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "确认退回", type: "danger", onClick: m => { const v = readForm(m.body, f); if (!v) return false; a.status = "已退回"; a.regStatus = "已退回"; a.reason = v.reason + (v.note ? "；" + v.note : ""); a.auditAt = nowStr(); a.auditor = OP; STORE.log(OP, "报名审核退回", `${a.id} ${v.reason}`); STORE.emit("enroll:update", { record: a }); toast("已退回，招生小程序已通知家长补交", "warn"); done(); } }] });
   }
   function openApp(a, done) {
-    const footer = a.status === "待审核" ? [{ text: "取消" }, { text: "退回", type: "danger", onClick: () => back(a, done) }, { text: "审核通过", type: "primary", onClick: () => pass(a, done) }] : [{ text: "关闭" }];
+    const footer = a.status === "待审核" ? [{ text: "取消" }, { text: "退回", type: "danger", onClick: () => back(a, done) }, { text: "审核通过", onClick: () => pass(a, done) }, { text: "通过并直接录取", type: "primary", onClick: () => admitNow(a, done) }] : [{ text: "关闭" }];
     drawer({
       title: `报名详情 · ${a.id}`, width: 760, footer,
       body: el => {
         el.innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(a.status, ST[a.status])}${a.missing.length ? tag("材料不全", "warn") : ""}<b style="font-size:15px;">${esc(a.name)} · ${esc(itemLabel(a.item))}</b></div>
-          ${desc([["姓名", esc(a.name)], ["性别", a.gender], ["身份证号", a.idno], ["毕业学校", esc(a.school)], ["县区", a.county], ["中考总分", a.score], ["第一志愿", esc(itemLabel(a.item))], ["第二志愿", esc(itemLabel(a.alt))], ["服从调剂", a.obey ? "是" : "否"], ["报名渠道", a.channel], ["家长", `${esc(a.parent)} ${a.phone}`], ["报名时间", a.time], ["退回原因", esc(a.reason)], ["审核人", a.auditor ? `${esc(a.auditor)} · ${a.auditAt}` : ""]])}
+          ${desc([["报名号", `<span class="num">${a.id}</span>`], ["中考准考证号", `<span class="num">${esc(a.examNo || "—")}</span>`], ["姓名", esc(a.name)], ["性别", a.gender], ["身份证号", a.idno], ["毕业学校", esc(a.school)], ["县区", a.county], ["中考总分", a.score], ["第一志愿", esc(itemLabel(a.item))], ["第二志愿", esc(itemLabel(a.alt))], ["服从调剂", a.obey ? "是" : "否"], ["报名渠道", a.channel], ["家长", `${esc(a.parent)} ${a.phone}`], ["报名时间", a.time], ["退回原因", esc(a.reason)], ["审核人", a.auditor ? `${esc(a.auditor)} · ${a.auditAt}` : ""]])}
           <div class="mt12" data-t></div>`;
         tabs(el.querySelector("[data-t]"), [
           { key: "d", label: "报名材料", render: b => (b.innerHTML = `<div class="grid g4 mt12">${Object.keys(a.docs).map(k => `<div style="border:1px solid var(--line-2);border-radius:4px;padding:12px;text-align:center;font-size:12px;"><div style="font-size:26px;color:${a.docs[k] ? "var(--brand)" : "var(--fg-4)"};">${icon(a.docs[k] ? "file-text-line" : "file-upload-line")}</div><div>${k}</div><div class="mt8">${a.docs[k] ? tag("已上传", "ok") : tag("未上传", "warn")}</div></div>`).join("")}</div>`) },
-          { key: "l", label: "流转记录", render: b => (b.innerHTML = `<div class="mt12">${timeline([{ time: a.time, text: `家长通过${a.channel}提交报名` }].concat(a.auditAt ? [{ time: a.auditAt, text: `${esc(a.auditor)} ${a.status === "已退回" ? "退回：" + esc(a.reason) : "审核通过"}`, tone: a.status === "已退回" ? "warn" : "ok" }] : []).concat(a.status === "已录取" ? [{ time: `${YEAR}-08-05 09:00`, text: `发放电子录取通知书 ${a.noticeNo}` }] : []).reverse())}</div>`) }
+          { key: "l", label: "流转记录", render: b => (b.innerHTML = `<div class="mt12">${timeline([{ time: a.time, text: `家长通过${a.channel}提交预报名` }].concat(a.auditAt ? [{ time: a.auditAt, text: `${esc(a.auditor)} ${a.status === "已退回" ? "退回：" + esc(a.reason) : "审核通过"}`, tone: a.status === "已退回" ? "warn" : "ok" }] : []).concat(a.status === "已录取" ? [{ time: a.sentAt || `${YEAR}-08-05 09:00`, text: `发放电子录取通知书 ${a.noticeNo}` }] : []).concat(a.regInfo ? [{ time: a.regInfo.regTime, text: `新生完成在线注册报到（报到单号 ${a.regInfo.regNo}）`, tone: "ok" }] : []).concat(a.studentNo ? [{ time: a.archivedAt || `${YEAR}-08-30 10:00`, text: `完成分班并转入学籍档案：${a.assignedCls} · 学号 ${a.studentNo}`, tone: "ok" }] : []).reverse())}</div>`) }
         ]);
       }
     });
@@ -23695,68 +24730,149 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         tabs(el.querySelector("[data-t]"), [
           { key: "h", label: "历年生源", render: b => (b.innerHTML = `<div class="mt12">${chart.bar({ labels: ["2020", "2021", "2022", "2023", "2024", "2025", "2026"], series: [{ name: "报名", data: s.hist.slice(0, 6).concat([s.applied]) }], height: 200 })}<div class="muted" style="font-size:12px;">2020–2025 年数据由原招生系统迁入（连续 ${SCHOOL.legacy.enrollYears} 年招生档案）</div></div>`) },
           { key: "a", label: "本年报名", render: b => { const l = APPS.filter(a => a.school === s.name); b.innerHTML = l.length ? `<table class="tbl mt8"><thead><tr><th>报名号</th><th>姓名</th><th>志愿</th><th>状态</th></tr></thead><tbody>${l.map(a => `<tr><td class="num">${a.id}</td><td>${esc(a.name)}</td><td>${esc(itemLabel(a.item))}</td><td>${tag(a.status, ST[a.status])}</td></tr>`).join("")}</tbody></table>` : UI.empty("样本中暂无该校报名记录"); } },
-          { key: "v", label: "走访记录", render: b => (b.innerHTML = `<div class="mt12">${(s.logs || []).length || s.visit ? timeline((s.logs || []).slice().reverse().concat(s.visit && !(s.logs || []).length ? [{ time: s.visit, text: "招生宣讲走访（初三年级）" }] : [])) : UI.empty("暂无走访记录")}</div>`) }
+          { key: "v", label: "走访记录", render: b => (b.innerHTML = `<div class="mt12">${(s.logs || []).length || s.visit ? timeline((s.logs || []).slice().reverse().concat(s.visit ? [{ time: s.visit, text: "开展中考前专业宣讲与招生对接走访" }] : [])) : UI.empty("暂无走访记录")}</div>`) }
         ]);
       }
     });
   }
 
-  // ---------- 录取通知 ----------
-  const NST = { "未生成": "", "已发送": "brand", "已查看": "warn", "已报到": "ok" };
+  // ---------- 录取通知、在线注册与建档入籍 ----------
   PC.page("enroll/admit", {
     render(el) {
       const rows = () => scoped(APPS.filter(a => a.status === "已通过" || a.status === "已录取"));
       el.innerHTML = `
-        ${PC.header({ title: "录取通知与报到", desc: "电子录取通知书：生成、推送到招生小程序，家长可在线查看与核验；新生报到后自动建立学籍", actions: `<button class="btn" data-tpl>${icon("file-text-line")}通知书模板</button>` })}
+        ${PC.header({ title: "录取通知、在线注册与入籍建档", desc: "打通「录取通知书发放 → 小程序录取查询 → 新生在线注册报到 → 一键分班并转入学籍档案（stu/list）」全链路闭环", actions: `<button class="btn" data-go-plan>${icon("calendar-schedule-line")}通道开关设置</button><button class="btn" data-go-stu>${icon("user-3-line")}学籍档案库</button><button class="btn" data-tpl>${icon("file-text-line")}通知书模板</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
-      const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
-        { label: "待生成", value: R.filter(a => a.notice === "未生成").length, unit: "份", icon: "file-text-line", tone: R.some(a => a.notice === "未生成") ? "warn" : "" },
-        { label: "已发送", value: R.filter(a => a.notice !== "未生成").length, unit: "份", icon: "send-plane-line" },
-        { label: "家长已查看", value: R.filter(a => ["已查看", "已报到"].includes(a.notice)).length, unit: "份", icon: "eye-line" },
-        { label: "已报到", value: R.filter(a => a.notice === "已报到").length, unit: "人", icon: "user-follow-line", foot: "报到后同步学籍档案" }
-      ], 4); };
+      const renderKpi = () => {
+        const R = rows();
+        const admitted = R.filter(a => a.status === "已录取");
+        const regWait = R.filter(a => a.regStatus === "已注册待建档");
+        const archived = R.filter(a => a.regStatus === "已入籍建档");
+        const regRate = admitted.length ? (((regWait.length + archived.length) / admitted.length) * 100).toFixed(1) : "0.0";
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "待发通知书", value: R.filter(a => a.regStatus === "待发通知书").length, unit: "份", icon: "file-text-line", tone: R.some(a => a.regStatus === "待发通知书") ? "warn" : "" },
+          { label: "已录取 · 待在线注册", value: R.filter(a => a.regStatus === "已录取待注册").length, unit: "人", icon: "time-line", foot: "小程序查询后可在线注册" },
+          { label: "已在线注册 · 待建档", value: regWait.length, unit: "人", icon: "checkbox-multiple-line", tone: regWait.length ? "brand" : "", foot: "可一键分班转入学籍档案" },
+          { label: "已入籍建档", value: archived.length, unit: "人", icon: "user-follow-line", tone: "ok", foot: "已自动写入学生管理 · 学籍档案" },
+          { label: "在线注册报到率", value: regRate, unit: "%", icon: "pie-chart-2-line", foot: `已录取 ${admitted.length} 人` }
+        ], 5);
+      };
       renderKpi();
-      const send = list => { list.forEach(a => { a.status = "已录取"; a.notice = "已发送"; a.noticeNo = a.noticeNo || `HYLG${YEAR}${String(APPS.indexOf(a) + 1).padStart(4, "0")}`; a.sentAt = nowStr(); }); };
+      const reload = () => { t.reload(); renderKpi(); };
+
+      function openArchiveModal(a) {
+        const matchCls = CLASSES.filter(c => c.grade === "2026级" && c.major === a.item.name);
+        const deptCls = CLASSES.filter(c => c.grade === "2026级" && c.dept === a.dept && !matchCls.includes(c));
+        const clsOpts = [...matchCls, ...deptCls].map(c => ({ value: c.name, label: `${c.name}（${c.major} · 现 ${c.size} 人 · 班主任 ${c.headTeacher}）` }));
+        const needDorm = a.regInfo ? a.regInfo.needDorm : true;
+        const f = [
+          { key: "clsName", label: "分配 2026 级行政班（自动按录取专业推荐）", type: "select", required: true, options: clsOpts.length ? clsOpts : CLASSES.slice(0, 10).map(c => c.name), value: clsOpts[0] ? clsOpts[0].value : CLASSES[0].name },
+          { key: "dorm", label: "分配宿舍床位 / 走读（自动带出在线注册意愿）", type: "input", required: true, value: needDorm ? `2栋${201 + (APPS.indexOf(a) % 28)}` : "走读", placeholder: "例：2栋306 或 走读" }
+        ];
+        modal({
+          title: `新生分班与建档入籍 · ${a.name}`,
+          width: 620,
+          body: `${desc([
+            ["录取通知书", `<span class="num">${esc(a.noticeNo)}</span>`],
+            ["录取专业", esc(itemLabel(a.item))],
+            ["在线注册状态", a.regInfo ? `${tag("已完成在线注册", "ok")}（${esc(a.regInfo.regNo)}）` : tag("现场补录建档", "warn")],
+            ["住宿意愿 / 校服", a.regInfo ? `${a.regInfo.needDorm ? "申请住校" : "走读"} · 尺码 ${esc(a.regInfo.uniformSize)}` : "默认住校"]
+          ])}<div class="mt12">${form(f)}</div>`,
+          footer: [{ text: "取消" }, { text: "确认建档并写入学籍库", type: "primary", onClick: m => {
+            const v = readForm(m.body, f); if (!v) return false;
+            const res = EN.archiveToStudent(a.id, { clsName: v.clsName, dorm: v.dorm, actor: OP });
+            if (!res.ok) { toast(res.msg, "warn"); return false; }
+            toast(`已为「${a.name}」生成正式学籍档案（学号 ${res.studentNo} · ${v.clsName}），已同步至学生管理`, "ok");
+            reload();
+          } }]
+        });
+      }
+
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: rows, selectable: true,
         filters: [
-          { key: "q", placeholder: "姓名 / 报名号 / 通知书编号", width: 190, match: (r, v) => (r.name + r.id + r.noticeNo).includes(v) },
-          { key: "notice", label: "通知书", type: "select", options: Object.keys(NST), width: 100 },
-          { key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 140 }
+          { key: "q", placeholder: "姓名 / 报名号 / 准考证号 / 通知书号 / 学号", width: 240, match: (r, v) => (r.name + (r.fullName || "") + r.id + (r.examNo || "") + (r.noticeNo || "") + (r.studentNo || "")).includes(v) },
+          { key: "regStatus", label: "注册入籍进度", type: "select", options: Object.keys(REG_ST), width: 135 },
+          { key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 140 },
+          { key: "needDorm", label: "住宿", type: "select", options: ["申请住校", "走读"], match: (r, v) => r.regInfo ? (v === "申请住校" ? !!r.regInfo.needDorm : !r.regInfo.needDorm) : false, width: 100 }
         ],
-        batchActions: [{ text: "生成并发送通知书", icon: "send-plane-line", onClick: (rs, api) => { const l = rs.filter(a => a.notice === "未生成"); send(l); STORE.log(OP, "批量发送录取通知书", `${l.length} 份`); toast(l.length ? `已生成并推送 ${l.length} 份电子录取通知书` : "所选记录均已发送", l.length ? "ok" : "info"); api.clearSelection(); renderKpi(); } }],
+        batchActions: [
+          { text: "批量生成并发送通知书", icon: "send-plane-line", onClick: (rs, api) => { const l = rs.filter(a => a.regStatus === "待发通知书"); const n = EN.sendNotice(l, OP); toast(n ? `已生成并推送 ${n} 份电子录取通知书` : "所选记录均已发放通知书", n ? "ok" : "info"); api.clearSelection(); reload(); } },
+          { text: "批量分班并转入学籍档案", icon: "user-follow-line", type: "primary", onClick: (rs, api) => { const todo = rs.filter(a => a.status === "已录取" && !a.studentNo); let cnt = 0; todo.forEach(a => { const r = EN.archiveToStudent(a.id, { actor: OP }); if (r.ok && !r.existed) cnt++; }); toast(cnt ? `已批量为 ${cnt} 名已录取新生分配 2026 级班级并转入学籍档案库` : "所选记录已建档或尚未录取", cnt ? "ok" : "warn"); api.clearSelection(); reload(); } }
+        ],
         columns: [
-          { title: "通知书编号", render: r => r.noticeNo ? `<span class="num">${r.noticeNo}</span>` : `<span class="muted">—</span>` },
-          { title: "姓名", render: r => esc(r.name) },
-          { title: "录取专业", render: r => esc(itemLabel(r.item)) },
-          { title: "专业部", render: r => `<span class="muted">${esc(r.item.deptShort)}</span>` },
-          { title: "毕业学校", render: r => `<div class="ellipsis" style="max-width:180px;">${esc(r.school)}</div>` },
-          { title: "通知书", render: r => tag(r.notice, NST[r.notice]) },
-          { title: "操作", cls: "c-ops", render: r => ops([{ op: "view", text: "预览" }, r.notice === "未生成" ? { op: "send", text: "发送" } : null]) }
+          { title: "通知书编号 / 准考证号", width: 146, render: r => `${r.noticeNo ? `<div class="num" style="font-weight:600;">${r.noticeNo}</div>` : `<div class="muted">未生成</div>`}<div class="muted num" style="font-size:11px;">${esc(r.examNo || r.id)}</div>` },
+          { title: "姓名", width: 84, render: r => `<b>${esc(r.name)}</b> <span class="muted">${r.gender}</span>` },
+          { title: "录取专业", render: r => `<div>${esc(itemLabel(r.item))}</div><div class="muted" style="font-size:11.5px;">${esc(r.item.deptShort)} · ${esc(r.school)}</div>` },
+          { title: "注册报到进度", width: 118, render: r => tag(r.regStatus || "待发通知书", REG_ST[r.regStatus] || "") },
+          { title: "在线注册采集", width: 150, render: r => r.regInfo
+            ? `<div style="font-size:12px;">${r.regInfo.needDorm ? tag("住校", "brand") : tag("走读", "")} 尺码 ${esc(r.regInfo.uniformSize)}</div><div class="muted num" style="font-size:11px;margin-top:2px;">${esc(r.regInfo.regNo)} · ¥${r.regInfo.feeTotal}</div>`
+            : `<span class="muted" style="font-size:12px;">待新生小程序注册</span>` },
+          { title: "关联学籍档案", width: 148, render: r => r.studentNo
+            ? `<div><b class="en-link num" data-go-profile="${esc(r.studentNo)}">${esc(r.studentNo)}</b></div><div class="muted" style="font-size:11.5px;">${esc(r.assignedCls)} · ${esc(r.assignedDorm)}</div>`
+            : `<span class="muted" style="font-size:12px;">未建档</span>` },
+          { title: "操作", width: 142, render: r => {
+            const list = [{ op: "view", text: "预览" }];
+            if (r.regStatus === "待发通知书") list.push({ op: "send", text: "发通知" });
+            else if (r.status === "已录取" && !r.studentNo) list.push({ op: "archive", text: "分班建档" });
+            else if (r.studentNo) list.push({ op: "profile", text: "学籍档案" });
+            return `<div class="row" style="gap:2px;white-space:nowrap;">${ops(list)}</div>`;
+          } }
         ],
-        onRowClick: r => preview(r, () => { t.reload(); renderKpi(); }, send),
-        onOp: (op, r) => { if (op === "send") { send([r]); STORE.log(OP, "发送录取通知书", `${r.noticeNo} ${r.name}`); toast(`已推送 ${r.name} 的电子录取通知书`, "ok"); t.reload(); renderKpi(); } else preview(r, () => { t.reload(); renderKpi(); }, send); }
+        onRowClick: r => preview(r, reload, openArchiveModal),
+        onOp: (op, r) => {
+          if (op === "send") { EN.sendNotice([r], OP); toast(`已推送 ${r.name} 的电子录取通知书（${r.noticeNo}）`, "ok"); reload(); }
+          else if (op === "archive") openArchiveModal(r);
+          else if (op === "profile") PC.go("stu/profile", { no: r.studentNo });
+          else preview(r, reload, openArchiveModal);
+        }
       });
-      UI.on(el, "click", "[data-tpl]", () => { const a = rows()[0]; if (a) preview(a, () => t.reload(), send); });
+      UI.on(el, "click", "[data-go-profile]", (e, b) => { e.stopPropagation(); PC.go("stu/profile", { no: b.dataset.goProfile }); });
+      UI.on(el, "click", "[data-go-plan]", () => PC.go("enroll/plan"));
+      UI.on(el, "click", "[data-go-stu]", () => PC.go("stu/list"));
+      UI.on(el, "click", "[data-tpl]", () => { const a = rows()[0]; if (a) preview(a, reload, openArchiveModal); });
+      const offUpd = STORE.on("enroll:update", () => { if (!el.isConnected) { offUpd(); return; } reload(); });
     }
   });
-  function preview(a, done, send) {
+
+  function preview(a, done, openArchiveModal) {
     const no = a.noticeNo || "（发送时生成）";
-    drawer({
-      title: `电子录取通知书 · ${esc(a.name)}`, width: 760,
-      footer: [{ text: "关闭" }, { text: "打印", onClick: () => { STORE.log(OP, "打印录取通知书", a.id); toast("已发送至打印队列", "ok"); return false; } }].concat(a.notice === "未生成" ? [{ text: "生成并发送", type: "primary", onClick: () => { send([a]); STORE.log(OP, "发送录取通知书", `${a.noticeNo} ${a.name}`); toast("已推送至招生小程序", "ok"); done(); } }] : []),
+    const footer = [{ text: "关闭" }, { text: "打印", onClick: () => { STORE.log(OP, "打印录取通知书", a.id); toast("已发送至打印队列", "ok"); return false; } }];
+    if (a.regStatus === "待发通知书") {
+      footer.push({ text: "生成并发送通知书", type: "primary", onClick: () => { EN.sendNotice([a], OP); toast("已推送至招生小程序", "ok"); done(); } });
+    } else if (a.status === "已录取" && !a.studentNo && openArchiveModal) {
+      footer.push({ text: "分班并转入学籍档案", type: "primary", onClick: d => { d.close(); openArchiveModal(a); } });
+    } else if (a.studentNo) {
+      footer.push({ text: "查看学生学籍档案", type: "primary", onClick: d => { d.close(); PC.go("stu/profile", { no: a.studentNo }); } });
+    }
+    const dRef = drawer({
+      title: `录取通知与注册档案 · ${esc(a.name)}`, width: 760, footer,
       body: `<div class="en-notice">
           <div class="hd">${UI.emblem(48, false)}<div class="sch">${esc(SCHOOL.name)}</div><h1>录取通知书</h1></div>
           <div class="no">编号：${no}</div>
           <p class="nm">${esc(a.name)} 同学：</p>
           <p>经审核，你已被我校 <b class="u">${esc(a.item.dept)}</b> <b class="u">${esc(a.item.name)}</b> 专业（${esc(a.item.level)}）录取，学制 ${a.item.years}${typeof a.item.years === "number" ? " 年" : ""}。</p>
-          <p>请于 ${YEAR} 年 8 月 30 日至 31 日，凭本通知书（电子版或打印件）、户口簿及初中毕业证明到校办理报到手续。全日制中职学生按国家政策免除学费。</p>
-          <p>报到详情及入学须知请在“河源理工招生”小程序查看。</p>
+          <p>请于 ${EN.config.reportDate}，先在“河源理工智慧校园”小程序完成线上注册报到，再凭本通知书、户口簿及初中毕业证明到校核验入学。全日制中职学生按国家政策免除学费。</p>
           <div class="ft"><div><div class="qr">${icon("qr-code-line")}</div><small>扫码核验</small></div>
           <div class="sign"><div class="seal">河源理工学校<br>招生专用章</div><div>${esc(SCHOOL.name)}</div><div>${YEAR} 年 8 月 5 日</div></div></div>
         </div>
-        <div class="mt16">${desc([["推送状态", tag(a.notice, NST[a.notice])], ["推送时间", a.sentAt || (a.notice !== "未生成" ? `${YEAR}-08-05 09:00` : "")], ["家长", `${esc(a.parent)} ${a.phone}`], ["核验方式", "小程序扫码 / 门户输入编号"]])}</div>`
+        <div class="mt16">${desc([
+          ["注册报到状态", tag(a.regStatus || "待发通知书", REG_ST[a.regStatus] || "")],
+          ["中考准考证号", `<span class="num">${esc(a.examNo || "—")}</span>`],
+          ["通知书发放时间", a.sentAt || "—"],
+          ["家长联系", `${esc(a.parent)} ${a.phone}`],
+          ...(a.regInfo ? [
+            ["在线报到单号", `<span class="num">${esc(a.regInfo.regNo)}</span>（${esc(a.regInfo.regTime)}）`],
+            ["住校与校服", `${a.regInfo.needDorm ? "申请住校" : "走读"} · 校服尺码 ${esc(a.regInfo.uniformSize)}`],
+            ["家庭住址", esc(a.regInfo.address)],
+            ["确认缴费明细", `¥${a.regInfo.feeTotal}（${esc(a.regInfo.feeDetail || "学费免缴")}）`]
+          ] : []),
+          ...(a.studentNo ? [
+            ["正式学籍学号", `<b class="en-link num" data-go-p="${esc(a.studentNo)}">${esc(a.studentNo)}</b>（${esc(a.assignedCls)} · ${esc(a.assignedDorm)}）`]
+          ] : [])
+        ])}</div>`
     });
+    UI.on(dRef.el, "click", "[data-go-p]", (e, b) => { dRef.close(); PC.go("stu/profile", { no: b.dataset.goP }); });
   }
 })();
 
