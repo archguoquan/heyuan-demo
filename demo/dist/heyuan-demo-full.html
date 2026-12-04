@@ -6500,8 +6500,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       if (ev) todos.push(["教学评价", `本学期 ${ev} 门课程待评`, "s-eval", "survey-line"]);
       if (!STD && !S.examPassed) todos.push(["实训室安全准入", "预约实训室前需通过考试", "s-exam", "shield-check-line"]);
       const coreSvc = STD ? [
-        ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通查询", "bank-card-line", "s-card"], ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""],
-        ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"], ["教学评价", "star-line", "s-eval"], ["电子简历", "file-text-line", "s-resume"]
+        ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通查询", "bank-card-line", "s-card"], ["在线报修", "tools-line", "s-repair"],
+        ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""], ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"], ["教学评价", "star-line", "s-eval"]
       ] : [
         ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通", "bank-card-line", "s-card"], ["报修", "tools-line", "s-repair"],
         ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern", offers.length || ""], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
@@ -7226,17 +7226,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       if (S.posts.head && pl) todos.push(["假条待审批", `${pl} 条 · ${HT.cls}`, "t-leave", "file-list-3-line"]);
       if (!STD && S.posts.head && rk) todos.push(["实习预警待处置", `${rk} 条`, "t-risk", "alarm-warning-line"]);
       if (!S.scoreSubmitted) todos.push(["期中成绩待提交", "数控车削编程 · 12-08 截止", "t-score", "edit-box-line"]);
-      if (!STD && S.posts.log && rp) todos.push(["报修待派单", `${rp} 单`, "t-repair", "tools-line"]);
-      if (!STD && myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
+      if (S.posts.log && rp) todos.push(["报修待派单", `${rp} 单`, "t-repair", "tools-line"]);
+      if (myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
       const genGrid = STD
-        ? [["OA 办公", "government-line", "act:oa"], ["校企通讯", "chat-3-line", "s-intern-im"]]
+        ? [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["OA 办公", "government-line", "act:oa"], ["校企通讯", "chat-3-line", "s-intern-im"]]
         : [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "act:oa"]];
       const headGrid = STD
         ? [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["德育录入", "medal-line", "t-moral"], ["实习跟进", "briefcase-4-line", "t-risk", rk || ""]]
         : [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["归寝考勤", "moon-line", "t-dorm"], ["查寝打分", "hotel-bed-line", "t-inspect"], ["德育录入", "medal-line", "t-moral"], ["心理关注", "heart-pulse-line", "t-psych"], ["实习预警", "alarm-warning-line", "t-risk", rk || ""]];
-      const postGrid = [S.posts.fin ? ["收缴统计", "wallet-3-line", "t-fee"] : null, (!STD && S.posts.log) ? ["报修派单", "tools-line", "t-repair", rp || ""] : null].filter(Boolean);
+      const postGrid = [S.posts.fin ? ["收缴统计", "wallet-3-line", "t-fee"] : null, S.posts.log ? ["报修派单", "tools-line", "t-repair", rp || ""] : null].filter(Boolean);
       return `<div class="mp-hero"></div>
-        <div class="mp-idcard">${avatar(HT.name, "lg")}<div class="grow"><b>${esc(HT.name)}</b><span>${esc(HT.dept)} · ${esc(HT.no)}</span><div class="mp-posts">${postLabels().filter(x => !STD || x !== "后勤管理").map(t => tag(t, "brand")).join("")}</div></div></div>
+        <div class="mp-idcard">${avatar(HT.name, "lg")}<div class="grow"><b>${esc(HT.name)}</b><span>${esc(HT.dept)} · ${esc(HT.no)}</span><div class="mp-posts">${postLabels().map(t => tag(t, "brand")).join("")}</div></div></div>
         ${ticker()}
         ${sec("校园通用", grid(genGrid), `<span class="mp-sec-ex">全员教职工</span>`, "card")}
         ${sec("教学", grid([["我的课表", "calendar-schedule-line", "t-timetable"], ["成绩录入", "edit-box-line", "t-score"], ["调停课", "swap-line", "t-adjust"], ["评教结果", "bar-chart-box-line", "t-evalres"]]), "", "card")}
@@ -8132,10 +8132,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           <p class="mp-side-tip">日常岗位、简历与协议由招就科在统一 PC 后台代维护（企业协同账号按需开权，不在本期预算内）；小程序供企业导师进行考勤、周记与考评。</p>
           <button class="btn primary sm block mt8" data-ent>${icon("computer-line")}前往统一 PC 后台</button></div>`
       : `<div class="mp-panel ${S.role === "teacher" ? "" : "dim"}"><div class="mp-panel-hd"><h3>教师岗位叠加</h3><span class="muted">${S.role === "teacher" ? "实时生效" : "切到教师端后可用"}</span></div>
-          ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ...(STD ? [] : [["log", "后勤管理", "报修派单"]])].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;
+          ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ["log", "后勤管理", "报修派单"]].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;
     sideL.innerHTML = `
       <div class="mp-panel"><div class="mp-panel-hd"><h3>演示角色</h3><span class="muted">${S.role ? "已登录" : "未登录"}</span></div>
-        <div class="mp-roles">${Object.entries(ROLES).filter(([k]) => !STD || k !== "worker").map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
+        <div class="mp-roles">${Object.entries(ROLES).map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
         <button class="btn sm block mt8" data-logout ${S.role ? "" : "disabled"}>${icon("logout-box-r-line")}退出到登录页</button></div>
       ${midPanel}
       ${l ? `<div class="mp-panel"><div class="mp-panel-hd"><h3>电子假条进度</h3><span class="num muted">${esc(l.id)}</span></div>
@@ -8317,8 +8317,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业跟踪" },
       { path: "intern/report", title: "毕业生质量报告" }] },
 
-    { key: "fee", domain: "四、财务管理（需求第4项）", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
+    { key: "fee", domain: "四、财务与后勤报修（第3/4项）", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
+    { key: "svc", domain: "四、财务与后勤报修（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
+      { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
 
     { key: "cms", domain: "五、门户运维与等保安全（第5/6/7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
       { path: "cms/articles", title: "新闻与公示发布" }, { path: "cms/nav", title: "栏目与导航维护" },
@@ -8369,7 +8371,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "cms/layout", title: "首页装修与皮肤", ext: true }, { path: "cms/nav", title: "栏目与导航树" }, { path: "cms/articles", title: "新闻与公示" },
       { path: "cms/review", title: "三审三校", ext: true }, { path: "cms/topics", title: "专题专栏建站", ext: true }, { path: "cms/media", title: "宣传片与大屏总控", ext: true },
       { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "快速通道与站点" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库", ext: true }] },
-    { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤服务", icon: "tools-line", ext: true, children: [
+    { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤报修", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
     { key: "fee", domain: "五、门户融媒与后勤财务", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
@@ -8388,9 +8390,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习）", user: "谢*军", role: "招就科 · 管理员", menus: STD ? ["wb", "stu", "intern", "stat"] : ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
-      { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" },
-      { key: "zw", label: "总务科 / 后勤（报修 / 随手拍〔拓展〕）", user: "张*华", role: "总务科 · 管理员", menus: ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" }
+      { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),
+    { key: "zw", label: STD ? "总务科 / 后勤（报修工单调度）" : "总务科 / 后勤（报修 / 随手拍）", user: "张*华", role: "总务科 · 管理员", menus: STD ? ["wb", "svc", "stat"] : ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" },
     { key: "office", label: STD ? "党政办（门户资讯与安全运维）" : "党政办 / 宣传（门户 CMS 与控屏）", user: "刘*明", role: "党政办公室 · 宣传", menus: ["wb", "cms", "stat"], scope: ["school", "", ""], home: STD ? "cms/articles" : "cms/review" },
     { key: "fin", label: "财务科（批次导入与按日统计）", user: "李*梅", role: "财务室 · 管理员", menus: ["wb", "fee", "stu"], scope: ["school", "", ""], home: "fee/batch" },
     { key: "it", label: "信息中心（数据中台 / 等保 / 正版化）", user: "陈*工", role: "信息中心 · 系统员", menus: ["wb", "sys", "cms", "stat"], scope: ["school", "", ""], home: "stat/hub" },
@@ -25283,7 +25285,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const STD_ITEMS = [
     ["1", "学生综合管理子系统", "学生管理、成绩管理、日常管理（请假/德育/奖惩）、课程管理、课表管理、班级管理、教师管理、教学评价（8 大模块全齐）", ["pc:stu/list", "pc:edu/course", "pc:edu/teacher", "pc:edu/timetable", "pc:edu/score", "pc:xg/leave"]],
     ["2", "学生实习信息化管理平台", "移动小程序 + PC 统一后台：通知公告、即时通讯、签到定位、日志管理、在线测评、考勤管理、实习考评、校企互动、就业跟踪、毕业生质量报告", ["pc:intern/post", "pc:intern/agreement", "pc:intern/process", "pc:intern/comm", "pc:intern/exam", "pc:intern/report"]],
-    ["3", "校园系统集成数据汇集", "数据中台设计、运行数据汇集、数据可视分析及子专题建设；集成和优化报修、办公 OA、一卡通、新生报名、门户网站 5 大既有子系统数据汇集", ["pc:stat/hub", "cockpit"]],
+    ["3", "校园系统集成数据汇集", "数据中台设计、运行数据汇集、数据可视分析及子专题建设；集成和优化报修系统（全校师生报修、总务派单、维修工接单完工评价）、办公 OA、一卡通、新生报名、门户网站数据汇集", ["pc:stat/hub", "pc:svc/repair", "mp:worker", "cockpit"]],
     ["4", "财务管理系统", "学校收费项目、批次导入（筛选置于统计上方 + 按日/周/月统计趋势与汇总表）、缴费明细、对账催缴，并预留与学校财务核算全流程对接", ["pc:fee/batch", "pc:fee/detail", "pc:fee/recon"]],
     ["5", "软件正版化建设", "128 台办公电脑办公软件正版化采购、分发激活与资产台账核验", ["pc:sys/audit"]],
     ["6", "智慧门户网站升级与运维（5年）", "门户页面设计优化、响应式适配、性能优化与安全防护、漏洞修复、新闻栏目日常维护支撑", ["portal", "pc:cms/articles", "pc:cms/channels"]],
@@ -25293,7 +25295,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ["企业外部协同账号运维", "取消独立企业 Web 端；日常企业/岗位/协议由校方在统一 PC 后台代维护。若后续企业确需派专人维护，仅在统一后台按企业数据范围赋权开通，明确记录为【不在本期预算范围内】", "预算外选配", ["pc:sys/role", "pc:intern/post"]],
     ["实训管理与耗材仓库", "实训室档案、预约排期、安全准入考试、设备台账与耗材仓库（仅完整版展示）", "超纲拓展", ["pc:lab/booking", "pc:lab/stock"]],
     ["心理健康与深度宿舍管理", "心理普测批次/关注名单/干预记录、楼栋床位调整、查寝打分与归寝闸机联动（仅完整版展示）", "超纲拓展", ["pc:xg/psy-batch", "pc:dorm/rooms"]],
-    ["1+X 证书、竞赛与自建报修/招生", "1+X 证书、技能竞赛、后勤维修工全流程抢单、自建招生计划与录取系统（原需求第3项仅要求对接汇集）", "超纲拓展", ["pc:svc/repair", "pc:enroll/plan"]],
+    ["1+X 证书、技能竞赛与招生全流程", "1+X 证书考核台账、技能大赛训练队与获奖库、招生计划/报名审核/生源学校与录取通知全流程（原需求第3项仅要求新生报名数据汇集）", "超纲拓展", ["pc:edu/cert", "pc:enroll/plan"]],
     ["门户可视化建站 + VR + AI + 3D/监控/播音大屏", "门户多皮肤拖拽装修、三审三校、专题建站、VR 看校、AI 招生客服、3D 航拍、6 路实景监控与带真人播音配乐宣传片剧场（仅完整版展示）", "超纲拓展", ["cockpit", "pc:cms/media", "pc:cms/layout"]]
   ];
   function scopeBody() {

@@ -34,8 +34,10 @@
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业跟踪" },
       { path: "intern/report", title: "毕业生质量报告" }] },
 
-    { key: "fee", domain: "四、财务管理（需求第4项）", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
+    { key: "fee", domain: "四、财务与后勤报修（第3/4项）", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
+    { key: "svc", domain: "四、财务与后勤报修（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
+      { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
 
     { key: "cms", domain: "五、门户运维与等保安全（第5/6/7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
       { path: "cms/articles", title: "新闻与公示发布" }, { path: "cms/nav", title: "栏目与导航维护" },
@@ -86,7 +88,7 @@
       { path: "cms/layout", title: "首页装修与皮肤", ext: true }, { path: "cms/nav", title: "栏目与导航树" }, { path: "cms/articles", title: "新闻与公示" },
       { path: "cms/review", title: "三审三校", ext: true }, { path: "cms/topics", title: "专题专栏建站", ext: true }, { path: "cms/media", title: "宣传片与大屏总控", ext: true },
       { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "快速通道与站点" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库", ext: true }] },
-    { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤服务", icon: "tools-line", ext: true, children: [
+    { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤报修", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
     { key: "fee", domain: "五、门户融媒与后勤财务", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
@@ -105,9 +107,9 @@
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习）", user: "谢*军", role: "招就科 · 管理员", menus: STD ? ["wb", "stu", "intern", "stat"] : ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
-      { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" },
-      { key: "zw", label: "总务科 / 后勤（报修 / 随手拍〔拓展〕）", user: "张*华", role: "总务科 · 管理员", menus: ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" }
+      { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),
+    { key: "zw", label: STD ? "总务科 / 后勤（报修工单调度）" : "总务科 / 后勤（报修 / 随手拍）", user: "张*华", role: "总务科 · 管理员", menus: STD ? ["wb", "svc", "stat"] : ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" },
     { key: "office", label: STD ? "党政办（门户资讯与安全运维）" : "党政办 / 宣传（门户 CMS 与控屏）", user: "刘*明", role: "党政办公室 · 宣传", menus: ["wb", "cms", "stat"], scope: ["school", "", ""], home: STD ? "cms/articles" : "cms/review" },
     { key: "fin", label: "财务科（批次导入与按日统计）", user: "李*梅", role: "财务室 · 管理员", menus: ["wb", "fee", "stu"], scope: ["school", "", ""], home: "fee/batch" },
     { key: "it", label: "信息中心（数据中台 / 等保 / 正版化）", user: "陈*工", role: "信息中心 · 系统员", menus: ["wb", "sys", "cms", "stat"], scope: ["school", "", ""], home: "stat/hub" },
