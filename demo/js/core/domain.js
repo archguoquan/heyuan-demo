@@ -145,28 +145,210 @@
 
   const INTERN_SCORES = []; // 实习考评一键回写教务成绩库
 
-  // ---------- 上课地点 / 教室场地共享目录（PC 上课地点管理 ↔ 课表管理 ↔ 调停课 ↔ 小程序调停课实时同步） ----------
+  // ---------- 上课地点 / 教室场地共享目录（按「公用教学场地」与「班级固定课室」分治管理） ----------
+  // usageMode: "shared"(公用教学场地：全校/专业部共用) | "homeroom"(班级固定课室：1对1绑定行政班)
   const CLASSROOM_FACILITIES = ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端", "学生电脑", "实验操作台", "千兆网络"];
-  const CLASSROOMS = [
-    { id: "JS01", code: "CD-201", name: "崇德楼 201", building: "崇德楼", floor: "2F", type: "多媒体教室", dept: "全校公共", capacity: 52, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "教务科 · 钟*", status: "可用", note: "常规文化基础课教室" },
-    { id: "JS02", code: "CD-204", name: "崇德楼 204", building: "崇德楼", floor: "2F", type: "多媒体教室", dept: "全校公共", capacity: 50, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "教务科 · 钟*", status: "可用", note: "24数控1班常用公共课教室" },
-    { id: "JS03", code: "CD-305", name: "崇德楼 305", building: "崇德楼", floor: "3F", type: "智慧教室", dept: "智能制造专业部", capacity: 50, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端"], manager: "陈*国", status: "可用", note: "配备交互一体机与常态化录播" },
-    { id: "JS04", code: "CD-408", name: "崇德楼 408", building: "崇德楼", floor: "4F", type: "多媒体教室", dept: "电子信息专业部", capacity: 54, facilities: ["智慧黑板", "投影仪", "空调", "千兆网络"], manager: "温*", status: "可用", note: "电子信息专业部理论教室" },
-    { id: "JS05", code: "CD-C105", name: "崇德楼 C105", building: "崇德楼", floor: "1F", type: "专业技能教室", dept: "商务管理专业部", capacity: 45, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "罗*芬", status: "可用", note: "电商运营与直播模拟教室" },
-    { id: "JS06", code: "CD-C201", name: "崇德楼 C201", building: "崇德楼", floor: "2F", type: "专业技能教室", dept: "交通旅游专业部", capacity: 40, facilities: ["投影仪", "空调", "实验操作台"], manager: "邓*勇", status: "可用", note: "烹饪与食品工艺技能教室" },
-    { id: "JS07", code: "CD-101", name: "崇德楼 阶梯教室 101", building: "崇德楼", floor: "1F", type: "阶梯教室", dept: "全校公共", capacity: 160, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端"], manager: "教务科 · 吴*平", status: "可用", note: "支持合班公开课与思政大课" },
-    { id: "JS08", code: "CD-502", name: "崇德楼 502", building: "崇德楼", floor: "5F", type: "多媒体教室", dept: "全校公共", capacity: 50, facilities: ["投影仪", "空调"], manager: "总务科 · 张师傅", status: "维护中", note: "投影灯泡更换与幕布检修中，暂不安排排课" },
-    { id: "JS09", code: "MD-A306", name: "明德楼 A306", building: "明德楼", floor: "3F", type: "专业技能教室", dept: "艺术教育专业部", capacity: 40, facilities: ["智慧黑板", "空调", "实验操作台"], manager: "艺术教育专业部", status: "可用", note: "服装制图与工艺技能教室" },
-    { id: "JS10", code: "MD-A402", name: "明德楼 A402", building: "明德楼", floor: "4F", type: "专业技能教室", dept: "艺术教育专业部", capacity: 48, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "艺术教育专业部", status: "可用", note: "幼儿保育与音乐视唱专用教室" },
-    { id: "JS11", code: "MD-203", name: "明德楼 203", building: "明德楼", floor: "2F", type: "多媒体教室", dept: "商务管理专业部", capacity: 52, facilities: ["智慧黑板", "投影仪", "空调"], manager: "罗*芬", status: "可用", note: "商务与会计理论教室" },
-    { id: "JS12", code: "SJ-E101", name: "数控实训室 E101", building: "尚技楼", floor: "1F", type: "专业技能教室", dept: "智能制造专业部", capacity: 45, facilities: ["投影仪", "扩音设备", "实验操作台"], manager: "钟*明", status: "可用", note: "数控车削编程与加工工位 45 个" },
-    { id: "JS13", code: "SJ-E204", name: "尚技楼 E204", building: "尚技楼", floor: "2F", type: "专业技能教室", dept: "智能制造专业部", capacity: 36, facilities: ["智慧黑板", "空调", "实验操作台", "学生电脑"], manager: "罗*辉", status: "可用", note: "工业机器人与机电一体化技能教室" },
-    { id: "JS14", code: "SJ-G103", name: "尚技楼 G103", building: "尚技楼", floor: "1F", type: "专业技能教室", dept: "交通旅游专业部", capacity: 42, facilities: ["投影仪", "扩音设备", "实验操作台"], manager: "邓*勇", status: "可用", note: "汽车发动机与底盘检修教学区" },
-    { id: "JS15", code: "SJ-G303", name: "尚技楼 G303", building: "尚技楼", floor: "3F", type: "专业技能教室", dept: "交通旅游专业部", capacity: 44, facilities: ["智慧黑板", "空调", "实验操作台"], manager: "邓*勇", status: "可用", note: "新能源汽车三电教学工坊" },
-    { id: "JS16", code: "XX-T301", name: "信息楼 T301 机房", building: "信息楼", floor: "3F", type: "专业机房", dept: "电子信息专业部", capacity: 56, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "温*", status: "可用", note: "配备 56 台教学机与网络实验机柜" },
-    { id: "JS17", code: "XX-402", name: "信息楼 402 CAD 机房", building: "信息楼", floor: "4F", type: "专业机房", dept: "智能制造专业部", capacity: 54, facilities: ["投影仪", "空调", "学生电脑", "千兆网络"], manager: "罗*辉", status: "可用", note: "预装 CAD/CAM 与数控仿真软件" },
-    { id: "JS18", code: "TY-01", name: "标准田径运动场", building: "运动场馆", floor: "室外", type: "体育场馆", dept: "全校公共", capacity: 200, facilities: ["扩音设备"], manager: "曾*强", status: "可用", note: "400 米标准塑胶跑道，可同时容纳 4 个班体育课" }
+  const SHARED_ROOMS = [
+    { id: "GY01", code: "CD-101", name: "崇德楼 阶梯教室 101", building: "崇德楼", floor: "1F", type: "阶梯教室", usageMode: "shared", openScope: "全校共用", dept: "全校公共", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 160, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端"], manager: "教务科 · 吴*平", status: "可用", note: "支持合班公开课与思政大课" },
+    { id: "GY02", code: "CD-305", name: "崇德楼 305 智慧录播室", building: "崇德楼", floor: "3F", type: "智慧教室", usageMode: "shared", openScope: "全校共用", dept: "全校公共", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 54, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备", "录播终端"], manager: "教务科 · 钟*", status: "可用", note: "配备交互一体机与常态化公开课录播" },
+    { id: "GY03", code: "CD-502", name: "崇德楼 502 公用教室", building: "崇德楼", floor: "5F", type: "多媒体教室", usageMode: "shared", openScope: "全校共用", dept: "全校公共", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 52, facilities: ["投影仪", "空调"], manager: "总务科 · 张师傅", status: "维护中", note: "投影灯泡更换与幕布检修中，暂不安排排课" },
+    { id: "GY04", code: "CD-C105", name: "崇德楼 C105", building: "崇德楼", floor: "1F", type: "专业技能教室", usageMode: "shared", openScope: "商务管理专业部", dept: "商务管理专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 45, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "罗*芬", status: "可用", note: "电商运营与直播模拟专用场地" },
+    { id: "GY05", code: "CD-C201", name: "崇德楼 C201", building: "崇德楼", floor: "2F", type: "专业技能教室", usageMode: "shared", openScope: "交通旅游专业部", dept: "交通旅游专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 40, facilities: ["投影仪", "空调", "实验操作台"], manager: "邓*勇", status: "可用", note: "烹饪与食品工艺专业技能场地" },
+    { id: "GY06", code: "MD-A306", name: "明德楼 A306", building: "明德楼", floor: "3F", type: "专业技能教室", usageMode: "shared", openScope: "艺术教育专业部", dept: "艺术教育专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 40, facilities: ["智慧黑板", "空调", "实验操作台"], manager: "艺术教育专业部", status: "可用", note: "服装制图与工艺技能场地" },
+    { id: "GY07", code: "MD-A402", name: "明德楼 A402", building: "明德楼", floor: "4F", type: "专业技能教室", usageMode: "shared", openScope: "艺术教育专业部", dept: "艺术教育专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 48, facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"], manager: "艺术教育专业部", status: "可用", note: "幼儿保育与音乐视唱专用教室" },
+    { id: "GY08", code: "SJ-E101", name: "数控实训室 E101", building: "尚技楼", floor: "1F", type: "专业技能教室", usageMode: "shared", openScope: "智能制造专业部", dept: "智能制造专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 45, facilities: ["投影仪", "扩音设备", "实验操作台"], manager: "钟*明", status: "可用", note: "数控车削编程与加工工位 45 个" },
+    { id: "GY09", code: "SJ-E204", name: "尚技楼 E204", building: "尚技楼", floor: "2F", type: "专业技能教室", usageMode: "shared", openScope: "智能制造专业部", dept: "智能制造专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 36, facilities: ["智慧黑板", "空调", "实验操作台", "学生电脑"], manager: "罗*辉", status: "可用", note: "工业机器人与机电一体化技能场地" },
+    { id: "GY10", code: "SJ-G103", name: "尚技楼 G103", building: "尚技楼", floor: "1F", type: "专业技能教室", usageMode: "shared", openScope: "交通旅游专业部", dept: "交通旅游专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 42, facilities: ["投影仪", "扩音设备", "实验操作台"], manager: "邓*勇", status: "可用", note: "汽车发动机与底盘检修教学区" },
+    { id: "GY11", code: "SJ-G303", name: "尚技楼 G303", building: "尚技楼", floor: "3F", type: "专业技能教室", usageMode: "shared", openScope: "交通旅游专业部", dept: "交通旅游专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 44, facilities: ["智慧黑板", "空调", "实验操作台"], manager: "邓*勇", status: "可用", note: "新能源汽车三电教学工坊" },
+    { id: "GY12", code: "XX-T301", name: "信息楼 T301 机房", building: "信息楼", floor: "3F", type: "专业机房", usageMode: "shared", openScope: "电子信息专业部", dept: "电子信息专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 56, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "温*", status: "可用", note: "配备 56 台教学机与网络实验机柜" },
+    { id: "GY13", code: "XX-T305", name: "信息楼 T305 机房", building: "信息楼", floor: "3F", type: "专业机房", usageMode: "shared", openScope: "电子信息专业部", dept: "电子信息专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 52, facilities: ["智慧黑板", "空调", "学生电脑", "千兆网络"], manager: "温*", status: "可用", note: "物联网与单片机仿真教学机房" },
+    { id: "GY14", code: "XX-402", name: "信息楼 402 CAD 机房", building: "信息楼", floor: "4F", type: "专业机房", usageMode: "shared", openScope: "智能制造专业部", dept: "智能制造专业部", boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 54, facilities: ["投影仪", "空调", "学生电脑", "千兆网络"], manager: "罗*辉", status: "可用", note: "预装 CAD/CAM 与数控仿真软件" },
+    { id: "GY15", code: "TY-01", name: "标准田径运动场", building: "运动场馆", floor: "室外", type: "体育场馆", usageMode: "shared", openScope: "全校共用", dept: "全校公共", boundClass: "", allowBorrow: true, maxParallel: 4, capacity: 200, facilities: ["扩音设备"], manager: "曾*强", status: "可用", note: "400 米标准塑胶跑道，可同时容纳 4 个班体育课" },
+    { id: "GY16", code: "TY-02", name: "室内篮球馆", building: "运动场馆", floor: "1F", type: "体育场馆", usageMode: "shared", openScope: "全校共用", dept: "全校公共", boundClass: "", allowBorrow: true, maxParallel: 2, capacity: 120, facilities: ["扩音设备"], manager: "曾*强", status: "可用", note: "雨天体育课及室内拓展场馆，最多并行 2 班" }
   ];
+
+  // 自动生成全校 120 间「班级固定课室」（与 DATA.CLASSES 1 对 1 绑定 + 预留 4 间空闲未分配课室）
+  const HOMEROOMS = (() => {
+    const out = [];
+    const cdUsed = new Set(["101", "305", "502"]);
+    const mdUsed = new Set([]);
+    let cdFloor = 2, cdNo = 1, mdFloor = 1, mdNo = 1;
+    const nextRoomNo = bld => {
+      if (bld === "崇德楼") {
+        while (true) {
+          const code = `${cdFloor}${String(cdNo).padStart(2, "0")}`;
+          cdNo++;
+          if (cdNo > 20) { cdNo = 1; cdFloor++; }
+          if (!cdUsed.has(code)) { cdUsed.add(code); return { floor: `${code[0]}F`, num: code }; }
+        }
+      }
+      while (true) {
+        const code = `${mdFloor}${String(mdNo).padStart(2, "0")}`;
+        mdNo++;
+        if (mdNo > 18) { mdNo = 1; mdFloor++; }
+        if (!mdUsed.has(code)) { mdUsed.add(code); return { floor: `${code[0]}F`, num: code }; }
+      }
+    };
+    const pinnedRoom = { "24数控1班": ["崇德楼", "204"], "25数控1班": ["崇德楼", "205"], "25电商1班": ["明德楼", "203"], "24汽修1班": ["崇德楼", "301"], "25幼保1班": ["明德楼", "302"] };
+    Object.values(pinnedRoom).forEach(([b, n]) => (b === "崇德楼" ? cdUsed : mdUsed).add(n));
+    CLASSES.forEach((c, idx) => {
+      const pin = pinnedRoom[c.name];
+      const bld = pin ? pin[0] : (["商务管理专业部", "艺术教育专业部"].includes(c.dept) ? "明德楼" : "崇德楼");
+      const slot = pin ? { floor: `${pin[1][0]}F`, num: pin[1] } : nextRoomNo(bld);
+      const name = `${bld} ${slot.num}`;
+      const code = `${bld === "崇德楼" ? "CD" : "MD"}-${slot.num}`;
+      c.homeroom = name;
+      out.push({
+        id: "KS" + String(idx + 1).padStart(3, "0"),
+        code, name, building: bld, floor: slot.floor, type: "班级固定课室",
+        usageMode: "homeroom", openScope: `${c.name}专属`, dept: c.dept,
+        boundClass: c.name, allowBorrow: pin ? true : (idx % 7 !== 3), maxParallel: 1,
+        capacity: Math.max(48, (c.size || 45) + 4),
+        facilities: ["智慧黑板", "投影仪", "空调", "扩音设备"],
+        manager: c.headTeacher || "班主任", status: "可用",
+        note: `${c.name}（${c.dept}）固定行政班课室`
+      });
+    });
+    // 预留 4 间空闲未分配固定课室（用于新建班级或学年换绑演示）
+    [["崇德楼", "5F", "516"], ["崇德楼", "5F", "517"], ["明德楼", "5F", "515"], ["明德楼", "5F", "516"]].forEach(([bld, fl, num], k) => {
+      out.push({
+        id: "KS" + String(CLASSES.length + k + 1).padStart(3, "0"),
+        code: `${bld === "崇德楼" ? "CD" : "MD"}-${num}`, name: `${bld} ${num}`,
+        building: bld, floor: fl, type: "班级固定课室",
+        usageMode: "homeroom", openScope: "空闲待分配", dept: "全校公共",
+        boundClass: "", allowBorrow: true, maxParallel: 1, capacity: 52,
+        facilities: ["智慧黑板", "投影仪", "空调"], manager: "教务科 · 钟*",
+        status: "可用", note: "机动备用班级课室（可供新建班级绑定或临时借用）"
+      });
+    });
+    return out;
+  })();
+
+  const CLASSROOMS = [...SHARED_ROOMS, ...HOMEROOMS];
+
+  // 上课地点与班级双向绑定 + 前端智能收敛选单 API
+  const ROOMS = {
+    all: () => CLASSROOMS,
+    shared: () => CLASSROOMS.filter(r => r.usageMode === "shared"),
+    homerooms: () => CLASSROOMS.filter(r => r.usageMode === "homeroom"),
+    ofClass(clsName) {
+      if (!clsName) return null;
+      return CLASSROOMS.find(r => r.usageMode === "homeroom" && r.boundClass === clsName) || null;
+    },
+    bindClass(roomIdOrName, clsName, actor = "教务科", meta = {}) {
+      const target = CLASSROOMS.find(r => r.id === roomIdOrName || r.name === roomIdOrName);
+      if (!target) return { ok: false, msg: "未找到目标课室" };
+      if (target.usageMode !== "homeroom") return { ok: false, msg: "公用教学场地不可绑定为单一班级固定课室" };
+      if (target.boundClass && target.boundClass !== clsName) {
+        return { ok: false, msg: `「${target.name}」已绑定给「${target.boundClass}」，请先解绑或选择空闲课室` };
+      }
+      // 解绑该班级旧固定课室（保证 1 对 1 唯一绑定）
+      CLASSROOMS.forEach(r => {
+        if (r.usageMode === "homeroom" && r.boundClass === clsName && r.id !== target.id) {
+          r.boundClass = ""; r.openScope = "空闲待分配";
+        }
+      });
+      const cObj = CLASSES.find(c => c.name === clsName);
+      target.boundClass = clsName;
+      target.openScope = `${clsName}专属`;
+      if (cObj) {
+        target.dept = cObj.dept;
+        target.manager = cObj.headTeacher || target.manager;
+        cObj.homeroom = target.name;
+      } else {
+        if (meta.dept) target.dept = meta.dept;
+        if (meta.headTeacher) target.manager = meta.headTeacher;
+      }
+      if (window.STORE) {
+        STORE.log(actor, "绑定班级固定课室", `${clsName} ↔ ${target.name}`);
+        STORE.emit("room:update", { room: target, cls: clsName, action: "bind" });
+      }
+      return { ok: true, room: target };
+    },
+    unbindClass(roomIdOrName, actor = "教务科") {
+      const target = CLASSROOMS.find(r => r.id === roomIdOrName || r.name === roomIdOrName);
+      if (!target || target.usageMode !== "homeroom") return;
+      const oldCls = target.boundClass;
+      target.boundClass = "";
+      target.openScope = "空闲待分配";
+      if (oldCls) {
+        const cObj = CLASSES.find(c => c.name === oldCls);
+        if (cObj && cObj.homeroom === target.name) cObj.homeroom = "";
+      }
+      if (window.STORE) {
+        STORE.log(actor, "解绑班级固定课室", `${oldCls || ""} ✕ ${target.name}`);
+        STORE.emit("room:update", { room: target, cls: oldCls, action: "unbind" });
+      }
+    },
+    // 前端收敛选单：永远只展示「1 间本班课室 + 公用场地（~15间）」，仅当主动勾选或搜索关键词时才按需展开他班可借用课室
+    optionsForClass(clsName, opts = {}) {
+      const { courseName = "", includeOtherHomerooms = false, query = "", extraRoom = "" } = opts;
+      const cObj = CLASSES.find(c => c.name === clsName);
+      const hr = this.ofClass(clsName);
+      const cDept = (cObj && cObj.dept) || (hr && hr.dept) || "";
+      const isPractical = /实训|加工|维修|维护|机房|CAD|物联网|单片机|网络|直播|电商|烹饪|手工|制图|保育|视唱|体育/.test(courseName);
+      const out = [];
+      const seen = new Set();
+      let hrWarn = "";
+
+      if (hr) {
+        if (hr.status === "可用") {
+          seen.add(hr.name);
+          out.push({ value: hr.name, group: "homeroom", label: `【本班课室】${hr.name}（${clsName} · ${hr.capacity}座）` });
+        } else {
+          hrWarn = `本班固定课室「${hr.name}」当前【${hr.status}】，已自动推荐可用公用场地或空闲课室`;
+        }
+      }
+
+      // 公用场地：按「本专业部公用 → 全校公用 → 其他专业部公用」排序
+      const sharedAvail = CLASSROOMS.filter(r => r.usageMode === "shared" && r.status === "可用").slice().sort((a, b) => {
+        const score = r => {
+          if (cDept && r.openScope === cDept) return 0;
+          if (r.openScope === "全校共用") return 1;
+          return 2;
+        };
+        return score(a) - score(b);
+      });
+      const sharedOpts = sharedAvail.map(r => {
+        const scopeTag = (cDept && r.openScope === cDept) ? "本专业部公用" : r.openScope === "全校共用" ? "全校公用" : `${r.openScope.replace("专业部", "")}公用`;
+        const parTxt = r.maxParallel > 1 ? ` · 可并${r.maxParallel}班` : "";
+        return { value: r.name, group: "shared", label: `【${scopeTag}】${r.name} · ${r.type} · ${r.capacity}座${parTxt}` };
+      });
+      sharedOpts.forEach(o => { if (!seen.has(o.value)) { seen.add(o.value); out.push(o); } });
+
+      // 按需展开他班空闲可借用课室（勾选开关或输入检索词时）
+      const kw = String(query || "").trim().toLowerCase();
+      if (includeOtherHomerooms || kw) {
+        const others = CLASSROOMS.filter(r =>
+          r.usageMode === "homeroom" && r.status === "可用" && r.allowBorrow && (!hr || r.id !== hr.id) &&
+          (!kw || (r.name + r.code + r.building + r.floor + r.boundClass + r.dept).toLowerCase().includes(kw))
+        ).slice(0, kw ? 20 : 30);
+        others.forEach(r => {
+          if (!seen.has(r.name)) {
+            seen.add(r.name);
+            out.push({ value: r.name, group: "borrow", label: `【借用空闲课室】${r.name}（${r.boundClass ? `${r.boundClass}课室` : "机动空室"} · ${r.capacity}座）` });
+          }
+        });
+      }
+
+      if (extraRoom && extraRoom !== "—" && !seen.has(extraRoom)) {
+        const hit = CLASSROOMS.find(r => r.name === extraRoom);
+        if (!hit || hit.status === "可用") {
+          out.unshift({ value: extraRoom, group: "extra", label: hit ? `${hit.name} · ${hit.type}` : `${extraRoom}（当前排课地点）` });
+        }
+      }
+
+      // 默认推荐项：技能/机房/体育课优先推荐本专业部/体育公用场地，文化理论课优先推荐本班固定课室
+      let defaultRoom = out[0] ? out[0].value : "";
+      if (isPractical) {
+        const matchShared = sharedAvail.find(r => (/体育/.test(courseName) ? r.type === "体育场馆" : (cDept && r.openScope === cDept)));
+        if (matchShared) defaultRoom = matchShared.name;
+      } else if (hr && hr.status === "可用") {
+        defaultRoom = hr.name;
+      }
+      return { options: out, defaultRoom, homeroom: hr, hrWarn, hiddenHomeroomCount: CLASSROOMS.filter(r => r.usageMode === "homeroom" && (!hr || r.id !== hr.id)).length };
+    }
+  };
 
   // ---------- 调停课管理共享数据（小程序 t-adjust ↔ PC edu/adjust ↔ 课表管理双向实时同步） ----------
   // status: dept_pending(待专业部审核) | edu_pending(待教务科审核) | approved(已通过) | rejected(已驳回) | cancelled(已撤回)
@@ -192,8 +374,8 @@
       id: "TK2026120402", type: "代课", cls: P.student.cls, dept: P.student.dept,
       course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
       week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节",
-      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "崇德楼 305", subTeacher: "罗*辉",
-      to: "代课教师：罗*辉 · 崇德楼 305",
+      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "崇德楼 305 智慧录播室", subTeacher: "罗*辉",
+      to: "代课教师：罗*辉 · 崇德楼 305 智慧录播室",
       reason: "外出陪同学生参加市级职业院校技能抽测，已提前与罗*辉老师完成教案交接。",
       makeupPlan: "", source: "微信小程序", status: "dept_pending",
       deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 42),
@@ -298,12 +480,14 @@
     const course = adjRng.pick(adjCourses[c.dept] || ["语文", "数学"]);
     const st = i === 0 ? "dept_pending" : "approved";
     const tStr = dt(i + 2, 10, adjRng.int(10, 55));
+    const deptShared = SHARED_ROOMS.filter(r => r.status === "可用" && (r.openScope === c.dept || r.openScope === "全校共用"));
+    const pickRoom = /加工|维修|配置|技艺|制图/.test(course) && deptShared.length ? adjRng.pick(deptShared).name : (c.homeroom || "崇德楼 305 智慧录播室");
     ADJUSTS.push({
       id: "TK202611" + String(28 - i).padStart(2, "0") + "0" + (i + 1),
       type: tp, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
       week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]}`,
-      toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: `崇德楼 ${adjRng.int(2, 5)}0${adjRng.int(1, 8)}`, subTeacher: subT,
-      to: tp === "停课" ? `停课（第 ${wk + 1} 周补课）` : tp === "代课" ? `代课教师：${subT}` : `第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]}`,
+      toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: pickRoom, subTeacher: subT,
+      to: tp === "停课" ? `停课（第 ${wk + 1} 周补课）` : tp === "代课" ? `代课教师：${subT} · ${pickRoom}` : `第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]} · ${pickRoom}`,
       reason: adjRng.pick(adjReasons), makeupPlan: tp === "停课" ? `第 ${wk + 1} 周晚自习前补足 2 课时` : "",
       source: i % 2 === 0 ? "微信小程序" : "教务登记", status: st,
       deptReviewer: st === "approved" ? `${c.dept}主任` : "", deptAt: st === "approved" ? tStr : "",
@@ -805,6 +989,6 @@
     }
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ADJUSTS, PORTAL, SCREEN, IM };
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, CLASSROOMS, CLASSROOM_FACILITIES, ROOMS, ADJUSTS, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();

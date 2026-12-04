@@ -2045,10 +2045,21 @@
         allT.filter(t => !seen.has(t.name)).slice(0, 14).forEach(t => { seen.add(t.name); out.push([t.name, `${t.name}（${t.dept}）`]); });
         return out;
       };
-      const availRooms = (D.CLASSROOMS || []).filter(r => r.status === "可用");
-      const roomOpts = availRooms.length
-        ? availRooms.map(r => [r.name, `${r.name} · ${r.type} · ${r.capacity}座`])
-        : [["崇德楼 305", "崇德楼 305 · 多媒体教室 · 50座"], ["数控实训室 E101", "数控实训室 E101 · 45座"]];
+      const smartRoom = (clsName, courseName, kw = "") => {
+        if (D.ROOMS && D.ROOMS.optionsForClass) {
+          return D.ROOMS.optionsForClass(clsName, { courseName, query: kw });
+        }
+        const avail = (D.CLASSROOMS || []).filter(r => r.status === "可用");
+        return {
+          options: avail.map(r => ({ value: r.name, label: `${r.name} · ${r.type} · ${r.capacity}座` })),
+          defaultRoom: avail[0] ? avail[0].name : "崇德楼 204",
+          hrWarn: "", hiddenHomeroomCount: 0
+        };
+      };
+      const initSmart = smartRoom(HT.cls, initCourse, "");
+      const roomOpts = initSmart.options.length
+        ? initSmart.options.map(o => [o.value, o.label])
+        : [["崇德楼 204", "【本班课室】崇德楼 204"], ["数控实训室 E101", "数控实训室 E101 · 45座"]];
       const clsOpts = DATA.CLASSES.filter(c => c.dept === HT.dept).slice(0, 8).map(c => [c.name, `${c.name}（${c.deptShort}）`]);
       const dayOpts = ["周一", "周二", "周三", "周四", "周五"].map((d, i) => [String(i), d]);
       const blkOpts = BLOCKS.slice(0, 4).map((b, i) => [String(i), b[0]]);
@@ -2060,7 +2071,7 @@
           ${field("涉及班级与原时段", `<div class="mp-dt">${sel("cls", clsOpts, HT.cls)}${sel("fromDay", dayOpts, "0")}${sel("fromBlk", blkOpts, "0")}</div>`, true)}
           ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课可填写拟补课时间")}
           ${field("代课教师（优先同课程）", sel("sub", buildSubOpts(initCourse, initTeacher), ""), false, "选择「代课」时必填")}
-          ${field("上课地点（同步后台场地库）", `<input class="mp-input" name="roomQ" placeholder="搜索楼栋 / 教室名称 / 类型..." style="margin-bottom:6px;">${sel("room", roomOpts, roomOpts[0][0])}`, true, `仅展示后台「上课地点管理」中可用场地（${roomOpts.length} 间）`)}
+          ${field("上课地点（置顶本班课室 + 公用场地）", `<div data-mp-hr-warn style="${initSmart.hrWarn ? "" : "display:none;"}margin-bottom:6px;padding:6px 8px;border-radius:6px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:11.5px;">${esc(initSmart.hrWarn || "")}</div><input class="mp-input" name="roomQ" placeholder="输入房号 / 班名可按需检索借用他班空闲课室..." style="margin-bottom:6px;">${sel("room", roomOpts, initSmart.defaultRoom || roomOpts[0][0])}`, true, `精选 ${roomOpts.length} 间（本班课室 + 可用公用场地，已隐藏 ${initSmart.hiddenHomeroomCount} 间他班课室）`)}
           ${field("原因", `<textarea class="mp-input ta" name="reason" placeholder="请填写调停课原因"></textarea>`, true)}
         </div>
         ${sec(`申请记录（${list.length} 条 · 与 PC 后台实时同步）`, list.length ? cells(list.map(a => {
@@ -2079,11 +2090,42 @@
       const allT = D.IM && D.IM.allTeachers ? D.IM.allTeachers() : [];
       const cQ = body.querySelector("input[name='courseQ']");
       const cSel = body.querySelector("select[name='course']");
+      const clsSel = body.querySelector("select[name='cls']");
       const tSel = body.querySelector("select[name='teacher']");
       const subSel = body.querySelector("select[name='sub']");
       const rQ = body.querySelector("input[name='roomQ']");
       const rSel = body.querySelector("select[name='room']");
+      const rWarn = body.querySelector("[data-mp-hr-warn]");
       const tHint = tSel && tSel.closest(".mp-field") && tSel.closest(".mp-field").querySelector(".mp-hint");
+      const rHint = rSel && rSel.closest(".mp-field") && rSel.closest(".mp-field").querySelector(".mp-hint");
+
+      const syncSmartRooms = (fromQuery = false) => {
+        if (!rSel) return;
+        const clsName = (clsSel && clsSel.value) || HT.cls;
+        const cn = (cSel && cSel.value) || "";
+        const kw = (rQ && rQ.value.trim()) || "";
+        if (D.ROOMS && D.ROOMS.optionsForClass) {
+          const res = D.ROOMS.optionsForClass(clsName, { courseName: cn, query: kw });
+          const filtered = kw
+            ? res.options.filter(o => (o.label + o.value).toLowerCase().includes(kw.toLowerCase()))
+            : res.options;
+          rSel.innerHTML = filtered.length
+            ? filtered.map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")
+            : `<option value="">未找到匹配场地（可清空搜索恢复本班+公用场地）</option>`;
+          if (!fromQuery && res.defaultRoom && filtered.some(o => o.value === res.defaultRoom)) {
+            rSel.value = res.defaultRoom;
+          }
+          if (rWarn) {
+            rWarn.style.display = res.hrWarn ? "block" : "none";
+            rWarn.textContent = res.hrWarn || "";
+          }
+          if (rHint) {
+            rHint.textContent = kw
+              ? `按「${kw}」检索到 ${filtered.length} 间可用场地（含可借用他班课室）`
+              : `精选 ${filtered.length} 间（本班课室 + 可用公用场地，已隐藏 ${res.hiddenHomeroomCount} 间他班课室）`;
+          }
+        }
+      };
 
       const syncTeachersByCourse = () => {
         if (!cSel || !tSel) return;
@@ -2093,6 +2135,7 @@
         if (ts.length) tSel.value = ts[0];
         if (tHint) tHint.textContent = `已匹配「${cn}」${ts.length} 位授课老师`;
         syncSubByTeacher();
+        syncSmartRooms(false);
       };
       const syncSubByTeacher = () => {
         if (!cSel || !tSel || !subSel) return;
@@ -2117,16 +2160,10 @@
         });
       }
       if (cSel) cSel.addEventListener("change", syncTeachersByCourse);
+      if (clsSel) clsSel.addEventListener("change", () => syncSmartRooms(false));
       if (tSel) tSel.addEventListener("change", syncSubByTeacher);
       if (rQ && rSel) {
-        rQ.addEventListener("input", () => {
-          const kw = rQ.value.trim().toLowerCase();
-          const avail = (D.CLASSROOMS || []).filter(r => r.status === "可用");
-          const matched = kw ? avail.filter(r => (r.name + r.building + r.type + r.code).toLowerCase().includes(kw)) : avail;
-          rSel.innerHTML = matched.length
-            ? matched.map(r => `<option value="${esc(r.name)}">${esc(r.name)} · ${esc(r.type)} · ${r.capacity}座</option>`).join("")
-            : `<option value="">未找到匹配场地</option>`;
-        });
+        rQ.addEventListener("input", () => syncSmartRooms(true));
       }
     },
     foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交专业部 / 教务科审核</button>`,

@@ -489,38 +489,110 @@
 
   /* ---------------- 班级管理 ---------------- */
   PC.page("stu/class", {
-    render(el) {
+    render(el, ctx) {
       const civ = () => XG().civilCompute ? XG().civilCompute() : [];
-      const all = () => { const cv = civ(); return PC.scopeFilter(CLASSES.concat(NEW_CLASSES).map(c => { const r = cv.find(x => x.cls === c.name); return { ...c, ref: c, cls: c.name, rank: r ? `${r.rank}/${r.of}` : "—", boarders: Math.round(c.size * (0.6 + (c.size % 7) / 20)) }; })); };
-      el.innerHTML = `${PC.header({ title: "班级管理", desc: `${DEPTS.length} 个专业部 · ${SCHOOL.majors} 个在招专业 · 行政班 ${SCHOOL.classes} 个；班主任任命与 OA 组织架构同步`, actions: `${btnExp}<button class="btn primary" data-add>${icon("add-line")}新建班级</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
-      const renderKpi = () => { const R = all(); el.querySelector("[data-kpi]").innerHTML = kpis([{ label: "行政班", value: PC.scopeNum(SCHOOL.classes, 1), unit: "个", icon: "team-line" }, { label: "班主任", value: PC.scopeNum(SCHOOL.headTeachers, 1), unit: "人", icon: "user-star-line" }, { label: "实习年级班级", value: R.filter(c => c.status === "实习年级").length, unit: "个", icon: "briefcase-4-line", foot: "样本统计" }, { label: "平均班额", value: R.length ? (R.reduce((s, c) => s + c.size, 0) / R.length).toFixed(1) : "-", unit: "人", icon: "group-line" }], 4); };
+      const roomOf = clsName => (window.DOMAIN && DOMAIN.ROOMS ? DOMAIN.ROOMS.ofClass(clsName) : null);
+      const all = () => {
+        const cv = civ();
+        return PC.scopeFilter(CLASSES.concat(NEW_CLASSES).map(c => {
+          const r = cv.find(x => x.cls === c.name);
+          const rm = roomOf(c.name);
+          return { ...c, ref: c, cls: c.name, homeroom: rm ? rm.name : "", homeroomObj: rm, rank: r ? `${r.rank}/${r.of}` : "—", boarders: Math.round(c.size * (0.6 + (c.size % 7) / 20)) };
+        }));
+      };
+      el.innerHTML = `${PC.header({ title: "班级管理", desc: `${DEPTS.length} 个专业部 · ${SCHOOL.majors} 个在招专业 · 行政班 ${SCHOOL.classes} 个；班主任任命与 OA 组织架构同步，固定课室与「上课地点管理」双向同步`, actions: `<button class="btn" data-go-rooms>${icon("building-2-line")}上课地点管理</button>${btnExp}<button class="btn primary" data-add>${icon("add-line")}新建班级</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      const renderKpi = () => { const R = all(); const boundCnt = R.filter(c => !!c.homeroom).length; el.querySelector("[data-kpi]").innerHTML = kpis([{ label: "行政班", value: PC.scopeNum(SCHOOL.classes, 1), unit: "个", icon: "team-line", foot: `已绑固定课室 ${boundCnt} 班` }, { label: "班主任", value: PC.scopeNum(SCHOOL.headTeachers, 1), unit: "人", icon: "user-star-line" }, { label: "实习年级班级", value: R.filter(c => c.status === "实习年级").length, unit: "个", icon: "briefcase-4-line", foot: "样本统计" }, { label: "平均班额", value: R.length ? (R.reduce((s, c) => s + c.size, 0) / R.length).toFixed(1) : "-", unit: "人", icon: "group-line" }], 4); };
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "name", selectable: true, dataFn: all,
-        filters: [{ key: "name", placeholder: "搜索班级" }, { key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 150 }, { key: "grade", label: "年级", type: "select", options: ["2026级", "2025级", "2024级"], width: 100 }, { key: "status", label: "状态", type: "select", options: ["在校", "实习年级"], width: 100 }],
+        filters: [{ key: "name", placeholder: "搜索班级 / 固定课室", match: (r, v) => (r.name + (r.homeroom || "") + r.headTeacher).includes(v) }, { key: "dept", label: "专业部", type: "select", options: DEPTS.map(d => d.name), width: 150 }, { key: "grade", label: "年级", type: "select", options: ["2026级", "2025级", "2024级"], width: 100 }, { key: "status", label: "状态", type: "select", options: ["在校", "实习年级"], width: 100 }],
         batchActions: [{ text: "导出花名册", icon: "download-2-line", onClick: rows => { STORE.log(ME, "导出班级花名册", rows.length + " 个班"); toast(`已导出 ${rows.length} 个班级花名册`, "ok"); } }],
-        columns: [{ title: "班级", render: r => `<b>${esc(r.name)}</b>` }, { title: "年级", render: r => esc(r.grade) }, { title: "专业部", render: r => esc(r.dept) }, { title: "专业", render: r => esc(r.major) }, { title: "班主任", render: r => esc(r.headTeacher) }, { title: "人数", align: "right", render: r => `<span class="num">${r.size}</span>` }, { title: "住校", align: "right", render: r => `<span class="num">${r.boarders}</span>` }, { title: "文明班名次", align: "right", render: r => `<span class="num">${r.rank}</span>` }, { title: "状态", render: r => tag(r.status, r.status === "在校" ? "ok" : "brand") }, { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "详情" }, { op: "ht", text: "更换班主任" }]) }],
-        onRowClick: r => view(r), onOp: (op, r) => op === "ht" ? changeHt(r) : view(r)
+        columns: [
+          { title: "班级", render: r => `<b>${esc(r.name)}</b>` },
+          { title: "年级", render: r => esc(r.grade) },
+          { title: "专业部", render: r => esc(r.dept) },
+          { title: "专业", render: r => esc(r.major) },
+          { title: "班主任", render: r => esc(r.headTeacher) },
+          { title: "固定课室", render: r => r.homeroomObj
+            ? `<span>${esc(r.homeroomObj.name)}</span>${r.homeroomObj.status !== "可用" ? ` ${tag(r.homeroomObj.status, "warn")}` : ""}`
+            : tag("未分配", "warn") },
+          { title: "人数", align: "right", render: r => `<span class="num">${r.size}</span>` },
+          { title: "文明班名次", align: "right", render: r => `<span class="num">${r.rank}</span>` },
+          { title: "状态", render: r => tag(r.status, r.status === "在校" ? "ok" : "brand") },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "详情" }, { op: "room", text: "换教室" }, { op: "ht", text: "更换班主任" }]) }
+        ],
+        onRowClick: r => view(r), onOp: (op, r) => op === "ht" ? changeHt(r) : op === "room" ? changeRoom(r) : view(r)
       });
       function view(r) {
         const roster = STUDENTS.filter(s => s.cls === r.name);
         const rng = makeRng(r.size * 3 + r.name.length);
-        const d = drawer({ title: `班级详情 · ${r.name}`, width: 760, body: `${desc([["班级", esc(r.name)], ["年级", esc(r.grade)], ["专业部", esc(r.dept)], ["专业", esc(r.major)], ["班主任", esc(r.headTeacher)], ["人数", `${r.size} 人（住校 ${r.boarders}）`], ["教室", `崇德楼 ${rng.int(2, 5)}0${rng.int(1, 8)}`], ["文明班名次", r.rank]])}
+        const rm = roomOf(r.name);
+        const rmHtml = rm
+          ? `<b>${esc(rm.name)}</b>（${esc(rm.code)} · ${rm.capacity}座）${rm.status !== "可用" ? ` ${tag(rm.status, "warn")}` : ""} <button class="btn text" data-go-rooms>查看课室排期</button>`
+          : `${tag("暂未分配固定课室", "warn")} <button class="btn text" data-chg-room>立即分配</button>`;
+        const d = drawer({ title: `班级详情 · ${r.name}`, width: 760, body: `${desc([["班级", esc(r.name)], ["年级", esc(r.grade)], ["专业部", esc(r.dept)], ["专业", esc(r.major)], ["班主任", esc(r.headTeacher)], ["人数", `${r.size} 人（住校 ${r.boarders}）`], ["固定课室", rmHtml], ["文明班名次", r.rank]])}
           <div class="stu-sec mt16">班委</div><div class="row wrap" style="gap:8px;">${["班长", "团支书", "学习委员", "纪律委员", "生活委员"].map(p => tag(`${p} · ${maskName(genName(rng))}`, "")).join("")}</div>
           <div class="stu-sec">学生名单（样本 ${roster.length} 人）</div>${roster.length ? `<table class="stu-mini"><thead><tr><th>学号</th><th>姓名</th><th>宿舍</th><th>状态</th><th class="r">德育分</th><th></th></tr></thead><tbody>${roster.map(s => `<tr><td class="num">${s.no}</td><td>${esc(s.name)}</td><td>${esc(s.dorm)}</td><td>${tag(s.status, STATUS_TONE[s.status] || "")}</td><td class="r num">${s.moral}</td><td><button class="btn text" data-p="${s.no}">一人一档</button></td></tr>`).join("")}</tbody></table>` : UI.empty("样本中暂无该班学生")}
           <div class="stu-sec">操作记录</div>${timeline((r.ref.logs || []).concat([{ time: "2026-09-01 08:00", text: "学年初始化，班级信息自学籍系统同步" }]))}`,
-          footer: [{ text: "关闭" }, { text: "查看文明班评比", type: "primary", onClick: () => PC.go("xg/civil") }] });
+          footer: [{ text: "关闭" }, { text: "更换固定课室", onClick: () => { d.close(); changeRoom(r); } }, { text: "查看文明班评比", type: "primary", onClick: () => { d.close(); PC.go("xg/civil"); } }] });
         UI.on(d.el, "click", "[data-p]", (e, b) => { d.close(); PC.go("stu/profile", { no: b.dataset.p }); });
+        UI.on(d.el, "click", "[data-go-rooms]", () => { d.close(); PC.go("edu/rooms"); });
+        UI.on(d.el, "click", "[data-chg-room]", () => { d.close(); changeRoom(r); });
+      }
+      function changeRoom(r) {
+        if (!window.DOMAIN || !DOMAIN.ROOMS) { toast("上课地点数据尚未初始化", "warn"); return; }
+        const curRm = roomOf(r.name);
+        const freeHrs = DOMAIN.ROOMS.homerooms().filter(x => !x.boundClass && x.status === "可用");
+        const opts = [
+          ...(curRm ? [{ value: curRm.id, label: `【当前课室】${curRm.name}（${curRm.code} · ${curRm.capacity}座）` }] : []),
+          ...freeHrs.map(x => ({ value: x.id, label: `【空闲待分配】${x.name}（${x.code} · ${x.building} ${x.floor} · ${x.capacity}座）` })),
+          { value: "", label: "暂不绑定（释放当前固定课室）" }
+        ];
+        const f = [
+          { key: "room", label: "选择固定课室（仅展示本班现用与空闲待分配课室）", type: "select", options: opts, value: curRm ? curRm.id : (freeHrs[0] ? freeHrs[0].id : "") },
+          { key: "allowBorrow", label: "本班外出实训 / 体育课时是否允许他班借用", type: "radio", required: true, options: ["允许空闲借用", "仅限本班"], value: curRm && curRm.allowBorrow === false ? "仅限本班" : "允许空闲借用" },
+          { key: "reason", label: "更换原因", type: "input", placeholder: "例：学年升年级搬迁 / 多媒体设备检修临时更换" }
+        ];
+        drawer({
+          title: `更换固定课室 · ${r.name}`, width: 560,
+          body: `${desc([
+            ["班级", `<b>${esc(r.name)}</b>（${esc(r.dept)}）`],
+            ["当前固定课室", curRm ? `${esc(curRm.name)}（${esc(curRm.code)}）` : tag("未分配", "warn")]
+          ])}<div class="mt12">${form(f)}</div>`,
+          footer: [{ text: "取消" }, { text: "确认同步", type: "primary", onClick: d => {
+            const v = readForm(d.body, f); if (!v) return false;
+            const actor = (PC.persona && PC.persona().user) || ME;
+            if (!v.room) {
+              if (curRm) DOMAIN.ROOMS.unbindClass(curRm.id, actor);
+              r.ref.homeroom = "";
+              r.ref.logs = (r.ref.logs || []).concat([{ time: nowStr(), text: `${actor} 解除固定课室绑定（原：${curRm ? curRm.name : "无"}）` }]);
+              toast(`已解除「${r.name}」的固定课室绑定`, "info");
+            } else {
+              const res = DOMAIN.ROOMS.bindClass(v.room, r.name, actor, { dept: r.dept, headTeacher: r.headTeacher });
+              if (!res.ok) { toast(res.msg, "warn"); return false; }
+              res.room.allowBorrow = v.allowBorrow === "允许空闲借用";
+              r.ref.homeroom = res.room.name;
+              r.ref.logs = (r.ref.logs || []).concat([{ time: nowStr(), text: `${actor} 更换固定课室：${curRm ? curRm.name : "无"} → ${res.room.name}${v.reason ? `（${esc(v.reason)}）` : ""}` }]);
+              toast(`已将「${r.name}」固定课室切换为「${res.room.name}」，教务课表与调停课选单已实时同步`, "ok");
+            }
+            t.reload(); renderKpi();
+          } }]
+        });
       }
       function changeHt(r) {
         const f = [{ key: "ht", label: "新班主任", type: "select", required: true, placeholder: "请选择（来自 OA 组织架构）", options: DATA.TEACHERS.filter(x => x.post === "班主任" || x.post === "专任教师").map(x => `${x.name}（${x.org}）`) }, { key: "date", label: "生效日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "reason", label: "更换原因", type: "textarea", full: true, required: true }];
         drawer({ title: `更换班主任 · ${r.name}`, width: 560, body: `${desc([["当前班主任", esc(r.headTeacher)]])}<div class="mt12">${form(f)}</div>`, footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const nm = v.ht.split("（")[0]; const old = r.ref.headTeacher; r.ref.headTeacher = nm; r.ref.logs = (r.ref.logs || []).concat([{ time: nowStr(), text: `${ME} 更换班主任：${esc(old)} → ${esc(nm)}，${esc(v.reason)}` }]); STORE.log(ME, "更换班主任", `${r.name}：${old} → ${nm}`); STORE.emit("stu:update", {}); toast("已更换，班主任权限与审批节点同步调整", "ok"); t.reload(); } }] });
       }
+      UI.on(el, "click", "[data-go-rooms]", () => PC.go("edu/rooms"));
       UI.on(el, "click", "[data-add]", () => {
-        const f = [{ key: "dept", label: "专业部", type: "select", required: true, options: DEPTS.map(d => d.name) }, { key: "major", label: "专业", type: "select", required: true, options: [...new Set(DEPTS.flatMap(d => d.majors))] }, { key: "grade", label: "年级", type: "select", options: ["2026级", "2025级", "2024级"] }, { key: "name", label: "班级名称", type: "input", required: true, placeholder: "例：26数控3班" }, { key: "ht", label: "班主任", type: "select", options: DATA.TEACHERS.slice(0, 30).map(x => x.name) }, { key: "size", label: "计划人数", type: "number", value: 45 }];
-        drawer({ title: "新建班级", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (clsOf(v.name)) { toast("班级名称已存在", "warn"); return false; } const dp = DEPTS.find(x => x.name === v.dept); NEW_CLASSES.push({ id: v.name, name: v.name, grade: v.grade, dept: v.dept, deptShort: dp.short, major: v.major, size: +v.size || 45, headTeacher: v.ht, status: "在校", logs: [{ time: nowStr(), text: `${ME} 新建班级` }] }); STORE.log(ME, "新建班级", v.name); toast("班级已创建，可在学籍档案中分班", "ok"); t.reload(); renderKpi(); } }] });
+        const freeHrs = window.DOMAIN && DOMAIN.ROOMS ? DOMAIN.ROOMS.homerooms().filter(x => !x.boundClass && x.status === "可用") : [];
+        const hrOpts = [{ value: "", label: "暂不分配（后续可在上课地点管理绑定）" }, ...freeHrs.map(x => ({ value: x.id, label: `${x.name}（${x.code} · ${x.capacity}座 · 空闲）` }))];
+        const f = [{ key: "dept", label: "专业部", type: "select", required: true, options: DEPTS.map(d => d.name) }, { key: "major", label: "专业", type: "select", required: true, options: [...new Set(DEPTS.flatMap(d => d.majors))] }, { key: "grade", label: "年级", type: "select", options: ["2026级", "2025级", "2024级"] }, { key: "name", label: "班级名称", type: "input", required: true, placeholder: "例：26数控3班" }, { key: "ht", label: "班主任", type: "select", options: DATA.TEACHERS.slice(0, 30).map(x => x.name) }, { key: "size", label: "计划人数", type: "number", value: 45 }, { key: "homeroom", label: "分配固定课室（自动同步上课地点管理）", type: "select", options: hrOpts, value: freeHrs[0] ? freeHrs[0].id : "" }];
+        drawer({ title: "新建班级", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (clsOf(v.name)) { toast("班级名称已存在", "warn"); return false; } const dp = DEPTS.find(x => x.name === v.dept); const nc = { id: v.name, name: v.name, grade: v.grade, dept: v.dept, deptShort: dp.short, major: v.major, size: +v.size || 45, headTeacher: v.ht, homeroom: "", status: "在校", logs: [{ time: nowStr(), text: `${ME} 新建班级` }] }; NEW_CLASSES.push(nc); if (v.homeroom && window.DOMAIN && DOMAIN.ROOMS) { const br = DOMAIN.ROOMS.bindClass(v.homeroom, v.name, ME, { dept: v.dept, headTeacher: v.ht }); if (br.ok) nc.homeroom = br.room.name; } STORE.log(ME, "新建班级", v.name); toast(nc.homeroom ? `班级已创建并绑定固定课室「${nc.homeroom}」` : "班级已创建，可在学籍档案中分班", "ok"); t.reload(); renderKpi(); } }] });
       });
       bindExport(el, "班级信息", "无敏感字段");
+      const offRm = STORE.on("room:update", () => { if (el.isConnected) { t.reload(); renderKpi(); } });
+      if (ctx && ctx.onDestroy) ctx.onDestroy(offRm);
     }
   });
 
