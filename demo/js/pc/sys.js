@@ -126,7 +126,7 @@
       R_OFFICE: { keys: ["wb", "cms", "stat"], acts: ACTS },
       R_DEPT: { keys: ["wb", "stu", "xg", "dorm", "edu", "intern", "lab", "cms", "stat"], acts: ["查看", "新增", "审核", "导出"] },
       R_HT: { keys: ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], acts: ["查看", "新增", "审核"], drop: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"] },
-      R_TEACHER: { keys: ["wb", "oa", "edu", "lab", "svc", "fee"], acts: ["查看", "新增"], drop: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"] },
+      R_TEACHER: { keys: ["wb", "oa", "edu", "lab", "svc", "fee"], acts: ["查看", "新增"], drop: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/warehouse", "lab/stock"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
       R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] },
       R_ENROLL_EXT: { keys: ["wb", "enroll"], acts: ["查看", "新增", "编辑"] },

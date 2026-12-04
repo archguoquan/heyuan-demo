@@ -5122,12 +5122,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const xmlEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const normHead = s => String(s == null ? "" : s).replace(/[\s*＊()（）:：]/g, "").trim();
 
-  function buildExcelXml({ sheetTitle, columns, rows, includeGuide = true }) {
+  function buildExcelXml({ sheetTitle, sheetName = "导入数据", columns, rows, includeGuide = true }) {
     const colXml = columns.map(c => `<Column ss:AutoFitWidth="0" ss:Width="${c.width || 110}"/>`).join("");
     const banner = `<Row ss:Height="28"><Cell ss:MergeAcross="${Math.max(0, columns.length - 1)}" ss:StyleID="sBanner"><Data ss:Type="String">${xmlEsc(sheetTitle || "河源理工学校智慧校园 · 数据导入模板（请从第 3 行开始填写，标 * 为必填项）")}</Data></Cell></Row>`;
     const header = `<Row ss:Height="24">${columns.map(c => `<Cell ss:StyleID="${c.required ? "sHeadReq" : "sHead"}"><Data ss:Type="String">${xmlEsc((c.required ? "*" : "") + c.label)}</Data></Cell>`).join("")}</Row>`;
     const body = (rows || []).map(r => `<Row ss:Height="21">${columns.map(c => {
-      const v = r[c.key] != null ? r[c.key] : (r[c.label] != null ? r[c.label] : "");
+      const v = typeof c.get === "function" ? c.get(r) : (r[c.key] != null ? r[c.key] : (r[c.label] != null ? r[c.label] : ""));
       return `<Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(v)}</Data></Cell>`;
     }).join("")}</Row>`).join("");
     const guideSheet = includeGuide ? `
@@ -5163,7 +5163,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     <Style ss:ID="sHeadReq"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Bold="1" ss:Color="#B42318"/><Interior ss:Color="#FEF3F2" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#F3B8B2"/></Borders></Style>
     <Style ss:ID="sCell"><Alignment ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5EAF1"/></Borders></Style>
   </Styles>
-  <Worksheet ss:Name="导入数据">
+  <Worksheet ss:Name="${xmlEsc(sheetName)}">
     <Table>${colXml}${banner}${header}${body}</Table>
   </Worksheet>${guideSheet}
 </Workbook>`;
@@ -5181,12 +5181,30 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const fn = (fileName || "数据导入模板").replace(/\.(xlsx?|csv)$/i, "") + ".xls";
     const xml = buildExcelXml({
       sheetTitle: sheetTitle || `河源理工学校智慧校园 · ${fileName || "数据导入模板"}（请从第 3 行起填写，标 * 为必填项）`,
+      sheetName: "导入数据",
       columns,
       rows: samples || []
     });
     triggerDownload(xml, fn);
     onDownload && onDownload(fn);
     toast(`已下载《${fn}》（含导入示例与填写说明）`, "ok");
+  }
+
+  function exportExcel({ fileName, sheetTitle, sheetName = "导出数据", columns, rows, onExport }) {
+    const list = rows || [];
+    if (!list.length) { toast("当前筛选范围内暂无可导出的数据", "warn"); return false; }
+    const fn = (fileName || "数据导出").replace(/\.(xlsx?|csv)$/i, "") + ".xls";
+    const xml = buildExcelXml({
+      sheetTitle: sheetTitle || `河源理工学校智慧校园 · ${fileName || "数据导出"}（共 ${list.length} 条记录）`,
+      sheetName,
+      columns: (columns || []).map(c => ({ ...c, required: false })),
+      rows: list,
+      includeGuide: false
+    });
+    triggerDownload(xml, fn);
+    onExport && onExport(fn, list.length);
+    toast(`已导出 Excel《${fn}》（共 ${list.length} 条记录）`, "ok");
+    return true;
   }
 
   function parseCsvText(text) {
@@ -5914,7 +5932,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     else startObs();
   }
 
-  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport, getValues, setValues, syncCombo, enhanceSelects, closeCombo };
+  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, exportExcel, excelImport, getValues, setValues, syncCombo, enhanceSelects, closeCombo };
 })();
 
 </script>
@@ -11609,7 +11627,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "edu/cert", title: "1+X 证书", ext: true }, { path: "edu/contest", title: "技能竞赛", ext: true }] },
     { key: "lab", domain: "三、教学教务与实训", owner: "实训中心×系部", title: "实训管理", icon: "settings-5-line", ext: true, children: [
       { path: "lab/rooms", title: "实训室档案" }, { path: "lab/booking", title: "预约排期" }, { path: "lab/access", title: "安全准入" },
-      { path: "lab/device", title: "设备台账" }, { path: "lab/stock", title: "耗材仓库", ext: true }] },
+      { path: "lab/device", title: "设备台账" }, { path: "lab/warehouse", title: "仓库管理", ext: true }, { path: "lab/stock", title: "耗材库存", ext: true }] },
 
     { key: "intern", domain: "四、校企与招生就业", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
@@ -11643,7 +11661,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "edu", label: "教务科（课程 / 课表 / 调停课 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（实习就业 / 新生报名）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
-      { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
+      { key: "lab", label: "实训中心（排期 / 准入 / 设备 / 仓库〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),
     { key: "zw", label: STD ? "总务科 / 后勤（报修工单调度）" : "总务科 / 后勤（报修 / 随手拍）", user: "张*华", role: "总务科 · 管理员", menus: STD ? ["wb", "svc", "stat"] : ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" },
     { key: "office", label: STD ? "党政办（办公 OA / 门户运维）" : "党政办 / 宣传（OA / 门户 CMS 与控屏）", user: "刘*明", role: "党政办公室 · 宣传", menus: ["wb", "oa", "cms", "stat"], scope: ["school", "", ""], home: "oa/doc" },
@@ -11653,7 +11671,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "dept_jt", label: "交通旅游(汽修)系 / 专业部主任", user: "邓*勇", role: "交通旅游专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "交通旅游专业部", ""], home: "wb/home" },
     { key: "dept_sw", label: "商务(工商)管理系 / 专业部主任", user: "罗*芬", role: "商务管理专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "商务管理专业部", ""], home: "wb/home" },
     { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "svc"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"], scope: ["class", "", "24数控1班"], home: "wb/home" },
-    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "intern", "svc", "fee"] : ["wb", "oa", "edu", "lab", "intern", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "intern/batch", "intern/company", "intern/post", "intern/agreement", "intern/process", "intern/exam", "intern/risk", "intern/eval", "intern/destination", "intern/report", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
+    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "intern", "svc", "fee"] : ["wb", "oa", "edu", "lab", "intern", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "intern/batch", "intern/company", "intern/post", "intern/agreement", "intern/process", "intern/exam", "intern/risk", "intern/eval", "intern/destination", "intern/report", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/warehouse", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
     { key: "ent_coop", label: "企业协同账号（预算外选配 · 仅本企业）", user: "张经理", role: "精密智造 · 预算外协同", company: DATA.PERSONS.mentor.company, menus: ["intern"], scope: ["school", "", ""], home: "intern/post" }
   ];
   const PERSONAS = ALL_PERSONAS;
@@ -23113,9 +23131,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 <script>
 /* js/pc/lab.js */
 /* =========================================================
-   PC · 实训管理：实训室档案 / 预约排期 / 安全准入 / 设备台账 / 耗材仓库（扩展）
-   - 预约排期：.sched 周视图；新建预约校验班级安全准入，未通过即拦截
+   PC · 实训管理：实训室档案 / 预约排期 / 安全准入 / 设备台账 / 仓库管理 / 耗材库存（扩展）
+   - 预约排期：.sched 周视图；新建预约与 Excel 批量导入均校验班级安全准入，未通过即拦截
    - 监听小程序 STORE 事件 "lab:book" {booking}，写入日历并回传 "lab:book:result"
+   - 仓库管理与耗材库存双向联动：库房 CRUD / 库间调拨 / 库存盘点 / 出入库总流水 / 全模块真实 Excel 批量导入导出
    ========================================================= */
 (function () {
   "use strict";
@@ -23124,7 +23143,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const ME = "实训中心 · 叶*峰";
   const nowStr = () => { const d = new Date(); return `${fmtDate(DATA.TODAY)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
   const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
-  const exp = name => { STORE.log(ME, "导出", name); toast(`已导出《${name}.xlsx》`, "ok"); };
+  const exportXls = (fileName, columns, rows, sheetTitle) => UI.exportExcel({
+    fileName, sheetTitle, columns, rows,
+    onExport: (fn, n) => STORE.log(ME, "Excel 导出", `${fn}（${n} 条）`)
+  });
+  const deptPermErr = dept => {
+    if (PC.scope && PC.scope.level === "dept" && dept && dept !== PC.scope.dept) {
+      return `越权：当前视角仅允许操作「${PC.scope.dept}」数据`;
+    }
+    return "";
+  };
   const deptOpts = DEPTS.map(d => d.name);
   const clsDept = n => (CLASSES.find(c => c.name === n) || {}).dept || "";
   const clsSize = n => (CLASSES.find(c => c.name === n) || {}).size || 45;
@@ -23419,7 +23447,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
   PC.page("lab/rooms", {
     render(el) {
-      el.innerHTML = `${PC.header({ title: "实训室档案", desc: `全校 ${SCHOOL.labs} 间实训室、${SCHOOL.trainingBases} 个校内实训基地，按专业部管理，安全等级决定准入考试要求`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增实训室</button>` })}<div data-kpi></div><div class="grid" style="grid-template-columns:minmax(0,2.6fr) minmax(0,1fr);align-items:start;"><div class="card" data-tbl></div><div data-side></div></div>`;
+      const labExportCols = [
+        { key: "code", label: "房间编号", width: 95 }, { key: "name", label: "实训室名称", width: 175 },
+        { key: "dept", label: "所属专业部", width: 135 }, { key: "building", label: "楼宇", width: 95 },
+        { key: "seats", label: "工位数", width: 75 }, { key: "devices", label: "设备台套", width: 85 },
+        { key: "risk", label: "安全等级", width: 80 }, { key: "cat", label: "准入类别", width: 120 },
+        { key: "util", label: "利用率(%)", width: 85 }, { key: "admin", label: "实训室管理员", width: 105 },
+        { key: "status", label: "状态", width: 80 }
+      ];
+      el.innerHTML = `${PC.header({ title: "实训室档案", desc: `全校 ${SCHOOL.labs} 间实训室、${SCHOOL.trainingBases} 个校内实训基地，按专业部管理，安全等级决定准入考试要求`, actions: `<button class="btn" data-imp>${icon("upload-2-line")}Excel 批量导入</button><button class="btn" data-exp>${icon("download-2-line")}导出 Excel</button><button class="btn primary" data-new>${icon("add-line")}新增实训室</button>` })}<div data-kpi></div><div class="grid" style="grid-template-columns:minmax(0,2.6fr) minmax(0,1fr);align-items:start;"><div class="card" data-tbl></div><div data-side></div></div>`;
       const renderKpi = () => { const l = scopedLabs(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "实训室", value: l.length, unit: "间", icon: "settings-5-line", foot: `全校口径 ${SCHOOL.labs} 间` },
         { label: "工位总数", value: fmt(l.reduce((s, x) => s + x.seats, 0)), unit: "个", icon: "team-line" },
@@ -23436,7 +23472,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { key: "building", label: "楼宇", type: "select", options: ["实训中心", "实训楼", "尚技楼", "崇德楼", "明德楼"], width: 100 },
           { key: "risk", label: "安全等级", type: "select", options: ["高", "中", "低"], width: 80 }
         ],
-        batchActions: [{ text: "设为维护中", icon: "tools-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "维护中")); STORE.log(ME, "批量设置实训室维护", rows.map(r => r.code).join("、")); toast(`已将 ${rows.length} 间设为维护中，期间不可预约`, "warn"); api.clearSelection(); renderKpi(); } }, { text: "恢复正常", icon: "checkbox-circle-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "正常")); STORE.log(ME, "批量恢复实训室", rows.length + " 间"); toast("已恢复", "ok"); api.clearSelection(); renderKpi(); } }],
+        batchActions: [
+          { text: "导出勾选 Excel", icon: "file-excel-2-line", onClick: (rows, api) => { exportXls("实训室档案（已勾选）", labExportCols, rows); api.clearSelection(); } },
+          { text: "设为维护中", icon: "tools-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "维护中")); STORE.log(ME, "批量设置实训室维护", rows.map(r => r.code).join("、")); toast(`已将 ${rows.length} 间设为维护中，期间不可预约`, "warn"); api.clearSelection(); renderKpi(); } },
+          { text: "恢复正常", icon: "checkbox-circle-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "正常")); STORE.log(ME, "批量恢复实训室", rows.length + " 间"); toast("已恢复", "ok"); api.clearSelection(); renderKpi(); } }
+        ],
         columns: [
           { title: "编号", render: r => `<b class="num">${r.code}</b>` }, { title: "实训室名称", render: r => esc(r.name) }, { title: "专业部", render: r => esc(r.dept.replace("专业部", "")) }, { title: "楼宇", key: "building" },
           { title: "工位", align: "center", render: r => `<span class="num">${r.seats}</span>` }, { title: "设备", align: "center", render: r => `<span class="num">${r.devices}</span>` },
@@ -23446,7 +23486,55 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ],
         onRowClick: openLab, onOp: (op, r) => op === "book" ? PC.go("lab/booking", { lab: r.id }) : editLab(r) });
       UI.on(el, "click", "[data-new]", () => editLab(null));
-      UI.on(el, "click", "[data-exp]", () => exp("实训室档案"));
+      UI.on(el, "click", "[data-exp]", () => exportXls("实训室档案台账", labExportCols, scopedLabs()));
+      UI.on(el, "click", "[data-imp]", () => {
+        const defDept = PC.scope && PC.scope.level === "dept" ? PC.scope.dept : "智能制造专业部";
+        UI.excelImport({
+          title: "Excel 批量导入实训室档案",
+          fileName: "实训室档案导入模板",
+          scopeSubject: "实训室档案",
+          desc: "按标准模板批量导入新建或扩建实训室，系统自动匹配安全准入考试类别并校验专业部数据权限。",
+          columns: [
+            { key: "code", label: "房间编号", required: true, note: "全校唯一编号，如 E501", example: "E501", width: 95 },
+            { key: "name", label: "实训室名称", required: true, note: "实训室全称", example: "五轴精密数控实训室", width: 170 },
+            { key: "dept", label: "所属专业部", required: true, note: deptOpts.join(" / "), example: defDept, width: 140 },
+            { key: "building", label: "楼宇", required: true, note: "实训中心 / 实训楼 / 尚技楼 / 崇德楼 / 明德楼", example: "实训中心", width: 100 },
+            { key: "seats", label: "工位数", required: true, note: "正整数，如 36", example: "36", width: 80 },
+            { key: "risk", label: "安全等级", required: true, note: "高 / 中 / 低", example: "高", width: 80 },
+            { key: "admin", label: "管理员", required: true, note: "责任教师姓名", example: "陈*强", width: 95 },
+            { key: "status", label: "状态", note: "正常 / 维护中 / 停用，默认 正常", example: "正常", width: 80 }
+          ],
+          templateSamples: [
+            { code: "E501", name: "五轴精密数控实训室", dept: defDept, building: "实训中心", seats: "36", risk: "高", admin: "陈*强", status: "正常" },
+            { code: "E502", name: "智能视觉检测实训室", dept: defDept, building: "实训中心", seats: "40", risk: "中", admin: "叶*峰", status: "正常" }
+          ],
+          demoRows: () => [
+            { code: "E501", name: "五轴精密数控实训室", dept: defDept, building: "实训中心", seats: "36", risk: "高", admin: "陈*强", status: "正常" },
+            { code: "E502", name: "智能视觉检测实训室", dept: defDept, building: "实训中心", seats: "40", risk: "中", admin: "叶*峰", status: "正常" }
+          ],
+          validate: (r, { seen }) => {
+            const errs = [];
+            if (!deptOpts.includes(r.dept)) errs.push(`专业部「${r.dept}」无效`);
+            const pe = deptPermErr(r.dept); if (pe) errs.push(pe);
+            if (labById(r.code) || seen.has(r.code)) errs.push(`房间编号 ${r.code} 重复`);
+            seen.add(r.code);
+            if (isNaN(+r.seats) || +r.seats <= 0) errs.push("工位数须为正整数");
+            if (!["高", "中", "低"].includes(r.risk)) errs.push("安全等级须为 高/中/低");
+            return errs;
+          },
+          onCommit: rows => {
+            rows.forEach(r => {
+              const obj = { id: "LAB" + r.code, code: r.code, name: r.name, dept: r.dept, building: r.building, seats: Math.round(+r.seats), util: 0, admin: r.admin, risk: r.risk, status: r.status || "正常", devices: 0, value: 0, built: 2026, safety: r.admin };
+              obj.cat = catOf(obj);
+              LABS.unshift(obj);
+            });
+            STORE.log(ME, "Excel 批量导入实训室", `新增 ${rows.length} 间`);
+            STORE.emit("lab:update", {});
+            labTable.reload(); renderKpi();
+            return `已批量导入 ${rows.length} 间实训室档案`;
+          }
+        });
+      });
     }
   });
 
@@ -23456,7 +23544,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     render(el, ctx) {
       const labs = scopedLabs();
       const st = { labId: (ctx.params.lab && labById(ctx.params.lab) ? labById(ctx.params.lab).id : (labs.find(l => l.code === "G103") || labs[0] || LABS[0]).id), week: SCHOOL.week, q: "", dept: "" };
-      el.innerHTML = `${PC.header({ title: "预约排期", desc: "课表导入的实训课自动占位；空闲时段可由教师在 PC 或小程序预约，提交时校验班级安全准入，未通过名单禁止预约", actions: `<button class="btn" data-go="lab/access">${icon("shield-check-line")}安全准入</button><button class="btn" data-exp>${icon("download-2-line")}导出排期</button>` })}
+      el.innerHTML = `${PC.header({ title: "预约排期", desc: "课表导入的实训课自动占位；空闲时段可由教师在 PC 或小程序预约，提交时校验班级安全准入，未通过名单禁止预约", actions: `<button class="btn" data-go="lab/access">${icon("shield-check-line")}安全准入</button><button class="btn" data-imp-bk>${icon("upload-2-line")}Excel 导入排期</button><button class="btn" data-exp>${icon("download-2-line")}导出排期 Excel</button>` })}
         <div data-kpi></div>
         <div class="lb-wrap">
           <div class="card"><div class="card-hd"><h3>实训室</h3><span class="muted" style="font-size:12px;">${labs.length} 间</span></div>
@@ -23574,7 +23662,78 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-free]", (e, b) => { const [di, si] = b.dataset.free.split("-").map(Number); newBk(di, si); });
       UI.on(el, "click", "[data-bk]", (e, b) => { const bk = BOOKINGS.find(x => x.id === b.dataset.bk); if (bk) openBk(bk); });
       UI.on(el, "click", "[data-go]", (e, b) => PC.go(b.dataset.go));
-      UI.on(el, "click", "[data-exp]", () => exp(`${lab().code} 第${st.week}周排期`));
+      UI.on(el, "click", "[data-imp-bk]", () => {
+        const L = lab();
+        const safeCls = (CLASSES.find(c => c.dept === L.dept && accessCheck(c.name, L).ok) || CLASSES.find(c => c.name === PERSONS.student.cls) || CLASSES[0]).name;
+        UI.excelImport({
+          title: "Excel 批量导入实训排期",
+          fileName: "实训室预约排期导入模板",
+          scopeSubject: "实训室预约排期",
+          desc: "支持批量导入实训排课或集中集训排期；系统逐行校验班级安全准入资格与时段冲突，未通过准入的班级将被拦截。",
+          columns: [
+            { key: "code", label: "实训室编号", required: true, note: "如 E101 / G103", example: L.code, width: 100 },
+            { key: "week", label: "周次", required: true, note: "1-20 的整数", example: String(st.week + 1), width: 70 },
+            { key: "day", label: "星期", required: true, note: "周一 / 周二 / 周三 / 周四 / 周五 / 周六", example: "周六", width: 80 },
+            { key: "slot", label: "节次", required: true, note: "第 1-2 节 / 第 3-4 节 / 第 5-6 节 / 第 7-8 节 / 晚间", example: "第 1-2 节", width: 105 },
+            { key: "cls", label: "预约班级", required: true, note: "班级全称（自动校验安全准入）", example: safeCls, width: 115 },
+            { key: "course", label: "实训项目", required: true, note: "实训课程或集训名称", example: "技能竞赛强化集训", width: 155 },
+            { key: "teacher", label: "指导教师", required: true, note: "教师姓名", example: PERSONS.headTeacher.name, width: 95 },
+            { key: "people", label: "参训人数", note: "留空默认班级人数与工位较小值", example: String(Math.min(L.seats, clsSize(safeCls))), width: 85 }
+          ],
+          templateSamples: [
+            { code: L.code, week: String(st.week + 1), day: "周六", slot: "第 1-2 节", cls: safeCls, course: "技能竞赛强化集训", teacher: PERSONS.headTeacher.name, people: String(Math.min(L.seats, clsSize(safeCls))) },
+            { code: L.code, week: String(st.week + 1), day: "周六", slot: "第 3-4 节", cls: safeCls, course: "实训综合项目考核", teacher: PERSONS.headTeacher.name, people: String(Math.min(L.seats, clsSize(safeCls))) }
+          ],
+          demoRows: () => [
+            { code: L.code, week: String(st.week + 1), day: "周六", slot: "第 1-2 节", cls: safeCls, course: "技能竞赛强化集训", teacher: PERSONS.headTeacher.name, people: String(Math.min(L.seats, clsSize(safeCls))) },
+            { code: L.code, week: String(st.week + 1), day: "周六", slot: "第 3-4 节", cls: safeCls, course: "实训综合项目考核", teacher: PERSONS.headTeacher.name, people: String(Math.min(L.seats, clsSize(safeCls))) }
+          ],
+          validate: r => {
+            const errs = [];
+            const tLab = labById(r.code);
+            if (!tLab) { errs.push(`未找到实训室 ${r.code}`); return errs; }
+            const pe = deptPermErr(tLab.dept); if (pe) errs.push(pe);
+            if (tLab.status !== "正常") errs.push(`${tLab.code} 当前状态为「${tLab.status}」`);
+            const wk = +r.week; if (isNaN(wk) || wk < 1 || wk > 20) errs.push("周次须为 1-20");
+            const di = WDAYS.indexOf(r.day); if (di < 0 || di > 5) errs.push("星期须为 周一至周六");
+            const si = SLOTS.findIndex(x => x[0].replace(/\s/g, "") === String(r.slot || "").replace(/\s/g, ""));
+            if (si < 0) errs.push("节次格式无效");
+            if (!CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            else {
+              const chk = accessCheck(r.cls, tLab);
+              if (!chk.ok) errs.push(`安全准入拦截：${chk.short || "未通过准入考试"}`);
+            }
+            if (r.people && +r.people > tLab.seats) errs.push(`人数超过工位（${tLab.seats}）`);
+            if (di >= 0 && si >= 0 && wk >= 1 && wk <= 20 && cellBookings(tLab, wk, di, si).length) errs.push("该时段已有排期冲突");
+            return errs;
+          },
+          onCommit: rows => {
+            rows.forEach(r => {
+              const tLab = labById(r.code);
+              const wk = +r.week, di = WDAYS.indexOf(r.day), si = SLOTS.findIndex(x => x[0].replace(/\s/g, "") === String(r.slot || "").replace(/\s/g, ""));
+              const b = { id: STORE.seq("YY"), labId: tLab.id, week: wk, day: di, slot: si, cls: r.cls, dept: clsDept(r.cls), course: r.course, teacher: r.teacher, people: Math.min(tLab.seats, +r.people || clsSize(r.cls)), source: "Excel 导入", status: "已确认", time: nowStr(), logs: [{ time: nowStr(), text: `${ME} 通过 Excel 批量导入排期，安全准入校验通过`, tone: "ok" }] };
+              BOOKINGS.push(b);
+            });
+            STORE.log(ME, "Excel 批量导入实训排期", `成功排入 ${rows.length} 条`);
+            redraw();
+            return `已批量导入 ${rows.length} 条实训排期并写入周历`;
+          }
+        });
+      });
+      UI.on(el, "click", "[data-exp]", () => {
+        const L = lab(); ensureWeek(L, st.week);
+        const rows = BOOKINGS.filter(b => b.labId === L.id && b.week === st.week && b.status !== "已取消")
+          .sort((a, b) => a.day - b.day || a.slot - b.slot);
+        exportXls(`${L.code}_第${st.week}周实训排期`, [
+          { key: "id", label: "预约单号", width: 110 }, { key: "lab", label: "实训室", width: 170, get: () => `${L.code} ${L.name}` },
+          { key: "week", label: "周次", width: 70, get: r => `第 ${r.week} 周` },
+          { key: "day", label: "星期", width: 75, get: r => WDAYS[r.day] },
+          { key: "slot", label: "节次", width: 115, get: r => `${SLOTS[r.slot][0]} (${SLOTS[r.slot][1]})` },
+          { key: "cls", label: "班级", width: 110 }, { key: "course", label: "实训项目", width: 165 },
+          { key: "teacher", label: "指导教师", width: 95 }, { key: "people", label: "参训人数", width: 85 },
+          { key: "source", label: "来源", width: 90 }, { key: "status", label: "状态", width: 85 }
+        ], rows);
+      });
     }
   });
 
@@ -23596,7 +23755,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
         { key: "bank", label: "题库管理", render: bd => {
           const bt = table(bd, { rowKey: "id", data: BANK, selectable: true,
-            toolbar: `<button class="btn" data-imp>${icon("file-upload-line")}批量导入</button><button class="btn primary" data-addq>${icon("add-line")}新增试题</button>`,
+            toolbar: `<button class="btn" data-expq>${icon("download-2-line")}导出题库 Excel</button><button class="btn" data-imp>${icon("upload-2-line")}Excel 批量导入试题</button><button class="btn primary" data-addq>${icon("add-line")}新增试题</button>`,
             filters: [{ key: "q", placeholder: "题干关键词", match: (r, v) => r.stem.includes(v), width: 180 }, { key: "cat", label: "类别", type: "select", options: CATS, width: 130 }, { key: "type", label: "题型", type: "select", options: ["单选", "判断"], width: 90 }, { key: "en", label: "状态", type: "select", options: ["启用", "停用"], match: (r, v) => (r.enabled ? "启用" : "停用") === v, width: 90 }],
             batchActions: [{ text: "启用", icon: "checkbox-circle-line", onClick: (rows, api) => { rows.forEach(r => (r.enabled = true)); STORE.log(ME, "批量启用试题", rows.length + " 题"); toast(`已启用 ${rows.length} 题`, "ok"); api.clearSelection(); renderKpi(); } }, { text: "停用", icon: "forbid-line", onClick: (rows, api) => { rows.forEach(r => (r.enabled = false)); STORE.log(ME, "批量停用试题", rows.length + " 题"); toast(`已停用 ${rows.length} 题`, "warn"); api.clearSelection(); renderKpi(); } }],
             columns: [
@@ -23614,7 +23773,57 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             drawer({ title: q ? `编辑试题 · ${q.id}` : "新增试题", width: 760, body: form(f) + `<div class="mt8 muted" style="font-size:12px;">判断题只需填写选项 A「正确」、选项 B「错误」。</div>`, footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const opts = [v.o0, v.o1, v.o2, v.o3].filter(Boolean); if (opts.length < 2) { toast("至少填写两个选项", "warn"); return false; } const t = q || { id: "TK" + String(BANK.length + 1).padStart(3, "0"), enabled: true, used: 0 }; Object.assign(t, { cat: v.cat, type: v.type, stem: v.stem, opts, ans: v.ans, diff: v.diff }); if (!q) BANK.unshift(t); STORE.log(ME, q ? "编辑准入试题" : "新增准入试题", t.id); toast("试题已保存", "ok"); bt.reload(); renderKpi(); } }] });
           }
           UI.on(bd, "click", "[data-addq]", () => editQ(null));
-          UI.on(bd, "click", "[data-imp]", () => { const f = [{ key: "cat", label: "安全类别", type: "select", options: CATS }, { key: "file", label: "试题文件", type: "upload", full: true, placeholder: "按《准入试题导入模板.xlsx》填写" }]; modal({ title: "批量导入试题", body: form(f), footer: [{ text: "取消" }, { text: "导入", type: "primary", onClick: m => { const v = readForm(m.body, f); const up = m.body.querySelector(".upload-box").dataset.done; if (!up) { toast("请先上传试题文件", "warn"); return false; } STORE.log(ME, "批量导入准入试题", `${v.cat} 12 题`); for (let i = 0; i < 2; i++) BANK.push({ id: "TK" + String(BANK.length + 1).padStart(3, "0"), cat: v.cat, type: "判断", stem: `${v.cat}：实训前须检查个人防护用品是否完好（导入第 ${i + 1} 题）`, opts: ["正确", "错误"], ans: "A", diff: "易", enabled: true, used: 0 }); toast("导入完成：新增 2 题，重复 10 题已跳过", "ok"); bt.reload(); renderKpi(); } }] }); });
+          UI.on(bd, "click", "[data-expq]", () => exportXls("实训安全准入题库", [
+            { key: "id", label: "编号", width: 85 }, { key: "cat", label: "安全类别", width: 125 }, { key: "type", label: "题型", width: 75 },
+            { key: "stem", label: "题干", width: 260 }, { key: "o0", label: "选项A", width: 130, get: r => r.opts[0] || "" },
+            { key: "o1", label: "选项B", width: 130, get: r => r.opts[1] || "" }, { key: "o2", label: "选项C", width: 130, get: r => r.opts[2] || "" },
+            { key: "o3", label: "选项D", width: 130, get: r => r.opts[3] || "" }, { key: "ans", label: "正确答案", width: 85 },
+            { key: "diff", label: "难度", width: 70 }, { key: "enabled", label: "状态", width: 75, get: r => r.enabled ? "启用" : "停用" }
+          ], BANK));
+          UI.on(bd, "click", "[data-imp]", () => {
+            UI.excelImport({
+              title: "Excel 批量导入安全准入试题",
+              fileName: "安全准入题库导入模板",
+              scopeSubject: "安全准入题库",
+              desc: "支持单选题与判断题批量入库；判断题仅填写选项 A「正确」、选项 B「错误」。",
+              columns: [
+                { key: "cat", label: "安全类别", required: true, note: CATS.join(" / "), example: "机械加工安全", width: 125 },
+                { key: "type", label: "题型", required: true, note: "单选 / 判断", example: "单选", width: 75 },
+                { key: "stem", label: "题干", required: true, note: "题目内容", example: "数控铣床装夹工件后必须先执行的操作是？", width: 240 },
+                { key: "o0", label: "选项A", required: true, note: "必填", example: "直接高速启动主轴", width: 125 },
+                { key: "o1", label: "选项B", required: true, note: "必填", example: "关闭防护门并空运行校验", width: 135 },
+                { key: "o2", label: "选项C", note: "单选题填写", example: "手动拨动刀具", width: 120 },
+                { key: "o3", label: "选项D", note: "单选题填写", example: "离开工位等待", width: 120 },
+                { key: "ans", label: "正确答案", required: true, note: "A / B / C / D", example: "B", width: 85 },
+                { key: "diff", label: "难度", note: "易 / 中 / 难，默认 中", example: "中", width: 70 }
+              ],
+              templateSamples: [
+                { cat: "机械加工安全", type: "单选", stem: "数控铣床装夹工件后必须先执行的操作是？", o0: "直接高速启动主轴", o1: "关闭防护门并空运行校验", o2: "手动拨动刀具", o3: "离开工位等待", ans: "B", diff: "中" },
+                { cat: "电气安全", type: "判断", stem: "实训室配电箱前 1 米内禁止堆放杂物与实训耗材。", o0: "正确", o1: "错误", o2: "", o3: "", ans: "A", diff: "易" }
+              ],
+              demoRows: () => [
+                { cat: "机械加工安全", type: "单选", stem: "数控铣床装夹工件后必须先执行的操作是？", o0: "直接高速启动主轴", o1: "关闭防护门并空运行校验", o2: "手动拨动刀具", o3: "离开工位等待", ans: "B", diff: "中" },
+                { cat: "电气安全", type: "判断", stem: "实训室配电箱前 1 米内禁止堆放杂物与实训耗材。", o0: "正确", o1: "错误", o2: "", o3: "", ans: "A", diff: "易" }
+              ],
+              validate: r => {
+                const errs = [];
+                if (!CATS.includes(r.cat)) errs.push(`安全类别无效`);
+                if (!["单选", "判断"].includes(r.type)) errs.push("题型须为 单选/判断");
+                if (!["A", "B", "C", "D"].includes(String(r.ans || "").toUpperCase())) errs.push("答案须为 A/B/C/D");
+                if (BANK.some(x => x.stem === r.stem)) errs.push("题干已存在（重复题）");
+                return errs;
+              },
+              onCommit: rows => {
+                rows.forEach(r => {
+                  const opts = [r.o0, r.o1, r.o2, r.o3].filter(Boolean);
+                  BANK.unshift({ id: "TK" + String(BANK.length + 1).padStart(3, "0"), cat: r.cat, type: r.type, stem: r.stem, opts, ans: String(r.ans).toUpperCase(), diff: r.diff || "中", enabled: true, used: 0 });
+                });
+                STORE.log(ME, "Excel 批量导入准入试题", `新增 ${rows.length} 题`);
+                bt.reload(); renderKpi();
+                return `已导入 ${rows.length} 道安全准入试题`;
+              }
+            });
+          });
         } },
         { key: "sess", label: "考试场次", render: bd => {
           st_ = table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(SESSIONS),
@@ -23634,6 +23843,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         } },
         { key: "score", label: "考试成绩", render: bd => {
           sct = table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(SCORES), selectable: true,
+            toolbar: `<button class="btn" data-impsc>${icon("upload-2-line")}Excel 批量导入成绩/补考</button>`,
             filters: [{ key: "q", placeholder: "姓名 / 班级", match: (r, v) => (r.name + r.cls).includes(v), width: 150 }, { key: "cat", label: "类别", type: "select", options: CATS, width: 130 }, { key: "result", label: "结果", type: "select", options: ["通过", "未通过", "缺考", "补考通过", "补考未通过"], width: 110 }, { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }],
             batchActions: [{ text: "通知补考", icon: "send-plane-line", onClick: (rows, api) => { const x = rows.filter(r => ["未通过", "缺考", "补考未通过"].includes(r.result)); STORE.log(ME, "通知准入补考", x.length + " 人"); toast(`已向 ${x.length} 名学生及班主任推送补考通知`, "ok"); api.clearSelection(); } }],
             columns: [
@@ -23645,6 +23855,45 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             ],
             onOp: (op, r) => { const f = [{ key: "s", label: "补考成绩", type: "number", required: true, hint: `${RULE.passLine} 分合格` }]; modal({ title: `录入补考成绩 · ${r.name}（${r.cls}）`, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; settleMakeup(r, +v.s); STORE.log(ME, "录入准入补考成绩", `${r.name} ${r.cat} ${v.s}`); STORE.emit("lab:access", { cls: r.cls, cat: r.cat }); const rest = r.acc.fails.length; toast(r.result === "补考通过" ? (rest ? `补考通过，${r.cls} 仍有 ${rest} 人未通过` : `补考通过，${r.cls} 已解除预约限制`) : "补考未通过，仍禁止预约", r.result === "补考通过" ? "ok" : "warn"); sct.reload(); renderKpi(); } }] }); } });
           UI.on(bd, "click", "[data-profile]", (e, b) => PC.go("stu/profile", { no: b.dataset.profile }));
+          UI.on(bd, "click", "[data-impsc]", () => {
+            const failRow = PC.scopeFilter(SCORES).find(r => r.fail && ["未通过", "缺考"].includes(r.result)) || SCORES[0];
+            UI.excelImport({
+              title: "Excel 批量导入安全准入成绩",
+              fileName: "安全准入成绩导入模板",
+              scopeSubject: "安全准入成绩",
+              desc: `支持导入线下机考或补考成绩（${RULE.passLine} 分合格）；匹配到未通过人员时自动核销补考并更新班级预约资格。`,
+              columns: [
+                { key: "no", label: "学号", required: true, note: "学生学号", example: failRow.no, width: 115 },
+                { key: "name", label: "姓名", required: true, note: "学生姓名", example: failRow.name, width: 90 },
+                { key: "cls", label: "班级", required: true, note: "所在班级", example: failRow.cls, width: 115 },
+                { key: "cat", label: "安全类别", required: true, note: CATS.join(" / "), example: failRow.cat, width: 125 },
+                { key: "score", label: "成绩", required: true, note: "0-100 整数", example: "95", width: 80 },
+                { key: "date", label: "考试日期", note: "YYYY-MM-DD，默认今日", example: fmtDate(DATA.TODAY), width: 105 }
+              ],
+              templateSamples: [{ no: failRow.no, name: failRow.name, cls: failRow.cls, cat: failRow.cat, score: "96", date: fmtDate(DATA.TODAY) }],
+              demoRows: () => [{ no: failRow.no, name: failRow.name, cls: failRow.cls, cat: failRow.cat, score: "96", date: fmtDate(DATA.TODAY) }],
+              validate: r => {
+                const errs = [];
+                if (!CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+                else { const pe = deptPermErr(clsDept(r.cls)); if (pe) errs.push(pe); }
+                if (!CATS.includes(r.cat)) errs.push("安全类别无效");
+                if (isNaN(+r.score) || +r.score < 0 || +r.score > 100) errs.push("成绩须为 0-100");
+                return errs;
+              },
+              onCommit: rows => {
+                rows.forEach(r => {
+                  const scVal = Math.round(+r.score);
+                  const exist = SCORES.find(x => x.no === r.no && x.cat === r.cat && x.fail);
+                  if (exist) settleMakeup(exist, scVal);
+                  else SCORES.unshift({ id: STORE.seq("CJ"), sid: "EXCEL", no: r.no, name: r.name, cls: r.cls, dept: clsDept(r.cls), cat: r.cat, score: scVal, result: scVal >= RULE.passLine ? "通过" : "未通过", time: r.date || fmtDate(DATA.TODAY) });
+                });
+                STORE.log(ME, "Excel 批量导入准入成绩", `导入 ${rows.length} 条`);
+                STORE.emit("lab:access", {});
+                sct.reload(); renderKpi();
+                return `已导入 ${rows.length} 条准入成绩，班级预约资格已同步更新`;
+              }
+            });
+          });
           if (ctx.params.cls) sct.setFilter("q", ctx.params.cls);
         } },
         { key: "rule", label: "准入规则", render: bd => {
@@ -23692,7 +23941,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const origCats = clsCats;
       const f = [{ key: "cat", label: "安全类别", type: "select", options: CATS }, { key: "cls", label: "参考班级", type: "select", required: true, options: PC.scopeFilter(CLASSES, "dept", "name").map(c => c.name) }, { key: "date", label: "考试日期", type: "date", required: true, value: "2026-12-10" }, { key: "time", label: "时间段", type: "select", options: ["14:00-14:40", "16:00-16:40", "19:00-19:40"] }, { key: "place", label: "考试地点", type: "select", options: ["崇德楼 C305 机房", "实训楼 T201 机房", "小程序线上（人脸核验）"] }, { key: "qcount", label: "抽题数量", type: "number", value: 20 }];
       UI.on(el, "click", "[data-newsess]", () => drawer({ title: "新建考试场次", width: 560, body: form(f) + `<div class="mt8 muted" style="font-size:12px;">从对应类别题库随机抽题，学生在小程序考试，${RULE.passLine} 分合格；成绩发布后自动更新班级预约资格。</div>`, footer: [{ text: "取消" }, { text: "创建", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; if (BANK.filter(q => q.cat === v.cat && q.enabled).length < 5) { toast("该类别启用试题不足，无法组卷", "warn"); return false; } const s = { id: STORE.seq("KC"), name: `${v.cat}准入考试 · ${v.cls}`, cat: v.cat, date: v.date, time: v.time, place: v.place, classes: [v.cls], should: clsSize(v.cls), passed: 0, absent: 0, qcount: +v.qcount || 20, passLine: RULE.passLine, status: "未开始", dept: clsDept(v.cls), cls: v.cls }; SESSIONS.unshift(s); STORE.log(ME, "新建准入考试场次", s.name); toast("场次已创建，考试通知已推送至学生小程序", "ok"); renderKpi(); tabs.show("sess"); } }] }));
-      UI.on(el, "click", "[data-exp]", () => exp("安全准入考试成绩"));
+      UI.on(el, "click", "[data-exp]", () => exportXls("安全准入考试成绩", [
+        { key: "no", label: "学号", width: 115 }, { key: "name", label: "姓名", width: 90 }, { key: "cls", label: "班级", width: 115 },
+        { key: "dept", label: "专业部", width: 130 }, { key: "cat", label: "安全类别", width: 125 },
+        { key: "score", label: "成绩", width: 75, get: r => r.score == null ? "缺考" : r.score },
+        { key: "result", label: "考试结果", width: 90 }, { key: "time", label: "考试日期", width: 105 }
+      ], PC.scopeFilter(SCORES)));
       void origCats;
     }
   });
@@ -23704,7 +23958,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   PC.page("lab/device", {
     render(el) {
       const all = () => PC.scopeFilter(DEVICES);
-      el.innerHTML = `${PC.header({ title: "设备台账", desc: "实训设备按资产编号建档并张贴二维码；师生扫码即可报修，工单进入后勤报修系统统一派单", actions: `<button class="btn" data-print>${icon("qr-code-line")}打印二维码</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增设备</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const devExportCols = [
+        { key: "id", label: "资产编号", width: 115 }, { key: "name", label: "设备名称", width: 145 }, { key: "model", label: "规格型号", width: 135 },
+        { key: "lab", label: "所在实训室", width: 175 }, { key: "dept", label: "专业部", width: 130 },
+        { key: "qty", label: "数量(台套)", width: 85 }, { key: "value", label: "单价(万元)", width: 90 },
+        { key: "buy", label: "购置年月", width: 95 }, { key: "maint", label: "最近保养", width: 105 },
+        { key: "keeper", label: "保管人", width: 90 }, { key: "status", label: "状态", width: 80 }
+      ];
+      el.innerHTML = `${PC.header({ title: "设备台账", desc: "实训设备按资产编号建档并张贴二维码；师生扫码即可报修，工单进入后勤报修系统统一派单", actions: `<button class="btn" data-imp-dev>${icon("upload-2-line")}Excel 批量导入</button><button class="btn" data-exp>${icon("download-2-line")}导出 Excel</button><button class="btn" data-print>${icon("qr-code-line")}打印二维码</button><button class="btn primary" data-new>${icon("add-line")}新增设备</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
       const renderKpi = () => { const d = all(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "设备台账", value: d.length, unit: "条", icon: "cpu-line", foot: `${fmt(d.reduce((s, x) => s + x.qty, 0))} 台套` },
         { label: "资产原值", value: fmt(Math.round(d.reduce((s, x) => s + x.value * x.qty, 0))), unit: "万元", icon: "funds-line" },
@@ -23732,7 +23993,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
         { key: "d", label: "设备台账", render: bd => { dt = table(bd, { rowKey: "id", dataFn: all, selectable: true,
           filters: [{ key: "q", placeholder: "资产编号 / 设备 / 实训室", match: (r, v) => (r.id + r.name + r.lab).includes(v), width: 180 }, { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }, { key: "status", label: "状态", type: "select", options: ["正常", "维修中", "待报废"], width: 100 }],
-          batchActions: [{ text: "打印二维码", icon: "printer-line", onClick: (rows, api) => { STORE.log(ME, "打印设备二维码", rows.length + " 张"); toast(`已生成 ${rows.length} 张设备二维码标签`, "info"); api.clearSelection(); } }, { text: "申请报废", icon: "delete-bin-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "待报废")); STORE.log(ME, "申请设备报废", rows.map(r => r.id).join("、").slice(0, 60)); toast(`已提交 ${rows.length} 条报废申请至 OA 资产流程`, "ok"); api.clearSelection(); renderKpi(); } }],
+          batchActions: [
+            { text: "导出勾选 Excel", icon: "file-excel-2-line", onClick: (rows, api) => { exportXls("实训设备台账（已勾选）", devExportCols, rows); api.clearSelection(); } },
+            { text: "打印二维码", icon: "printer-line", onClick: (rows, api) => { STORE.log(ME, "打印设备二维码", rows.length + " 张"); toast(`已生成 ${rows.length} 张设备二维码标签`, "info"); api.clearSelection(); } },
+            { text: "申请报废", icon: "delete-bin-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "待报废")); STORE.log(ME, "申请设备报废", rows.map(r => r.id).join("、").slice(0, 60)); toast(`已提交 ${rows.length} 条报废申请至 OA 资产流程`, "ok"); api.clearSelection(); renderKpi(); } }
+          ],
           columns: [{ title: "资产编号", render: r => `<span class="num">${r.id}</span>` }, { title: "设备名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "型号", render: r => `<span class="muted">${esc(r.model)}</span>` }, { title: "实训室", key: "lab" }, { title: "数量", align: "center", render: r => `<span class="num">${r.qty}</span>` }, { title: "购置", render: r => `<span class="num">${r.buy}</span>` }, { title: "最近保养", render: r => `<span class="num">${r.maint}</span>` }, { title: "状态", render: r => tag(r.status, DEV_TONE[r.status]) }, { title: "操作", cls: "c-ops", render: r => ops([r.status === "正常" ? { op: "rep", text: "报修" } : null, { op: "v", text: "详情" }]) }],
           onRowClick: openDev, onOp: (op, r) => op === "rep" ? report(r) : openDev(r) }); } },
         { key: "r", label: "扫码报修", render: bd => { rt = table(bd, { rowKey: "id", dataFn: labRepairs,
@@ -23743,15 +24008,103 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const f = [{ key: "name", label: "设备名称", type: "input", required: true }, { key: "model", label: "规格型号", type: "input", required: true }, { key: "lab", label: "所在实训室", type: "select", required: true, options: scopedLabs().map(l => ({ value: l.id, label: `${l.code} ${l.name}` })) }, { key: "qty", label: "数量", type: "number", required: true, value: 1 }, { key: "value", label: "单价（万元）", type: "number", required: true }, { key: "buy", label: "购置日期", type: "date", required: true }];
       UI.on(el, "click", "[data-new]", () => drawer({ title: "新增设备", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const l = labById(v.lab); const dev = { id: `SX-2026-${String(DEVICES.length + 1000).slice(-4)}`, name: v.name, model: v.model, labId: l.id, lab: `${l.code} ${l.name}`, dept: l.dept, building: l.building, qty: +v.qty, buy: v.buy.slice(0, 7), value: +v.value, status: "正常", maint: v.buy, keeper: l.admin, repairs: [] }; DEVICES.unshift(dev); l.devices += dev.qty; STORE.log(ME, "新增设备台账", `${dev.id} ${dev.name}`); toast(`已入账，资产编号 ${dev.id}，可打印二维码张贴`, "ok"); tabs.show("d"); renderKpi(); } }] }));
       UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印设备二维码", "全部"); toast("已生成二维码标签打印文件", "info"); });
-      UI.on(el, "click", "[data-exp]", () => exp("实训设备台账"));
+      UI.on(el, "click", "[data-exp]", () => exportXls("实训设备台账", devExportCols, all()));
+      UI.on(el, "click", "[data-imp-dev]", () => {
+        const defLab = scopedLabs()[0] || LABS[0];
+        UI.excelImport({
+          title: "Excel 批量导入实训设备台账",
+          fileName: "实训设备台账导入模板",
+          scopeSubject: "实训设备台账",
+          desc: "批量入账实训设备资产，自动生成资产编号与扫码报修二维码，并累加对应实训室设备台套数。",
+          columns: [
+            { key: "name", label: "设备名称", required: true, note: "设备全称", example: "五轴联动加工中心", width: 155 },
+            { key: "model", label: "规格型号", required: true, note: "厂牌型号", example: "VMC-5X600", width: 130 },
+            { key: "labCode", label: "实训室编号", required: true, note: "已建档房间编号，如 " + defLab.code, example: defLab.code, width: 105 },
+            { key: "qty", label: "数量", required: true, note: "台套数（正整数）", example: "2", width: 75 },
+            { key: "value", label: "单价(万元)", required: true, note: "正数", example: "42.5", width: 90 },
+            { key: "buy", label: "购置年月", required: true, note: "YYYY-MM 格式", example: "2026-10", width: 95 },
+            { key: "status", label: "状态", note: "正常 / 维修中 / 待报废，默认 正常", example: "正常", width: 80 },
+            { key: "keeper", label: "保管人", note: "留空默认实训室管理员", example: defLab.admin, width: 90 }
+          ],
+          templateSamples: [
+            { name: "五轴联动加工中心", model: "VMC-5X600", labCode: defLab.code, qty: "2", value: "42.5", buy: "2026-10", status: "正常", keeper: defLab.admin },
+            { name: "高精度数字示波器", model: "DS2302A", labCode: defLab.code, qty: "12", value: "0.8", buy: "2026-11", status: "正常", keeper: defLab.admin }
+          ],
+          demoRows: () => [
+            { name: "五轴联动加工中心", model: "VMC-5X600", labCode: defLab.code, qty: "2", value: "42.5", buy: "2026-10", status: "正常", keeper: defLab.admin },
+            { name: "高精度数字示波器", model: "DS2302A", labCode: defLab.code, qty: "12", value: "0.8", buy: "2026-11", status: "正常", keeper: defLab.admin }
+          ],
+          validate: r => {
+            const errs = [];
+            const l = labById(r.labCode);
+            if (!l) errs.push(`未找到实训室编号「${r.labCode}」`);
+            else { const pe = deptPermErr(l.dept); if (pe) errs.push(pe); }
+            if (isNaN(+r.qty) || +r.qty <= 0) errs.push("数量须大于 0");
+            if (isNaN(+r.value) || +r.value < 0) errs.push("单价须为非负数");
+            if (r.status && !["正常", "维修中", "待报废"].includes(r.status)) errs.push("状态须为 正常/维修中/待报废");
+            return errs;
+          },
+          onCommit: rows => {
+            rows.forEach(r => {
+              const l = labById(r.labCode);
+              const qty = Math.round(+r.qty);
+              const dev = { id: `SX-2026-${String(DEVICES.length + 1000).slice(-4)}`, name: r.name, model: r.model, labId: l.id, lab: `${l.code} ${l.name}`, dept: l.dept, building: l.building, qty, buy: String(r.buy).slice(0, 7), value: +(+r.value).toFixed(1), status: r.status || "正常", maint: fmtDate(DATA.TODAY), keeper: r.keeper || l.admin, repairs: [] };
+              DEVICES.unshift(dev);
+              l.devices += qty;
+            });
+            STORE.log(ME, "Excel 批量导入设备台账", `新增 ${rows.length} 条资产`);
+            reload();
+            return `已批量导入 ${rows.length} 条实训设备台账并生成二维码`;
+          }
+        });
+      });
     }
   });
 
-  // ---------- 耗材仓库（扩展模块） ----------
+  // ---------- 仓库管理 & 耗材库存（扩展模块 · 共享实时台账） ----------
+  const WH_TYPES = ["校级总仓", "专业部分仓", "刀具危化专库", "实训耗材间", "周转库"];
+  const WH_STATUS = ["正常", "盘点中", "停用"];
+  const WH_STATUS_TONE = { "正常": "ok", "盘点中": "warn", "停用": "danger" };
+  const whTypeOf = (name, dept) => {
+    if (/总仓/.test(name)) return "校级总仓";
+    if (/刀具|焊材|钣喷|冷库/.test(name)) return "刀具危化专库";
+    if (/周转|办公|劳保|竞赛/.test(name)) return "周转库";
+    if (/耗材间|器材间|布草间|材料间|耗材柜/.test(name)) return "实训耗材间";
+    return dept ? "专业部分仓" : "校级总仓";
+  };
+  const whBldOf = (name, dept) => {
+    if (/崇德楼/.test(name)) return "崇德楼";
+    if (/实训楼/.test(name)) return "实训楼";
+    if (/尚技楼|汽修|烹饪|面点|酒店|钣喷|新能源/.test(name)) return "尚技楼";
+    if (/明德楼|美术|幼保|服装|建装/.test(name)) return "明德楼";
+    if (dept === "商务管理专业部") return "崇德楼";
+    if (dept === "电子信息专业部") return "实训楼";
+    return "实训中心";
+  };
   const WAREHOUSES = (() => {
     const base = [["崇德楼 109 总仓", ""], ["实训中心 E1 耗材仓", "智能制造专业部"], ["实训中心 E2 刀具库", "智能制造专业部"], ["实训中心 E3 焊材库", "智能制造专业部"], ["模具实训耗材间", "智能制造专业部"], ["电子信息部 F302 仓库", "电子信息专业部"], ["实训楼 T1 元器件库", "电子信息专业部"], ["网络耗材间", "电子信息专业部"], ["无人机备件库", "电子信息专业部"], ["实训中心 G103（汽修）仓", "交通旅游专业部"], ["新能源实训耗材间", "交通旅游专业部"], ["钣喷材料库", "交通旅游专业部"], ["烹饪专业仓库 105", "交通旅游专业部"], ["面点原料冷库", "交通旅游专业部"], ["酒店客房布草间", "交通旅游专业部"], ["电商摄影器材间", "商务管理专业部"], ["物流实训仓", "商务管理专业部"], ["会计实训耗材柜", "商务管理专业部"], ["直播间道具库", "商务管理专业部"], ["美术耗材间", "艺术教育专业部"], ["幼保实训用品库", "艺术教育专业部"], ["服装面料库", "艺术教育专业部"], ["建装材料间", "艺术教育专业部"], ["竞赛训练耗材保管室", ""], ["办公用品库", ""], ["教材周转库", ""], ["劳保用品库", ""]];
-    return base.slice(0, SCHOOL.warehouses).map(([name, dept], i) => ({ id: "CK" + pad(i + 1), name, dept, keeper: maskName(genName(makeRng(500 + i))) }));
+    return base.slice(0, SCHOOL.warehouses).map(([name, dept], i) => {
+      const rng = makeRng(500 + i);
+      const type = whTypeOf(name, dept);
+      const building = whBldOf(name, dept);
+      const rmMatch = name.match(/[A-Z]?\d{2,3}/);
+      const room = rmMatch ? rmMatch[0] : `${["A", "C", "E", "G", "T"][i % 5]}${101 + i}`;
+      const risk = type === "刀具危化专库" ? "高" : (type === "专业部分仓" || type === "校级总仓") ? "中" : "低";
+      return {
+        id: "CK" + pad(i + 1), name, type, dept, building, room,
+        location: `${building} ${room}`, area: type === "校级总仓" ? 180 : rng.pick([35, 48, 60, 85, 110]),
+        risk, keeper: maskName(genName(rng)), phone: `138${rng.int(1000, 9999)}${rng.int(1000, 9999)}`,
+        status: i === 23 ? "盘点中" : "正常", note: type === "刀具危化专库" ? "双人双锁，需登记审批领用" : "实行扫码出入库与月度盘点"
+      };
+    });
   })();
+  const whById = id => WAREHOUSES.find(w => w.id === id);
+  const whByNameOrId = v => {
+    const s = String(v || "").trim();
+    return WAREHOUSES.find(w => w.id === s || w.name === s || w.name.includes(s));
+  };
+  const scopedWarehouses = () => WAREHOUSES.filter(w => PC.scope.level === "school" || !w.dept || PC.scopeFilter([w]).length);
+
   const MAT = {
     "智能制造专业部": [["45# 圆钢", "Φ40×100mm", "根"], ["铝棒 6061", "Φ50×120mm", "根"], ["硬质合金车刀片", "CNMG120408", "片"], ["立铣刀", "Φ10 四刃", "支"], ["焊条", "J422 Φ3.2", "公斤"], ["切削液", "乳化型 18L", "桶"]],
     "电子信息专业部": [["焊锡丝", "0.8mm 500g", "卷"], ["电阻元件包", "1/4W 30 种", "包"], ["杜邦线", "20cm 40P", "排"], ["超五类网线", "305m", "箱"], ["水晶头", "RJ45 超五类", "盒"], ["螺旋桨", "1045 正反桨", "对"]],
@@ -23760,33 +24113,803 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     "艺术教育专业部": [["水彩颜料", "24 色", "盒"], ["超轻黏土", "24 色", "套"], ["纯棉白坯布", "1.5m 幅宽", "米"], ["缝纫线", "402 白", "个"], ["石膏板", "9.5mm", "张"]],
     "": [["A4 复印纸", "70g 500张", "包"], ["劳保手套", "棉纱", "双"], ["护目镜", "防冲击", "副"], ["中性笔", "0.5mm", "盒"]]
   };
-  const STOCK = (() => { const rng = makeRng(2727); const out = []; WAREHOUSES.forEach(w => { const list = MAT[w.dept] || MAT[""]; const n = rng.int(2, 4); for (let i = 0; i < n; i++) { const [name, spec, unit] = list[(i + rng.int(0, list.length)) % list.length]; const safe = rng.int(10, 60); const stock = rng.chance(.18) ? rng.int(0, safe - 1) : rng.int(safe, safe * 6); out.push({ id: `WL${String(rng.int(100000, 999999))}`, name, spec, unit, wid: w.id, warehouse: w.name, dept: w.dept, stock, safe, out: rng.int(0, safe * 2), price: +(rng.int(5, 3000) / 10).toFixed(1), flows: [{ time: fmtDate(daysAgo(rng.int(1, 20), 10, 0), true), text: `出库 ${rng.int(2, 20)} ${unit}，领用人 ${maskName(genName(rng))}（实训课领用）` }, { time: fmtDate(daysAgo(rng.int(21, 60), 9, 0), true), text: `采购入库 ${safe * 3} ${unit}`, tone: "ok" }] }); } }); return out; })();
+  const STOCK_FLOWS = [];
+  const STOCK = (() => {
+    const rng = makeRng(2727); const out = []; let seq = 1;
+    WAREHOUSES.forEach(w => {
+      const list = MAT[w.dept] || MAT[""]; const n = rng.int(2, 4);
+      for (let i = 0; i < n; i++) {
+        const [name, spec, unit] = list[(i + rng.int(0, list.length)) % list.length];
+        const safe = rng.int(10, 60);
+        const stock = rng.chance(.18) ? rng.int(0, safe - 1) : rng.int(safe, safe * 6);
+        const outQty = rng.int(2, Math.max(4, Math.min(20, safe)));
+        const price = +(rng.int(5, 3000) / 10).toFixed(1);
+        const id = `WL${String(rng.int(100000, 999999))}`;
+        const tOut = fmtDate(daysAgo(rng.int(1, 20), 10, 0), true);
+        const tIn = fmtDate(daysAgo(rng.int(21, 60), 9, 0), true);
+        const taker = maskName(genName(rng));
+        const item = {
+          id, name, spec, unit, wid: w.id, warehouse: w.name, dept: w.dept, stock, safe, out: rng.int(0, safe * 2), price,
+          flows: [
+            { time: tOut, text: `出库 ${outQty} ${unit}，领用人 ${taker}（实训课领用）` },
+            { time: tIn, text: `采购入库 ${safe * 3} ${unit}`, tone: "ok" }
+          ]
+        };
+        out.push(item);
+        if (seq <= 48) {
+          STOCK_FLOWS.push({ id: `LS2026${String(1000 + seq++).slice(-4)}`, time: tOut, type: "实训领用出库", wid: w.id, warehouse: w.name, dept: w.dept, itemId: id, itemName: name, spec, unit, qty: -outQty, before: stock + outQty, after: stock, who: `${taker}（实训课领用）`, operator: w.keeper, note: "实训教学正常领用" });
+          STOCK_FLOWS.push({ id: `LS2026${String(1000 + seq++).slice(-4)}`, time: tIn, type: "采购入库", wid: w.id, warehouse: w.name, dept: w.dept, itemId: id, itemName: name, spec, unit, qty: safe * 3, before: Math.max(0, stock + outQty - safe * 3), after: stock + outQty, who: "定点协议供应商", operator: w.keeper, note: "学期初集中采购验收入库" });
+        }
+      }
+    });
+    STOCK_FLOWS.sort((a, b) => b.time.localeCompare(a.time));
+    return out;
+  })();
   const low = r => r.stock < r.safe;
+  const whItems = wid => STOCK.filter(s => s.wid === wid);
+  const whValue = wid => whItems(wid).reduce((s, r) => s + r.stock * r.price, 0);
+
+  function pushFlow({ type, item, qty, before, after, who, note }) {
+    const rec = {
+      id: STORE.seq("LS"), time: nowStr(), type,
+      wid: item.wid, warehouse: item.warehouse, dept: item.dept,
+      itemId: item.id, itemName: item.name, spec: item.spec, unit: item.unit,
+      qty, before, after, who: who || ME, operator: ME, note: note || ""
+    };
+    STOCK_FLOWS.unshift(rec);
+    item.flows.unshift({
+      time: rec.time,
+      text: `${type} ${Math.abs(qty)} ${item.unit}（${before} → ${after}），${esc(who || ME)}${note ? " · " + esc(note) : ""}`,
+      tone: qty > 0 ? "ok" : (type.includes("盘亏") ? "danger" : "")
+    });
+    return rec;
+  }
+
+  const TRANSFERS = (() => {
+    const w0 = WAREHOUSES[0], w1 = WAREHOUSES[1], w5 = WAREHOUSES[5], w9 = WAREHOUSES[9];
+    const s0 = whItems(w0.id)[0] || STOCK[0];
+    const s1 = whItems(w1.id)[0] || STOCK[1];
+    const s5 = whItems(w5.id)[0] || STOCK[2];
+    return [
+      { id: "DB2026112801", time: fmtDate(daysAgo(6, 14, 20), true), fromWid: w0.id, fromName: w0.name, toWid: w1.id, toName: w1.name, dept: w1.dept, itemId: s0.id, itemName: s0.name, spec: s0.spec, unit: s0.unit, qty: 20, applicant: "吴*强（智能制造）", status: "已完成", note: "技能竞赛集训补库" },
+      { id: "DB2026113002", time: fmtDate(daysAgo(4, 10, 15), true), fromWid: w1.id, fromName: w1.name, toWid: WAREHOUSES[2].id, toName: WAREHOUSES[2].name, dept: w1.dept, itemId: s1.id, itemName: s1.name, spec: s1.spec, unit: s1.unit, qty: 10, applicant: "李*华（实训员）", status: "已完成", note: "车削实训周临时调剂" },
+      { id: "DB2026120203", time: fmtDate(daysAgo(2, 16, 40), true), fromWid: w0.id, fromName: w0.name, toWid: w5.id, toName: w5.name, dept: w5.dept, itemId: s0.id, itemName: s0.name, spec: s0.spec, unit: s0.unit, qty: 15, applicant: "周*敏（电子信息）", status: "已完成", note: "月度劳保补发" },
+      { id: "DB2026120404", time: fmtDate(daysAgo(1, 9, 30), true), fromWid: w5.id, fromName: w5.name, toWid: w9.id, toName: w9.name, dept: w9.dept, itemId: s5.id, itemName: s5.name, spec: s5.spec, unit: s5.unit, qty: 8, applicant: "黄*强（汽修实训）", status: "已完成", note: "新能源电路实训借调" }
+    ];
+  })();
+
+  const AUDITS = (() => {
+    const mk = (id, dAgo, w, diffList) => {
+      const items = whItems(w.id);
+      const details = items.map((it, idx) => {
+        const diff = diffList[idx] || 0;
+        return { itemId: it.id, itemName: it.name, spec: it.spec, unit: it.unit, book: it.stock, actual: Math.max(0, it.stock + diff), diff };
+      });
+      const diffItems = details.filter(x => x.diff !== 0).length;
+      const plus = details.filter(x => x.diff > 0).reduce((s, x) => s + x.diff, 0);
+      const minus = details.filter(x => x.diff < 0).reduce((s, x) => s + Math.abs(x.diff), 0);
+      return {
+        id, date: fmtDate(daysAgo(dAgo)), wid: w.id, warehouse: w.name, dept: w.dept, checker: w.keeper,
+        totalItems: details.length, diffItems,
+        diffSummary: diffItems ? `盘盈 +${plus} / 盘亏 -${minus}` : "账实相符",
+        status: "已完成", details
+      };
+    };
+    return [
+      mk("PD2026113001", 5, WAREHOUSES[0], [0, 2, -1, 0]),
+      mk("PD2026120102", 4, WAREHOUSES[1], [0, 0, 0, 0]),
+      mk("PD2026120203", 3, WAREHOUSES[2], [-2, 0, 1, 0]),
+      mk("PD2026120304", 2, WAREHOUSES[5], [0, 0, 0, 0])
+    ];
+  })();
+
+  function openWarehouseImport(onDone) {
+    const cols = [
+      { key: "id", label: "仓库编号", note: "如 CK28，留空自动生成", example: "CK28", width: 95 },
+      { key: "name", label: "仓库名称", required: true, note: "库房全称（不可重复）", example: "智能制造五轴精加工专库", width: 170 },
+      { key: "type", label: "库房类型", required: true, note: WH_TYPES.join(" / "), example: "刀具危化专库", width: 120 },
+      { key: "dept", label: "所属专业部", note: "校级公用仓可留空或填「全校公用」", example: "智能制造专业部", width: 140 },
+      { key: "building", label: "楼宇", required: true, note: "如 实训中心 / 实训楼 / 尚技楼 / 崇德楼 / 明德楼", example: "实训中心", width: 100 },
+      { key: "room", label: "房间号", required: true, note: "如 E408", example: "E408", width: 90 },
+      { key: "area", label: "库容面积(㎡)", note: "正整数，默认 50", example: "75", width: 105 },
+      { key: "risk", label: "安全等级", note: "高 / 中 / 低，默认 中", example: "高", width: 85 },
+      { key: "keeper", label: "仓管员", required: true, note: "负责人姓名", example: "陈*强", width: 95 },
+      { key: "phone", label: "联系电话", note: "11 位手机号", example: "13800138901", width: 120 },
+      { key: "status", label: "状态", note: "正常 / 盘点中 / 停用，默认 正常", example: "正常", width: 85 }
+    ];
+    const defDept = PC.scope && PC.scope.level === "dept" ? PC.scope.dept : "智能制造专业部";
+    UI.excelImport({
+      title: "Excel 批量导入仓库档案",
+      fileName: "实训仓库档案导入模板",
+      scopeSubject: "实训仓库档案",
+      desc: "批量新建实训总仓、专业部分仓、刀具危化专库或耗材间，导入后自动同步至「耗材库存」左侧库房树。",
+      columns: cols,
+      templateSamples: [
+        { id: "CK28", name: "智能制造五轴刀具专库", type: "刀具危化专库", dept: defDept, building: "实训中心", room: "E408", area: "75", risk: "高", keeper: "陈*强", phone: "13800138901", status: "正常" },
+        { id: "CK29", name: "新能源电池检测备件仓", type: "专业部分仓", dept: defDept, building: "尚技楼", room: "G212", area: "60", risk: "中", keeper: "黄*强", phone: "13800138902", status: "正常" }
+      ],
+      demoRows: () => [
+        { id: "CK28", name: "智能制造五轴刀具专库", type: "刀具危化专库", dept: defDept, building: "实训中心", room: "E408", area: "75", risk: "高", keeper: "陈*强", phone: "13800138901", status: "正常" },
+        { id: "CK29", name: "新能源电池检测备件仓", type: "专业部分仓", dept: defDept, building: "尚技楼", room: "G212", area: "60", risk: "中", keeper: "黄*强", phone: "13800138902", status: "正常" },
+        { id: "CK30", name: "技能竞赛应急周转库", type: "周转库", dept: PC.scope.level === "dept" ? defDept : "全校公用", building: "实训中心", room: "E115", area: "45", risk: "低", keeper: "叶*峰", phone: "13800138903", status: "正常" }
+      ],
+      validate: (r, { seen }) => {
+        const errs = [];
+        const dept = r.dept === "全校公用" ? "" : (r.dept || "");
+        if (dept && !deptOpts.includes(dept)) errs.push(`专业部「${dept}」不在字典内`);
+        const pe = deptPermErr(dept || (PC.scope.level === "dept" ? "全校公用" : ""));
+        if (pe) errs.push(pe);
+        if (!WH_TYPES.includes(r.type)) errs.push(`库房类型须为：${WH_TYPES.join("/")}`);
+        if (r.id && whById(r.id)) errs.push(`仓库编号 ${r.id} 已存在`);
+        if (WAREHOUSES.some(w => w.name === r.name) || seen.has("N:" + r.name)) errs.push(`仓库名称「${r.name}」重复`);
+        seen.add("N:" + r.name);
+        if (r.risk && !["高", "中", "低"].includes(r.risk)) errs.push("安全等级须为 高/中/低");
+        if (r.status && !WH_STATUS.includes(r.status)) errs.push("状态须为 正常/盘点中/停用");
+        return errs;
+      },
+      onCommit: rows => {
+        rows.forEach(r => {
+          const dept = r.dept === "全校公用" ? "" : (r.dept || "");
+          const id = r.id || ("CK" + pad(WAREHOUSES.length + 1));
+          WAREHOUSES.unshift({
+            id, name: r.name, type: r.type, dept,
+            building: r.building, room: r.room, location: `${r.building} ${r.room}`,
+            area: Math.max(10, parseInt(r.area, 10) || 50),
+            risk: r.risk || "中", keeper: r.keeper, phone: r.phone || "—",
+            status: r.status || "正常", note: "Excel 批量导入建档"
+          });
+        });
+        STORE.log(ME, "Excel 批量导入仓库档案", `新增 ${rows.length} 个仓库`);
+        STORE.emit("lab:wh:update", {});
+        onDone && onDone();
+        return `已成功导入 ${rows.length} 个仓库档案，已同步至耗材库存`;
+      }
+    });
+  }
+
+  function openStockImport(onDone) {
+    const whPool = scopedWarehouses().filter(w => w.status !== "停用");
+    const defWh = whPool[0] || WAREHOUSES[0];
+    const cols = [
+      { key: "name", label: "物料名称", required: true, note: "耗材/工具名称", example: "硬质合金钻头", width: 150 },
+      { key: "spec", label: "规格型号", required: true, note: "尺寸、牌号或包装规格", example: "Φ8×100mm", width: 130 },
+      { key: "unit", label: "单位", required: true, note: "个 / 支 / 根 / 桶 / 盒 / 包", example: "支", width: 70 },
+      { key: "warehouse", label: "所属库房", required: true, note: "填写仓库编号（如 CK02）或库房名称", example: defWh.name, width: 165 },
+      { key: "stock", label: "期初库存", required: true, note: "非负整数", example: "80", width: 90 },
+      { key: "safe", label: "安全库存", required: true, note: "低库存预警阈值（正整数）", example: "20", width: 90 },
+      { key: "price", label: "参考单价(元)", note: "正数，默认 0", example: "18.5", width: 100 }
+    ];
+    UI.excelImport({
+      title: "Excel 批量导入耗材物料",
+      fileName: "实训耗材物料导入模板",
+      scopeSubject: "实训耗材物料",
+      desc: "批量建档耗材物料并写入对应库房期初库存，自动生成「期初建档入库」流水记录。",
+      columns: cols,
+      templateSamples: [
+        { name: "硬质合金钻头", spec: "Φ8×100mm", unit: "支", warehouse: defWh.name, stock: "80", safe: "20", price: "18.5" },
+        { name: "防静电手环", spec: "有绳可调", unit: "条", warehouse: defWh.name, stock: "50", safe: "15", price: "9.0" }
+      ],
+      demoRows: () => [
+        { name: "硬质合金钻头", spec: "Φ8×100mm", unit: "支", warehouse: defWh.name, stock: "80", safe: "20", price: "18.5" },
+        { name: "防静电手环", spec: "有绳可调", unit: "条", warehouse: defWh.name, stock: "50", safe: "15", price: "9.0" },
+        { name: "精密游标卡尺", spec: "0-150mm 0.02", unit: "把", warehouse: defWh.name, stock: "12", safe: "15", price: "68.0" }
+      ],
+      validate: r => {
+        const errs = [];
+        const w = whByNameOrId(r.warehouse);
+        if (!w) errs.push(`未找到库房「${r.warehouse}」`);
+        else {
+          if (w.status === "停用") errs.push(`库房「${w.name}」已停用`);
+          const pe = deptPermErr(w.dept);
+          if (pe) errs.push(pe);
+        }
+        if (isNaN(+r.stock) || +r.stock < 0) errs.push("期初库存须为非负数字");
+        if (isNaN(+r.safe) || +r.safe < 0) errs.push("安全库存须为非负数字");
+        if (r.price && (isNaN(+r.price) || +r.price < 0)) errs.push("参考单价须为非负数字");
+        return errs;
+      },
+      onCommit: rows => {
+        rows.forEach(r => {
+          const w = whByNameOrId(r.warehouse);
+          const qty = Math.round(+r.stock);
+          const item = {
+            id: STORE.seq("WL20"), name: r.name, spec: r.spec, unit: r.unit,
+            wid: w.id, warehouse: w.name, dept: w.dept,
+            stock: qty, safe: Math.round(+r.safe), out: 0, price: +(+(r.price || 0)).toFixed(1),
+            flows: []
+          };
+          STOCK.unshift(item);
+          pushFlow({ type: "Excel批量入库", item, qty, before: 0, after: qty, who: "Excel 期初建档", note: "批量导入新物料" });
+        });
+        STORE.log(ME, "Excel 批量导入耗材物料", `新增 ${rows.length} 种物料`);
+        STORE.emit("lab:wh:update", {});
+        onDone && onDone();
+        return `已成功导入 ${rows.length} 种耗材物料并同步流水台账`;
+      }
+    });
+  }
+
+  function openStockMoveImport(onDone) {
+    const scopedList = STOCK.filter(r => PC.scope.level === "school" || !r.dept || PC.scopeFilter([r]).length);
+    const s1 = scopedList.find(x => x.stock >= 10) || scopedList[0] || STOCK[0];
+    const s2 = scopedList.find(x => x !== s1 && x.stock >= 5) || s1;
+    const cols = [
+      { key: "itemKey", label: "物料编码或名称", required: true, note: "填写物料编码（如 WLxxxxxx）或物料名称", example: s1.id, width: 150 },
+      { key: "warehouse", label: "所属库房", note: "同名物料跨库房时必填，按编码可留空", example: s1.warehouse, width: 165 },
+      { key: "dir", label: "业务类型", required: true, note: "入库 / 出库", example: "入库", width: 90 },
+      { key: "qty", label: "数量", required: true, note: "正整数；出库不可超过当前库存", example: "20", width: 80 },
+      { key: "who", label: "领用人或供应商", required: true, note: "出库填领用人/班级，入库填供应商/采购单号", example: "河源精工耗材供应商 · CG202612", width: 175 },
+      { key: "note", label: "用途备注", note: "选填", example: "第 14 周数控实训补库", width: 150 }
+    ];
+    const findItem = r => {
+      const k = String(r.itemKey || "").trim();
+      const w = r.warehouse ? whByNameOrId(r.warehouse) : null;
+      return STOCK.find(x => x.id === k) || STOCK.find(x => x.name === k && (!w || x.wid === w.id));
+    };
+    UI.excelImport({
+      title: "Excel 批量导入出入库单",
+      fileName: "实训耗材批量出入库模板",
+      scopeSubject: "耗材批量出入库",
+      desc: "支持一次上传多条采购入库与实训领用出库记录；系统自动防负库存拦截并同步生成仓库总流水。",
+      columns: cols,
+      templateSamples: [
+        { itemKey: s1.id, warehouse: s1.warehouse, dir: "入库", qty: "30", who: "定点协议供应商 · CG20261205", note: "期末实训集中补库" },
+        { itemKey: s2.id, warehouse: s2.warehouse, dir: "出库", qty: "5", who: "24数控1班 · 实训领用", note: "第 14 周实训课领用" }
+      ],
+      demoRows: () => [
+        { itemKey: s1.id, warehouse: s1.warehouse, dir: "入库", qty: "30", who: "定点协议供应商 · CG20261205", note: "期末实训集中补库" },
+        { itemKey: s2.id, warehouse: s2.warehouse, dir: "出库", qty: String(Math.min(5, Math.max(1, s2.stock))), who: "24数控1班 · 实训领用", note: "第 14 周实训课领用" }
+      ],
+      validate: r => {
+        const errs = [];
+        const it = findItem(r);
+        if (!it) { errs.push(`未匹配到物料「${r.itemKey}」`); return errs; }
+        const w = whById(it.wid);
+        if (w && w.status === "停用") errs.push(`库房「${w.name}」已停用`);
+        const pe = deptPermErr(it.dept);
+        if (pe) errs.push(pe);
+        if (!["入库", "出库"].includes(r.dir)) errs.push("业务类型须为「入库」或「出库」");
+        const q = +r.qty;
+        if (isNaN(q) || q <= 0) errs.push("数量须大于 0");
+        else if (r.dir === "出库" && q > it.stock) errs.push(`库存不足（当前仅剩 ${it.stock} ${it.unit}）`);
+        return errs;
+      },
+      onCommit: rows => {
+        rows.forEach(r => {
+          const it = findItem(r); if (!it) return;
+          const q = Math.round(+r.qty);
+          const before = it.stock;
+          if (r.dir === "出库") {
+            it.stock = Math.max(0, it.stock - q);
+            it.out += q;
+            pushFlow({ type: "Excel批量出库", item: it, qty: -q, before, after: it.stock, who: r.who, note: r.note });
+          } else {
+            it.stock += q;
+            pushFlow({ type: "Excel批量入库", item: it, qty: q, before, after: it.stock, who: r.who, note: r.note });
+          }
+        });
+        STORE.log(ME, "Excel 批量导入出入库单", `完成 ${rows.length} 条出入库记账`);
+        STORE.emit("lab:wh:update", {});
+        onDone && onDone();
+        return `已完成 ${rows.length} 条批量出入库记账，库存与总流水已更新`;
+      }
+    });
+  }
+
+  // ---------- 仓库管理（全新独立模块：库房档案 CRUD / 库间调拨 / 库存盘点 / 出入库总流水） ----------
+  PC.page("lab/warehouse", {
+    render(el, ctx) {
+      el.innerHTML = `${PC.header({
+        title: "仓库管理", tags: UI.ext(),
+        desc: "统筹管理全校实训总仓、专业部分仓、刀具危化专库与周转库；支持库房档案维护、库间调拨、定期盘点调账、总流水审计及 Excel 批量导入导出",
+        actions: `<button class="btn" data-go-stock>${icon("box-3-line")}耗材库存</button><button class="btn" data-imp-wh>${icon("upload-2-line")}Excel 导入仓库</button><button class="btn" data-exp-wh>${icon("download-2-line")}导出仓库 Excel</button><button class="btn" data-new-tr>${icon("exchange-line")}新建库间调拨</button><button class="btn primary" data-new-wh>${icon("add-line")}新增仓库</button>`
+      })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+
+      const renderKpi = () => {
+        const ws = scopedWarehouses();
+        const wids = new Set(ws.map(w => w.id));
+        const stList = STOCK.filter(s => wids.has(s.wid));
+        const totalVal = stList.reduce((s, r) => s + r.stock * r.price, 0);
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "实训仓库总数", value: ws.length, unit: "个", icon: "store-2-line", foot: `正常启用 ${ws.filter(w => w.status === "正常").length} 个` },
+          { label: "危化与高风险专库", value: ws.filter(w => w.risk === "高").length, unit: "个", icon: "shield-keyhole-line", tone: "warn", foot: "双人双锁重点管控" },
+          { label: "在库物料与低库存", value: stList.length, unit: "种", icon: "box-3-line", foot: `低库存预警 ${stList.filter(low).length} 种` },
+          { label: "库存总估值", value: (totalVal / 10000).toFixed(2), unit: "万元", icon: "funds-line", foot: `累计调拨 ${TRANSFERS.length} 单 · 盘点 ${AUDITS.length} 次` },
+          { label: "盘点中 / 停用", value: ws.filter(w => w.status !== "正常").length, unit: "个", icon: "clipboard-line", tone: ws.some(w => w.status !== "正常") ? "warn" : "" }
+        ], 5);
+      };
+      renderKpi();
+
+      let wt, trt, aut, flt;
+      const reloadAll = () => { renderKpi(); wt && wt.reload(); trt && trt.reload(); aut && aut.reload(); flt && flt.reload(); };
+
+      const whExportCols = [
+        { key: "id", label: "仓库编号", width: 90 },
+        { key: "name", label: "仓库名称", width: 170 },
+        { key: "type", label: "库房类型", width: 115 },
+        { key: "dept", label: "所属专业部", width: 130, get: r => r.dept || "全校公用" },
+        { key: "location", label: "楼宇位置", width: 130 },
+        { key: "area", label: "库容面积(㎡)", width: 95 },
+        { key: "risk", label: "安全等级", width: 80 },
+        { key: "keeper", label: "仓管员", width: 90 },
+        { key: "phone", label: "联系电话", width: 115 },
+        { key: "items", label: "在库品种", width: 85, get: r => whItems(r.id).length },
+        { key: "low", label: "低库存品种", width: 90, get: r => whItems(r.id).filter(low).length },
+        { key: "val", label: "库存估值(元)", width: 105, get: r => whValue(r.id).toFixed(1) },
+        { key: "status", label: "状态", width: 80 }
+      ];
+
+      function editWarehouse(w) {
+        const keeperOpts = DATA.TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
+        if (w && !keeperOpts.some(o => o.value === w.keeper)) keeperOpts.unshift({ value: w.keeper, label: `${w.keeper}（现仓管员）` });
+        const f = [
+          { key: "id", label: "仓库编号", type: "input", required: true, value: w ? w.id : ("CK" + pad(WAREHOUSES.length + 1)), placeholder: "例：CK28" },
+          { key: "name", label: "仓库名称", type: "input", required: true, value: w ? w.name : "", placeholder: "例：实训中心 E4 五轴刀具专库" },
+          { key: "type", label: "库房类型", type: "select", required: true, options: WH_TYPES, value: w ? w.type : "专业部分仓" },
+          { key: "dept", label: "所属专业部", type: "select", options: [{ value: "", label: "全校公用（实训中心/总务）" }, ...deptOpts.map(d => ({ value: d, label: d }))], value: w ? w.dept : (PC.scope.level === "dept" ? PC.scope.dept : "") },
+          { key: "building", label: "所在楼宇", type: "select", required: true, options: ["实训中心", "实训楼", "尚技楼", "崇德楼", "明德楼"], value: w ? w.building : "实训中心" },
+          { key: "room", label: "房间号", type: "input", required: true, value: w ? w.room : "", placeholder: "例：E408" },
+          { key: "area", label: "库容面积（㎡）", type: "number", required: true, value: w ? w.area : 60 },
+          { key: "risk", label: "安全管控等级", type: "radio", options: ["高", "中", "低"], value: w ? w.risk : "中" },
+          { key: "keeper", label: "责任仓管员", type: "select", required: true, options: keeperOpts, value: w ? w.keeper : "", placeholder: "搜索教职工姓名" },
+          { key: "phone", label: "联系电话", type: "input", value: w ? w.phone : "13800138000" },
+          { key: "status", label: "仓库状态", type: "radio", options: WH_STATUS, value: w ? w.status : "正常" },
+          { key: "note", label: "管理说明", type: "textarea", full: true, value: w ? w.note : "实行扫码出入库与月度盘点" }
+        ];
+        drawer({
+          title: w ? `编辑仓库档案 · ${w.id}` : "新增实训仓库", width: 760, body: form(f),
+          footer: [{ text: "取消" }, {
+            text: "保存仓库", type: "primary", onClick: dd => {
+              const v = readForm(dd.body, f); if (!v) return false;
+              const pe = deptPermErr(v.dept || (PC.scope.level === "dept" ? "全校公用" : ""));
+              if (pe) { toast(pe, "danger"); return false; }
+              if (!w && whById(v.id)) { toast("仓库编号已存在", "warn"); return false; }
+              const tgt = w || { id: v.id };
+              Object.assign(tgt, {
+                id: v.id, name: v.name, type: v.type, dept: v.dept,
+                building: v.building, room: v.room, location: `${v.building} ${v.room}`,
+                area: Math.max(5, +v.area || 50), risk: v.risk, keeper: v.keeper,
+                phone: v.phone || "—", status: v.status, note: v.note || ""
+              });
+              if (!w) WAREHOUSES.unshift(tgt);
+              else STOCK.filter(s => s.wid === tgt.id).forEach(s => { s.warehouse = tgt.name; s.dept = tgt.dept; });
+              STORE.log(ME, w ? "编辑仓库档案" : "新增实训仓库", `${tgt.id} ${tgt.name}`);
+              STORE.emit("lab:wh:update", { warehouse: tgt });
+              toast("仓库档案已保存并同步耗材台账", "ok");
+              reloadAll();
+            }
+          }]
+        });
+      }
+
+      function openWarehouseDetail(w) {
+        const items = whItems(w.id);
+        const flows = STOCK_FLOWS.filter(f => f.wid === w.id).slice(0, 12);
+        drawer({
+          title: `${w.name}（${w.id}）`, width: 780,
+          body: el2 => {
+            el2.innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(w.type, "brand")}${tag("安全等级 · " + w.risk, RISK_TONE[w.risk])}${tag(w.status, WH_STATUS_TONE[w.status])}</div>
+              ${desc([
+                ["所属专业部", esc(w.dept || "全校公用")],
+                ["楼宇 / 房号", esc(w.location)],
+                ["库容面积", `${w.area} ㎡`],
+                ["责任仓管员", `${esc(w.keeper)}（${esc(w.phone)}）`],
+                ["在库品种 / 低库存", `${items.length} 种 / <b style="color:${items.filter(low).length ? "var(--danger)" : "var(--ok)"}">${items.filter(low).length}</b> 种`],
+                ["库存估值", `${fmt(Math.round(whValue(w.id)))} 元`],
+                ["管理说明", esc(w.note || "—"), true]
+              ])}
+              <div class="mt12" data-t></div>`;
+            UI.tabs(el2.querySelector("[data-t]"), [
+              { key: "s", label: "在库物料明细", badge: items.length, render: bd => (bd.innerHTML = items.length ? `<table class="tbl"><thead><tr><th>编码</th><th>物料名称</th><th>规格</th><th>当前库存</th><th>安全库存</th><th>状态</th></tr></thead><tbody>${items.map(r => `<tr><td class="num">${r.id}</td><td><b>${esc(r.name)}</b></td><td class="muted">${esc(r.spec)}</td><td class="num"><b>${r.stock}</b> ${r.unit}</td><td class="num">${r.safe}</td><td>${low(r) ? tag("低库存", "danger") : tag("正常", "ok")}</td></tr>`).join("")}</tbody></table>` : UI.empty("该库房暂无在库物料")) },
+              { key: "f", label: "近期出入库流水", badge: flows.length, render: bd => (bd.innerHTML = flows.length ? timeline(flows.map(f => ({ time: f.time, text: `${esc(f.type)} · ${esc(f.itemName)} ${f.qty > 0 ? "+" : ""}${f.qty}${f.unit}（${f.before}→${f.after}） · ${esc(f.who)}`, tone: f.qty > 0 ? "ok" : "" }))) : UI.empty("暂无流水记录")) }
+            ]);
+          },
+          footer: [
+            { text: "关闭" },
+            { text: "发起盘点", onClick: () => openAuditModal(w) },
+            { text: "编辑档案", onClick: () => editWarehouse(w) },
+            { text: "查看耗材库存", type: "primary", onClick: () => PC.go("lab/stock", { wid: w.id }) }
+          ]
+        });
+      }
+
+      function openTransferModal(presetFromWid) {
+        const ws = scopedWarehouses().filter(w => w.status === "正常");
+        if (ws.length < 2) { toast("至少需要 2 个正常启用库房才可发起调拨", "warn"); return; }
+        const fromInit = (presetFromWid && ws.find(w => w.id === presetFromWid)) || ws.find(w => whItems(w.id).some(x => x.stock > 0)) || ws[0];
+        const toInit = ws.find(w => w.id !== fromInit.id) || ws[1];
+        modal({
+          title: "新建库间调拨单（总仓 ⇄ 分仓）", width: 680,
+          body: m => {
+            m.innerHTML = `<div class="form">
+              <div class="fi"><label class="req">调出库房</label><select class="select" name="fromWid">${ws.map(w => `<option value="${w.id}" ${w.id === fromInit.id ? "selected" : ""}>${esc(w.id + " " + w.name)}</option>`).join("")}</select></div>
+              <div class="fi"><label class="req">调入库房</label><select class="select" name="toWid">${ws.map(w => `<option value="${w.id}" ${w.id === toInit.id ? "selected" : ""}>${esc(w.id + " " + w.name)}</option>`).join("")}</select></div>
+              <div class="fi full"><label class="req">调出物料（自动读取调出仓实时可用库存）</label><select class="select" name="itemId"></select></div>
+              <div class="fi"><label class="req">调拨数量</label><input class="input" type="number" name="qty" min="1" value="10"><div class="hint" data-max></div></div>
+              <div class="fi"><label class="req">申请/经办人</label><input class="input" name="applicant" value="${esc(ME)}"></div>
+              <div class="fi full"><label>调拨用途说明</label><input class="input" name="note" placeholder="例：实训周集中补库 / 技能竞赛应急调剂"></div>
+            </div>`;
+            const fillItems = () => {
+              const fid = m.querySelector("[name=fromWid]").value;
+              const items = whItems(fid).filter(x => x.stock > 0);
+              const sel = m.querySelector("[name=itemId]");
+              sel.innerHTML = items.length
+                ? items.map(x => `<option value="${x.id}">${esc(x.name)}（${esc(x.spec)}） · 可用 ${x.stock} ${x.unit}</option>`).join("")
+                : `<option value="">该库房暂无可用库存物料</option>`;
+              UI.syncCombo && UI.syncCombo(sel);
+              updHint();
+            };
+            const updHint = () => {
+              const it = STOCK.find(x => x.id === m.querySelector("[name=itemId]").value);
+              m.querySelector("[data-max]").textContent = it ? `当前可用库存：${it.stock} ${it.unit}，安全库存：${it.safe} ${it.unit}` : "请更换有库存的调出库房";
+            };
+            fillItems();
+            m.querySelector("[name=fromWid]").addEventListener("change", fillItems);
+            m.querySelector("[name=itemId]").addEventListener("change", updHint);
+          },
+          footer: [{ text: "取消" }, {
+            text: "确认调拨并双边记账", type: "primary", onClick: mm => {
+              const fromWid = mm.body.querySelector("[name=fromWid]").value;
+              const toWid = mm.body.querySelector("[name=toWid]").value;
+              const itemId = mm.body.querySelector("[name=itemId]").value;
+              const qty = Math.round(+mm.body.querySelector("[name=qty]").value);
+              const applicant = mm.body.querySelector("[name=applicant]").value.trim();
+              const note = mm.body.querySelector("[name=note]").value.trim();
+              if (fromWid === toWid) { toast("调出库房与调入库房不能相同", "warn"); return false; }
+              const src = STOCK.find(x => x.id === itemId);
+              if (!src) { toast("请选择有效物料", "warn"); return false; }
+              if (!qty || qty <= 0) { toast("调拨数量须大于 0", "warn"); return false; }
+              if (qty > src.stock) { toast(`调出库房库存不足（可用 ${src.stock} ${src.unit}）`, "danger"); return false; }
+              if (!applicant) { toast("请填写经办人", "warn"); return false; }
+              const fw = whById(fromWid), tw = whById(toWid);
+              const srcBefore = src.stock;
+              src.stock -= qty; src.out += qty;
+              pushFlow({ type: "库间调出", item: src, qty: -qty, before: srcBefore, after: src.stock, who: `调至 ${tw.name}（${applicant}）`, note });
+              let dst = STOCK.find(x => x.wid === tw.id && x.name === src.name && x.spec === src.spec);
+              if (!dst) {
+                dst = { id: STORE.seq("WL20"), name: src.name, spec: src.spec, unit: src.unit, wid: tw.id, warehouse: tw.name, dept: tw.dept, stock: 0, safe: src.safe, out: 0, price: src.price, flows: [] };
+                STOCK.unshift(dst);
+              }
+              const dstBefore = dst.stock;
+              dst.stock += qty;
+              pushFlow({ type: "库间调入", item: dst, qty, before: dstBefore, after: dst.stock, who: `来自 ${fw.name}（${applicant}）`, note });
+              const tr = { id: STORE.seq("DB"), time: nowStr(), fromWid: fw.id, fromName: fw.name, toWid: tw.id, toName: tw.name, dept: tw.dept || fw.dept, itemId: src.id, itemName: src.name, spec: src.spec, unit: src.unit, qty, applicant, status: "已完成", note: note || "库间调剂" };
+              TRANSFERS.unshift(tr);
+              STORE.log(ME, "库间调拨", `${tr.id} ${fw.name} → ${tw.name} ${src.name} ${qty}${src.unit}`);
+              STORE.emit("lab:wh:update", { transfer: tr });
+              toast(`调拨完成（${tr.id}）：已从「${fw.name}」调拨 ${qty} ${src.unit} 至「${tw.name}」`, "ok");
+              reloadAll();
+            }
+          }]
+        });
+      }
+
+      function openAuditModal(presetWh) {
+        const ws = scopedWarehouses().filter(w => w.status !== "停用");
+        const initW = presetWh || ws[0];
+        if (!initW) { toast("暂无可盘点库房", "warn"); return; }
+        drawer({
+          title: "发起库房库存盘点（实盘调账）", width: 820,
+          body: bd => {
+            bd.innerHTML = `<div class="form" style="margin-bottom:12px;">
+              <div class="fi"><label class="req">盘点库房</label><select class="select" name="wid">${ws.map(w => `<option value="${w.id}" ${w.id === initW.id ? "selected" : ""}>${esc(w.id + " " + w.name)}</option>`).join("")}</select></div>
+              <div class="fi"><label class="req">盘点责任人</label><input class="input" name="checker" value="${esc(initW.keeper)}"></div>
+            </div>
+            <div class="card"><div class="card-hd"><h3>实盘数量录入（修改实盘数将实时计算盘盈/盘亏）</h3><span class="muted" data-sum style="font-size:12px;"></span></div><div data-audit-list style="max-height:420px;overflow:auto;"></div></div>`;
+            const drawItems = () => {
+              const wid = bd.querySelector("[name=wid]").value;
+              const w = whById(wid);
+              if (w) bd.querySelector("[name=checker]").value = w.keeper;
+              const items = whItems(wid);
+              const box = bd.querySelector("[data-audit-list]");
+              if (!items.length) { box.innerHTML = UI.empty("该库房暂无在库物料"); bd.querySelector("[data-sum]").textContent = ""; return; }
+              box.innerHTML = `<table class="tbl"><thead><tr><th>编码</th><th>物料名称</th><th>规格</th><th>账面库存</th><th>实盘数量</th><th>盈亏差额</th></tr></thead><tbody>${items.map(it => `<tr data-item="${it.id}"><td class="num">${it.id}</td><td><b>${esc(it.name)}</b></td><td class="muted">${esc(it.spec)}</td><td class="num">${it.stock} ${it.unit}</td><td><input class="input" type="number" min="0" data-act="${it.id}" data-book="${it.stock}" value="${it.stock}" style="width:96px;"></td><td data-diff="${it.id}">${tag("相符", "ok")}</td></tr>`).join("")}</tbody></table>`;
+              const recalc = () => {
+                let dCnt = 0, plus = 0, minus = 0;
+                box.querySelectorAll("[data-act]").forEach(inp => {
+                  const diff = Math.round(+inp.value) - (+inp.dataset.book);
+                  const cell = box.querySelector(`[data-diff="${inp.dataset.act}"]`);
+                  if (diff > 0) { dCnt++; plus += diff; cell.innerHTML = tag(`盘盈 +${diff}`, "brand"); }
+                  else if (diff < 0) { dCnt++; minus += Math.abs(diff); cell.innerHTML = tag(`盘亏 ${diff}`, "danger"); }
+                  else cell.innerHTML = tag("相符", "ok");
+                });
+                bd.querySelector("[data-sum]").textContent = dCnt ? `共 ${items.length} 种，差异 ${dCnt} 种（盘盈 +${plus} / 盘亏 -${minus}）` : `共 ${items.length} 种，全部账实相符`;
+              };
+              recalc();
+              box.addEventListener("input", recalc);
+            };
+            drawItems();
+            bd.querySelector("[name=wid]").addEventListener("change", drawItems);
+          },
+          footer: [{ text: "取消" }, {
+            text: "提交盘点并自动调账", type: "primary", onClick: dd => {
+              const wid = dd.body.querySelector("[name=wid]").value;
+              const checker = dd.body.querySelector("[name=checker]").value.trim() || ME;
+              const w = whById(wid);
+              const items = whItems(wid);
+              if (!items.length) { toast("该库房无在库物料", "warn"); return false; }
+              const details = [];
+              let plus = 0, minus = 0;
+              items.forEach(it => {
+                const inp = dd.body.querySelector(`[data-act="${it.id}"]`);
+                const actual = Math.max(0, Math.round(+(inp ? inp.value : it.stock)));
+                const book = it.stock;
+                const diff = actual - book;
+                details.push({ itemId: it.id, itemName: it.name, spec: it.spec, unit: it.unit, book, actual, diff });
+                if (diff !== 0) {
+                  it.stock = actual;
+                  if (diff > 0) { plus += diff; pushFlow({ type: "盘盈入库", item: it, qty: diff, before: book, after: actual, who: `盘点人 ${checker}`, note: "库存盘点自动调账" }); }
+                  else { minus += Math.abs(diff); pushFlow({ type: "盘亏出库", item: it, qty: diff, before: book, after: actual, who: `盘点人 ${checker}`, note: "库存盘点自动调账" }); }
+                }
+              });
+              const diffItems = details.filter(x => x.diff !== 0).length;
+              const au = {
+                id: STORE.seq("PD"), date: fmtDate(DATA.TODAY), wid: w.id, warehouse: w.name, dept: w.dept, checker,
+                totalItems: details.length, diffItems,
+                diffSummary: diffItems ? `盘盈 +${plus} / 盘亏 -${minus}` : "账实相符",
+                status: "已完成", details
+              };
+              AUDITS.unshift(au);
+              if (w.status === "盘点中") w.status = "正常";
+              STORE.log(ME, "库存盘点调账", `${au.id} ${w.name}（${au.diffSummary}）`);
+              STORE.emit("lab:wh:update", { audit: au });
+              toast(`盘点单 ${au.id} 已归档（${au.diffSummary}），账面库存已同步校准`, "ok");
+              reloadAll();
+            }
+          }]
+        });
+      }
+
+      const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "list", label: "库房档案", render: bd => {
+            wt = table(bd, {
+              rowKey: "id", dataFn: scopedWarehouses, selectable: true,
+              filters: [
+                { key: "q", placeholder: "编号 / 仓库名称 / 仓管员 / 位置", match: (r, v) => (r.id + r.name + r.keeper + r.location).includes(v), width: 200 },
+                { key: "type", label: "库房类型", type: "select", options: WH_TYPES, width: 120 },
+                { key: "dept", label: "专业部", type: "select", options: ["全校公用", ...deptOpts], match: (r, v) => (r.dept || "全校公用") === v, width: 140 },
+                { key: "status", label: "状态", type: "select", options: WH_STATUS, width: 95 }
+              ],
+              batchActions: [
+                { text: "导出勾选 Excel", icon: "file-excel-2-line", onClick: (rows, api) => { exportXls("实训仓库档案（已勾选）", whExportCols, rows); api.clearSelection(); } },
+                { text: "设为盘点中", icon: "clipboard-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "盘点中")); STORE.log(ME, "批量设库房盘点中", rows.map(r => r.id).join("、")); STORE.emit("lab:wh:update", {}); toast(`已将 ${rows.length} 个库房设为盘点中`, "warn"); api.clearSelection(); reloadAll(); } },
+                { text: "停用库房", icon: "forbid-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "停用")); STORE.log(ME, "批量停用库房", rows.map(r => r.id).join("、")); STORE.emit("lab:wh:update", {}); toast(`已停用 ${rows.length} 个库房，停用期间不可出入库`, "warn"); api.clearSelection(); reloadAll(); } },
+                { text: "恢复启用", icon: "checkbox-circle-line", onClick: (rows, api) => { rows.forEach(r => (r.status = "正常")); STORE.log(ME, "批量恢复库房", rows.length + " 个"); STORE.emit("lab:wh:update", {}); toast("已恢复正常启用", "ok"); api.clearSelection(); reloadAll(); } }
+              ],
+              columns: [
+                { title: "编号", render: r => `<b class="num">${r.id}</b>` },
+                { title: "仓库名称", render: r => `<b>${esc(r.name)}</b>` },
+                { title: "类型", render: r => tag(r.type, r.type === "刀具危化专库" ? "danger" : r.type === "校级总仓" ? "brand" : "") },
+                { title: "归属专业部", render: r => esc(r.dept ? r.dept.replace("专业部", "") : "全校公用") },
+                { title: "位置 / 面积", render: r => `${esc(r.location)} <span class="muted">(${r.area}㎡)</span>` },
+                { title: "安全", align: "center", render: r => tag(r.risk, RISK_TONE[r.risk]) },
+                { title: "仓管员", key: "keeper" },
+                { title: "物料 / 低库存", align: "center", render: r => { const it = whItems(r.id); const lw = it.filter(low).length; return `<span class="num">${it.length}</span>${lw ? ` / <b style="color:var(--danger)">${lw}</b>` : ""}`; } },
+                { title: "状态", render: r => tag(r.status, WH_STATUS_TONE[r.status]) },
+                { title: "操作", cls: "c-ops", render: () => ops([{ op: "stock", text: "库存" }, { op: "audit", text: "盘点" }, { op: "edit", text: "编辑" }]) }
+              ],
+              onRowClick: openWarehouseDetail,
+              onOp: (op, r) => op === "stock" ? PC.go("lab/stock", { wid: r.id }) : op === "audit" ? openAuditModal(r) : editWarehouse(r)
+            });
+          }
+        },
+        {
+          key: "transfer", label: "库间调拨", render: bd => {
+            trt = table(bd, {
+              rowKey: "id", dataFn: () => TRANSFERS.filter(r => PC.scope.level === "school" || !r.dept || PC.scopeFilter([r]).length),
+              toolbar: `<button class="btn" data-exp-tr>${icon("download-2-line")}导出调拨单 Excel</button><button class="btn primary" data-add-tr>${icon("exchange-line")}新建库间调拨</button>`,
+              filters: [{ key: "q", placeholder: "单号 / 物料 / 库房 / 经办人", match: (r, v) => (r.id + r.itemName + r.fromName + r.toName + r.applicant).includes(v), width: 220 }],
+              columns: [
+                { title: "调拨单号", render: r => `<span class="num">${r.id}</span>` },
+                { title: "调拨时间", render: r => `<span class="num">${r.time.slice(5)}</span>` },
+                { title: "调出库房", key: "fromName" },
+                { title: "调入库房", render: r => `<b>${esc(r.toName)}</b>` },
+                { title: "物料与规格", render: r => `<b>${esc(r.itemName)}</b> <span class="muted">${esc(r.spec)}</span>` },
+                { title: "调拨数量", align: "center", render: r => `<b class="num">${r.qty}</b> <span class="muted">${r.unit}</span>` },
+                { title: "经办人", key: "applicant" },
+                { title: "说明", render: r => `<span class="muted">${esc(r.note)}</span>` },
+                { title: "状态", render: r => tag(r.status, "ok") }
+              ]
+            });
+            UI.on(bd, "click", "[data-add-tr]", () => openTransferModal());
+            UI.on(bd, "click", "[data-exp-tr]", () => exportXls("实训仓库库间调拨台账", [
+              { key: "id", label: "调拨单号", width: 120 }, { key: "time", label: "调拨时间", width: 135 },
+              { key: "fromName", label: "调出库房", width: 165 }, { key: "toName", label: "调入库房", width: 165 },
+              { key: "itemName", label: "物料名称", width: 130 }, { key: "spec", label: "规格", width: 120 },
+              { key: "qty", label: "调拨数量", width: 85 }, { key: "unit", label: "单位", width: 65 },
+              { key: "applicant", label: "经办人", width: 125 }, { key: "note", label: "用途说明", width: 160 }, { key: "status", label: "状态", width: 80 }
+            ], TRANSFERS));
+          }
+        },
+        {
+          key: "audit", label: "库存盘点", render: bd => {
+            aut = table(bd, {
+              rowKey: "id", dataFn: () => AUDITS.filter(r => PC.scope.level === "school" || !r.dept || PC.scopeFilter([r]).length),
+              toolbar: `<button class="btn" data-exp-au>${icon("download-2-line")}导出盘点记录 Excel</button><button class="btn primary" data-add-au>${icon("clipboard-line")}发起库房盘点</button>`,
+              filters: [{ key: "q", placeholder: "盘点单号 / 库房 / 盘点人", match: (r, v) => (r.id + r.warehouse + r.checker).includes(v), width: 200 }],
+              columns: [
+                { title: "盘点单号", render: r => `<span class="num">${r.id}</span>` },
+                { title: "盘点日期", render: r => `<span class="num">${r.date}</span>` },
+                { title: "盘点库房", render: r => `<b>${esc(r.warehouse)}</b>` },
+                { title: "归属专业部", render: r => esc(r.dept ? r.dept.replace("专业部", "") : "全校公用") },
+                { title: "盘点人", key: "checker" },
+                { title: "盘点品种", align: "center", render: r => `<span class="num">${r.totalItems}</span>` },
+                { title: "差异品种", align: "center", render: r => `<b class="num" style="color:${r.diffItems ? "var(--danger)" : "var(--ok)"}">${r.diffItems}</b>` },
+                { title: "盈亏汇总", render: r => tag(r.diffSummary, r.diffItems ? "warn" : "ok") },
+                { title: "操作", cls: "c-ops", render: () => ops([{ op: "v", text: "明细" }]) }
+              ],
+              onRowClick: openAuditDetail, onOp: (o, r) => openAuditDetail(r)
+            });
+            function openAuditDetail(r) {
+              drawer({
+                title: `盘点明细 · ${r.id}（${r.warehouse}）`, width: 720,
+                body: `${desc([["盘点单号", r.id], ["盘点日期", r.date], ["盘点库房", esc(r.warehouse)], ["盘点责任人", esc(r.checker)], ["盈亏汇总", tag(r.diffSummary, r.diffItems ? "warn" : "ok")]])}<div class="mt12"><table class="tbl"><thead><tr><th>编码</th><th>物料名称</th><th>规格</th><th>账面库存</th><th>实盘数量</th><th>差额</th></tr></thead><tbody>${r.details.map(d => `<tr><td class="num">${d.itemId}</td><td><b>${esc(d.itemName)}</b></td><td class="muted">${esc(d.spec)}</td><td class="num">${d.book} ${d.unit}</td><td class="num">${d.actual} ${d.unit}</td><td>${d.diff > 0 ? tag(`+${d.diff}`, "brand") : d.diff < 0 ? tag(`${d.diff}`, "danger") : tag("相符", "ok")}</td></tr>`).join("")}</tbody></table></div>`,
+                footer: [{ text: "关闭" }, { text: "导出本单明细 Excel", type: "primary", onClick: () => exportXls(`盘点明细_${r.id}`, [
+                  { key: "itemId", label: "物料编码", width: 100 }, { key: "itemName", label: "物料名称", width: 140 }, { key: "spec", label: "规格", width: 120 },
+                  { key: "book", label: "账面库存", width: 90 }, { key: "actual", label: "实盘数量", width: 90 }, { key: "diff", label: "盈亏差额", width: 90 }, { key: "unit", label: "单位", width: 65 }
+                ], r.details) }]
+              });
+            }
+            UI.on(bd, "click", "[data-add-au]", () => openAuditModal());
+            UI.on(bd, "click", "[data-exp-au]", () => exportXls("实训仓库盘点汇总表", [
+              { key: "id", label: "盘点单号", width: 120 }, { key: "date", label: "盘点日期", width: 105 }, { key: "warehouse", label: "盘点库房", width: 165 },
+              { key: "dept", label: "专业部", width: 125, get: r => r.dept || "全校公用" }, { key: "checker", label: "盘点人", width: 95 },
+              { key: "totalItems", label: "盘点品种", width: 85 }, { key: "diffItems", label: "差异品种", width: 85 }, { key: "diffSummary", label: "盈亏汇总", width: 145 }
+            ], AUDITS));
+          }
+        },
+        {
+          key: "flows", label: "出入库总流水", render: bd => {
+            flt = table(bd, {
+              rowKey: "id", dataFn: () => STOCK_FLOWS.filter(r => PC.scope.level === "school" || !r.dept || PC.scopeFilter([r]).length),
+              toolbar: `<button class="btn" data-exp-fl>${icon("download-2-line")}导出总流水 Excel</button>`,
+              filters: [
+                { key: "q", placeholder: "单号 / 物料 / 库房 / 领用人", match: (r, v) => (r.id + r.itemId + r.itemName + r.warehouse + r.who).includes(v), width: 210 },
+                { key: "type", label: "业务类型", type: "select", options: ["采购入库", "实训领用出库", "库间调入", "库间调出", "盘盈入库", "盘亏出库", "Excel批量入库", "Excel批量出库"], width: 135 }
+              ],
+              columns: [
+                { title: "流水号", render: r => `<span class="num">${r.id}</span>` },
+                { title: "时间", render: r => `<span class="num">${r.time.slice(5)}</span>` },
+                { title: "业务类型", render: r => tag(r.type, r.qty > 0 ? "ok" : r.type.includes("盘亏") ? "danger" : "brand") },
+                { title: "库房", key: "warehouse" },
+                { title: "物料", render: r => `<b>${esc(r.itemName)}</b> <span class="muted">${esc(r.spec)}</span>` },
+                { title: "变动", align: "center", render: r => `<b class="num" style="color:${r.qty > 0 ? "var(--ok)" : "var(--danger)"}">${r.qty > 0 ? "+" : ""}${r.qty}</b> <span class="muted">${r.unit}</span>` },
+                { title: "结存变更", align: "center", render: r => `<span class="num muted">${r.before} → <b>${r.after}</b></span>` },
+                { title: "领用人 / 来源", render: r => esc(r.who) }
+              ]
+            });
+            UI.on(bd, "click", "[data-exp-fl]", () => exportXls("实训仓库出入库总流水", [
+              { key: "id", label: "流水号", width: 110 }, { key: "time", label: "操作时间", width: 135 }, { key: "type", label: "业务类型", width: 115 },
+              { key: "warehouse", label: "所属库房", width: 165 }, { key: "itemId", label: "物料编码", width: 100 }, { key: "itemName", label: "物料名称", width: 135 },
+              { key: "spec", label: "规格", width: 120 }, { key: "qty", label: "变动数量", width: 85 }, { key: "unit", label: "单位", width: 65 },
+              { key: "before", label: "变更前库存", width: 90 }, { key: "after", label: "变更后库存", width: 90 }, { key: "who", label: "领用人/来源", width: 165 }, { key: "note", label: "备注", width: 140 }
+            ], STOCK_FLOWS.filter(r => PC.scope.level === "school" || !r.dept || PC.scopeFilter([r]).length)));
+          }
+        }
+      ], (ctx && ctx.params && ctx.params.tab) || "list");
+      void tabs;
+
+      STORE.on("lab:wh:update", () => { if (el.isConnected) reloadAll(); });
+      UI.on(el, "click", "[data-go-stock]", () => PC.go("lab/stock"));
+      UI.on(el, "click", "[data-new-wh]", () => editWarehouse(null));
+      UI.on(el, "click", "[data-new-tr]", () => openTransferModal());
+      UI.on(el, "click", "[data-imp-wh]", () => openWarehouseImport(reloadAll));
+      UI.on(el, "click", "[data-exp-wh]", () => exportXls("实训仓库档案台账", whExportCols, scopedWarehouses()));
+    }
+  });
+
+  // ---------- 耗材库存（与仓库管理实时同步 + Excel 批量导入物料/出入库/导出） ----------
   PC.page("lab/stock", {
-    render(el) {
-      const st = { wid: "" };
+    render(el, ctx) {
+      const st = { wid: (ctx && ctx.params && ctx.params.wid) || "" };
       const all = () => STOCK.filter(r => (!st.wid || r.wid === st.wid) && (PC.scope.level === "school" || r.dept === "" || PC.scopeFilter([r]).length));
-      el.innerHTML = `${PC.header({ title: "耗材仓库", tags: UI.ext(), desc: `${SCHOOL.warehouses} 个实训与办公库房统一台账，扫码出入库，低于安全库存自动提示采购`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn" data-po>${icon("file-list-3-line")}生成采购单</button><button class="btn primary" data-new>${icon("add-line")}新增物料</button>` })}<div data-kpi></div><div class="split"><div class="card"><div class="card-hd"><h3>库房</h3><span class="muted" style="font-size:12px;">${WAREHOUSES.length} 个</span></div><div class="tree lb-wh" data-tree style="max-height:620px;overflow:auto;"></div></div><div class="card" data-tbl></div></div>`;
-      const renderKpi = () => { const a = STOCK.filter(r => PC.scope.level === "school" || r.dept === "" || PC.scopeFilter([r]).length); el.querySelector("[data-kpi]").innerHTML = kpis([
-        { label: "库房", value: SCHOOL.warehouses, unit: "个", icon: "archive-line" },
-        { label: "物料品种", value: a.length, unit: "种", icon: "box-3-line" },
-        { label: "低于安全库存", value: a.filter(low).length, unit: "种", icon: "alarm-warning-line", tone: "warn" },
-        { label: "本月出库", value: fmt(a.reduce((s, r) => s + r.out, 0)), unit: "件", icon: "truck-line" }
-      ], 4); };
-      const drawTree = () => { el.querySelector("[data-tree]").innerHTML = `<div class="tn ${!st.wid ? "on" : ""}" data-w="">${icon("stack-line")}全部库房<small>${STOCK.length}</small></div>` + WAREHOUSES.map(w => `<div class="tn ${st.wid === w.id ? "on" : ""}" data-w="${w.id}">${icon("archive-line")}<span class="ellipsis">${esc(w.name)}</span><small>${STOCK.filter(r => r.wid === w.id).length}</small></div>`).join(""); };
+      el.innerHTML = `${PC.header({
+        title: "耗材库存", tags: UI.ext(),
+        desc: "与「仓库管理」实时联动，按库房管理全校耗材台账、扫码出入库、低库存采购及 Excel 批量导入导出",
+        actions: `<button class="btn" data-go-wh>${icon("store-2-line")}仓库管理</button><button class="btn" data-imp-mat>${icon("upload-2-line")}Excel 导入物料</button><button class="btn" data-imp-mv>${icon("file-excel-2-line")}Excel 批量出入库</button><button class="btn" data-exp>${icon("download-2-line")}导出 Excel</button><button class="btn" data-po>${icon("file-list-3-line")}生成采购单</button><button class="btn primary" data-new>${icon("add-line")}新增物料</button>`
+      })}<div data-kpi></div><div class="split"><div class="card"><div class="card-hd"><h3>库房</h3><span class="muted" data-wh-cnt style="font-size:12px;"></span></div><div class="tree lb-wh" data-tree style="max-height:620px;overflow:auto;"></div></div><div class="card" data-tbl></div></div>`;
+
+      const stockExportCols = [
+        { key: "id", label: "物料编码", width: 105 }, { key: "name", label: "物料名称", width: 145 }, { key: "spec", label: "规格型号", width: 130 },
+        { key: "unit", label: "单位", width: 65 }, { key: "warehouse", label: "所属库房", width: 170 },
+        { key: "dept", label: "所属专业部", width: 130, get: r => r.dept || "全校公用" },
+        { key: "stock", label: "当前库存", width: 85 }, { key: "safe", label: "安全库存", width: 85 }, { key: "out", label: "本月出库", width: 85 },
+        { key: "price", label: "参考单价(元)", width: 95 }, { key: "status", label: "库存状态", width: 85, get: r => low(r) ? "低库存" : "正常" }
+      ];
+
+      const renderKpi = () => {
+        const ws = scopedWarehouses();
+        const a = STOCK.filter(r => PC.scope.level === "school" || r.dept === "" || PC.scopeFilter([r]).length);
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "在管库房", value: ws.length, unit: "个", icon: "archive-line", foot: `正常 ${ws.filter(w => w.status === "正常").length} 个` },
+          { label: "物料品种", value: a.length, unit: "种", icon: "box-3-line" },
+          { label: "低于安全库存", value: a.filter(low).length, unit: "种", icon: "alarm-warning-line", tone: "warn" },
+          { label: "本月出库", value: fmt(a.reduce((s, r) => s + r.out, 0)), unit: "件", icon: "truck-line" }
+        ], 4);
+      };
+      const drawTree = () => {
+        const ws = scopedWarehouses();
+        el.querySelector("[data-wh-cnt]").textContent = `${ws.length} 个`;
+        el.querySelector("[data-tree]").innerHTML = `<div class="tn ${!st.wid ? "on" : ""}" data-w="">${icon("stack-line")}全部库房<small>${STOCK.filter(r => PC.scope.level === "school" || !r.dept || PC.scopeFilter([r]).length).length}</small></div>` + ws.map(w => `<div class="tn ${st.wid === w.id ? "on" : ""}" data-w="${w.id}">${icon("archive-line")}<span class="ellipsis">${esc(w.name)}${w.status !== "正常" ? ` [${w.status}]` : ""}</span><small>${STOCK.filter(r => r.wid === w.id).length}</small></div>`).join("");
+      };
       renderKpi(); drawTree();
-      const move = (r, dir) => { const f = [{ key: "qty", label: `${dir}数量（${r.unit}）`, type: "number", required: true }, { key: "who", label: dir === "出库" ? "领用人 / 用途" : "供应商 / 采购单号", type: "input", required: true }]; modal({ title: `${dir} · ${r.name}`, body: desc([["当前库存", `${r.stock} ${r.unit}`], ["安全库存", `${r.safe} ${r.unit}`]]) + `<div class="mt12">${form(f)}</div>`, footer: [{ text: "取消" }, { text: "确认" + dir, type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; const q = +v.qty; if (q <= 0) { toast("数量应大于 0", "warn"); return false; } if (dir === "出库" && q > r.stock) { toast("库存不足", "danger"); return false; } r.stock += dir === "出库" ? -q : q; if (dir === "出库") r.out += q; r.flows.unshift({ time: nowStr(), text: `${dir} ${q} ${r.unit}，${esc(v.who)}`, tone: dir === "入库" ? "ok" : "" }); STORE.log(ME, "耗材" + dir, `${r.id} ${r.name} ${q}${r.unit}`); toast(`${dir}完成，当前库存 ${r.stock} ${r.unit}${low(r) ? "（低于安全库存）" : ""}`, low(r) ? "warn" : "ok"); t.reload(); renderKpi(); drawTree(); } }] }); };
-      const t = table(el.querySelector("[data-tbl]"), { rowKey: "id", dataFn: all, selectable: true,
-        filters: [{ key: "q", placeholder: "物料编码 / 名称", match: (r, v) => (r.id + r.name).includes(v), width: 160 }, { key: "low", label: "库存状态", type: "select", options: ["正常", "低库存"], match: (r, v) => (low(r) ? "低库存" : "正常") === v, width: 100 }],
-        batchActions: [{ text: "生成采购单", icon: "file-list-3-line", onClick: (rows, api) => { STORE.log(ME, "生成耗材采购单", rows.length + " 种"); toast(`已生成采购申请（${rows.length} 种），推送 OA 采购流程`, "ok"); api.clearSelection(); } }],
+
+      const move = (r, dir) => {
+        const w = whById(r.wid);
+        if (w && w.status === "停用") { toast(`所属库房「${w.name}」已停用，请先在「仓库管理」恢复启用`, "danger"); return; }
+        const f = [{ key: "qty", label: `${dir}数量（${r.unit}）`, type: "number", required: true }, { key: "who", label: dir === "出库" ? "领用人 / 用途" : "供应商 / 采购单号", type: "input", required: true }];
+        modal({
+          title: `${dir} · ${r.name}`,
+          body: desc([["所属库房", esc(r.warehouse)], ["当前库存", `${r.stock} ${r.unit}`], ["安全库存", `${r.safe} ${r.unit}`]]) + `<div class="mt12">${form(f)}</div>`,
+          footer: [{ text: "取消" }, {
+            text: "确认" + dir, type: "primary", onClick: m => {
+              const v = readForm(m.body, f); if (!v) return false;
+              const q = Math.round(+v.qty);
+              if (q <= 0) { toast("数量应大于 0", "warn"); return false; }
+              if (dir === "出库" && q > r.stock) { toast("库存不足", "danger"); return false; }
+              const before = r.stock;
+              r.stock += dir === "出库" ? -q : q;
+              if (dir === "出库") r.out += q;
+              pushFlow({ type: dir === "入库" ? "采购入库" : "实训领用出库", item: r, qty: dir === "入库" ? q : -q, before, after: r.stock, who: v.who });
+              STORE.log(ME, "耗材" + dir, `${r.id} ${r.name} ${q}${r.unit}`);
+              STORE.emit("lab:wh:update", {});
+              toast(`${dir}完成，当前库存 ${r.stock} ${r.unit}${low(r) ? "（低于安全库存）" : ""}`, low(r) ? "warn" : "ok");
+              t.reload(); renderKpi(); drawTree();
+            }
+          }]
+        });
+      };
+
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", dataFn: all, selectable: true,
+        filters: [{ key: "q", placeholder: "物料编码 / 名称 / 规格", match: (r, v) => (r.id + r.name + r.spec).includes(v), width: 180 }, { key: "low", label: "库存状态", type: "select", options: ["正常", "低库存"], match: (r, v) => (low(r) ? "低库存" : "正常") === v, width: 100 }],
+        batchActions: [
+          { text: "导出勾选 Excel", icon: "file-excel-2-line", onClick: (rows, api) => { exportXls("耗材库存台账（已勾选）", stockExportCols, rows); api.clearSelection(); } },
+          { text: "生成采购单", icon: "file-list-3-line", onClick: (rows, api) => { STORE.log(ME, "生成耗材采购单", rows.length + " 种"); toast(`已生成采购申请（${rows.length} 种），推送 OA 采购流程`, "ok"); api.clearSelection(); } }
+        ],
         columns: [{ title: "物料编码", render: r => `<span class="num">${r.id}</span>` }, { title: "名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "规格", render: r => `<span class="muted">${esc(r.spec)}</span>` }, { title: "所属库房", key: "warehouse" }, { title: "当前库存", align: "center", render: r => `<b class="num" style="color:${low(r) ? "var(--danger)" : "inherit"}">${r.stock}</b> <span class="muted">${r.unit}</span>` }, { title: "安全库存", align: "center", render: r => `<span class="num">${r.safe}</span>` }, { title: "本月出库", align: "center", render: r => `<span class="num">${r.out}</span>` }, { title: "状态", render: r => low(r) ? tag("低库存", "danger") : tag("正常", "ok") }, { title: "操作", cls: "c-ops", render: () => ops([{ op: "in", text: "入库" }, { op: "out", text: "出库" }]) }],
         onOp: (op, r) => move(r, op === "in" ? "入库" : "出库"),
-        onRowClick: r => drawer({ title: `${r.name} · ${r.id}`, width: 560, body: `${desc([["规格", esc(r.spec)], ["单位", r.unit], ["所属库房", esc(r.warehouse)], ["参考单价", r.price + " 元"], ["当前库存", `${r.stock} ${r.unit}`], ["安全库存", `${r.safe} ${r.unit}`]], 1)}<div class="mt12">${card("出入库流水", timeline(r.flows))}</div>`, footer: [{ text: "关闭" }, { text: "出库", onClick: () => move(r, "出库") }, { text: "入库", type: "primary", onClick: () => move(r, "入库") }] }) });
+        onRowClick: r => drawer({ title: `${r.name} · ${r.id}`, width: 560, body: `${desc([["规格", esc(r.spec)], ["单位", r.unit], ["所属库房", esc(r.warehouse)], ["参考单价", r.price + " 元"], ["当前库存", `${r.stock} ${r.unit}`], ["安全库存", `${r.safe} ${r.unit}`]], 1)}<div class="mt12">${card("出入库流水", timeline(r.flows))}</div>`, footer: [{ text: "关闭" }, { text: "出库", onClick: () => move(r, "出库") }, { text: "入库", type: "primary", onClick: () => move(r, "入库") }] })
+      });
+
+      const refreshAll = () => { drawTree(); renderKpi(); t.reload(); };
+      STORE.on("lab:wh:update", () => { if (el.isConnected) refreshAll(); });
       UI.on(el, "click", "[data-w]", (e, b) => { st.wid = b.dataset.w; drawTree(); t.reload(); });
-      UI.on(el, "click", "[data-po]", () => { const l = STOCK.filter(low); STORE.log(ME, "生成耗材采购单", `低库存 ${l.length} 种`); toast(`已按低库存生成采购申请（${l.length} 种），推送 OA 采购流程`, "ok"); });
-      const f = [{ key: "name", label: "物料名称", type: "input", required: true }, { key: "spec", label: "规格", type: "input", required: true }, { key: "unit", label: "单位", type: "input", required: true, value: "个" }, { key: "wid", label: "所属库房", type: "select", options: WAREHOUSES.map(w => ({ value: w.id, label: w.name })) }, { key: "stock", label: "期初库存", type: "number", required: true, value: 0 }, { key: "safe", label: "安全库存", type: "number", required: true, value: 10 }];
-      UI.on(el, "click", "[data-new]", () => drawer({ title: "新增物料", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const w = WAREHOUSES.find(x => x.id === v.wid); STOCK.unshift({ id: STORE.seq("WL20"), name: v.name, spec: v.spec, unit: v.unit, wid: w.id, warehouse: w.name, dept: w.dept, stock: +v.stock, safe: +v.safe, out: 0, price: 0, flows: [{ time: nowStr(), text: `建档，期初库存 ${v.stock} ${v.unit}`, tone: "ok" }] }); STORE.log(ME, "新增耗材物料", v.name); toast("物料已建档", "ok"); t.reload(); renderKpi(); drawTree(); } }] }));
-      UI.on(el, "click", "[data-exp]", () => exp("耗材库存台账"));
+      UI.on(el, "click", "[data-go-wh]", () => PC.go("lab/warehouse"));
+      UI.on(el, "click", "[data-imp-mat]", () => openStockImport(refreshAll));
+      UI.on(el, "click", "[data-imp-mv]", () => openStockMoveImport(refreshAll));
+      UI.on(el, "click", "[data-po]", () => {
+        const l = all().filter(low);
+        if (!l.length) { toast("当前范围内暂无低于安全库存的物料", "info"); return; }
+        STORE.log(ME, "生成耗材采购单", `低库存 ${l.length} 种`);
+        exportXls("低库存耗材采购申请单", stockExportCols.concat([{ key: "suggest", label: "建议补采量", width: 95, get: r => Math.max(r.safe * 2 - r.stock, r.safe) }]), l);
+      });
+      UI.on(el, "click", "[data-new]", () => {
+        const ws = scopedWarehouses().filter(w => w.status !== "停用");
+        const f = [{ key: "name", label: "物料名称", type: "input", required: true }, { key: "spec", label: "规格", type: "input", required: true }, { key: "unit", label: "单位", type: "input", required: true, value: "个" }, { key: "wid", label: "所属库房", type: "select", required: true, options: ws.map(w => ({ value: w.id, label: `${w.id} ${w.name}` })), value: st.wid || (ws[0] && ws[0].id) || "" }, { key: "stock", label: "期初库存", type: "number", required: true, value: 0 }, { key: "safe", label: "安全库存", type: "number", required: true, value: 10 }, { key: "price", label: "参考单价（元）", type: "number", value: 0 }];
+        drawer({
+          title: "新增物料", width: 560, body: form(f),
+          footer: [{ text: "取消" }, {
+            text: "保存", type: "primary", onClick: dd => {
+              const v = readForm(dd.body, f); if (!v) return false;
+              const w = whById(v.wid); if (!w) { toast("请选择所属库房", "warn"); return false; }
+              const qty = Math.max(0, Math.round(+v.stock));
+              const item = { id: STORE.seq("WL20"), name: v.name, spec: v.spec, unit: v.unit, wid: w.id, warehouse: w.name, dept: w.dept, stock: qty, safe: Math.max(0, Math.round(+v.safe)), out: 0, price: +(+v.price || 0).toFixed(1), flows: [] };
+              STOCK.unshift(item);
+              pushFlow({ type: "采购入库", item, qty, before: 0, after: qty, who: "期初建档入库" });
+              STORE.log(ME, "新增耗材物料", v.name);
+              STORE.emit("lab:wh:update", {});
+              toast("物料已建档并记入仓库流水", "ok");
+              refreshAll();
+            }
+          }]
+        });
+      });
+      UI.on(el, "click", "[data-exp]", () => {
+        const w = st.wid ? whById(st.wid) : null;
+        exportXls(w ? `耗材库存_${w.name}` : "全校实训耗材库存台账", stockExportCols, all());
+      });
     }
   });
 })();
@@ -30236,7 +31359,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       R_OFFICE: { keys: ["wb", "cms", "stat"], acts: ACTS },
       R_DEPT: { keys: ["wb", "stu", "xg", "dorm", "edu", "intern", "lab", "cms", "stat"], acts: ["查看", "新增", "审核", "导出"] },
       R_HT: { keys: ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], acts: ["查看", "新增", "审核"], drop: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"] },
-      R_TEACHER: { keys: ["wb", "oa", "edu", "lab", "svc", "fee"], acts: ["查看", "新增"], drop: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"] },
+      R_TEACHER: { keys: ["wb", "oa", "edu", "lab", "svc", "fee"], acts: ["查看", "新增"], drop: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/warehouse", "lab/stock"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
       R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] },
       R_ENROLL_EXT: { keys: ["wb", "enroll"], acts: ["查看", "新增", "编辑"] },

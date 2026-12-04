@@ -470,12 +470,12 @@
   const xmlEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const normHead = s => String(s == null ? "" : s).replace(/[\s*＊()（）:：]/g, "").trim();
 
-  function buildExcelXml({ sheetTitle, columns, rows, includeGuide = true }) {
+  function buildExcelXml({ sheetTitle, sheetName = "导入数据", columns, rows, includeGuide = true }) {
     const colXml = columns.map(c => `<Column ss:AutoFitWidth="0" ss:Width="${c.width || 110}"/>`).join("");
     const banner = `<Row ss:Height="28"><Cell ss:MergeAcross="${Math.max(0, columns.length - 1)}" ss:StyleID="sBanner"><Data ss:Type="String">${xmlEsc(sheetTitle || "河源理工学校智慧校园 · 数据导入模板（请从第 3 行开始填写，标 * 为必填项）")}</Data></Cell></Row>`;
     const header = `<Row ss:Height="24">${columns.map(c => `<Cell ss:StyleID="${c.required ? "sHeadReq" : "sHead"}"><Data ss:Type="String">${xmlEsc((c.required ? "*" : "") + c.label)}</Data></Cell>`).join("")}</Row>`;
     const body = (rows || []).map(r => `<Row ss:Height="21">${columns.map(c => {
-      const v = r[c.key] != null ? r[c.key] : (r[c.label] != null ? r[c.label] : "");
+      const v = typeof c.get === "function" ? c.get(r) : (r[c.key] != null ? r[c.key] : (r[c.label] != null ? r[c.label] : ""));
       return `<Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(v)}</Data></Cell>`;
     }).join("")}</Row>`).join("");
     const guideSheet = includeGuide ? `
@@ -511,7 +511,7 @@
     <Style ss:ID="sHeadReq"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Bold="1" ss:Color="#B42318"/><Interior ss:Color="#FEF3F2" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#F3B8B2"/></Borders></Style>
     <Style ss:ID="sCell"><Alignment ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5EAF1"/></Borders></Style>
   </Styles>
-  <Worksheet ss:Name="导入数据">
+  <Worksheet ss:Name="${xmlEsc(sheetName)}">
     <Table>${colXml}${banner}${header}${body}</Table>
   </Worksheet>${guideSheet}
 </Workbook>`;
@@ -529,12 +529,30 @@
     const fn = (fileName || "数据导入模板").replace(/\.(xlsx?|csv)$/i, "") + ".xls";
     const xml = buildExcelXml({
       sheetTitle: sheetTitle || `河源理工学校智慧校园 · ${fileName || "数据导入模板"}（请从第 3 行起填写，标 * 为必填项）`,
+      sheetName: "导入数据",
       columns,
       rows: samples || []
     });
     triggerDownload(xml, fn);
     onDownload && onDownload(fn);
     toast(`已下载《${fn}》（含导入示例与填写说明）`, "ok");
+  }
+
+  function exportExcel({ fileName, sheetTitle, sheetName = "导出数据", columns, rows, onExport }) {
+    const list = rows || [];
+    if (!list.length) { toast("当前筛选范围内暂无可导出的数据", "warn"); return false; }
+    const fn = (fileName || "数据导出").replace(/\.(xlsx?|csv)$/i, "") + ".xls";
+    const xml = buildExcelXml({
+      sheetTitle: sheetTitle || `河源理工学校智慧校园 · ${fileName || "数据导出"}（共 ${list.length} 条记录）`,
+      sheetName,
+      columns: (columns || []).map(c => ({ ...c, required: false })),
+      rows: list,
+      includeGuide: false
+    });
+    triggerDownload(xml, fn);
+    onExport && onExport(fn, list.length);
+    toast(`已导出 Excel《${fn}》（共 ${list.length} 条记录）`, "ok");
+    return true;
   }
 
   function parseCsvText(text) {
@@ -1262,5 +1280,5 @@
     else startObs();
   }
 
-  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport, getValues, setValues, syncCombo, enhanceSelects, closeCombo };
+  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, exportExcel, excelImport, getValues, setValues, syncCombo, enhanceSelects, closeCombo };
 })();

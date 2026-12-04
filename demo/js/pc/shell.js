@@ -85,7 +85,7 @@
       { path: "edu/cert", title: "1+X 证书", ext: true }, { path: "edu/contest", title: "技能竞赛", ext: true }] },
     { key: "lab", domain: "三、教学教务与实训", owner: "实训中心×系部", title: "实训管理", icon: "settings-5-line", ext: true, children: [
       { path: "lab/rooms", title: "实训室档案" }, { path: "lab/booking", title: "预约排期" }, { path: "lab/access", title: "安全准入" },
-      { path: "lab/device", title: "设备台账" }, { path: "lab/stock", title: "耗材仓库", ext: true }] },
+      { path: "lab/device", title: "设备台账" }, { path: "lab/warehouse", title: "仓库管理", ext: true }, { path: "lab/stock", title: "耗材库存", ext: true }] },
 
     { key: "intern", domain: "四、校企与招生就业", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
@@ -119,7 +119,7 @@
     { key: "edu", label: "教务科（课程 / 课表 / 调停课 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（实习就业 / 新生报名）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
-      { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
+      { key: "lab", label: "实训中心（排期 / 准入 / 设备 / 仓库〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),
     { key: "zw", label: STD ? "总务科 / 后勤（报修工单调度）" : "总务科 / 后勤（报修 / 随手拍）", user: "张*华", role: "总务科 · 管理员", menus: STD ? ["wb", "svc", "stat"] : ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" },
     { key: "office", label: STD ? "党政办（办公 OA / 门户运维）" : "党政办 / 宣传（OA / 门户 CMS 与控屏）", user: "刘*明", role: "党政办公室 · 宣传", menus: ["wb", "oa", "cms", "stat"], scope: ["school", "", ""], home: "oa/doc" },
@@ -129,7 +129,7 @@
     { key: "dept_jt", label: "交通旅游(汽修)系 / 专业部主任", user: "邓*勇", role: "交通旅游专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "交通旅游专业部", ""], home: "wb/home" },
     { key: "dept_sw", label: "商务(工商)管理系 / 专业部主任", user: "罗*芬", role: "商务管理专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "商务管理专业部", ""], home: "wb/home" },
     { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "svc"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"], scope: ["class", "", "24数控1班"], home: "wb/home" },
-    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "intern", "svc", "fee"] : ["wb", "oa", "edu", "lab", "intern", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "intern/batch", "intern/company", "intern/post", "intern/agreement", "intern/process", "intern/exam", "intern/risk", "intern/eval", "intern/destination", "intern/report", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
+    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "intern", "svc", "fee"] : ["wb", "oa", "edu", "lab", "intern", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "intern/batch", "intern/company", "intern/post", "intern/agreement", "intern/process", "intern/exam", "intern/risk", "intern/eval", "intern/destination", "intern/report", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/warehouse", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
     { key: "ent_coop", label: "企业协同账号（预算外选配 · 仅本企业）", user: "张经理", role: "精密智造 · 预算外协同", company: DATA.PERSONS.mentor.company, menus: ["intern"], scope: ["school", "", ""], home: "intern/post" }
   ];
   const PERSONAS = ALL_PERSONAS;
