@@ -1,5 +1,12 @@
 *.md
+*.har
+*.pdf
+*.mov
+*.mp4
 heyuan-demo.html
+智慧职教平台.html
+智慧职教平台_files/
 河源理工学校智慧校园信息化升级功能方案.pptx
+方案书/
 variants/
 .DS_Store
