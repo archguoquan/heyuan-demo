@@ -2013,7 +2013,7 @@
       UI.on(el, "click", "[data-pub-n]", () => {
         const f = [
           { key: "title", label: "通知标题", required: true, full: true },
-          { key: "scope", label: "发送对象", type: "select", options: ["全体在岗实习生（1,842 人）", "全体指导教师", "智能制造专业部", "电子信息专业部", "交通旅游专业部"] },
+          { key: "scope", label: "发送对象", type: "select", multiple: true, joinSep: "、", required: true, full: true, placeholder: "搜索并多选群组、专业部、班级或指导教师", options: ["全体在岗实习生（1,842 人）", "全体指导教师", ...DATA.DEPTS.map(d => d.name), ...DATA.CLASSES.slice(0, 12).map(c => c.name), ...DATA.TEACHERS.slice(0, 20).map(t => `${t.name}（${t.org}）`)] },
           { key: "body", label: "通知内容", type: "textarea", required: true, full: true }
         ];
         drawer({ title: "发布实习通知公告", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "立即推送", type: "primary", onClick: d => {

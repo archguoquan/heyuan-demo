@@ -98,8 +98,8 @@
         ${roleTip}
         <div data-kpi></div>
         <div class="card"><div class="card-hd"><h3 data-ttl></h3><div class="row">
-          <select class="select" data-dept style="width:150px;"><option value="">全部专业部</option>${[...new Set(classes.map(c => c.dept))].map(d => `<option>${d}</option>`).join("")}</select>
-          <select class="select" data-cls style="width:140px;"></select>
+          <select class="select" data-dept data-single-only="1" style="width:155px;"><option value="">全部专业部</option>${[...new Set(classes.map(c => c.dept))].map(d => `<option>${d}</option>`).join("")}</select>
+          <select class="select" data-cls data-single-only="1" style="width:145px;"></select>
           <button class="btn sm" data-wk="-1">${icon("arrow-left-s-line")}</button><select class="select" data-week style="width:100px;">${[...Array(20)].map((_, i) => `<option value="${i + 1}" ${i + 1 === st.week ? "selected" : ""}>第 ${i + 1} 周</option>`).join("")}</select><button class="btn sm" data-wk="1">${icon("arrow-right-s-line")}</button>
         </div></div><div class="card-bd"><div class="ed-tt" data-grid></div>
         <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>${isTeacher ? "点击已排课程格可发起调课 / 代课 / 停课申请" : "点击空白「+」格可直接排入本班课程；点击已有课程格可调课 / 代课 / 停课"}</span></div></div></div>
@@ -127,30 +127,34 @@
         const allowCls = PC.perm.allowedClasses().map(c => c.name);
         const curDept = clsDept(st.cls);
         const courseOpts = [...new Set(COURSES.filter(c => c.dept === "全校公共" || !curDept || c.dept === curDept).map(c => c.name))];
+        const teacherOpts = TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
+        const defT = isHT ? PERSONS.headTeacher.name : (TEACHERS[0] ? TEACHERS[0].name : "陈*强");
         const f = [
-          { key: "cls", label: "排课班级", type: "select", required: true, options: allowCls, value: allowCls.includes(st.cls) ? st.cls : allowCls[0] },
+          { key: "cls", label: "排课班级", type: "select", multiple: true, required: true, options: allowCls, value: [allowCls.includes(st.cls) ? st.cls : allowCls[0]], placeholder: "搜索班级（支持合班多选）" },
           { key: "day", label: "星期", type: "select", required: true, options: DAYS, value: presetDi != null ? DAYS[presetDi] : "周一" },
           { key: "block", label: "节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: presetBi != null ? BLOCKS[presetBi][0] : BLOCKS[0][0] },
           { key: "course", label: "课程（关联课程库）", type: "select", required: true, options: courseOpts, value: courseOpts[0] || "语文" },
-          { key: "teacher", label: "授课教师", type: "input", required: true, value: isHT ? PERSONS.headTeacher.name : "陈*强", placeholder: "例：陈*强" },
+          { key: "teacher", label: "授课教师", type: "select", multiple: true, joinSep: "、", required: true, options: teacherOpts, value: [defT], placeholder: "搜索教师姓名 / 部门（支持多选双师）" },
           { key: "room", label: "授课地点", type: "input", required: true, value: "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 201" }
         ];
-        modal({ title: `排入班级课程 · ${st.cls}`, width: 680, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
+        modal({ title: `排入班级课程 · ${st.cls}`, width: 700, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
           const v = readForm(m.body, f); if (!v) return false;
-          const ce = PC.perm.allowClass(v.cls);
-          if (ce) { toast(ce, "danger"); return false; }
+          const clsList = Array.isArray(v.cls) ? v.cls : [v.cls];
+          for (const cName of clsList) { const ce = PC.perm.allowClass(cName); if (ce) { toast(ce, "danger"); return false; } }
           const di = DAYS.indexOf(v.day);
           const bi = BLOCKS.findIndex(b => b[0] === v.block);
           if (di < 0 || bi < 0) return false;
-          const grid = timetable(v.cls);
           const kind = PUBLIC.includes(v.course) ? "pub" : PRACTICE.test(v.course) ? "lab" : "";
-          grid[di][bi] = { course: v.course, teacher: v.teacher, room: v.room, kind };
-          delete TT_OVERRIDE[`${v.cls}|${st.week}|${di}|${bi}`];
-          st.cls = v.cls;
-          const clsSel = el.querySelector("[data-cls]"); if (clsSel) clsSel.value = v.cls;
-          STORE.log(PC.persona().user || ME, "排入班级课程", `${v.cls} ${v.day} ${v.block} ${v.course}（${v.teacher}）`);
-          STORE.emit("timetable:update", { cls: v.cls, week: st.week });
-          toast(`已将「${v.course}」排入 ${v.cls} ${v.day} ${v.block}`, "ok");
+          clsList.forEach(cName => {
+            const grid = timetable(cName);
+            grid[di][bi] = { course: v.course, teacher: v.teacher, room: v.room, kind };
+            delete TT_OVERRIDE[`${cName}|${st.week}|${di}|${bi}`];
+          });
+          st.cls = clsList[0];
+          const clsSel = el.querySelector("[data-cls]"); if (clsSel) UI.setValues(clsSel, [clsList[0]], true);
+          STORE.log(PC.persona().user || ME, "排入班级课程", `${clsList.join("、")} ${v.day} ${v.block} ${v.course}（${v.teacher}）`);
+          STORE.emit("timetable:update", { cls: clsList[0], week: st.week });
+          toast(`已将「${v.course}」排入 ${clsList.join("、")} ${v.day} ${v.block}`, "ok");
           draw(); renderKpi();
         } }] });
       }
@@ -409,13 +413,13 @@
         } }
       ]);
       const f = [
-        { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) },
-        { key: "course", label: "课程", type: "input", required: true, placeholder: "例：数控车削编程与加工" },
+        { key: "cls", label: "班级", type: "select", multiple: true, required: true, options: scopedClasses().map(c => c.name), placeholder: "搜索并选择班级（支持多选批量下发）" },
+        { key: "course", label: "课程", type: "select", required: true, options: COURSES.map(c => c.name), placeholder: "搜索选择课程" },
         { key: "exam", label: "考试类型", type: "select", options: EXAMS, value: "期末考试" },
-        { key: "teacher", label: "任课教师", type: "input", required: true },
+        { key: "teacher", label: "任课教师", type: "select", multiple: true, joinSep: "、", required: true, options: TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索并选择任课教师（支持多选）" },
         { key: "deadline", label: "录入截止", type: "date", required: true, value: "2026-12-18" }
       ];
-      UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CLASSES.find(x => x.name === v.cls); const sh = { id: STORE.seq("CJ2026"), cls: v.cls, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); STORE.log(ME, "下发成绩录入任务", `${v.cls} ${v.course}`); toast(`已下发，${v.teacher} 将在教师端收到录入提醒`, "ok"); reload(); } }] }));
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const clsList = Array.isArray(v.cls) ? v.cls : [v.cls]; clsList.forEach(cName => { const c = CLASSES.find(x => x.name === cName); if (!c) return; const sh = { id: STORE.seq("CJ2026"), cls: cName, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); }); STORE.log(ME, "下发成绩录入任务", `${clsList.join("、")} ${v.course}`); toast(`已向 ${clsList.length} 个班下发录入任务，${v.teacher} 将收到提醒`, "ok"); reload(); } }] }));
       UI.on(el, "click", "[data-import]", () => {
         const cls0 = (scopedClasses().find(c => c.name === PERSONS.student.cls) || scopedClasses()[0] || CLASSES[0]);
         const realStu = STUDENTS.filter(s => s.cls === cls0.name).slice(0, 6);
@@ -603,8 +607,8 @@
         { key: "c", label: "证书目录", render: bd => { bd.innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;margin-top:12px;"><div data-ct></div>${card("各专业部持证率", chart.hbar({ items: DEPTS.map((d, i) => { const v = +(SCHOOL.certRate + [4.1, 1.8, -2.6, 0.9, -3.4][i]).toFixed(1); return { label: d.short, value: v, display: v + "%" }; }), max: 100 }))}</div>`;
           table(bd.querySelector("[data-ct]"), { rowKey: "id", data: PC.scopeFilter(CERTS), pageSize: 10, columns: [{ title: "证书名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "等级", render: r => tag(r.level, "brand") }, { title: "评价组织", render: r => `<span class="muted">${esc(r.org)}</span>` }, { title: "试点专业部", key: "dept" }, { title: "校内考核站点", align: "center", render: r => `<span class="num">${r.sites}</span>` }, { title: "累计持证", align: "center", render: r => `<span class="num">${r.holders}</span>` }] }); } }
       ]);
-      const f = [{ key: "name", label: "学生姓名", type: "input", required: true }, { key: "no", label: "学号", type: "input", required: true }, { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) }, { key: "cert", label: "证书", type: "select", required: true, options: CERTS.map(c => `${c.name}（${c.level}）`) }, { key: "certNo", label: "证书编号", type: "input", required: true }, { key: "examDate", label: "考核日期", type: "date", required: true }, { key: "file", label: "证书扫描件", type: "upload", full: true }];
-      UI.on(el, "click", "[data-new]", () => drawer({ title: "登记 1+X 证书", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CERTS.find(x => v.cert.startsWith(x.name)); const r = { id: STORE.seq("XZ2026"), no: v.no, name: v.name, cls: v.cls, dept: clsDept(v.cls), cert: c.name, level: c.level, org: c.org, certNo: v.certNo, examDate: v.examDate, score: "", submit: nowStr(), status: "pending", reason: "" }; APPS.unshift(r); STORE.log(ME, "登记 1+X 证书", `${v.name} ${c.name}`); toast("已登记，进入待审核", "ok"); renderKpi(); t && t.reload(); } }] }));
+      const f = [{ key: "students", label: "获证学生", type: "select", multiple: true, full: true, required: true, options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), placeholder: "搜索姓名 / 学号 / 班级，可多选学生批量登记" }, { key: "cert", label: "证书", type: "select", required: true, options: CERTS.map(c => `${c.name}（${c.level}）`) }, { key: "certNo", label: "证书编号前缀", type: "input", required: true, value: "2026441600" }, { key: "examDate", label: "考核日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "证书扫描件", type: "upload", full: true }];
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "登记 1+X 证书（支持多选学生）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CERTS.find(x => v.cert.startsWith(x.name)) || CERTS[0]; const nos = Array.isArray(v.students) ? v.students : [v.students]; nos.forEach((no, idx) => { const s = STUDENTS.find(x => x.no === no); if (!s) return; APPS.unshift({ id: STORE.seq("XZ2026"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, cert: c.name, level: c.level, org: c.org, certNo: nos.length > 1 ? `${v.certNo}${pad(idx + 1)}` : v.certNo, examDate: v.examDate, score: "", submit: nowStr(), status: "pending", reason: "" }); }); STORE.log(ME, "登记 1+X 证书", `${nos.length} 人 · ${c.name}`); toast(`已登记 ${nos.length} 名学生证书，进入待审核`, "ok"); renderKpi(); t && t.reload(); } }] }));
       UI.on(el, "click", "[data-exp]", () => exp("1+X 证书台账"));
     }
   });
@@ -642,8 +646,8 @@
           filters: [{ key: "q", placeholder: "学生 / 赛项", match: (r, v) => (r.students + r.contest).includes(v), width: 150 }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], width: 90 }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖"], width: 100 }],
           columns: [{ title: "获奖学生", render: r => `<b>${esc(r.students)}</b>` }, { title: "班级", key: "cls" }, { title: "赛项", key: "contest" }, { title: "级别", render: r => tag(r.level, LV_TONE[r.level]) }, { title: "奖项", render: r => tag(r.award, r.award === "一等奖" ? "accent" : "ok") }, { title: "指导教师", key: "coach" }, { title: "获奖日期", render: r => `<span class="num">${r.date}</span>` }, { title: "德育加分", render: r => r.moral ? tag("已同步 +10", "ok") : `<span class="muted">—</span>` }] }); } }
       ]);
-      const f = [{ key: "students", label: "获奖学生", type: "input", required: true, placeholder: "多人用顿号分隔" }, { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) }, { key: "contest", label: "赛项", type: "select", required: true, options: CONTESTS.map(c => c.name) }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], value: "市赛" }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖", "优胜奖"] }, { key: "date", label: "获奖日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "获奖证书", type: "upload", full: true }];
-      UI.on(el, "click", "[data-award]", () => drawer({ title: "登记获奖", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CONTESTS.find(x => x.name === v.contest); const r = { id: STORE.seq("HJ"), contest: v.contest, dept: clsDept(v.cls), level: v.level, award: v.award, students: v.students, cls: v.cls, coach: c.coach, date: v.date, moral: v.level !== "校赛" }; AWARDS.unshift(r); STORE.log(ME, "登记竞赛获奖", `${v.students} ${v.contest} ${v.level}${v.award}`); if (r.moral) { v.students.split(/[、,，]/).filter(Boolean).forEach(n => { const m = { id: STORE.seq("DY2026"), no: "", name: n.trim(), cls: v.cls, dept: r.dept, ruleId: "R11", cat: "奖励", item: `${v.level}${v.contest}${v.award}`, points: 10, by: "教务科", time: nowStr(), evidence: true }; DOMAIN.MORAL_RECORDS.unshift(m); STORE.emit("moral:add", { record: m }); }); } toast(r.moral ? "已登记，并按德育细则同步加 10 分" : "已登记获奖", "ok"); renderKpi(); tabs.show("a"); } }] }));
+      const f = [{ key: "students", label: "获奖学生", type: "select", multiple: true, full: true, required: true, options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), placeholder: "搜索姓名 / 学号 / 班级，可多选团队参赛学生" }, { key: "coach", label: "指导教师", type: "select", multiple: true, joinSep: "、", required: true, full: true, options: TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索并多选指导教师" }, { key: "contest", label: "赛项", type: "select", required: true, options: CONTESTS.map(c => c.name) }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], value: "市赛" }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖", "优胜奖"] }, { key: "date", label: "获奖日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "获奖证书", type: "upload", full: true }];
+      UI.on(el, "click", "[data-award]", () => drawer({ title: "登记获奖（支持搜索多选学生与指导教师）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const nos = Array.isArray(v.students) ? v.students : [v.students]; const stus = nos.map(no => STUDENTS.find(x => x.no === no)).filter(Boolean); const firstCls = stus[0] ? stus[0].cls : (scopedClasses()[0] ? scopedClasses()[0].name : CLASSES[0].name); const names = stus.map(s => s.name).join("、"); const r = { id: STORE.seq("HJ"), contest: v.contest, dept: clsDept(firstCls), level: v.level, award: v.award, students: names, cls: firstCls, coach: v.coach, date: v.date, moral: v.level !== "校赛" }; AWARDS.unshift(r); STORE.log(ME, "登记竞赛获奖", `${names} ${v.contest} ${v.level}${v.award}`); if (r.moral) { stus.forEach(s => { const m = { id: STORE.seq("DY2026"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: "R11", cat: "奖励", item: `${v.level}${v.contest}${v.award}`, points: 10, by: "教务科", time: nowStr(), evidence: true }; DOMAIN.MORAL_RECORDS.unshift(m); STORE.emit("moral:add", { record: m }); }); } toast(r.moral ? `已为 ${stus.length} 名学生登记获奖并按德育细则加 10 分` : "已登记获奖", "ok"); renderKpi(); tabs.show("a"); } }] }));
       UI.on(el, "click", "[data-exp]", () => exp("技能竞赛获奖台账"));
     }
   });

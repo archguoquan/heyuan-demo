@@ -69,10 +69,11 @@
     const body = el.querySelector(".drawer-bd");
     const ctx = {
       el, body,
-      close() { el.classList.remove("show"); mask.classList.remove("show"); setTimeout(() => { el.remove(); mask.remove(); }, 250); opts.onClose && opts.onClose(); },
+      close() { closeCombo(); el.classList.remove("show"); mask.classList.remove("show"); setTimeout(() => { el.remove(); mask.remove(); }, 250); opts.onClose && opts.onClose(); },
       setTitle(t) { el.querySelector(".drawer-hd h3").innerHTML = t; }
     };
     if (typeof opts.body === "function") opts.body(body, ctx); else body.innerHTML = opts.body || "";
+    enhanceSelects(el);
     bindFooter(el, opts.footer, ctx);
     mask.addEventListener("click", ctx.close);
     el.querySelector("[data-x]").addEventListener("click", ctx.close);
@@ -95,12 +96,14 @@
       close() {
         if (closed) return;
         closed = true;
+        closeCombo();
         el.classList.remove("show"); mask.classList.remove("show");
         setTimeout(() => { el.remove(); mask.remove(); }, 200);
         opts.onClose && opts.onClose();
       }
     };
     if (typeof opts.body === "function") opts.body(body, ctx); else body.innerHTML = opts.body || "";
+    enhanceSelects(el);
     bindFooter(el, opts.footer || [{ text: "关闭" }], ctx);
     mask.addEventListener("click", ctx.close);
     el.querySelector("[data-x]").addEventListener("click", ctx.close);
@@ -150,7 +153,7 @@
     let cur = active || items[0].key;
     container.innerHTML = `<div class="tabs">${items.map(t => `<button class="tab ${t.key === cur ? "on" : ""}" data-k="${t.key}">${esc(t.label)}${t.badge ? `<span class="badge">${t.badge}</span>` : ""}</button>`).join("")}</div><div class="tabs-bd"></div>`;
     const bd = container.querySelector(".tabs-bd");
-    const show = k => { cur = k; $$(".tab", container).forEach(b => b.classList.toggle("on", b.dataset.k === k)); const it = items.find(i => i.key === k); bd.innerHTML = ""; it.render(bd); };
+    const show = k => { cur = k; $$(".tab", container).forEach(b => b.classList.toggle("on", b.dataset.k === k)); const it = items.find(i => i.key === k); bd.innerHTML = ""; it.render(bd); enhanceSelects(bd); };
     on(container.querySelector(".tabs"), "click", ".tab", (e, b) => show(b.dataset.k));
     show(cur);
     return { show };
@@ -164,7 +167,7 @@
     container.innerHTML = `
       ${filters.length ? `<div class="filters">${filters.map(f => `<div class="ff">${f.label ? `<span>${esc(f.label)}</span>` : ""}${
         f.type === "select"
-          ? `<select class="select" data-f="${f.key}" style="${f.width ? `width:${f.width}px` : ""}"><option value="">${esc(f.placeholder || "全部")}</option>${(f.options || []).map(op => { const v = typeof op === "object" ? op.value : op; const l = typeof op === "object" ? op.label : op; return `<option value="${esc(v)}">${esc(l)}</option>`; }).join("")}</select>`
+          ? `<select class="select" data-f="${f.key}" multiple data-multi="1" data-compact="1" data-ph="${esc(f.placeholder || "全部")}" style="${f.width ? `width:${f.width}px` : ""}">${(f.options || []).map(op => { const v = typeof op === "object" ? op.value : op; const l = typeof op === "object" ? op.label : op; return `<option value="${esc(v)}">${esc(l)}</option>`; }).join("")}</select>`
           : `<span class="input-search">${icon("search-line")}<input class="input" data-f="${f.key}" placeholder="${esc(f.placeholder || "")}" style="${f.width ? `width:${f.width}px` : ""}"></span>`
       }</div>`).join("")}<div class="ff-actions"><button class="btn" data-reset>${icon("refresh-line")}重置</button></div></div>` : ""}
       ${o.toolbar !== undefined ? `<div class="tbl-toolbar"><div class="row">${o.toolbarLeft || ""}</div><div class="row">${o.toolbar || ""}</div></div>` : ""}
@@ -177,8 +180,12 @@
       let rows = typeof o.dataFn === "function" ? o.dataFn() : st.data;
       for (const f of filters) {
         const v = st.filters[f.key];
-        if (!v) continue;
-        rows = rows.filter(r => f.match ? f.match(r, v) : String(r[f.key] ?? "").includes(v));
+        if (!v || (Array.isArray(v) && !v.length)) continue;
+        if (Array.isArray(v)) {
+          rows = rows.filter(r => v.some(val => f.match ? f.match(r, val) : String(r[f.key] ?? "").includes(val)));
+        } else {
+          rows = rows.filter(r => f.match ? f.match(r, v) : String(r[f.key] ?? "").includes(v));
+        }
       }
       return rows;
     }
@@ -214,9 +221,9 @@
     function selectedRows() { const all = typeof o.dataFn === "function" ? o.dataFn() : st.data; return all.filter(r => st.selected.has(r[rowKey])); }
 
     // 事件
-    on(container, "input", "[data-f]", (e, el) => { st.filters[el.dataset.f] = el.value.trim(); st.page = 1; render(); });
-    on(container, "change", "select[data-f]", (e, el) => { st.filters[el.dataset.f] = el.value; st.page = 1; render(); });
-    on(container, "click", "[data-reset]", () => { st.filters = {}; $$("[data-f]", container).forEach(i => (i.value = "")); st.page = 1; render(); });
+    on(container, "input", "input[data-f]", (e, el) => { st.filters[el.dataset.f] = el.value.trim(); st.page = 1; render(); });
+    on(container, "change", "select[data-f]", (e, el) => { const vs = getValues(el); st.filters[el.dataset.f] = vs.length ? vs : ""; st.page = 1; render(); });
+    on(container, "click", "[data-reset]", () => { st.filters = {}; $$("[data-f]", container).forEach(i => { if (i.tagName === "SELECT") setValues(i, [], true); else i.value = ""; }); st.page = 1; render(); });
     if (pager) {
       on(pager, "click", "button[data-p]", (e, b) => { if (b.disabled) return; st.page = +b.dataset.p; render(); });
       on(pager, "change", "[data-size]", (e, s) => { st.size = +s.value; st.page = 1; render(); });
@@ -240,9 +247,10 @@
       setData(d) { st.data = d; render(); },
       getSelected: selectedRows,
       clearSelection() { st.selected.clear(); render(); },
-      setFilter(k, v) { st.filters[k] = v; const el = $(`[data-f="${k}"]`, container); if (el) el.value = v; st.page = 1; render(); },
+      setFilter(k, v) { st.filters[k] = v; const el = $(`[data-f="${k}"]`, container); if (el) { if (el.tagName === "SELECT") setValues(el, Array.isArray(v) ? v : (v ? [v] : []), true); else el.value = v; } st.page = 1; render(); },
       el: container
     };
+    enhanceSelects(container);
     render();
     return api;
   }
@@ -250,20 +258,30 @@
   const ops = list => list.filter(Boolean).map(x => `<button class="btn text ${x.danger ? "danger" : ""}" data-op="${x.op}">${esc(x.text)}</button>`).join("");
 
   // ---------- 表单 ----------
-  // fields: [{key,label,type:'input'|'select'|'textarea'|'date'|'number'|'upload'|'radio'|'readonly',options,required,full,placeholder,hint,value}]
+  // fields: [{key,label,type:'input'|'select'|'multiselect'|'textarea'|'date'|'number'|'upload'|'radio'|'readonly',options,multiple,joinSep,singleOnly,required,full,placeholder,hint,value}]
   function form(fields, values = {}) {
     return `<div class="form">${fields.map(f => {
       const v = values[f.key] ?? f.value ?? "";
       let ctl;
+      const isMulti = f.type === "multiselect" || !!f.multiple;
       switch (f.type) {
-        case "select": ctl = `<select class="select" name="${f.key}">${f.placeholder ? `<option value="">${esc(f.placeholder)}</option>` : ""}${(f.options || []).map(op => { const ov = typeof op === "object" ? op.value : op; const ol = typeof op === "object" ? op.label : op; return `<option value="${esc(ov)}" ${String(ov) === String(v) ? "selected" : ""}>${esc(ol)}</option>`; }).join("")}</select>`; break;
+        case "select":
+        case "multiselect": {
+          const selArr = isMulti
+            ? (Array.isArray(v) ? v.map(String) : String(v || "").split(/[、,，;；]+/).map(x => x.trim()).filter(Boolean))
+            : [String(v)];
+          const selSet = new Set(selArr);
+          const ph = f.placeholder || (isMulti ? "点击搜索并多选..." : "搜索或选择...");
+          ctl = `<select class="select" name="${f.key}" ${isMulti ? 'multiple data-multi="1"' : ""} ${f.singleOnly ? 'data-single-only="1"' : ""} data-ph="${esc(ph)}">${(!isMulti && f.placeholder) ? `<option value="">${esc(f.placeholder)}</option>` : ""}${(f.options || []).map(op => { const ov = typeof op === "object" ? op.value : op; const ol = typeof op === "object" ? op.label : op; return `<option value="${esc(ov)}" ${selSet.has(String(ov)) ? "selected" : ""}>${esc(ol)}</option>`; }).join("")}</select>`;
+          break;
+        }
         case "textarea": ctl = `<textarea class="textarea" name="${f.key}" placeholder="${esc(f.placeholder || "")}">${esc(v)}</textarea>`; break;
         case "radio": ctl = `<div class="row gap16" style="height:32px;">${f.options.map(op => `<label class="chk"><input type="radio" name="${f.key}" value="${esc(op)}" ${op === v ? "checked" : ""}>${esc(op)}</label>`).join("")}</div>`; break;
         case "upload": ctl = `<div class="upload-box" data-upload="${f.key}">${icon("upload-2-line")} 点击上传${f.placeholder ? `（${esc(f.placeholder)}）` : ""}</div>`; break;
         case "readonly": ctl = `<div style="height:32px;display:flex;align-items:center;">${v}</div>`; break;
         default: ctl = `<input class="input" type="${f.type === "date" ? "date" : f.type === "number" ? "number" : f.type === "datetime" ? "datetime-local" : "text"}" name="${f.key}" value="${esc(v)}" placeholder="${esc(f.placeholder || "")}">`;
       }
-      return `<div class="fi ${f.full ? "full" : ""}" data-k="${f.key}"><label>${f.required ? '<span class="req">*</span>' : ""}${esc(f.label)}</label>${ctl}${f.hint ? `<div class="hint">${f.hint}</div>` : ""}</div>`;
+      return `<div class="fi ${f.full ? "full" : ""}" data-k="${f.key}"><label>${f.required ? '<span class="req">*</span>' : ""}${esc(f.label)}${isMulti ? ` <span class="muted" style="font-weight:400;font-size:11px;">(可搜索/多选)</span>` : ""}</label>${ctl}${f.hint ? `<div class="hint">${f.hint}</div>` : ""}</div>`;
     }).join("")}</div>`;
   }
   function readForm(root, fields) {
@@ -272,13 +290,21 @@
       const fi = root.querySelector(`.fi[data-k="${f.key}"]`);
       if (!fi) continue;
       fi.classList.remove("err"); const old = fi.querySelector(".errmsg"); if (old) old.remove();
+      const isMulti = f.type === "multiselect" || !!f.multiple;
       let v;
       if (f.type === "radio") { const c = fi.querySelector("input:checked"); v = c ? c.value : ""; }
       else if (f.type === "upload") v = fi.querySelector(".upload-box").dataset.done || "";
       else if (f.type === "readonly") v = f.value;
+      else if (f.type === "select" || f.type === "multiselect") {
+        const c = fi.querySelector("select[name]");
+        const arr = c ? getValues(c) : [];
+        if (isMulti) v = f.joinSep != null ? arr.join(f.joinSep) : arr;
+        else v = arr.length > 1 ? arr.join("、") : (arr[0] || "");
+      }
       else { const c = fi.querySelector("[name]"); v = c ? c.value.trim() : ""; }
       vals[f.key] = v;
-      if (f.required && !v && f.type !== "upload") { ok = false; fi.classList.add("err"); fi.insertAdjacentHTML("beforeend", `<div class="errmsg">请填写${esc(f.label)}</div>`); }
+      const isEmpty = Array.isArray(v) ? v.length === 0 : !v;
+      if (f.required && isEmpty && f.type !== "upload") { ok = false; fi.classList.add("err"); fi.insertAdjacentHTML("beforeend", `<div class="errmsg">请选择或填写${esc(f.label)}</div>`); }
     }
     return ok ? vals : null;
   }
@@ -836,5 +862,335 @@
     return d;
   }
 
-  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport };
+  // =========================================================
+  // 全局可搜索 + 多选选择器引擎（自动增强全站 <select class="select">）
+  // 兼容原生 select.value / change 事件，支持搜索、芯片标签、全选当前、清空与单/多选切换
+  // =========================================================
+  style("ui-combo", `
+    .ui-cb-native { position:absolute !important; width:1px !important; height:1px !important; opacity:0 !important; pointer-events:none !important; margin:0 !important; padding:0 !important; border:0 !important; overflow:hidden !important; }
+    .ui-cb { position:relative; display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; min-height:32px; padding:3px 26px 3px 8px; border:1px solid var(--line); border-radius:var(--r-pc, 4px); background:#fff; color:var(--fg); font-size:13px; cursor:pointer; box-sizing:border-box; transition:border-color .15s, box-shadow .15s; vertical-align:middle; user-select:none; }
+    .ui-cb:hover { border-color:var(--brand-300, #8BA7CC); }
+    .ui-cb.open { border-color:var(--brand); box-shadow:0 0 0 2px rgba(27,75,138,.12); }
+    .form .fi .ui-cb { width:100%; min-height:34px; padding:4px 28px 4px 8px; }
+    .ui-cb.compact { flex-wrap:nowrap; white-space:nowrap; overflow:hidden; height:32px; min-height:32px; padding:2px 24px 2px 8px; }
+    .ui-cb-ph { color:var(--fg-4, #94a3b8); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ui-cb-val { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--fg); }
+    .ui-cb-chip { display:inline-flex; align-items:center; gap:3px; max-width:190px; padding:1px 6px; border-radius:4px; background:var(--brand-50, #eff6ff); border:1px solid var(--brand-200, #bfdbfe); color:var(--brand, #1b4b8a); font-size:12px; line-height:18px; }
+    .ui-cb-chip > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ui-cb-chip .ui-cb-x { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; border-radius:50%; font-style:normal; font-size:12px; line-height:1; color:var(--brand); opacity:.7; cursor:pointer; }
+    .ui-cb-chip .ui-cb-x:hover { opacity:1; background:rgba(27,75,138,.14); }
+    .ui-cb-more { display:inline-flex; align-items:center; padding:1px 5px; border-radius:4px; background:var(--surface-2, #f1f5f9); color:var(--fg-2); font-size:11.5px; font-weight:600; flex:none; }
+    .ui-cb-arr { position:absolute; right:7px; top:50%; transform:translateY(-50%); display:inline-flex; color:var(--fg-3); pointer-events:none; transition:transform .15s; }
+    .ui-cb-arr .ico { width:14px; height:14px; }
+    .ui-cb.open .ui-cb-arr { transform:translateY(-50%) rotate(180deg); color:var(--brand); }
+    .ui-cb-pop { position:fixed; z-index:12000; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 12px 32px rgba(15,23,42,.18); min-width:236px; max-width:440px; overflow:hidden; }
+    @keyframes uiCbIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+    .ui-cb-hd { display:flex; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line-2, #eef1f5); background:var(--surface-2, #f8fafc); }
+    .ui-cb-hd .ico { width:14px; height:14px; color:var(--fg-3); flex:none; }
+    .ui-cb-q { flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:13px; color:var(--fg); }
+    .ui-cb-q::placeholder { color:var(--fg-4, #94a3b8); }
+    .ui-cb-qclr { border:0; background:transparent; color:var(--fg-3); cursor:pointer; padding:2px; display:inline-flex; }
+    .ui-cb-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-bottom:1px solid var(--line-2, #eef1f5); font-size:12px; color:var(--fg-3); background:#fff; }
+    .ui-cb-bar-acts { display:flex; align-items:center; gap:6px; }
+    .ui-cb-mbtn { border:1px solid var(--line); background:#fff; color:var(--fg-2); border-radius:4px; padding:2px 7px; font-size:11.5px; cursor:pointer; line-height:18px; }
+    .ui-cb-mbtn:hover { border-color:var(--brand); color:var(--brand); }
+    .ui-cb-mbtn.on { background:var(--brand-50, #eff6ff); border-color:var(--brand); color:var(--brand); font-weight:600; }
+    .ui-cb-mbtn.pri { background:var(--brand); border-color:var(--brand); color:#fff; }
+    .ui-cb-mbtn.pri:hover { opacity:.92; color:#fff; }
+    .ui-cb-list { max-height:244px; overflow-y:auto; padding:4px; }
+    .ui-cb-opt { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:5px; font-size:13px; color:var(--fg); cursor:pointer; line-height:1.35; }
+    .ui-cb-opt:hover { background:var(--surface-2, #f1f5f9); }
+    .ui-cb-opt.sel { background:var(--brand-50, #eff6ff); color:var(--brand); font-weight:500; }
+    .ui-cb-chk { width:15px; height:15px; border-radius:3px; border:1.5px solid var(--line, #cbd5e1); display:inline-flex; align-items:center; justify-content:center; flex:none; background:#fff; transition:all .12s; }
+    .ui-cb-opt.sel .ui-cb-chk { background:var(--brand); border-color:var(--brand); color:#fff; }
+    .ui-cb-chk .ico { width:11px; height:11px; }
+    .ui-cb-lbl { flex:1; min-width:0; word-break:break-word; }
+    .ui-cb-lbl mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:2px; }
+    .ui-cb-empty { padding:22px 12px; text-align:center; color:var(--fg-4, #94a3b8); font-size:12.5px; }
+  `);
+
+  let activePop = null;
+  function closeCombo() {
+    if (!activePop) return;
+    const { pop, box, onDoc, onKey } = activePop;
+    pop.remove();
+    if (box) box.classList.remove("open");
+    document.removeEventListener("mousedown", onDoc, true);
+    document.removeEventListener("keydown", onKey, true);
+    activePop = null;
+  }
+
+  function skipSelect(sel) {
+    if (!sel || sel.tagName !== "SELECT") return true;
+    if (sel.hasAttribute("data-native") || sel.classList.contains("no-combo")) return true;
+    if (sel.hasAttribute("data-size") || sel.hasAttribute("data-persona") || sel.hasAttribute("data-sl") || sel.hasAttribute("data-sd") || sel.hasAttribute("data-sc") || sel.hasAttribute("data-week")) return true;
+    if (sel.closest(".mp-shell, .mp-phone, .ck-root")) return true;
+    return false;
+  }
+
+  function readOpts(sel) {
+    const seen = new Set();
+    const out = [];
+    Array.from(sel.options).forEach(o => {
+      if (o.value === "" || seen.has(o.value)) return;
+      seen.add(o.value);
+      out.push({ value: o.value, label: o.textContent.trim() || o.value });
+    });
+    return out;
+  }
+
+  function getValues(sel) {
+    if (!sel) return [];
+    if (Array.isArray(sel._cbVals)) return sel._cbVals.filter(v => v !== "");
+    if (sel.multiple) return Array.from(sel.selectedOptions).map(o => o.value).filter(v => v !== "");
+    return sel.value ? [sel.value] : [];
+  }
+
+  function setValues(sel, vals, silent) {
+    if (!sel) return;
+    const clean = (Array.isArray(vals) ? vals : (vals ? [vals] : [])).map(String).filter(v => v !== "");
+    sel._cbVals = clean;
+    if (sel.multiple || clean.length > 1) {
+      if (clean.length > 1 && !sel.multiple) sel.dataset.cbMultiActive = "1";
+      Array.from(sel.options).forEach(o => { o.selected = clean.includes(o.value); });
+      if (!sel.multiple) sel.value = clean[0] || "";
+    } else {
+      Array.from(sel.options).forEach(o => { o.selected = (clean[0] != null && o.value === clean[0]); });
+      sel.value = clean[0] || "";
+    }
+    if (sel._cbRender) sel._cbRender();
+    if (!silent) {
+      sel._cbEmitting = true;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      sel._cbEmitting = false;
+    }
+  }
+
+  function syncCombo(sel) {
+    if (!sel || !sel._cbRender) return;
+    sel._cbVals = sel.multiple
+      ? Array.from(sel.selectedOptions).map(o => o.value).filter(v => v !== "")
+      : (sel.value ? [sel.value] : []);
+    sel._cbRender();
+  }
+
+  function highlight(label, q) {
+    if (!q) return esc(label);
+    const idx = label.toLowerCase().indexOf(q.toLowerCase());
+    if (idx < 0) return esc(label);
+    return esc(label.slice(0, idx)) + "<mark>" + esc(label.slice(idx, idx + q.length)) + "</mark>" + esc(label.slice(idx + q.length));
+  }
+
+  function enhanceOne(sel) {
+    if (sel._cbEnhanced || skipSelect(sel)) return;
+    sel._cbEnhanced = true;
+
+    const isCompact = sel.dataset.compact === "1" || !!sel.closest(".filters, .fe-top-filter, .card-hd, .tbl-toolbar, .pc-bar");
+    const allowMulti = sel.dataset.singleOnly !== "1";
+    let multiMode = sel.multiple || sel.dataset.multi === "1";
+
+    // 初始化当前选中值
+    sel._cbVals = sel.multiple
+      ? Array.from(sel.selectedOptions).map(o => o.value).filter(v => v !== "")
+      : (sel.value ? [sel.value] : []);
+
+    // 读取原始空选项或 data-ph 作为占位文案
+    const emptyOpt = Array.from(sel.options).find(o => o.value === "");
+    const placeholder = sel.dataset.ph || (emptyOpt ? emptyOpt.textContent.trim() : "") || (multiMode ? "搜索并多选..." : "搜索或选择...");
+
+    const box = document.createElement("div");
+    box.className = "ui-cb" + (isCompact ? " compact" : "");
+    box.tabIndex = 0;
+    if (sel.style.width && !sel.closest(".form .fi")) {
+      box.style.minWidth = sel.style.width;
+      if (isCompact) box.style.width = sel.style.width;
+    }
+    sel.classList.add("ui-cb-native");
+    sel.insertAdjacentElement("afterend", box);
+
+    const renderTrigger = () => {
+      const opts = readOpts(sel);
+      const optMap = new Map(opts.map(o => [o.value, o.label]));
+      const vals = (sel._cbVals || []).filter(v => optMap.has(v));
+      if (vals.length !== (sel._cbVals || []).length) sel._cbVals = vals;
+
+      let inner = "";
+      if (!vals.length) {
+        inner = `<span class="ui-cb-ph">${esc(placeholder)}</span>`;
+      } else if (!multiMode && vals.length === 1) {
+        inner = `<span class="ui-cb-val" title="${esc(optMap.get(vals[0]))}">${esc(optMap.get(vals[0]))}</span>`;
+      } else if (isCompact) {
+        const first = optMap.get(vals[0]) || vals[0];
+        inner = `<span class="ui-cb-chip" title="${esc(vals.map(v => optMap.get(v) || v).join("、"))}"><span>${esc(first)}</span><i class="ui-cb-x" data-rm="${esc(vals[0])}">×</i></span>` +
+          (vals.length > 1 ? `<span class="ui-cb-more">+${vals.length - 1}</span>` : "");
+      } else {
+        const maxShow = 6;
+        inner = vals.slice(0, maxShow).map(v => `<span class="ui-cb-chip" title="${esc(optMap.get(v) || v)}"><span>${esc(optMap.get(v) || v)}</span><i class="ui-cb-x" data-rm="${esc(v)}">×</i></span>`).join("") +
+          (vals.length > maxShow ? `<span class="ui-cb-more">共 ${vals.length} 项</span>` : "");
+      }
+      box.innerHTML = `${inner}<span class="ui-cb-arr">${icon("arrow-down-s-line")}</span>`;
+    };
+    sel._cbRender = renderTrigger;
+    renderTrigger();
+
+    const openPop = () => {
+      if (activePop && activePop.sel === sel) { closeCombo(); return; }
+      closeCombo();
+      box.classList.add("open");
+
+      const pop = document.createElement("div");
+      pop.className = "ui-cb-pop";
+      let q = "";
+
+      const positionPop = () => {
+        const r = box.getBoundingClientRect();
+        const w = Math.max(r.width, 250);
+        pop.style.width = Math.min(w, 420) + "px";
+        const popH = pop.offsetHeight || 310;
+        const spaceBelow = window.innerHeight - r.bottom - 8;
+        const top = (spaceBelow >= popH || spaceBelow >= r.top) ? (r.bottom + 4) : Math.max(8, r.top - popH - 4);
+        const left = Math.min(Math.max(8, r.left), window.innerWidth - Math.min(w, 420) - 8);
+        pop.style.top = top + "px";
+        pop.style.left = left + "px";
+      };
+
+      const updateBarAndMarks = () => {
+        const opts = readOpts(sel);
+        const kw = q.trim().toLowerCase();
+        const shownN = pop.querySelectorAll(".ui-cb-opt").length;
+        const curSet = new Set(sel._cbVals || []);
+        const barEl = pop.querySelector(".ui-cb-bar");
+        barEl.innerHTML = `<span>${curSet.size ? `已选 <b class="num">${curSet.size}</b> / ${opts.length}` : `共 ${opts.length} 项${kw ? ` · 匹配 ${shownN}` : ""}`}</span>
+          <div class="ui-cb-bar-acts">
+            ${multiMode ? `<button type="button" class="ui-cb-mbtn" data-all>全选当前</button><button type="button" class="ui-cb-mbtn" data-clr>清空</button><button type="button" class="ui-cb-mbtn pri" data-ok>确定</button>`
+              : `${curSet.size && emptyOpt ? `<button type="button" class="ui-cb-mbtn" data-clr>清空</button>` : ""}${allowMulti ? `<button type="button" class="ui-cb-mbtn" data-tog-multi title="开启后可勾选多项">多选</button>` : ""}`}
+          </div>`;
+        pop.querySelectorAll(".ui-cb-opt").forEach(el => {
+          const on = curSet.has(el.dataset.v);
+          el.classList.toggle("sel", on);
+          const chk = el.querySelector(".ui-cb-chk");
+          if (chk) chk.innerHTML = on ? icon("check-line") : "";
+        });
+        positionPop();
+      };
+
+      const renderPop = () => {
+        const opts = readOpts(sel);
+        const kw = q.trim().toLowerCase();
+        const shown = kw ? opts.filter(o => o.label.toLowerCase().includes(kw) || o.value.toLowerCase().includes(kw)) : opts;
+        const curSet = new Set(sel._cbVals || []);
+
+        const listEl = pop.querySelector(".ui-cb-list");
+        const clrBtn = pop.querySelector(".ui-cb-qclr");
+        if (clrBtn) clrBtn.style.display = q ? "inline-flex" : "none";
+
+        listEl.innerHTML = shown.length
+          ? shown.map(o => {
+            const on = curSet.has(o.value);
+            return `<div class="ui-cb-opt ${on ? "sel" : ""}" data-v="${esc(o.value)}">
+              ${multiMode ? `<span class="ui-cb-chk">${on ? icon("check-line") : ""}</span>` : ""}
+              <span class="ui-cb-lbl">${highlight(o.label, q.trim())}</span>
+              ${!multiMode && on ? icon("check-line") : ""}
+            </div>`;
+          }).join("")
+          : `<div class="ui-cb-empty">未找到包含“${esc(q)}”的选项</div>`;
+        updateBarAndMarks();
+      };
+
+      pop.innerHTML = `
+        <div class="ui-cb-hd">${icon("search-line")}<input class="ui-cb-q" placeholder="搜索关键词（姓名 / 学号 / 编号 / 名称）..." autocomplete="off"><button type="button" class="ui-cb-qclr" style="display:none">${icon("close-line")}</button></div>
+        <div class="ui-cb-bar"></div>
+        <div class="ui-cb-list"></div>`;
+
+      document.body.appendChild(pop);
+      renderPop();
+      positionPop();
+      const inp = pop.querySelector(".ui-cb-q");
+      setTimeout(() => inp && inp.focus(), 10);
+
+      inp.addEventListener("input", () => { q = inp.value; renderPop(); positionPop(); });
+      pop.addEventListener("click", e => {
+        e.stopPropagation();
+        if (e.target.closest(".ui-cb-qclr")) { q = ""; inp.value = ""; renderPop(); inp.focus(); return; }
+        if (e.target.closest("[data-ok]")) { closeCombo(); return; }
+        if (e.target.closest("[data-tog-multi]")) { multiMode = true; renderPop(); renderTrigger(); positionPop(); return; }
+        if (e.target.closest("[data-clr]")) { setValues(sel, []); updateBarAndMarks(); return; }
+        if (e.target.closest("[data-all]")) {
+          const opts = readOpts(sel);
+          const kw = q.trim().toLowerCase();
+          const shown = kw ? opts.filter(o => o.label.toLowerCase().includes(kw) || o.value.toLowerCase().includes(kw)) : opts;
+          const next = new Set(sel._cbVals || []);
+          shown.forEach(o => next.add(o.value));
+          setValues(sel, Array.from(next));
+          updateBarAndMarks();
+          return;
+        }
+        const opt = e.target.closest(".ui-cb-opt");
+        if (!opt) return;
+        const val = opt.dataset.v;
+        if (multiMode) {
+          const next = new Set(sel._cbVals || []);
+          if (next.has(val)) next.delete(val); else next.add(val);
+          setValues(sel, Array.from(next));
+          updateBarAndMarks();
+        } else {
+          setValues(sel, [val]);
+          closeCombo();
+        }
+      });
+
+      const onDoc = e => { if (!pop.contains(e.target) && !box.contains(e.target)) closeCombo(); };
+      const onKey = e => { if (e.key === "Escape") closeCombo(); };
+      document.addEventListener("mousedown", onDoc, true);
+      document.addEventListener("keydown", onKey, true);
+      activePop = { pop, box, sel, onDoc, onKey };
+    };
+
+    box.addEventListener("click", e => {
+      const rm = e.target.closest("[data-rm]");
+      if (rm) {
+        e.stopPropagation();
+        const v = rm.dataset.rm;
+        setValues(sel, (sel._cbVals || []).filter(x => x !== v));
+        if (activePop && activePop.sel === sel) closeCombo();
+        return;
+      }
+      openPop();
+    });
+    box.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPop(); } });
+
+    // 监听外部脚本修改 select 值或动态重写 option
+    sel.addEventListener("change", () => { if (!sel._cbEmitting) syncCombo(sel); });
+    const mo = new MutationObserver(() => {
+      if (!sel.isConnected) { mo.disconnect(); return; }
+      syncCombo(sel);
+    });
+    mo.observe(sel, { childList: true });
+  }
+
+  function enhanceSelects(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.tagName === "SELECT") { enhanceOne(root); return; }
+    root.querySelectorAll("select.select").forEach(enhanceOne);
+  }
+
+  // 全局自动监听动态挂载的新 <select class="select">
+  if (typeof MutationObserver !== "undefined") {
+    let pending = false;
+    const bodyMo = new MutationObserver(muts => {
+      if (pending) return;
+      for (const m of muts) {
+        if (m.addedNodes && m.addedNodes.length) {
+          pending = true;
+          queueMicrotask(() => { pending = false; enhanceSelects(document); });
+          break;
+        }
+      }
+    });
+    const startObs = () => { if (document.body) { enhanceSelects(document); bodyMo.observe(document.body, { childList: true, subtree: true }); } };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startObs);
+    else startObs();
+  }
+
+  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport, getValues, setValues, syncCombo, enhanceSelects, closeCombo };
 })();

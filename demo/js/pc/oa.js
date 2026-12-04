@@ -594,6 +594,7 @@
           { key: "level", label: "紧急程度", type: "select", options: ["普通", "加急", "特急"], value: "普通" },
           { key: "docNo", label: "发/收文字号", required: true, value: `河理工办〔2026〕${43 + OA_DOCS.length}号` },
           { key: "dept", label: "主办科室", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
+          { key: "recipients", label: "主送 / 抄送部门与人员", type: "select", multiple: true, joinSep: "、", full: true, placeholder: "搜索并多选科室或校内教职工", options: DEPTS_ALL.map(d => ({ value: d, label: `[部门] ${d}` })).concat((DATA.TEACHERS || []).slice(0, 40).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }))) },
           { key: "title", label: "公文标题", required: true, full: true, placeholder: "请输入公文正式标题" },
           { key: "body", label: "正文内容", type: "textarea", required: true, full: true, placeholder: "请输入正文内容" }
         ];
@@ -722,6 +723,7 @@
           { key: "type", label: "流程类型", type: "select", required: true, options: ["学校用印申请", "因公出差", "教职工请假", "物资采购申请", "公务用车"] },
           { key: "urgent", label: "紧急程度", type: "radio", options: ["普通", "加急"], value: "普通" },
           { key: "dept", label: "申请部门", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
+          { key: "approvers", label: "审批人 / 抄送教师", type: "select", multiple: true, joinSep: "、", placeholder: "搜索并多选审批/抄送教职工", options: (DATA.TEACHERS || []).slice(0, 40).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })) },
           { key: "title", label: "申请标题", required: true, full: true, placeholder: "简述审批事项" },
           { key: "detail", label: "详细说明", type: "textarea", required: true, full: true, placeholder: "填写时间、金额、事由等" }
         ];
@@ -820,27 +822,30 @@
       }
 
       UI.on(el, "click", "[data-new]", () => {
+        const tOpts = (DATA.TEACHERS || []).slice(0, 45).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
         const fs = [
           { key: "title", label: "会议主题", required: true, full: true, placeholder: "请输入会议名称" },
           { key: "room", label: "预约会议室", type: "select", required: true, options: OA_ROOMS.map(r => r.name) },
           { key: "dept", label: "牵头部门", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
           { key: "date", label: "会议日期", type: "date", required: true, value: todayStr },
           { key: "slot", label: "会议时段", type: "select", required: true, options: ["09:00-10:30", "10:30-12:00", "14:30-16:30", "16:30-18:00"] },
-          { key: "host", label: "主持人", required: true, value: ME() },
-          { key: "attendees", label: "应到人数", type: "number", required: true, value: 20 }
+          { key: "host", label: "主持人", type: "select", required: true, options: tOpts, value: tOpts[0] ? tOpts[0].value : ME() },
+          { key: "attendees", label: "预计总人数", type: "number", required: true, value: 20 },
+          { key: "participants", label: "参会教师 / 通知对象", type: "select", multiple: true, full: true, placeholder: "搜索姓名或部门，可多选参会教职工", options: tOpts }
         ];
         drawer({
-          title: "预约会议室 / 发起会议通知", width: 620, body: form(fs),
+          title: "预约会议室 / 发起会议通知", width: 640, body: form(fs),
           footer: [{ text: "取消" }, {
             text: "确认预约并通知", type: "primary", onClick: d => {
               const v = readForm(d.body, fs); if (!v) return false;
               const conflict = OA_MEETINGS.find(m => m.room === v.room && m.date === v.date && m.slot === v.slot && m.status !== "已结束");
               if (conflict) { toast(`预约冲突：${v.room} 在 ${v.date} ${v.slot} 已被「${conflict.title}」占用`, "danger"); return false; }
-              const rec = { id: STORE.seq("HY2026"), ...v, attendees: +v.attendees || 15, confirmed: 1, myConfirmed: true, status: "待召开", minutes: "" };
+              const pickedN = Array.isArray(v.participants) ? v.participants.length : 0;
+              const rec = { id: STORE.seq("HY2026"), ...v, attendees: Math.max(+v.attendees || 0, pickedN) || 15, confirmed: 1, myConfirmed: true, status: "待召开", minutes: "" };
               OA_MEETINGS.unshift(rec);
-              STORE.log(ME(), "预约会议室并发起会议", `${rec.room} ${rec.date} ${rec.slot}`);
+              STORE.log(ME(), "预约会议室并发起会议", `${rec.room} ${rec.date} ${rec.slot}${pickedN ? `（已选 ${pickedN} 位参会教师）` : ""}`);
               STORE.emit("oa:update", { type: "meeting", meeting: rec });
-              toast("会议室预约成功，已向参会教师发送小程序通知", "ok");
+              toast(`会议室预约成功，已向${pickedN ? `所选 ${pickedN} 位` : ""}参会教师发送小程序通知`, "ok");
               mt && mt.reload(); renderRooms(); renderKpi();
             }
           }]

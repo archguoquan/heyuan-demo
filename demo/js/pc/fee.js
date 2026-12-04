@@ -272,13 +272,13 @@
           </div>
           <div class="fe-filter-row">
             <span class="ff"><span>收费对象</span>
-              <select class="select" data-f-target style="width:130px;"><option value="">全部对象</option><option>学生</option><option>教职工</option><option>科室管理人员</option><option>师生通用</option></select>
+              <select class="select" data-f-target multiple data-multi="1" data-compact="1" data-ph="全部对象" style="width:142px;"><option>学生</option><option>教职工</option><option>科室管理人员</option><option>师生通用</option></select>
             </span>
             <span class="ff"><span>收费项目</span>
-              <select class="select" data-f-item style="width:170px;"><option value="">全部收费项目</option>${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}（${esc(i.targetType)}）</option>`).join("")}</select>
+              <select class="select" data-f-item multiple data-multi="1" data-compact="1" data-ph="全部收费项目" style="width:175px;">${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}（${esc(i.targetType)}）</option>`).join("")}</select>
             </span>
             <span class="ff"><span>批次状态</span>
-              <select class="select" data-f-status style="width:120px;"><option value="">全部状态</option><option value="active">进行中</option><option value="done">已完成(≥95%)</option><option value="archived">已归档</option></select>
+              <select class="select" data-f-status multiple data-multi="1" data-compact="1" data-ph="全部状态" style="width:128px;"><option value="active">进行中</option><option value="done">已完成(≥95%)</option><option value="archived">已归档</option></select>
             </span>
             <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-f-q placeholder="批次号 / 批次名称" style="width:200px;"></span></span>
             <button class="btn sm" data-f-reset>${icon("refresh-line")}重置筛选</button>
@@ -304,11 +304,13 @@
       const matchBatch = b => {
         if (qst.start && b.importDate < qst.start) return false;
         if (qst.end && b.importDate > qst.end) return false;
-        if (qst.targetType && b.targetType !== qst.targetType) return false;
-        if (qst.item && b.item !== qst.item) return false;
-        if (qst.status === "archived" && !b.archived) return false;
-        if (qst.status === "active" && (b.archived || b.rate >= 95)) return false;
-        if (qst.status === "done" && (b.archived || b.rate < 95)) return false;
+        if (qst.targetType && qst.targetType.length && !(Array.isArray(qst.targetType) ? qst.targetType.includes(b.targetType) : b.targetType === qst.targetType)) return false;
+        if (qst.item && qst.item.length && !(Array.isArray(qst.item) ? qst.item.includes(b.item) : b.item === qst.item)) return false;
+        if (qst.status && qst.status.length) {
+          const sts = Array.isArray(qst.status) ? qst.status : [qst.status];
+          const bSt = b.archived ? "archived" : (b.rate >= 95 ? "done" : "active");
+          if (!sts.includes(bSt)) return false;
+        }
         if (qst.q && !(b.id + b.name).includes(qst.q)) return false;
         if (qst.pickedBucket && groupKey(b.importDate, qst.gran) !== qst.pickedBucket) return false;
         return true;
@@ -445,9 +447,9 @@
       });
       UI.on(el, "change", "[data-f-start]", (e, i) => { qst.start = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
       UI.on(el, "change", "[data-f-end]", (e, i) => { qst.end = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
-      UI.on(el, "change", "[data-f-target]", (e, s) => { qst.targetType = s.value; qst.pickedBucket = ""; refreshAll(); });
-      UI.on(el, "change", "[data-f-item]", (e, s) => { qst.item = s.value; qst.pickedBucket = ""; refreshAll(); });
-      UI.on(el, "change", "[data-f-status]", (e, s) => { qst.status = s.value; qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-target]", (e, s) => { qst.targetType = UI.getValues(s); qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-item]", (e, s) => { qst.item = UI.getValues(s); qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-status]", (e, s) => { qst.status = UI.getValues(s); qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "input", "[data-f-q]", (e, i) => { qst.q = i.value.trim(); refreshAll(); });
       UI.on(el, "click", "[data-gran] [data-g]", (e, b) => {
         qst.gran = b.dataset.g;
@@ -462,10 +464,10 @@
       });
       UI.on(el, "click", "[data-clear-pick]", () => { qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "click", "[data-f-reset]", () => {
-        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, targetType: "", item: "", status: "", q: "", gran: "day", pickedBucket: "" });
-        el.querySelector("[data-f-target]").value = "";
-        el.querySelector("[data-f-item]").value = "";
-        el.querySelector("[data-f-status]").value = "";
+        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, targetType: [], item: [], status: [], q: "", gran: "day", pickedBucket: "" });
+        UI.setValues(el.querySelector("[data-f-target]"), [], true);
+        UI.setValues(el.querySelector("[data-f-item]"), [], true);
+        UI.setValues(el.querySelector("[data-f-status]"), [], true);
         el.querySelector("[data-f-q]").value = "";
         el.querySelectorAll("[data-gran] [data-g]").forEach(x => x.classList.toggle("on", x.dataset.g === "day"));
         syncDateInputs();
@@ -610,15 +612,15 @@
       const rows = () => scoped(ORDERS).filter(o => {
         if (qf.start && o.payDate < qf.start) return false;
         if (qf.end && o.payDate > qf.end) return false;
-        if (qf.targetType && o.targetType !== qf.targetType) return false;
-        if (qf.batch && o.batch !== qf.batch) return false;
-        if (qf.status && o.status !== qf.status) return false;
-        if (qf.channel && o.channel !== qf.channel) return false;
+        if (qf.targetType && qf.targetType.length && !(Array.isArray(qf.targetType) ? qf.targetType.includes(o.targetType) : o.targetType === qf.targetType)) return false;
+        if (qf.batch && qf.batch.length && !(Array.isArray(qf.batch) ? qf.batch.includes(o.batch) : o.batch === qf.batch)) return false;
+        if (qf.status && qf.status.length && !(Array.isArray(qf.status) ? qf.status.includes(o.status) : o.status === qf.status)) return false;
+        if (qf.channel && qf.channel.length && !(Array.isArray(qf.channel) ? qf.channel.includes(o.channel) : o.channel === qf.channel)) return false;
         if (qf.q && !(o.id + o.no + o.name + o.cls).includes(qf.q)) return false;
         return true;
       });
       el.innerHTML = `
-        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `支持按对象类型（学生 / 教职工 / 科室管理人员）、日期与批次筛选全部缴费订单。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `支持按对象类型（学生 / 教职工 / 科室管理人员）、日期与批次多选筛选全部缴费订单。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
         <div class="fe-top-filter">
           <div class="fe-filter-row">
             <span class="ff">${icon("calendar-check-line")}<span>日期</span>
@@ -626,10 +628,10 @@
               <span class="muted">至</span>
               <input class="input" type="date" data-d-end value="${qf.end}" style="width:136px;">
             </span>
-            <span class="ff"><span>对象</span><select class="select" data-d-target style="width:120px;"><option value="">全部对象</option><option>学生</option><option>教职工</option><option>科室管理人员</option></select></span>
-            <span class="ff"><span>批次</span><select class="select" data-d-batch style="width:190px;"><option value="">全部批次</option>${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
-            <span class="ff"><span>状态</span><select class="select" data-d-status style="width:92px;"><option value="">全部</option>${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
-            <span class="ff"><span>渠道</span><select class="select" data-d-channel style="width:110px;"><option value="">全部</option><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
+            <span class="ff"><span>对象</span><select class="select" data-d-target multiple data-multi="1" data-compact="1" data-ph="全部对象" style="width:130px;"><option>学生</option><option>教职工</option><option>科室管理人员</option></select></span>
+            <span class="ff"><span>批次</span><select class="select" data-d-batch multiple data-multi="1" data-compact="1" data-ph="全部批次" style="width:190px;">${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
+            <span class="ff"><span>状态</span><select class="select" data-d-status multiple data-multi="1" data-compact="1" data-ph="全部状态" style="width:108px;">${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
+            <span class="ff"><span>渠道</span><select class="select" data-d-channel multiple data-multi="1" data-compact="1" data-ph="全部渠道" style="width:118px;"><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
             <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-d-q placeholder="订单号 / 学号工号 / 姓名" style="width:170px;"></span></span>
             <button class="btn sm" data-d-reset>${icon("refresh-line")}重置</button>
           </div>
@@ -671,19 +673,19 @@
       const upd = () => { renderKpi(); t.reload(); };
       UI.on(el, "change", "[data-d-start]", (e, i) => { qf.start = i.value; upd(); });
       UI.on(el, "change", "[data-d-end]", (e, i) => { qf.end = i.value; upd(); });
-      UI.on(el, "change", "[data-d-target]", (e, s) => { qf.targetType = s.value; upd(); });
-      UI.on(el, "change", "[data-d-batch]", (e, s) => { qf.batch = s.value; upd(); });
-      UI.on(el, "change", "[data-d-status]", (e, s) => { qf.status = s.value; upd(); });
-      UI.on(el, "change", "[data-d-channel]", (e, s) => { qf.channel = s.value; upd(); });
+      UI.on(el, "change", "[data-d-target]", (e, s) => { qf.targetType = UI.getValues(s); upd(); });
+      UI.on(el, "change", "[data-d-batch]", (e, s) => { qf.batch = UI.getValues(s); upd(); });
+      UI.on(el, "change", "[data-d-status]", (e, s) => { qf.status = UI.getValues(s); upd(); });
+      UI.on(el, "change", "[data-d-channel]", (e, s) => { qf.channel = UI.getValues(s); upd(); });
       UI.on(el, "input", "[data-d-q]", (e, i) => { qf.q = i.value.trim(); upd(); });
       UI.on(el, "click", "[data-d-reset]", () => {
-        Object.assign(qf, { start: "2026-09-01", end: todayStr, targetType: "", batch: "", status: "", channel: "", q: "" });
+        Object.assign(qf, { start: "2026-09-01", end: todayStr, targetType: [], batch: [], status: [], channel: [], q: "" });
         el.querySelector("[data-d-start]").value = qf.start;
         el.querySelector("[data-d-end]").value = qf.end;
-        el.querySelector("[data-d-target]").value = "";
-        el.querySelector("[data-d-batch]").value = "";
-        el.querySelector("[data-d-status]").value = "";
-        el.querySelector("[data-d-channel]").value = "";
+        UI.setValues(el.querySelector("[data-d-target]"), [], true);
+        UI.setValues(el.querySelector("[data-d-batch]"), [], true);
+        UI.setValues(el.querySelector("[data-d-status]"), [], true);
+        UI.setValues(el.querySelector("[data-d-channel]"), [], true);
         el.querySelector("[data-d-q]").value = "";
         upd();
       });

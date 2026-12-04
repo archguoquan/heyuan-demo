@@ -4558,10 +4558,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const body = el.querySelector(".drawer-bd");
     const ctx = {
       el, body,
-      close() { el.classList.remove("show"); mask.classList.remove("show"); setTimeout(() => { el.remove(); mask.remove(); }, 250); opts.onClose && opts.onClose(); },
+      close() { closeCombo(); el.classList.remove("show"); mask.classList.remove("show"); setTimeout(() => { el.remove(); mask.remove(); }, 250); opts.onClose && opts.onClose(); },
       setTitle(t) { el.querySelector(".drawer-hd h3").innerHTML = t; }
     };
     if (typeof opts.body === "function") opts.body(body, ctx); else body.innerHTML = opts.body || "";
+    enhanceSelects(el);
     bindFooter(el, opts.footer, ctx);
     mask.addEventListener("click", ctx.close);
     el.querySelector("[data-x]").addEventListener("click", ctx.close);
@@ -4584,12 +4585,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       close() {
         if (closed) return;
         closed = true;
+        closeCombo();
         el.classList.remove("show"); mask.classList.remove("show");
         setTimeout(() => { el.remove(); mask.remove(); }, 200);
         opts.onClose && opts.onClose();
       }
     };
     if (typeof opts.body === "function") opts.body(body, ctx); else body.innerHTML = opts.body || "";
+    enhanceSelects(el);
     bindFooter(el, opts.footer || [{ text: "关闭" }], ctx);
     mask.addEventListener("click", ctx.close);
     el.querySelector("[data-x]").addEventListener("click", ctx.close);
@@ -4639,7 +4642,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     let cur = active || items[0].key;
     container.innerHTML = `<div class="tabs">${items.map(t => `<button class="tab ${t.key === cur ? "on" : ""}" data-k="${t.key}">${esc(t.label)}${t.badge ? `<span class="badge">${t.badge}</span>` : ""}</button>`).join("")}</div><div class="tabs-bd"></div>`;
     const bd = container.querySelector(".tabs-bd");
-    const show = k => { cur = k; $$(".tab", container).forEach(b => b.classList.toggle("on", b.dataset.k === k)); const it = items.find(i => i.key === k); bd.innerHTML = ""; it.render(bd); };
+    const show = k => { cur = k; $$(".tab", container).forEach(b => b.classList.toggle("on", b.dataset.k === k)); const it = items.find(i => i.key === k); bd.innerHTML = ""; it.render(bd); enhanceSelects(bd); };
     on(container.querySelector(".tabs"), "click", ".tab", (e, b) => show(b.dataset.k));
     show(cur);
     return { show };
@@ -4653,7 +4656,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     container.innerHTML = `
       ${filters.length ? `<div class="filters">${filters.map(f => `<div class="ff">${f.label ? `<span>${esc(f.label)}</span>` : ""}${
         f.type === "select"
-          ? `<select class="select" data-f="${f.key}" style="${f.width ? `width:${f.width}px` : ""}"><option value="">${esc(f.placeholder || "全部")}</option>${(f.options || []).map(op => { const v = typeof op === "object" ? op.value : op; const l = typeof op === "object" ? op.label : op; return `<option value="${esc(v)}">${esc(l)}</option>`; }).join("")}</select>`
+          ? `<select class="select" data-f="${f.key}" multiple data-multi="1" data-compact="1" data-ph="${esc(f.placeholder || "全部")}" style="${f.width ? `width:${f.width}px` : ""}">${(f.options || []).map(op => { const v = typeof op === "object" ? op.value : op; const l = typeof op === "object" ? op.label : op; return `<option value="${esc(v)}">${esc(l)}</option>`; }).join("")}</select>`
           : `<span class="input-search">${icon("search-line")}<input class="input" data-f="${f.key}" placeholder="${esc(f.placeholder || "")}" style="${f.width ? `width:${f.width}px` : ""}"></span>`
       }</div>`).join("")}<div class="ff-actions"><button class="btn" data-reset>${icon("refresh-line")}重置</button></div></div>` : ""}
       ${o.toolbar !== undefined ? `<div class="tbl-toolbar"><div class="row">${o.toolbarLeft || ""}</div><div class="row">${o.toolbar || ""}</div></div>` : ""}
@@ -4666,8 +4669,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       let rows = typeof o.dataFn === "function" ? o.dataFn() : st.data;
       for (const f of filters) {
         const v = st.filters[f.key];
-        if (!v) continue;
-        rows = rows.filter(r => f.match ? f.match(r, v) : String(r[f.key] ?? "").includes(v));
+        if (!v || (Array.isArray(v) && !v.length)) continue;
+        if (Array.isArray(v)) {
+          rows = rows.filter(r => v.some(val => f.match ? f.match(r, val) : String(r[f.key] ?? "").includes(val)));
+        } else {
+          rows = rows.filter(r => f.match ? f.match(r, v) : String(r[f.key] ?? "").includes(v));
+        }
       }
       return rows;
     }
@@ -4703,9 +4710,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     function selectedRows() { const all = typeof o.dataFn === "function" ? o.dataFn() : st.data; return all.filter(r => st.selected.has(r[rowKey])); }
 
     // 事件
-    on(container, "input", "[data-f]", (e, el) => { st.filters[el.dataset.f] = el.value.trim(); st.page = 1; render(); });
-    on(container, "change", "select[data-f]", (e, el) => { st.filters[el.dataset.f] = el.value; st.page = 1; render(); });
-    on(container, "click", "[data-reset]", () => { st.filters = {}; $$("[data-f]", container).forEach(i => (i.value = "")); st.page = 1; render(); });
+    on(container, "input", "input[data-f]", (e, el) => { st.filters[el.dataset.f] = el.value.trim(); st.page = 1; render(); });
+    on(container, "change", "select[data-f]", (e, el) => { const vs = getValues(el); st.filters[el.dataset.f] = vs.length ? vs : ""; st.page = 1; render(); });
+    on(container, "click", "[data-reset]", () => { st.filters = {}; $$("[data-f]", container).forEach(i => { if (i.tagName === "SELECT") setValues(i, [], true); else i.value = ""; }); st.page = 1; render(); });
     if (pager) {
       on(pager, "click", "button[data-p]", (e, b) => { if (b.disabled) return; st.page = +b.dataset.p; render(); });
       on(pager, "change", "[data-size]", (e, s) => { st.size = +s.value; st.page = 1; render(); });
@@ -4729,9 +4736,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       setData(d) { st.data = d; render(); },
       getSelected: selectedRows,
       clearSelection() { st.selected.clear(); render(); },
-      setFilter(k, v) { st.filters[k] = v; const el = $(`[data-f="${k}"]`, container); if (el) el.value = v; st.page = 1; render(); },
+      setFilter(k, v) { st.filters[k] = v; const el = $(`[data-f="${k}"]`, container); if (el) { if (el.tagName === "SELECT") setValues(el, Array.isArray(v) ? v : (v ? [v] : []), true); else el.value = v; } st.page = 1; render(); },
       el: container
     };
+    enhanceSelects(container);
     render();
     return api;
   }
@@ -4739,20 +4747,30 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const ops = list => list.filter(Boolean).map(x => `<button class="btn text ${x.danger ? "danger" : ""}" data-op="${x.op}">${esc(x.text)}</button>`).join("");
 
   // ---------- 表单 ----------
-  // fields: [{key,label,type:'input'|'select'|'textarea'|'date'|'number'|'upload'|'radio'|'readonly',options,required,full,placeholder,hint,value}]
+  // fields: [{key,label,type:'input'|'select'|'multiselect'|'textarea'|'date'|'number'|'upload'|'radio'|'readonly',options,multiple,joinSep,singleOnly,required,full,placeholder,hint,value}]
   function form(fields, values = {}) {
     return `<div class="form">${fields.map(f => {
       const v = values[f.key] ?? f.value ?? "";
       let ctl;
+      const isMulti = f.type === "multiselect" || !!f.multiple;
       switch (f.type) {
-        case "select": ctl = `<select class="select" name="${f.key}">${f.placeholder ? `<option value="">${esc(f.placeholder)}</option>` : ""}${(f.options || []).map(op => { const ov = typeof op === "object" ? op.value : op; const ol = typeof op === "object" ? op.label : op; return `<option value="${esc(ov)}" ${String(ov) === String(v) ? "selected" : ""}>${esc(ol)}</option>`; }).join("")}</select>`; break;
+        case "select":
+        case "multiselect": {
+          const selArr = isMulti
+            ? (Array.isArray(v) ? v.map(String) : String(v || "").split(/[、,，;；]+/).map(x => x.trim()).filter(Boolean))
+            : [String(v)];
+          const selSet = new Set(selArr);
+          const ph = f.placeholder || (isMulti ? "点击搜索并多选..." : "搜索或选择...");
+          ctl = `<select class="select" name="${f.key}" ${isMulti ? 'multiple data-multi="1"' : ""} ${f.singleOnly ? 'data-single-only="1"' : ""} data-ph="${esc(ph)}">${(!isMulti && f.placeholder) ? `<option value="">${esc(f.placeholder)}</option>` : ""}${(f.options || []).map(op => { const ov = typeof op === "object" ? op.value : op; const ol = typeof op === "object" ? op.label : op; return `<option value="${esc(ov)}" ${selSet.has(String(ov)) ? "selected" : ""}>${esc(ol)}</option>`; }).join("")}</select>`;
+          break;
+        }
         case "textarea": ctl = `<textarea class="textarea" name="${f.key}" placeholder="${esc(f.placeholder || "")}">${esc(v)}</textarea>`; break;
         case "radio": ctl = `<div class="row gap16" style="height:32px;">${f.options.map(op => `<label class="chk"><input type="radio" name="${f.key}" value="${esc(op)}" ${op === v ? "checked" : ""}>${esc(op)}</label>`).join("")}</div>`; break;
         case "upload": ctl = `<div class="upload-box" data-upload="${f.key}">${icon("upload-2-line")} 点击上传${f.placeholder ? `（${esc(f.placeholder)}）` : ""}</div>`; break;
         case "readonly": ctl = `<div style="height:32px;display:flex;align-items:center;">${v}</div>`; break;
         default: ctl = `<input class="input" type="${f.type === "date" ? "date" : f.type === "number" ? "number" : f.type === "datetime" ? "datetime-local" : "text"}" name="${f.key}" value="${esc(v)}" placeholder="${esc(f.placeholder || "")}">`;
       }
-      return `<div class="fi ${f.full ? "full" : ""}" data-k="${f.key}"><label>${f.required ? '<span class="req">*</span>' : ""}${esc(f.label)}</label>${ctl}${f.hint ? `<div class="hint">${f.hint}</div>` : ""}</div>`;
+      return `<div class="fi ${f.full ? "full" : ""}" data-k="${f.key}"><label>${f.required ? '<span class="req">*</span>' : ""}${esc(f.label)}${isMulti ? ` <span class="muted" style="font-weight:400;font-size:11px;">(可搜索/多选)</span>` : ""}</label>${ctl}${f.hint ? `<div class="hint">${f.hint}</div>` : ""}</div>`;
     }).join("")}</div>`;
   }
   function readForm(root, fields) {
@@ -4761,13 +4779,21 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const fi = root.querySelector(`.fi[data-k="${f.key}"]`);
       if (!fi) continue;
       fi.classList.remove("err"); const old = fi.querySelector(".errmsg"); if (old) old.remove();
+      const isMulti = f.type === "multiselect" || !!f.multiple;
       let v;
       if (f.type === "radio") { const c = fi.querySelector("input:checked"); v = c ? c.value : ""; }
       else if (f.type === "upload") v = fi.querySelector(".upload-box").dataset.done || "";
       else if (f.type === "readonly") v = f.value;
+      else if (f.type === "select" || f.type === "multiselect") {
+        const c = fi.querySelector("select[name]");
+        const arr = c ? getValues(c) : [];
+        if (isMulti) v = f.joinSep != null ? arr.join(f.joinSep) : arr;
+        else v = arr.length > 1 ? arr.join("、") : (arr[0] || "");
+      }
       else { const c = fi.querySelector("[name]"); v = c ? c.value.trim() : ""; }
       vals[f.key] = v;
-      if (f.required && !v && f.type !== "upload") { ok = false; fi.classList.add("err"); fi.insertAdjacentHTML("beforeend", `<div class="errmsg">请填写${esc(f.label)}</div>`); }
+      const isEmpty = Array.isArray(v) ? v.length === 0 : !v;
+      if (f.required && isEmpty && f.type !== "upload") { ok = false; fi.classList.add("err"); fi.insertAdjacentHTML("beforeend", `<div class="errmsg">请选择或填写${esc(f.label)}</div>`); }
     }
     return ok ? vals : null;
   }
@@ -5325,7 +5351,337 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     return d;
   }
 
-  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport };
+  // =========================================================
+  // 全局可搜索 + 多选选择器引擎（自动增强全站 <select class="select">）
+  // 兼容原生 select.value / change 事件，支持搜索、芯片标签、全选当前、清空与单/多选切换
+  // =========================================================
+  style("ui-combo", `
+    .ui-cb-native { position:absolute !important; width:1px !important; height:1px !important; opacity:0 !important; pointer-events:none !important; margin:0 !important; padding:0 !important; border:0 !important; overflow:hidden !important; }
+    .ui-cb { position:relative; display:inline-flex; align-items:center; flex-wrap:wrap; gap:4px; min-height:32px; padding:3px 26px 3px 8px; border:1px solid var(--line); border-radius:var(--r-pc, 4px); background:#fff; color:var(--fg); font-size:13px; cursor:pointer; box-sizing:border-box; transition:border-color .15s, box-shadow .15s; vertical-align:middle; user-select:none; }
+    .ui-cb:hover { border-color:var(--brand-300, #8BA7CC); }
+    .ui-cb.open { border-color:var(--brand); box-shadow:0 0 0 2px rgba(27,75,138,.12); }
+    .form .fi .ui-cb { width:100%; min-height:34px; padding:4px 28px 4px 8px; }
+    .ui-cb.compact { flex-wrap:nowrap; white-space:nowrap; overflow:hidden; height:32px; min-height:32px; padding:2px 24px 2px 8px; }
+    .ui-cb-ph { color:var(--fg-4, #94a3b8); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ui-cb-val { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:var(--fg); }
+    .ui-cb-chip { display:inline-flex; align-items:center; gap:3px; max-width:190px; padding:1px 6px; border-radius:4px; background:var(--brand-50, #eff6ff); border:1px solid var(--brand-200, #bfdbfe); color:var(--brand, #1b4b8a); font-size:12px; line-height:18px; }
+    .ui-cb-chip > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ui-cb-chip .ui-cb-x { display:inline-flex; align-items:center; justify-content:center; width:14px; height:14px; border-radius:50%; font-style:normal; font-size:12px; line-height:1; color:var(--brand); opacity:.7; cursor:pointer; }
+    .ui-cb-chip .ui-cb-x:hover { opacity:1; background:rgba(27,75,138,.14); }
+    .ui-cb-more { display:inline-flex; align-items:center; padding:1px 5px; border-radius:4px; background:var(--surface-2, #f1f5f9); color:var(--fg-2); font-size:11.5px; font-weight:600; flex:none; }
+    .ui-cb-arr { position:absolute; right:7px; top:50%; transform:translateY(-50%); display:inline-flex; color:var(--fg-3); pointer-events:none; transition:transform .15s; }
+    .ui-cb-arr .ico { width:14px; height:14px; }
+    .ui-cb.open .ui-cb-arr { transform:translateY(-50%) rotate(180deg); color:var(--brand); }
+    .ui-cb-pop { position:fixed; z-index:12000; background:#fff; border:1px solid var(--line); border-radius:8px; box-shadow:0 12px 32px rgba(15,23,42,.18); min-width:236px; max-width:440px; overflow:hidden; }
+    @keyframes uiCbIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:translateY(0); } }
+    .ui-cb-hd { display:flex; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--line-2, #eef1f5); background:var(--surface-2, #f8fafc); }
+    .ui-cb-hd .ico { width:14px; height:14px; color:var(--fg-3); flex:none; }
+    .ui-cb-q { flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:13px; color:var(--fg); }
+    .ui-cb-q::placeholder { color:var(--fg-4, #94a3b8); }
+    .ui-cb-qclr { border:0; background:transparent; color:var(--fg-3); cursor:pointer; padding:2px; display:inline-flex; }
+    .ui-cb-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 10px; border-bottom:1px solid var(--line-2, #eef1f5); font-size:12px; color:var(--fg-3); background:#fff; }
+    .ui-cb-bar-acts { display:flex; align-items:center; gap:6px; }
+    .ui-cb-mbtn { border:1px solid var(--line); background:#fff; color:var(--fg-2); border-radius:4px; padding:2px 7px; font-size:11.5px; cursor:pointer; line-height:18px; }
+    .ui-cb-mbtn:hover { border-color:var(--brand); color:var(--brand); }
+    .ui-cb-mbtn.on { background:var(--brand-50, #eff6ff); border-color:var(--brand); color:var(--brand); font-weight:600; }
+    .ui-cb-mbtn.pri { background:var(--brand); border-color:var(--brand); color:#fff; }
+    .ui-cb-mbtn.pri:hover { opacity:.92; color:#fff; }
+    .ui-cb-list { max-height:244px; overflow-y:auto; padding:4px; }
+    .ui-cb-opt { display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:5px; font-size:13px; color:var(--fg); cursor:pointer; line-height:1.35; }
+    .ui-cb-opt:hover { background:var(--surface-2, #f1f5f9); }
+    .ui-cb-opt.sel { background:var(--brand-50, #eff6ff); color:var(--brand); font-weight:500; }
+    .ui-cb-chk { width:15px; height:15px; border-radius:3px; border:1.5px solid var(--line, #cbd5e1); display:inline-flex; align-items:center; justify-content:center; flex:none; background:#fff; transition:all .12s; }
+    .ui-cb-opt.sel .ui-cb-chk { background:var(--brand); border-color:var(--brand); color:#fff; }
+    .ui-cb-chk .ico { width:11px; height:11px; }
+    .ui-cb-lbl { flex:1; min-width:0; word-break:break-word; }
+    .ui-cb-lbl mark { background:#fef08a; color:inherit; padding:0 1px; border-radius:2px; }
+    .ui-cb-empty { padding:22px 12px; text-align:center; color:var(--fg-4, #94a3b8); font-size:12.5px; }
+  `);
+
+  let activePop = null;
+  function closeCombo() {
+    if (!activePop) return;
+    const { pop, box, onDoc, onKey } = activePop;
+    pop.remove();
+    if (box) box.classList.remove("open");
+    document.removeEventListener("mousedown", onDoc, true);
+    document.removeEventListener("keydown", onKey, true);
+    activePop = null;
+  }
+
+  function skipSelect(sel) {
+    if (!sel || sel.tagName !== "SELECT") return true;
+    if (sel.hasAttribute("data-native") || sel.classList.contains("no-combo")) return true;
+    if (sel.hasAttribute("data-size") || sel.hasAttribute("data-persona") || sel.hasAttribute("data-sl") || sel.hasAttribute("data-sd") || sel.hasAttribute("data-sc") || sel.hasAttribute("data-week")) return true;
+    if (sel.closest(".mp-shell, .mp-phone, .ck-root")) return true;
+    return false;
+  }
+
+  function readOpts(sel) {
+    const seen = new Set();
+    const out = [];
+    Array.from(sel.options).forEach(o => {
+      if (o.value === "" || seen.has(o.value)) return;
+      seen.add(o.value);
+      out.push({ value: o.value, label: o.textContent.trim() || o.value });
+    });
+    return out;
+  }
+
+  function getValues(sel) {
+    if (!sel) return [];
+    if (Array.isArray(sel._cbVals)) return sel._cbVals.filter(v => v !== "");
+    if (sel.multiple) return Array.from(sel.selectedOptions).map(o => o.value).filter(v => v !== "");
+    return sel.value ? [sel.value] : [];
+  }
+
+  function setValues(sel, vals, silent) {
+    if (!sel) return;
+    const clean = (Array.isArray(vals) ? vals : (vals ? [vals] : [])).map(String).filter(v => v !== "");
+    sel._cbVals = clean;
+    if (sel.multiple || clean.length > 1) {
+      if (clean.length > 1 && !sel.multiple) sel.dataset.cbMultiActive = "1";
+      Array.from(sel.options).forEach(o => { o.selected = clean.includes(o.value); });
+      if (!sel.multiple) sel.value = clean[0] || "";
+    } else {
+      Array.from(sel.options).forEach(o => { o.selected = (clean[0] != null && o.value === clean[0]); });
+      sel.value = clean[0] || "";
+    }
+    if (sel._cbRender) sel._cbRender();
+    if (!silent) {
+      sel._cbEmitting = true;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      sel._cbEmitting = false;
+    }
+  }
+
+  function syncCombo(sel) {
+    if (!sel || !sel._cbRender) return;
+    sel._cbVals = sel.multiple
+      ? Array.from(sel.selectedOptions).map(o => o.value).filter(v => v !== "")
+      : (sel.value ? [sel.value] : []);
+    sel._cbRender();
+  }
+
+  function highlight(label, q) {
+    if (!q) return esc(label);
+    const idx = label.toLowerCase().indexOf(q.toLowerCase());
+    if (idx < 0) return esc(label);
+    return esc(label.slice(0, idx)) + "<mark>" + esc(label.slice(idx, idx + q.length)) + "</mark>" + esc(label.slice(idx + q.length));
+  }
+
+  function enhanceOne(sel) {
+    if (sel._cbEnhanced || skipSelect(sel)) return;
+    sel._cbEnhanced = true;
+
+    const isCompact = sel.dataset.compact === "1" || !!sel.closest(".filters, .fe-top-filter, .card-hd, .tbl-toolbar, .pc-bar");
+    const allowMulti = sel.dataset.singleOnly !== "1";
+    let multiMode = sel.multiple || sel.dataset.multi === "1";
+
+    // 初始化当前选中值
+    sel._cbVals = sel.multiple
+      ? Array.from(sel.selectedOptions).map(o => o.value).filter(v => v !== "")
+      : (sel.value ? [sel.value] : []);
+
+    // 读取原始空选项或 data-ph 作为占位文案
+    const emptyOpt = Array.from(sel.options).find(o => o.value === "");
+    const placeholder = sel.dataset.ph || (emptyOpt ? emptyOpt.textContent.trim() : "") || (multiMode ? "搜索并多选..." : "搜索或选择...");
+
+    const box = document.createElement("div");
+    box.className = "ui-cb" + (isCompact ? " compact" : "");
+    box.tabIndex = 0;
+    if (sel.style.width && !sel.closest(".form .fi")) {
+      box.style.minWidth = sel.style.width;
+      if (isCompact) box.style.width = sel.style.width;
+    }
+    sel.classList.add("ui-cb-native");
+    sel.insertAdjacentElement("afterend", box);
+
+    const renderTrigger = () => {
+      const opts = readOpts(sel);
+      const optMap = new Map(opts.map(o => [o.value, o.label]));
+      const vals = (sel._cbVals || []).filter(v => optMap.has(v));
+      if (vals.length !== (sel._cbVals || []).length) sel._cbVals = vals;
+
+      let inner = "";
+      if (!vals.length) {
+        inner = `<span class="ui-cb-ph">${esc(placeholder)}</span>`;
+      } else if (!multiMode && vals.length === 1) {
+        inner = `<span class="ui-cb-val" title="${esc(optMap.get(vals[0]))}">${esc(optMap.get(vals[0]))}</span>`;
+      } else if (isCompact) {
+        const first = optMap.get(vals[0]) || vals[0];
+        inner = `<span class="ui-cb-chip" title="${esc(vals.map(v => optMap.get(v) || v).join("、"))}"><span>${esc(first)}</span><i class="ui-cb-x" data-rm="${esc(vals[0])}">×</i></span>` +
+          (vals.length > 1 ? `<span class="ui-cb-more">+${vals.length - 1}</span>` : "");
+      } else {
+        const maxShow = 6;
+        inner = vals.slice(0, maxShow).map(v => `<span class="ui-cb-chip" title="${esc(optMap.get(v) || v)}"><span>${esc(optMap.get(v) || v)}</span><i class="ui-cb-x" data-rm="${esc(v)}">×</i></span>`).join("") +
+          (vals.length > maxShow ? `<span class="ui-cb-more">共 ${vals.length} 项</span>` : "");
+      }
+      box.innerHTML = `${inner}<span class="ui-cb-arr">${icon("arrow-down-s-line")}</span>`;
+    };
+    sel._cbRender = renderTrigger;
+    renderTrigger();
+
+    const openPop = () => {
+      if (activePop && activePop.sel === sel) { closeCombo(); return; }
+      closeCombo();
+      box.classList.add("open");
+
+      const pop = document.createElement("div");
+      pop.className = "ui-cb-pop";
+      let q = "";
+
+      const positionPop = () => {
+        const r = box.getBoundingClientRect();
+        const w = Math.max(r.width, 250);
+        pop.style.width = Math.min(w, 420) + "px";
+        const popH = pop.offsetHeight || 310;
+        const spaceBelow = window.innerHeight - r.bottom - 8;
+        const top = (spaceBelow >= popH || spaceBelow >= r.top) ? (r.bottom + 4) : Math.max(8, r.top - popH - 4);
+        const left = Math.min(Math.max(8, r.left), window.innerWidth - Math.min(w, 420) - 8);
+        pop.style.top = top + "px";
+        pop.style.left = left + "px";
+      };
+
+      const updateBarAndMarks = () => {
+        const opts = readOpts(sel);
+        const kw = q.trim().toLowerCase();
+        const shownN = pop.querySelectorAll(".ui-cb-opt").length;
+        const curSet = new Set(sel._cbVals || []);
+        const barEl = pop.querySelector(".ui-cb-bar");
+        barEl.innerHTML = `<span>${curSet.size ? `已选 <b class="num">${curSet.size}</b> / ${opts.length}` : `共 ${opts.length} 项${kw ? ` · 匹配 ${shownN}` : ""}`}</span>
+          <div class="ui-cb-bar-acts">
+            ${multiMode ? `<button type="button" class="ui-cb-mbtn" data-all>全选当前</button><button type="button" class="ui-cb-mbtn" data-clr>清空</button><button type="button" class="ui-cb-mbtn pri" data-ok>确定</button>`
+              : `${curSet.size && emptyOpt ? `<button type="button" class="ui-cb-mbtn" data-clr>清空</button>` : ""}${allowMulti ? `<button type="button" class="ui-cb-mbtn" data-tog-multi title="开启后可勾选多项">多选</button>` : ""}`}
+          </div>`;
+        pop.querySelectorAll(".ui-cb-opt").forEach(el => {
+          const on = curSet.has(el.dataset.v);
+          el.classList.toggle("sel", on);
+          const chk = el.querySelector(".ui-cb-chk");
+          if (chk) chk.innerHTML = on ? icon("check-line") : "";
+        });
+        positionPop();
+      };
+
+      const renderPop = () => {
+        const opts = readOpts(sel);
+        const kw = q.trim().toLowerCase();
+        const shown = kw ? opts.filter(o => o.label.toLowerCase().includes(kw) || o.value.toLowerCase().includes(kw)) : opts;
+        const curSet = new Set(sel._cbVals || []);
+
+        const listEl = pop.querySelector(".ui-cb-list");
+        const clrBtn = pop.querySelector(".ui-cb-qclr");
+        if (clrBtn) clrBtn.style.display = q ? "inline-flex" : "none";
+
+        listEl.innerHTML = shown.length
+          ? shown.map(o => {
+            const on = curSet.has(o.value);
+            return `<div class="ui-cb-opt ${on ? "sel" : ""}" data-v="${esc(o.value)}">
+              ${multiMode ? `<span class="ui-cb-chk">${on ? icon("check-line") : ""}</span>` : ""}
+              <span class="ui-cb-lbl">${highlight(o.label, q.trim())}</span>
+              ${!multiMode && on ? icon("check-line") : ""}
+            </div>`;
+          }).join("")
+          : `<div class="ui-cb-empty">未找到包含“${esc(q)}”的选项</div>`;
+        updateBarAndMarks();
+      };
+
+      pop.innerHTML = `
+        <div class="ui-cb-hd">${icon("search-line")}<input class="ui-cb-q" placeholder="搜索关键词（姓名 / 学号 / 编号 / 名称）..." autocomplete="off"><button type="button" class="ui-cb-qclr" style="display:none">${icon("close-line")}</button></div>
+        <div class="ui-cb-bar"></div>
+        <div class="ui-cb-list"></div>`;
+
+      document.body.appendChild(pop);
+      renderPop();
+      positionPop();
+      const inp = pop.querySelector(".ui-cb-q");
+      setTimeout(() => inp && inp.focus(), 10);
+
+      inp.addEventListener("input", () => { q = inp.value; renderPop(); positionPop(); });
+      pop.addEventListener("click", e => {
+        e.stopPropagation();
+        if (e.target.closest(".ui-cb-qclr")) { q = ""; inp.value = ""; renderPop(); inp.focus(); return; }
+        if (e.target.closest("[data-ok]")) { closeCombo(); return; }
+        if (e.target.closest("[data-tog-multi]")) { multiMode = true; renderPop(); renderTrigger(); positionPop(); return; }
+        if (e.target.closest("[data-clr]")) { setValues(sel, []); updateBarAndMarks(); return; }
+        if (e.target.closest("[data-all]")) {
+          const opts = readOpts(sel);
+          const kw = q.trim().toLowerCase();
+          const shown = kw ? opts.filter(o => o.label.toLowerCase().includes(kw) || o.value.toLowerCase().includes(kw)) : opts;
+          const next = new Set(sel._cbVals || []);
+          shown.forEach(o => next.add(o.value));
+          setValues(sel, Array.from(next));
+          updateBarAndMarks();
+          return;
+        }
+        const opt = e.target.closest(".ui-cb-opt");
+        if (!opt) return;
+        const val = opt.dataset.v;
+        if (multiMode) {
+          const next = new Set(sel._cbVals || []);
+          if (next.has(val)) next.delete(val); else next.add(val);
+          setValues(sel, Array.from(next));
+          updateBarAndMarks();
+        } else {
+          setValues(sel, [val]);
+          closeCombo();
+        }
+      });
+
+      const onDoc = e => { if (!pop.contains(e.target) && !box.contains(e.target)) closeCombo(); };
+      const onKey = e => { if (e.key === "Escape") closeCombo(); };
+      document.addEventListener("mousedown", onDoc, true);
+      document.addEventListener("keydown", onKey, true);
+      activePop = { pop, box, sel, onDoc, onKey };
+    };
+
+    box.addEventListener("click", e => {
+      const rm = e.target.closest("[data-rm]");
+      if (rm) {
+        e.stopPropagation();
+        const v = rm.dataset.rm;
+        setValues(sel, (sel._cbVals || []).filter(x => x !== v));
+        if (activePop && activePop.sel === sel) closeCombo();
+        return;
+      }
+      openPop();
+    });
+    box.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openPop(); } });
+
+    // 监听外部脚本修改 select 值或动态重写 option
+    sel.addEventListener("change", () => { if (!sel._cbEmitting) syncCombo(sel); });
+    const mo = new MutationObserver(() => {
+      if (!sel.isConnected) { mo.disconnect(); return; }
+      syncCombo(sel);
+    });
+    mo.observe(sel, { childList: true });
+  }
+
+  function enhanceSelects(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    if (root.tagName === "SELECT") { enhanceOne(root); return; }
+    root.querySelectorAll("select.select").forEach(enhanceOne);
+  }
+
+  // 全局自动监听动态挂载的新 <select class="select">
+  if (typeof MutationObserver !== "undefined") {
+    let pending = false;
+    const bodyMo = new MutationObserver(muts => {
+      if (pending) return;
+      for (const m of muts) {
+        if (m.addedNodes && m.addedNodes.length) {
+          pending = true;
+          queueMicrotask(() => { pending = false; enhanceSelects(document); });
+          break;
+        }
+      }
+    });
+    const startObs = () => { if (document.body) { enhanceSelects(document); bodyMo.observe(document.body, { childList: true, subtree: true }); } };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startObs);
+    else startObs();
+  }
+
+  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport, getValues, setValues, syncCombo, enhanceSelects, closeCombo };
 })();
 
 </script>
@@ -10200,6 +10556,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { key: "level", label: "紧急程度", type: "select", options: ["普通", "加急", "特急"], value: "普通" },
           { key: "docNo", label: "发/收文字号", required: true, value: `河理工办〔2026〕${43 + OA_DOCS.length}号` },
           { key: "dept", label: "主办科室", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
+          { key: "recipients", label: "主送 / 抄送部门与人员", type: "select", multiple: true, joinSep: "、", full: true, placeholder: "搜索并多选科室或校内教职工", options: DEPTS_ALL.map(d => ({ value: d, label: `[部门] ${d}` })).concat((DATA.TEACHERS || []).slice(0, 40).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }))) },
           { key: "title", label: "公文标题", required: true, full: true, placeholder: "请输入公文正式标题" },
           { key: "body", label: "正文内容", type: "textarea", required: true, full: true, placeholder: "请输入正文内容" }
         ];
@@ -10328,6 +10685,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { key: "type", label: "流程类型", type: "select", required: true, options: ["学校用印申请", "因公出差", "教职工请假", "物资采购申请", "公务用车"] },
           { key: "urgent", label: "紧急程度", type: "radio", options: ["普通", "加急"], value: "普通" },
           { key: "dept", label: "申请部门", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
+          { key: "approvers", label: "审批人 / 抄送教师", type: "select", multiple: true, joinSep: "、", placeholder: "搜索并多选审批/抄送教职工", options: (DATA.TEACHERS || []).slice(0, 40).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })) },
           { key: "title", label: "申请标题", required: true, full: true, placeholder: "简述审批事项" },
           { key: "detail", label: "详细说明", type: "textarea", required: true, full: true, placeholder: "填写时间、金额、事由等" }
         ];
@@ -10426,27 +10784,30 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       }
 
       UI.on(el, "click", "[data-new]", () => {
+        const tOpts = (DATA.TEACHERS || []).slice(0, 45).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
         const fs = [
           { key: "title", label: "会议主题", required: true, full: true, placeholder: "请输入会议名称" },
           { key: "room", label: "预约会议室", type: "select", required: true, options: OA_ROOMS.map(r => r.name) },
           { key: "dept", label: "牵头部门", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
           { key: "date", label: "会议日期", type: "date", required: true, value: todayStr },
           { key: "slot", label: "会议时段", type: "select", required: true, options: ["09:00-10:30", "10:30-12:00", "14:30-16:30", "16:30-18:00"] },
-          { key: "host", label: "主持人", required: true, value: ME() },
-          { key: "attendees", label: "应到人数", type: "number", required: true, value: 20 }
+          { key: "host", label: "主持人", type: "select", required: true, options: tOpts, value: tOpts[0] ? tOpts[0].value : ME() },
+          { key: "attendees", label: "预计总人数", type: "number", required: true, value: 20 },
+          { key: "participants", label: "参会教师 / 通知对象", type: "select", multiple: true, full: true, placeholder: "搜索姓名或部门，可多选参会教职工", options: tOpts }
         ];
         drawer({
-          title: "预约会议室 / 发起会议通知", width: 620, body: form(fs),
+          title: "预约会议室 / 发起会议通知", width: 640, body: form(fs),
           footer: [{ text: "取消" }, {
             text: "确认预约并通知", type: "primary", onClick: d => {
               const v = readForm(d.body, fs); if (!v) return false;
               const conflict = OA_MEETINGS.find(m => m.room === v.room && m.date === v.date && m.slot === v.slot && m.status !== "已结束");
               if (conflict) { toast(`预约冲突：${v.room} 在 ${v.date} ${v.slot} 已被「${conflict.title}」占用`, "danger"); return false; }
-              const rec = { id: STORE.seq("HY2026"), ...v, attendees: +v.attendees || 15, confirmed: 1, myConfirmed: true, status: "待召开", minutes: "" };
+              const pickedN = Array.isArray(v.participants) ? v.participants.length : 0;
+              const rec = { id: STORE.seq("HY2026"), ...v, attendees: Math.max(+v.attendees || 0, pickedN) || 15, confirmed: 1, myConfirmed: true, status: "待召开", minutes: "" };
               OA_MEETINGS.unshift(rec);
-              STORE.log(ME(), "预约会议室并发起会议", `${rec.room} ${rec.date} ${rec.slot}`);
+              STORE.log(ME(), "预约会议室并发起会议", `${rec.room} ${rec.date} ${rec.slot}${pickedN ? `（已选 ${pickedN} 位参会教师）` : ""}`);
               STORE.emit("oa:update", { type: "meeting", meeting: rec });
-              toast("会议室预约成功，已向参会教师发送小程序通知", "ok");
+              toast(`会议室预约成功，已向${pickedN ? `所选 ${pickedN} 位` : ""}参会教师发送小程序通知`, "ok");
               mt && mt.reload(); renderRooms(); renderKpi();
             }
           }]
@@ -11364,8 +11725,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         UI.on(d.el, "click", "[data-p]", (e, b) => { d.close(); PC.go("stu/profile", { no: b.dataset.p }); });
       }
       UI.on(el, "click", "[data-add]", () => {
-        const f = [{ key: "type", label: "异动类型", type: "select", required: true, options: ["休学", "复学", "转专业", "转班", "留级", "退学", "转学", "保留学籍"] }, { key: "no", label: "学生", type: "select", required: true, placeholder: "请选择", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })) }, { key: "to", label: "转入班级", type: "select", placeholder: "转专业 / 转班 / 留级时选择", options: CLASSES.map(c => c.name) }, { key: "period", label: "期限", type: "input", placeholder: "休学 / 保留学籍填写，例：2027-01 至 2027-06" }, { key: "reason", label: "申请原因", type: "textarea", full: true, required: true }, { key: "att", label: "证明材料", type: "upload", full: true, placeholder: "诊断证明 / 入伍通知书等" }];
-        drawer({ title: "新建学籍异动申请", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交审批", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (["转专业", "转班", "留级"].includes(v.type) && !v.to) { toast("请选择转入班级", "warn"); return false; } const s = stuOf(v.no); CHANGES.unshift({ id: STORE.seq("YD2026"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, type: v.type, from: s.cls, to: v.to, reason: v.reason, applyAt: nowStr(), node: 1, status: "审批中", period: v.period, logs: [{ time: nowStr(), text: `班主任审核通过（${esc(htOf(s.cls))}）`, tone: "ok" }] }); STORE.log(ME, "新建学籍异动申请", `${s.name} ${v.type}`); toast("已提交，流转至专业部审核", "ok"); t.reload(); renderKpi(); } }] });
+        const f = [{ key: "type", label: "异动类型", type: "select", required: true, options: ["休学", "复学", "转专业", "转班", "留级", "退学", "转学", "保留学籍"] }, { key: "no", label: "选择学生", type: "select", multiple: true, full: true, required: true, placeholder: "搜索姓名 / 学号 / 班级，可多选学生批量发起异动", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })) }, { key: "to", label: "转入班级", type: "select", placeholder: "转专业 / 转班 / 留级时选择", options: CLASSES.map(c => c.name) }, { key: "period", label: "期限", type: "input", placeholder: "休学 / 保留学籍填写，例：2027-01 至 2027-06" }, { key: "reason", label: "申请原因", type: "textarea", full: true, required: true }, { key: "att", label: "证明材料", type: "upload", full: true, placeholder: "诊断证明 / 入伍通知书等" }];
+        drawer({ title: "新建学籍异动申请（支持多选学生）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交审批", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (["转专业", "转班", "留级"].includes(v.type) && !v.to) { toast("请选择转入班级", "warn"); return false; } const nos = Array.isArray(v.no) ? v.no : [v.no]; const stus = nos.map(stuOf).filter(Boolean); stus.forEach(s => CHANGES.unshift({ id: STORE.seq("YD2026"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, type: v.type, from: s.cls, to: v.to, reason: v.reason, applyAt: nowStr(), node: 1, status: "审批中", period: v.period, logs: [{ time: nowStr(), text: `班主任审核通过（${esc(htOf(s.cls))}）`, tone: "ok" }] })); STORE.log(ME, "新建学籍异动申请", `${stus.map(s => s.name).join("、")} ${v.type}`); toast(`已提交 ${stus.length} 条异动申请，流转至专业部审核`, "ok"); t.reload(); renderKpi(); } }] });
       });
       listen(el, "stu:update", () => { t.reload(); renderKpi(); });
       bindExport(el, "学籍异动台账");
@@ -11403,8 +11764,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         drawer({ title: `家长绑定 · ${r.sname}`, width: 560, body: `${desc([["学生", `${esc(r.sname)}（${r.no}）`], ["班级", esc(r.cls)], ["监护人", `${esc(r.parent)}（${esc(r.rel)}）`], ["手机号", esc(r.phone)], ["其他监护人", esc(r.second || "—")], ["状态", tag(r.status, BT[r.status])], ["绑定方式", esc(r.status === "已绑定" ? r.way : "—")], ["绑定时间", r.at || "—"]], 2)}<div class="stu-sec">家长端权限</div><div class="row wrap" style="gap:8px;">${["假条确认", "考勤查看", "德育查看", "成绩查看", "缴费", "联系班主任"].map(x => tag(x, r.status === "已绑定" ? "brand" : "")).join("")}</div><div class="stu-sec">操作记录</div>${r.logs.length ? timeline(r.logs) : `<div class="muted" style="font-size:13px;">暂无</div>`}`, footer });
       }
       UI.on(el, "click", "[data-add]", () => {
-        const f = [{ key: "no", label: "学生", type: "select", required: true, placeholder: "请选择", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.cls}` })) }, { key: "name", label: "监护人姓名", type: "input", required: true }, { key: "rel", label: "关系", type: "select", options: ["父亲", "母亲", "祖父", "祖母", "其他监护人"] }, { key: "phone", label: "手机号", type: "input", required: true }];
-        drawer({ title: "新增家长绑定", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存并发送验证短信", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (!/^1\d{10}$/.test(v.phone)) { toast("请输入 11 位手机号", "warn"); return false; } const s = stuOf(v.no); const b = bindOf(s); const ph = v.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"); if (b.status === "已绑定") b.second = `${v.rel} · ${ph}`; else Object.assign(b, { parent: maskName(v.name), rel: v.rel, phone: ph, status: "待审核" }); b.logs.push({ time: nowStr(), text: `${ME} 新增监护人 ${esc(maskName(v.name))}（${v.rel}）` }); STORE.log(ME, "新增家长绑定", `${s.name} ${v.rel}`, "成功", "手机号脱敏存储"); toast("已保存，家长完成短信验证后生效", "ok"); t.reload(); renderKpi(); } }] });
+        const f = [{ key: "no", label: "绑定学生", type: "select", multiple: true, full: true, required: true, placeholder: "搜索姓名 / 学号 / 班级，支持多子女家庭一次多选绑定", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })) }, { key: "name", label: "监护人姓名", type: "input", required: true }, { key: "rel", label: "关系", type: "select", options: ["父亲", "母亲", "祖父", "祖母", "其他监护人"] }, { key: "phone", label: "手机号", type: "input", required: true }];
+        drawer({ title: "新增家长绑定", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "保存并发送验证短信", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (!/^1\d{10}$/.test(v.phone)) { toast("请输入 11 位手机号", "warn"); return false; } const nos = Array.isArray(v.no) ? v.no : [v.no]; const stus = nos.map(stuOf).filter(Boolean); const ph = v.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"); stus.forEach(s => { const b = bindOf(s); if (b.status === "已绑定") b.second = `${v.rel} · ${ph}`; else Object.assign(b, { parent: maskName(v.name), rel: v.rel, phone: ph, status: "待审核" }); b.logs.push({ time: nowStr(), text: `${ME} 新增监护人 ${esc(maskName(v.name))}（${v.rel}）` }); }); STORE.log(ME, "新增家长绑定", `${stus.map(s => s.name).join("、")} ${v.rel}`, "成功", "手机号脱敏存储"); toast(`已为 ${stus.length} 名学生保存家长绑定，短信验证后生效`, "ok"); t.reload(); renderKpi(); } }] });
       });
       UI.on(el, "click", "[data-import]", () => {
         const unb = PC.scopeFilter(STUDENTS).filter(s => !s.parentBound);
@@ -12002,7 +12363,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const studs = PC.scopeFilter(STUDENTS);
     const rules = D.MORAL_RULES.filter(r => r.enabled);
     const fields = [
-      { key: "no", label: "学生", type: "select", required: true, placeholder: "请选择学生", options: studs.map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), value: preset.no || "" },
+      { key: "no", label: "选择学生", type: "select", multiple: true, required: true, full: true, placeholder: "点击搜索学号 / 姓名 / 班级，可多选学生批量录入", options: studs.map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), value: preset.no ? [preset.no] : [] },
       { key: "ruleId", label: "量化项目", type: "select", required: true, placeholder: "请选择（来自量化规则字典）", options: rules.map(r => ({ value: r.id, label: `[${r.cat}] ${r.name}（${r.points > 0 ? "+" : ""}${r.points} 分/${r.unit}）` })), value: preset.ruleId || "" },
       { key: "count", label: "次数 / 数量", type: "number", required: true, value: 1 },
       { key: "points", label: "分值", type: "input", value: "", hint: "按量化规则自动带出：单项分值 × 次数" },
@@ -12015,35 +12376,50 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ];
     const al = D.ALERTS.find(a => a.type === "未归寝" && a.targetNo && studs.find(s => s.no === a.targetNo));
     return drawer({
-      title: "新增德育记录", width: 760,
+      title: "新增德育记录（支持搜索多选学生批量录入）", width: 760,
       body: (b) => {
         b.innerHTML = `${al ? `<div class="xg-notice warn">${icon("alarm-warning-line")}<span class="grow">关联预警：${esc(al.title)}（${esc(al.time.slice(5))}）</span><button class="btn sm" data-fill>带入预警信息</button></div>` : ""}
-          <div class="xg-info mt12" data-info>请选择学生，系统将自动带出班级、宿舍与近期德育情况</div>
+          <div class="xg-info mt12" data-info>请选择学生（支持按姓名、学号、班级搜索并多选），系统将自动带出班级、宿舍与近期德育情况</div>
           <div class="mt12">${form(fields)}</div>`;
         const $ = s => b.querySelector(s);
         const sel = $('[name="no"]'), rule = $('[name="ruleId"]'), cnt = $('[name="count"]'), p = $('[name="points"]');
         p.readOnly = true; p.style.background = "var(--surface-2)";
         const upd = () => {
-          const s = stuOf(sel.value), r = ruleOf(rule.value);
-          $("[data-info]").innerHTML = s ? `<b>${esc(s.name)}</b>（${s.gender}） · ${esc(s.cls)} · ${esc(s.dorm)} · 班主任 ${esc(htOf(s.cls))} · 当前德育分 <b class="num">${s.moral}</b> · 近 30 日记录 <b class="num">${D.MORAL_RECORDS.filter(x => x.no === s.no && x.time >= dt(30)).length}</b> 条` : "请选择学生，系统将自动带出班级、宿舍与近期德育情况";
+          const nos = UI.getValues(sel);
+          const list = nos.map(stuOf).filter(Boolean);
+          const r = ruleOf(rule.value);
+          if (list.length === 1) {
+            const s = list[0];
+            $("[data-info]").innerHTML = `<b>${esc(s.name)}</b>（${s.gender}） · ${esc(s.cls)} · ${esc(s.dorm)} · 班主任 ${esc(htOf(s.cls))} · 当前德育分 <b class="num">${s.moral}</b> · 近 30 日记录 <b class="num">${D.MORAL_RECORDS.filter(x => x.no === s.no && x.time >= dt(30)).length}</b> 条`;
+          } else if (list.length > 1) {
+            $("[data-info]").innerHTML = `已多选 <b class="num">${list.length}</b> 名学生批量录入：${list.slice(0, 5).map(s => `${esc(s.name)}（${esc(s.cls)}）`).join("、")}${list.length > 5 ? ` 等 ${list.length} 人` : ""}`;
+          } else {
+            $("[data-info]").innerHTML = "请选择学生（支持按姓名、学号、班级搜索并多选），系统将自动带出班级、宿舍与近期德育情况";
+          }
           if (r) { const v = r.points * Math.max(1, +cnt.value || 1); p.value = (v > 0 ? "+" : "") + v; p.style.color = v < 0 ? "var(--danger)" : "var(--ok)"; $("[data-scope]").outerHTML = `<span data-scope>${esc(r.scope)} · 计入文明班「${esc(DIM_NAME[r.dim] || "文明礼仪")}」维度</span>`; }
         };
         sel.addEventListener("change", upd); rule.addEventListener("change", upd); cnt.addEventListener("input", upd);
         const fill = $("[data-fill]");
-        if (fill) fill.addEventListener("click", () => { sel.value = al.targetNo; rule.value = "R03"; cnt.value = 1; $('[name="place"]').value = "5栋403"; $('[name="by"]').value = "宿管员"; $('[name="remark"]').value = `${al.time.slice(5)} 门禁未刷卡归寝，无有效假条（预警 ${al.id}），次日已联系家长核实。`; upd(); });
+        if (fill) fill.addEventListener("click", () => { UI.setValues(sel, [al.targetNo]); UI.setValues(rule, ["R03"]); cnt.value = 1; $('[name="place"]').value = "5栋403"; UI.setValues($('[name="by"]'), ["宿管员"]); $('[name="remark"]').value = `${al.time.slice(5)} 门禁未刷卡归寝，无有效假条（预警 ${al.id}），次日已联系家长核实。`; upd(); });
         upd();
       },
       footer: [{ text: "取消" }, { text: "保存并推送", type: "primary", onClick: d => {
         const v = readForm(d.body, fields); if (!v) return false;
-        const s = stuOf(v.no), r = ruleOf(v.ruleId); if (!s || !r) return false;
+        const nos = Array.isArray(v.no) ? v.no : [v.no];
+        const stus = nos.map(stuOf).filter(Boolean);
+        const r = ruleOf(v.ruleId); if (!stus.length || !r) return false;
         const count = Math.max(1, +v.count || 1);
-        const rec = { id: STORE.seq("DY2026N"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: r.id, cat: r.cat, item: r.name, points: r.points * count, count, by: v.by, time: v.time.replace("T", " "), place: v.place, remark: v.remark, evidence: !!v.evidence, status: "有效", createdBy: ME, createdAt: nowStr() };
-        D.MORAL_RECORDS.unshift(rec);
-        s.moral = Math.max(0, Math.min(100, s.moral + rec.points));
-        STORE.log(ME, "新增德育记录", `${s.name}（${s.no}）${r.name} ${rec.points > 0 ? "+" : ""}${rec.points}`);
-        STORE.emit("moral:add", { record: rec });
-        toast(`已保存，已推送班主任 ${htOf(s.cls)} 及家长`, "ok");
-        onSaved && onSaved(rec);
+        let lastRec = null;
+        stus.forEach(s => {
+          const rec = { id: STORE.seq("DY2026N"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: r.id, cat: r.cat, item: r.name, points: r.points * count, count, by: v.by, time: v.time.replace("T", " "), place: v.place, remark: v.remark, evidence: !!v.evidence, status: "有效", createdBy: ME, createdAt: nowStr() };
+          D.MORAL_RECORDS.unshift(rec);
+          s.moral = Math.max(0, Math.min(100, s.moral + rec.points));
+          STORE.emit("moral:add", { record: rec });
+          lastRec = rec;
+        });
+        STORE.log(ME, "新增德育记录", `${stus.map(s => s.name).join("、")}（共 ${stus.length} 人）${r.name} ${r.points * count > 0 ? "+" : ""}${r.points * count}`);
+        toast(stus.length > 1 ? `已批量保存 ${stus.length} 名学生的德育记录并推送班主任与家长` : `已保存，已推送班主任 ${htOf(stus[0].cls)} 及家长`, "ok");
+        onSaved && onSaved(lastRec);
       } }]
     });
   }
@@ -12450,7 +12826,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       el.innerHTML = `${PC.header({ title: "奖惩处分", desc: "处分按《学生违纪处分办法》执行：拟定 → 公示 → 生效 → 期满解除；奖励记入一人一档与综合素质评价", actions: `${btnExp}<button class="btn primary" data-add>${icon("add-line")}新增奖惩</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const A = all(); el.querySelector("[data-kpi]").innerHTML = kpis([{ label: "本学期处分", value: A.filter(r => r.kind === "处分").length, unit: "人", icon: "file-shield-2-line" }, { label: "本学期奖励", value: A.filter(r => r.kind === "奖励").length, unit: "人", icon: "award-line" }, { label: "公示中", value: A.filter(r => r.status === "公示中").length, icon: "megaphone-line", tone: "warn" }, { label: "可申请解除", value: A.filter(r => r.kind === "处分" && r.status === "已生效").length, icon: "lock-unlock-line", foot: "处分期满 6 个月" }], 4); };
       renderKpi();
-      const fields = [{ key: "kind", label: "类别", type: "radio", options: ["处分", "奖励"], value: "处分" }, { key: "type", label: "等级 / 名称", type: "select", required: true, options: ["警告", "严重警告", "记过", "留校察看", "通报表扬", "校级嘉奖", "优秀学生干部", "三好学生"] }, { key: "no", label: "学生", type: "select", required: true, placeholder: "请选择", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.cls}` })) }, { key: "doc", label: "文号", type: "input", placeholder: "河理工学〔2026〕xx 号" }, { key: "reason", label: "事由", type: "textarea", full: true, required: true }, { key: "att", label: "附件", type: "upload", full: true, placeholder: "调查材料 / 本人陈述" }];
+      const fields = [{ key: "kind", label: "类别", type: "radio", options: ["处分", "奖励"], value: "处分" }, { key: "type", label: "等级 / 名称", type: "select", required: true, options: ["警告", "严重警告", "记过", "留校察看", "通报表扬", "校级嘉奖", "优秀学生干部", "三好学生"] }, { key: "no", label: "选择学生", type: "select", multiple: true, full: true, required: true, placeholder: "点击搜索姓名 / 学号 / 班级，支持多选批量登记", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })) }, { key: "doc", label: "文号", type: "input", placeholder: "河理工学〔2026〕xx 号" }, { key: "reason", label: "事由", type: "textarea", full: true, required: true }, { key: "att", label: "附件", type: "upload", full: true, placeholder: "调查材料 / 本人陈述" }];
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", selectable: true, dataFn: all,
         filters: [{ key: "q", placeholder: "搜索姓名 / 班级", match: (r, v) => (r.name + r.cls).includes(v) }, { key: "kind", label: "类别", type: "select", options: ["处分", "奖励"], width: 90 }, { key: "type", label: "等级", type: "select", options: ["警告", "严重警告", "记过", "留校察看", "通报表扬", "校级嘉奖", "优秀学生干部", "三好学生"], width: 120 }, { key: "status", label: "状态", type: "select", options: Object.keys(RST), width: 100 }],
@@ -12463,7 +12839,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         drawer({ title: `${r.kind} · ${r.type}`, width: 760, body: `${steps(["拟定", "公示中", "已生效"].concat(r.kind === "处分" ? ["已解除"] : []).map((s, i, a) => ({ label: s, state: a.indexOf(r.status) > i ? "done" : a.indexOf(r.status) === i ? (s === "已生效" && r.kind === "奖励" ? "done" : "cur") : "" })))}<div class="mt16">${desc([["学生", `${esc(r.name)}（${esc(r.no)}）`], ["班级", esc(r.cls)], ["类别", esc(r.kind)], ["等级 / 名称", esc(r.type)], ["文号", esc(r.doc)], ["日期", r.date], ["事由", esc(r.reason), true]])}</div><div class="xg-sec">处理记录</div>${timeline([{ time: r.date, text: `${esc(r.by)} 拟定${esc(r.kind)}：${esc(r.type)}` }].concat(r.logs || []))}`,
           footer: next ? [{ text: "关闭" }, { text: next[0], type: "primary", onClick: () => { r.status = next[1]; r.logs = (r.logs || []).concat([{ time: nowStr(), text: `${ME}：${next[0]}`, tone: "ok" }]); STORE.log(ME, `奖惩${next[0]}`, `${r.id} ${r.name} ${r.type}`); toast(`已${next[0]}`, "ok"); t.reload(); renderKpi(); } }] : [{ text: "关闭" }] });
       }
-      UI.on(el, "click", "[data-add]", () => drawer({ title: "新增奖惩", width: 760, body: form(fields), footer: [{ text: "取消" }, { text: "保存为拟定", type: "primary", onClick: d => { const v = readForm(d.body, fields); if (!v) return false; const s = stuOf(v.no); REWARDS.unshift({ id: STORE.seq("JC2026"), kind: v.kind, type: v.type, no: s.no, name: s.name, cls: s.cls, dept: s.dept, reason: v.reason, doc: v.doc || "待编号", date: fmtDate(DATA.TODAY), status: "拟定", by: ME }); STORE.log(ME, "新增奖惩", `${s.name} ${v.type}`); toast("已保存为拟定，可发布公示", "ok"); t.reload(); renderKpi(); } }] }));
+      UI.on(el, "click", "[data-add]", () => drawer({ title: "新增奖惩（支持搜索多选学生）", width: 760, body: form(fields), footer: [{ text: "取消" }, { text: "保存为拟定", type: "primary", onClick: d => { const v = readForm(d.body, fields); if (!v) return false; const nos = Array.isArray(v.no) ? v.no : [v.no]; const stus = nos.map(stuOf).filter(Boolean); stus.forEach(s => REWARDS.unshift({ id: STORE.seq("JC2026"), kind: v.kind, type: v.type, no: s.no, name: s.name, cls: s.cls, dept: s.dept, reason: v.reason, doc: v.doc || "待编号", date: fmtDate(DATA.TODAY), status: "拟定", by: ME })); STORE.log(ME, "新增奖惩", `${stus.map(s => s.name).join("、")} ${v.type}`); toast(`已为 ${stus.length} 名学生保存为拟定，可发布公示`, "ok"); t.reload(); renderKpi(); } }] }));
       bindExport(el, "奖惩处分台账");
     }
   });
@@ -13514,8 +13890,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ${roleTip}
         <div data-kpi></div>
         <div class="card"><div class="card-hd"><h3 data-ttl></h3><div class="row">
-          <select class="select" data-dept style="width:150px;"><option value="">全部专业部</option>${[...new Set(classes.map(c => c.dept))].map(d => `<option>${d}</option>`).join("")}</select>
-          <select class="select" data-cls style="width:140px;"></select>
+          <select class="select" data-dept data-single-only="1" style="width:155px;"><option value="">全部专业部</option>${[...new Set(classes.map(c => c.dept))].map(d => `<option>${d}</option>`).join("")}</select>
+          <select class="select" data-cls data-single-only="1" style="width:145px;"></select>
           <button class="btn sm" data-wk="-1">${icon("arrow-left-s-line")}</button><select class="select" data-week style="width:100px;">${[...Array(20)].map((_, i) => `<option value="${i + 1}" ${i + 1 === st.week ? "selected" : ""}>第 ${i + 1} 周</option>`).join("")}</select><button class="btn sm" data-wk="1">${icon("arrow-right-s-line")}</button>
         </div></div><div class="card-bd"><div class="ed-tt" data-grid></div>
         <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>${isTeacher ? "点击已排课程格可发起调课 / 代课 / 停课申请" : "点击空白「+」格可直接排入本班课程；点击已有课程格可调课 / 代课 / 停课"}</span></div></div></div>
@@ -13543,30 +13919,34 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const allowCls = PC.perm.allowedClasses().map(c => c.name);
         const curDept = clsDept(st.cls);
         const courseOpts = [...new Set(COURSES.filter(c => c.dept === "全校公共" || !curDept || c.dept === curDept).map(c => c.name))];
+        const teacherOpts = TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
+        const defT = isHT ? PERSONS.headTeacher.name : (TEACHERS[0] ? TEACHERS[0].name : "陈*强");
         const f = [
-          { key: "cls", label: "排课班级", type: "select", required: true, options: allowCls, value: allowCls.includes(st.cls) ? st.cls : allowCls[0] },
+          { key: "cls", label: "排课班级", type: "select", multiple: true, required: true, options: allowCls, value: [allowCls.includes(st.cls) ? st.cls : allowCls[0]], placeholder: "搜索班级（支持合班多选）" },
           { key: "day", label: "星期", type: "select", required: true, options: DAYS, value: presetDi != null ? DAYS[presetDi] : "周一" },
           { key: "block", label: "节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: presetBi != null ? BLOCKS[presetBi][0] : BLOCKS[0][0] },
           { key: "course", label: "课程（关联课程库）", type: "select", required: true, options: courseOpts, value: courseOpts[0] || "语文" },
-          { key: "teacher", label: "授课教师", type: "input", required: true, value: isHT ? PERSONS.headTeacher.name : "陈*强", placeholder: "例：陈*强" },
+          { key: "teacher", label: "授课教师", type: "select", multiple: true, joinSep: "、", required: true, options: teacherOpts, value: [defT], placeholder: "搜索教师姓名 / 部门（支持多选双师）" },
           { key: "room", label: "授课地点", type: "input", required: true, value: "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 201" }
         ];
-        modal({ title: `排入班级课程 · ${st.cls}`, width: 680, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
+        modal({ title: `排入班级课程 · ${st.cls}`, width: 700, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
           const v = readForm(m.body, f); if (!v) return false;
-          const ce = PC.perm.allowClass(v.cls);
-          if (ce) { toast(ce, "danger"); return false; }
+          const clsList = Array.isArray(v.cls) ? v.cls : [v.cls];
+          for (const cName of clsList) { const ce = PC.perm.allowClass(cName); if (ce) { toast(ce, "danger"); return false; } }
           const di = DAYS.indexOf(v.day);
           const bi = BLOCKS.findIndex(b => b[0] === v.block);
           if (di < 0 || bi < 0) return false;
-          const grid = timetable(v.cls);
           const kind = PUBLIC.includes(v.course) ? "pub" : PRACTICE.test(v.course) ? "lab" : "";
-          grid[di][bi] = { course: v.course, teacher: v.teacher, room: v.room, kind };
-          delete TT_OVERRIDE[`${v.cls}|${st.week}|${di}|${bi}`];
-          st.cls = v.cls;
-          const clsSel = el.querySelector("[data-cls]"); if (clsSel) clsSel.value = v.cls;
-          STORE.log(PC.persona().user || ME, "排入班级课程", `${v.cls} ${v.day} ${v.block} ${v.course}（${v.teacher}）`);
-          STORE.emit("timetable:update", { cls: v.cls, week: st.week });
-          toast(`已将「${v.course}」排入 ${v.cls} ${v.day} ${v.block}`, "ok");
+          clsList.forEach(cName => {
+            const grid = timetable(cName);
+            grid[di][bi] = { course: v.course, teacher: v.teacher, room: v.room, kind };
+            delete TT_OVERRIDE[`${cName}|${st.week}|${di}|${bi}`];
+          });
+          st.cls = clsList[0];
+          const clsSel = el.querySelector("[data-cls]"); if (clsSel) UI.setValues(clsSel, [clsList[0]], true);
+          STORE.log(PC.persona().user || ME, "排入班级课程", `${clsList.join("、")} ${v.day} ${v.block} ${v.course}（${v.teacher}）`);
+          STORE.emit("timetable:update", { cls: clsList[0], week: st.week });
+          toast(`已将「${v.course}」排入 ${clsList.join("、")} ${v.day} ${v.block}`, "ok");
           draw(); renderKpi();
         } }] });
       }
@@ -13825,13 +14205,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         } }
       ]);
       const f = [
-        { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) },
-        { key: "course", label: "课程", type: "input", required: true, placeholder: "例：数控车削编程与加工" },
+        { key: "cls", label: "班级", type: "select", multiple: true, required: true, options: scopedClasses().map(c => c.name), placeholder: "搜索并选择班级（支持多选批量下发）" },
+        { key: "course", label: "课程", type: "select", required: true, options: COURSES.map(c => c.name), placeholder: "搜索选择课程" },
         { key: "exam", label: "考试类型", type: "select", options: EXAMS, value: "期末考试" },
-        { key: "teacher", label: "任课教师", type: "input", required: true },
+        { key: "teacher", label: "任课教师", type: "select", multiple: true, joinSep: "、", required: true, options: TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索并选择任课教师（支持多选）" },
         { key: "deadline", label: "录入截止", type: "date", required: true, value: "2026-12-18" }
       ];
-      UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CLASSES.find(x => x.name === v.cls); const sh = { id: STORE.seq("CJ2026"), cls: v.cls, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); STORE.log(ME, "下发成绩录入任务", `${v.cls} ${v.course}`); toast(`已下发，${v.teacher} 将在教师端收到录入提醒`, "ok"); reload(); } }] }));
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const clsList = Array.isArray(v.cls) ? v.cls : [v.cls]; clsList.forEach(cName => { const c = CLASSES.find(x => x.name === cName); if (!c) return; const sh = { id: STORE.seq("CJ2026"), cls: cName, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); }); STORE.log(ME, "下发成绩录入任务", `${clsList.join("、")} ${v.course}`); toast(`已向 ${clsList.length} 个班下发录入任务，${v.teacher} 将收到提醒`, "ok"); reload(); } }] }));
       UI.on(el, "click", "[data-import]", () => {
         const cls0 = (scopedClasses().find(c => c.name === PERSONS.student.cls) || scopedClasses()[0] || CLASSES[0]);
         const realStu = STUDENTS.filter(s => s.cls === cls0.name).slice(0, 6);
@@ -14019,8 +14399,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { key: "c", label: "证书目录", render: bd => { bd.innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;margin-top:12px;"><div data-ct></div>${card("各专业部持证率", chart.hbar({ items: DEPTS.map((d, i) => { const v = +(SCHOOL.certRate + [4.1, 1.8, -2.6, 0.9, -3.4][i]).toFixed(1); return { label: d.short, value: v, display: v + "%" }; }), max: 100 }))}</div>`;
           table(bd.querySelector("[data-ct]"), { rowKey: "id", data: PC.scopeFilter(CERTS), pageSize: 10, columns: [{ title: "证书名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "等级", render: r => tag(r.level, "brand") }, { title: "评价组织", render: r => `<span class="muted">${esc(r.org)}</span>` }, { title: "试点专业部", key: "dept" }, { title: "校内考核站点", align: "center", render: r => `<span class="num">${r.sites}</span>` }, { title: "累计持证", align: "center", render: r => `<span class="num">${r.holders}</span>` }] }); } }
       ]);
-      const f = [{ key: "name", label: "学生姓名", type: "input", required: true }, { key: "no", label: "学号", type: "input", required: true }, { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) }, { key: "cert", label: "证书", type: "select", required: true, options: CERTS.map(c => `${c.name}（${c.level}）`) }, { key: "certNo", label: "证书编号", type: "input", required: true }, { key: "examDate", label: "考核日期", type: "date", required: true }, { key: "file", label: "证书扫描件", type: "upload", full: true }];
-      UI.on(el, "click", "[data-new]", () => drawer({ title: "登记 1+X 证书", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CERTS.find(x => v.cert.startsWith(x.name)); const r = { id: STORE.seq("XZ2026"), no: v.no, name: v.name, cls: v.cls, dept: clsDept(v.cls), cert: c.name, level: c.level, org: c.org, certNo: v.certNo, examDate: v.examDate, score: "", submit: nowStr(), status: "pending", reason: "" }; APPS.unshift(r); STORE.log(ME, "登记 1+X 证书", `${v.name} ${c.name}`); toast("已登记，进入待审核", "ok"); renderKpi(); t && t.reload(); } }] }));
+      const f = [{ key: "students", label: "获证学生", type: "select", multiple: true, full: true, required: true, options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), placeholder: "搜索姓名 / 学号 / 班级，可多选学生批量登记" }, { key: "cert", label: "证书", type: "select", required: true, options: CERTS.map(c => `${c.name}（${c.level}）`) }, { key: "certNo", label: "证书编号前缀", type: "input", required: true, value: "2026441600" }, { key: "examDate", label: "考核日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "证书扫描件", type: "upload", full: true }];
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "登记 1+X 证书（支持多选学生）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CERTS.find(x => v.cert.startsWith(x.name)) || CERTS[0]; const nos = Array.isArray(v.students) ? v.students : [v.students]; nos.forEach((no, idx) => { const s = STUDENTS.find(x => x.no === no); if (!s) return; APPS.unshift({ id: STORE.seq("XZ2026"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, cert: c.name, level: c.level, org: c.org, certNo: nos.length > 1 ? `${v.certNo}${pad(idx + 1)}` : v.certNo, examDate: v.examDate, score: "", submit: nowStr(), status: "pending", reason: "" }); }); STORE.log(ME, "登记 1+X 证书", `${nos.length} 人 · ${c.name}`); toast(`已登记 ${nos.length} 名学生证书，进入待审核`, "ok"); renderKpi(); t && t.reload(); } }] }));
       UI.on(el, "click", "[data-exp]", () => exp("1+X 证书台账"));
     }
   });
@@ -14058,8 +14438,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           filters: [{ key: "q", placeholder: "学生 / 赛项", match: (r, v) => (r.students + r.contest).includes(v), width: 150 }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], width: 90 }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖"], width: 100 }],
           columns: [{ title: "获奖学生", render: r => `<b>${esc(r.students)}</b>` }, { title: "班级", key: "cls" }, { title: "赛项", key: "contest" }, { title: "级别", render: r => tag(r.level, LV_TONE[r.level]) }, { title: "奖项", render: r => tag(r.award, r.award === "一等奖" ? "accent" : "ok") }, { title: "指导教师", key: "coach" }, { title: "获奖日期", render: r => `<span class="num">${r.date}</span>` }, { title: "德育加分", render: r => r.moral ? tag("已同步 +10", "ok") : `<span class="muted">—</span>` }] }); } }
       ]);
-      const f = [{ key: "students", label: "获奖学生", type: "input", required: true, placeholder: "多人用顿号分隔" }, { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) }, { key: "contest", label: "赛项", type: "select", required: true, options: CONTESTS.map(c => c.name) }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], value: "市赛" }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖", "优胜奖"] }, { key: "date", label: "获奖日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "获奖证书", type: "upload", full: true }];
-      UI.on(el, "click", "[data-award]", () => drawer({ title: "登记获奖", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CONTESTS.find(x => x.name === v.contest); const r = { id: STORE.seq("HJ"), contest: v.contest, dept: clsDept(v.cls), level: v.level, award: v.award, students: v.students, cls: v.cls, coach: c.coach, date: v.date, moral: v.level !== "校赛" }; AWARDS.unshift(r); STORE.log(ME, "登记竞赛获奖", `${v.students} ${v.contest} ${v.level}${v.award}`); if (r.moral) { v.students.split(/[、,，]/).filter(Boolean).forEach(n => { const m = { id: STORE.seq("DY2026"), no: "", name: n.trim(), cls: v.cls, dept: r.dept, ruleId: "R11", cat: "奖励", item: `${v.level}${v.contest}${v.award}`, points: 10, by: "教务科", time: nowStr(), evidence: true }; DOMAIN.MORAL_RECORDS.unshift(m); STORE.emit("moral:add", { record: m }); }); } toast(r.moral ? "已登记，并按德育细则同步加 10 分" : "已登记获奖", "ok"); renderKpi(); tabs.show("a"); } }] }));
+      const f = [{ key: "students", label: "获奖学生", type: "select", multiple: true, full: true, required: true, options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), placeholder: "搜索姓名 / 学号 / 班级，可多选团队参赛学生" }, { key: "coach", label: "指导教师", type: "select", multiple: true, joinSep: "、", required: true, full: true, options: TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索并多选指导教师" }, { key: "contest", label: "赛项", type: "select", required: true, options: CONTESTS.map(c => c.name) }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], value: "市赛" }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖", "优胜奖"] }, { key: "date", label: "获奖日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "获奖证书", type: "upload", full: true }];
+      UI.on(el, "click", "[data-award]", () => drawer({ title: "登记获奖（支持搜索多选学生与指导教师）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const nos = Array.isArray(v.students) ? v.students : [v.students]; const stus = nos.map(no => STUDENTS.find(x => x.no === no)).filter(Boolean); const firstCls = stus[0] ? stus[0].cls : (scopedClasses()[0] ? scopedClasses()[0].name : CLASSES[0].name); const names = stus.map(s => s.name).join("、"); const r = { id: STORE.seq("HJ"), contest: v.contest, dept: clsDept(firstCls), level: v.level, award: v.award, students: names, cls: firstCls, coach: v.coach, date: v.date, moral: v.level !== "校赛" }; AWARDS.unshift(r); STORE.log(ME, "登记竞赛获奖", `${names} ${v.contest} ${v.level}${v.award}`); if (r.moral) { stus.forEach(s => { const m = { id: STORE.seq("DY2026"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: "R11", cat: "奖励", item: `${v.level}${v.contest}${v.award}`, points: 10, by: "教务科", time: nowStr(), evidence: true }; DOMAIN.MORAL_RECORDS.unshift(m); STORE.emit("moral:add", { record: m }); }); } toast(r.moral ? `已为 ${stus.length} 名学生登记获奖并按德育细则加 10 分` : "已登记获奖", "ok"); renderKpi(); tabs.show("a"); } }] }));
       UI.on(el, "click", "[data-exp]", () => exp("技能竞赛获奖台账"));
     }
   });
@@ -16381,7 +16761,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-pub-n]", () => {
         const f = [
           { key: "title", label: "通知标题", required: true, full: true },
-          { key: "scope", label: "发送对象", type: "select", options: ["全体在岗实习生（1,842 人）", "全体指导教师", "智能制造专业部", "电子信息专业部", "交通旅游专业部"] },
+          { key: "scope", label: "发送对象", type: "select", multiple: true, joinSep: "、", required: true, full: true, placeholder: "搜索并多选群组、专业部、班级或指导教师", options: ["全体在岗实习生（1,842 人）", "全体指导教师", ...DATA.DEPTS.map(d => d.name), ...DATA.CLASSES.slice(0, 12).map(c => c.name), ...DATA.TEACHERS.slice(0, 20).map(t => `${t.name}（${t.org}）`)] },
           { key: "body", label: "通知内容", type: "textarea", required: true, full: true }
         ];
         drawer({ title: "发布实习通知公告", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "立即推送", type: "primary", onClick: d => {
@@ -16909,7 +17289,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { key: "time", label: "时段", type: "readonly", value: `第 ${st.week} 周 ${WDAYS[di]} ${SLOTS[si][0]}（${SLOTS[si][1]}）` },
           { key: "cls", label: "预约班级", type: "select", required: true, options: prefer.map(c => c.name), value: def ? def.name : "" },
           { key: "course", label: "实训项目", type: "input", required: true, value: L.name.replace(/（.）/, "").replace(/实训室|工作站|机房/, "") + "项目实训" },
-          { key: "teacher", label: "指导教师", type: "input", required: true, value: "" },
+          { key: "teacher", label: "指导教师", type: "select", multiple: true, joinSep: "、", required: true, options: DATA.TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索姓名或部门，支持双师多选" },
           { key: "people", label: "参训人数", type: "number", required: true, value: def ? Math.min(def.size, L.seats) : L.seats },
           { key: "note", label: "备注", type: "textarea", full: true, placeholder: "耗材需求、设备准备等" }
         ];
@@ -17346,7 +17726,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     if (idx === 0) flow[0].state = "done", flow[1].state = isOver(o) ? "err" : "cur";
     const rule = RULES.find(r => r.id === o.ruleId) || matchRule(o.area, o.cat);
     const dispFields = [
-      { key: "worker", label: "维修人员", type: "select", required: true, options: workerOptions(o), value: o.worker || pickWorker(rule) },
+      { key: "worker", label: "维修人员", type: "select", multiple: true, joinSep: "、", required: true, options: workerOptions(o), value: [o.worker || pickWorker(rule)], placeholder: "搜索工种或姓名，支持协同多选维修人员" },
       { key: "limit", label: "处理时限", type: "readonly", value: `${o.limit} 小时（规则 ${rule.id}）` },
       { key: "note", label: "派单备注", type: "textarea", full: true, placeholder: "例：需携带示教器备用电源板，联系实训中心设备管理员开门" }
     ];
@@ -18443,13 +18823,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           </div>
           <div class="fe-filter-row">
             <span class="ff"><span>收费对象</span>
-              <select class="select" data-f-target style="width:130px;"><option value="">全部对象</option><option>学生</option><option>教职工</option><option>科室管理人员</option><option>师生通用</option></select>
+              <select class="select" data-f-target multiple data-multi="1" data-compact="1" data-ph="全部对象" style="width:142px;"><option>学生</option><option>教职工</option><option>科室管理人员</option><option>师生通用</option></select>
             </span>
             <span class="ff"><span>收费项目</span>
-              <select class="select" data-f-item style="width:170px;"><option value="">全部收费项目</option>${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}（${esc(i.targetType)}）</option>`).join("")}</select>
+              <select class="select" data-f-item multiple data-multi="1" data-compact="1" data-ph="全部收费项目" style="width:175px;">${ITEMS.filter(i => i.std > 0).map(i => `<option value="${i.code}">${esc(i.name)}（${esc(i.targetType)}）</option>`).join("")}</select>
             </span>
             <span class="ff"><span>批次状态</span>
-              <select class="select" data-f-status style="width:120px;"><option value="">全部状态</option><option value="active">进行中</option><option value="done">已完成(≥95%)</option><option value="archived">已归档</option></select>
+              <select class="select" data-f-status multiple data-multi="1" data-compact="1" data-ph="全部状态" style="width:128px;"><option value="active">进行中</option><option value="done">已完成(≥95%)</option><option value="archived">已归档</option></select>
             </span>
             <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-f-q placeholder="批次号 / 批次名称" style="width:200px;"></span></span>
             <button class="btn sm" data-f-reset>${icon("refresh-line")}重置筛选</button>
@@ -18475,11 +18855,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const matchBatch = b => {
         if (qst.start && b.importDate < qst.start) return false;
         if (qst.end && b.importDate > qst.end) return false;
-        if (qst.targetType && b.targetType !== qst.targetType) return false;
-        if (qst.item && b.item !== qst.item) return false;
-        if (qst.status === "archived" && !b.archived) return false;
-        if (qst.status === "active" && (b.archived || b.rate >= 95)) return false;
-        if (qst.status === "done" && (b.archived || b.rate < 95)) return false;
+        if (qst.targetType && qst.targetType.length && !(Array.isArray(qst.targetType) ? qst.targetType.includes(b.targetType) : b.targetType === qst.targetType)) return false;
+        if (qst.item && qst.item.length && !(Array.isArray(qst.item) ? qst.item.includes(b.item) : b.item === qst.item)) return false;
+        if (qst.status && qst.status.length) {
+          const sts = Array.isArray(qst.status) ? qst.status : [qst.status];
+          const bSt = b.archived ? "archived" : (b.rate >= 95 ? "done" : "active");
+          if (!sts.includes(bSt)) return false;
+        }
         if (qst.q && !(b.id + b.name).includes(qst.q)) return false;
         if (qst.pickedBucket && groupKey(b.importDate, qst.gran) !== qst.pickedBucket) return false;
         return true;
@@ -18616,9 +18998,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "change", "[data-f-start]", (e, i) => { qst.start = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
       UI.on(el, "change", "[data-f-end]", (e, i) => { qst.end = i.value; qst.preset = ""; qst.pickedBucket = ""; syncDateInputs(); refreshAll(); });
-      UI.on(el, "change", "[data-f-target]", (e, s) => { qst.targetType = s.value; qst.pickedBucket = ""; refreshAll(); });
-      UI.on(el, "change", "[data-f-item]", (e, s) => { qst.item = s.value; qst.pickedBucket = ""; refreshAll(); });
-      UI.on(el, "change", "[data-f-status]", (e, s) => { qst.status = s.value; qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-target]", (e, s) => { qst.targetType = UI.getValues(s); qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-item]", (e, s) => { qst.item = UI.getValues(s); qst.pickedBucket = ""; refreshAll(); });
+      UI.on(el, "change", "[data-f-status]", (e, s) => { qst.status = UI.getValues(s); qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "input", "[data-f-q]", (e, i) => { qst.q = i.value.trim(); refreshAll(); });
       UI.on(el, "click", "[data-gran] [data-g]", (e, b) => {
         qst.gran = b.dataset.g;
@@ -18633,10 +19015,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "click", "[data-clear-pick]", () => { qst.pickedBucket = ""; refreshAll(); });
       UI.on(el, "click", "[data-f-reset]", () => {
-        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, targetType: "", item: "", status: "", q: "", gran: "day", pickedBucket: "" });
-        el.querySelector("[data-f-target]").value = "";
-        el.querySelector("[data-f-item]").value = "";
-        el.querySelector("[data-f-status]").value = "";
+        Object.assign(qst, { preset: "term", start: "2026-09-01", end: todayStr, targetType: [], item: [], status: [], q: "", gran: "day", pickedBucket: "" });
+        UI.setValues(el.querySelector("[data-f-target]"), [], true);
+        UI.setValues(el.querySelector("[data-f-item]"), [], true);
+        UI.setValues(el.querySelector("[data-f-status]"), [], true);
         el.querySelector("[data-f-q]").value = "";
         el.querySelectorAll("[data-gran] [data-g]").forEach(x => x.classList.toggle("on", x.dataset.g === "day"));
         syncDateInputs();
@@ -18781,15 +19163,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const rows = () => scoped(ORDERS).filter(o => {
         if (qf.start && o.payDate < qf.start) return false;
         if (qf.end && o.payDate > qf.end) return false;
-        if (qf.targetType && o.targetType !== qf.targetType) return false;
-        if (qf.batch && o.batch !== qf.batch) return false;
-        if (qf.status && o.status !== qf.status) return false;
-        if (qf.channel && o.channel !== qf.channel) return false;
+        if (qf.targetType && qf.targetType.length && !(Array.isArray(qf.targetType) ? qf.targetType.includes(o.targetType) : o.targetType === qf.targetType)) return false;
+        if (qf.batch && qf.batch.length && !(Array.isArray(qf.batch) ? qf.batch.includes(o.batch) : o.batch === qf.batch)) return false;
+        if (qf.status && qf.status.length && !(Array.isArray(qf.status) ? qf.status.includes(o.status) : o.status === qf.status)) return false;
+        if (qf.channel && qf.channel.length && !(Array.isArray(qf.channel) ? qf.channel.includes(o.channel) : o.channel === qf.channel)) return false;
         if (qf.q && !(o.id + o.no + o.name + o.cls).includes(qf.q)) return false;
         return true;
       });
       el.innerHTML = `
-        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `支持按对象类型（学生 / 教职工 / 科室管理人员）、日期与批次筛选全部缴费订单。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        ${PC.header({ title: "缴费明细", tags: extTag(), desc: `支持按对象类型（学生 / 教职工 / 科室管理人员）、日期与批次多选筛选全部缴费订单。当前视角：${ctx.scope.label}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
         <div class="fe-top-filter">
           <div class="fe-filter-row">
             <span class="ff">${icon("calendar-check-line")}<span>日期</span>
@@ -18797,10 +19179,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               <span class="muted">至</span>
               <input class="input" type="date" data-d-end value="${qf.end}" style="width:136px;">
             </span>
-            <span class="ff"><span>对象</span><select class="select" data-d-target style="width:120px;"><option value="">全部对象</option><option>学生</option><option>教职工</option><option>科室管理人员</option></select></span>
-            <span class="ff"><span>批次</span><select class="select" data-d-batch style="width:190px;"><option value="">全部批次</option>${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
-            <span class="ff"><span>状态</span><select class="select" data-d-status style="width:92px;"><option value="">全部</option>${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
-            <span class="ff"><span>渠道</span><select class="select" data-d-channel style="width:110px;"><option value="">全部</option><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
+            <span class="ff"><span>对象</span><select class="select" data-d-target multiple data-multi="1" data-compact="1" data-ph="全部对象" style="width:130px;"><option>学生</option><option>教职工</option><option>科室管理人员</option></select></span>
+            <span class="ff"><span>批次</span><select class="select" data-d-batch multiple data-multi="1" data-compact="1" data-ph="全部批次" style="width:190px;">${BATCHES.map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join("")}</select></span>
+            <span class="ff"><span>状态</span><select class="select" data-d-status multiple data-multi="1" data-compact="1" data-ph="全部状态" style="width:108px;">${Object.keys(OST).map(k => `<option>${k}</option>`).join("")}</select></span>
+            <span class="ff"><span>渠道</span><select class="select" data-d-channel multiple data-multi="1" data-compact="1" data-ph="全部渠道" style="width:118px;"><option>微信小程序</option><option>现场POS</option><option>银行转账</option></select></span>
             <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-d-q placeholder="订单号 / 学号工号 / 姓名" style="width:170px;"></span></span>
             <button class="btn sm" data-d-reset>${icon("refresh-line")}重置</button>
           </div>
@@ -18842,19 +19224,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const upd = () => { renderKpi(); t.reload(); };
       UI.on(el, "change", "[data-d-start]", (e, i) => { qf.start = i.value; upd(); });
       UI.on(el, "change", "[data-d-end]", (e, i) => { qf.end = i.value; upd(); });
-      UI.on(el, "change", "[data-d-target]", (e, s) => { qf.targetType = s.value; upd(); });
-      UI.on(el, "change", "[data-d-batch]", (e, s) => { qf.batch = s.value; upd(); });
-      UI.on(el, "change", "[data-d-status]", (e, s) => { qf.status = s.value; upd(); });
-      UI.on(el, "change", "[data-d-channel]", (e, s) => { qf.channel = s.value; upd(); });
+      UI.on(el, "change", "[data-d-target]", (e, s) => { qf.targetType = UI.getValues(s); upd(); });
+      UI.on(el, "change", "[data-d-batch]", (e, s) => { qf.batch = UI.getValues(s); upd(); });
+      UI.on(el, "change", "[data-d-status]", (e, s) => { qf.status = UI.getValues(s); upd(); });
+      UI.on(el, "change", "[data-d-channel]", (e, s) => { qf.channel = UI.getValues(s); upd(); });
       UI.on(el, "input", "[data-d-q]", (e, i) => { qf.q = i.value.trim(); upd(); });
       UI.on(el, "click", "[data-d-reset]", () => {
-        Object.assign(qf, { start: "2026-09-01", end: todayStr, targetType: "", batch: "", status: "", channel: "", q: "" });
+        Object.assign(qf, { start: "2026-09-01", end: todayStr, targetType: [], batch: [], status: [], channel: [], q: "" });
         el.querySelector("[data-d-start]").value = qf.start;
         el.querySelector("[data-d-end]").value = qf.end;
-        el.querySelector("[data-d-target]").value = "";
-        el.querySelector("[data-d-batch]").value = "";
-        el.querySelector("[data-d-status]").value = "";
-        el.querySelector("[data-d-channel]").value = "";
+        UI.setValues(el.querySelector("[data-d-target]"), [], true);
+        UI.setValues(el.querySelector("[data-d-batch]"), [], true);
+        UI.setValues(el.querySelector("[data-d-status]"), [], true);
+        UI.setValues(el.querySelector("[data-d-channel]"), [], true);
         el.querySelector("[data-d-q]").value = "";
         upd();
       });
@@ -23883,11 +24265,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             } else if (op === "role") {
               const fs = isExt ? [
                 { key: "group", label: "归属专项组", type: "select", required: true, options: SPECIAL_GROUPS.map(g => g.name), value: r.group, full: true },
-                { key: "role", label: "授权角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
+                { key: "role", label: "授权角色", type: "select", multiple: true, joinSep: "、", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
                 { key: "area", label: "负责片区 / 数据范围", required: true, value: r.area, full: true },
                 { key: "expire", label: "账号有效期", type: "date", required: true, value: r.expire, full: true }
               ] : [
-                { key: "role", label: "主角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
+                { key: "role", label: "授权角色（支持兼岗多选）", type: "select", multiple: true, joinSep: "、", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
                 { key: "posts", label: "小程序岗位叠加", type: "radio", options: ["无额外岗位", "班主任工作台", "财务代收代缴", "后勤维修调度", "新生报名跟进"], value: r.post === "班主任" ? "班主任工作台" : "无额外岗位", full: true }
               ];
               drawer({ title: `配置权限 · ${r.name}`, width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "保存授权", type: "primary", onClick: d => {
@@ -24172,13 +24554,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         toolbar: `<span class="muted" style="font-size:12px;">修改范围后可点击「切换视角预览」验证各列表过滤效果</span>`,
         columns: [
           { title: "角色名称", render: r => `<b>${esc(r.name)}</b><div class="muted" style="font-size:12px;">${r.count} 人</div>` },
-          { title: "数据范围", width: 185, render: r => `<select class="select" data-sc-lv="${r.id}" style="width:168px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
+          { title: "数据范围", width: 185, render: r => `<select class="select" data-sc-lv="${r.id}" data-single-only="1" style="width:168px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
           { title: "示范绑定范围", width: 185, render: r => r.scope === "dept"
-            ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
+            ? `<select class="select" data-sc-val="${r.id}" data-single-only="1" style="width:165px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
             : r.scope === "class"
-              ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
+              ? `<select class="select" data-sc-val="${r.id}" data-single-only="1" style="width:165px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
               : r.scope === "area"
-                ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["源城区 / 江东新区", "龙川县片区", "紫金县片区", "和平县 / 连平县片区", "东源县片区"].map(a => `<option ${a === r.scopeVal ? "selected" : ""}>${a}</option>`).join("")}</select>`
+                ? `<select class="select" data-sc-val="${r.id}" data-single-only="1" style="width:165px;">${["源城区 / 江东新区", "龙川县片区", "紫金县片区", "和平县 / 连平县片区", "东源县片区"].map(a => `<option ${a === r.scopeVal ? "selected" : ""}>${a}</option>`).join("")}</select>`
                 : `<span class="muted">${r.scope === "school" ? "全校 5 部 118 班" : r.scope === "company" ? esc(r.scopeVal || "单合作企业") : "仅本人经办记录"}</span>` },
           { title: "敏感字段默认脱敏", width: 140, render: r => `<button class="switch ${r.mask ? "on" : ""}" data-mask="${r.id}"></button> <span class="muted" style="font-size:12px;margin-left:4px;">${r.mask ? "脱敏" : "明文"}</span>` },
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "preview", text: "切换视角预览" }]) }

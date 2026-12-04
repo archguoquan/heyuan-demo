@@ -429,7 +429,7 @@
           { key: "time", label: "时段", type: "readonly", value: `第 ${st.week} 周 ${WDAYS[di]} ${SLOTS[si][0]}（${SLOTS[si][1]}）` },
           { key: "cls", label: "预约班级", type: "select", required: true, options: prefer.map(c => c.name), value: def ? def.name : "" },
           { key: "course", label: "实训项目", type: "input", required: true, value: L.name.replace(/（.）/, "").replace(/实训室|工作站|机房/, "") + "项目实训" },
-          { key: "teacher", label: "指导教师", type: "input", required: true, value: "" },
+          { key: "teacher", label: "指导教师", type: "select", multiple: true, joinSep: "、", required: true, options: DATA.TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索姓名或部门，支持双师多选" },
           { key: "people", label: "参训人数", type: "number", required: true, value: def ? Math.min(def.size, L.seats) : L.seats },
           { key: "note", label: "备注", type: "textarea", full: true, placeholder: "耗材需求、设备准备等" }
         ];

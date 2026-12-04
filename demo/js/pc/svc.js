@@ -184,7 +184,7 @@
     if (idx === 0) flow[0].state = "done", flow[1].state = isOver(o) ? "err" : "cur";
     const rule = RULES.find(r => r.id === o.ruleId) || matchRule(o.area, o.cat);
     const dispFields = [
-      { key: "worker", label: "维修人员", type: "select", required: true, options: workerOptions(o), value: o.worker || pickWorker(rule) },
+      { key: "worker", label: "维修人员", type: "select", multiple: true, joinSep: "、", required: true, options: workerOptions(o), value: [o.worker || pickWorker(rule)], placeholder: "搜索工种或姓名，支持协同多选维修人员" },
       { key: "limit", label: "处理时限", type: "readonly", value: `${o.limit} 小时（规则 ${rule.id}）` },
       { key: "note", label: "派单备注", type: "textarea", full: true, placeholder: "例：需携带示教器备用电源板，联系实训中心设备管理员开门" }
     ];

@@ -485,11 +485,11 @@
             } else if (op === "role") {
               const fs = isExt ? [
                 { key: "group", label: "归属专项组", type: "select", required: true, options: SPECIAL_GROUPS.map(g => g.name), value: r.group, full: true },
-                { key: "role", label: "授权角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
+                { key: "role", label: "授权角色", type: "select", multiple: true, joinSep: "、", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
                 { key: "area", label: "负责片区 / 数据范围", required: true, value: r.area, full: true },
                 { key: "expire", label: "账号有效期", type: "date", required: true, value: r.expire, full: true }
               ] : [
-                { key: "role", label: "主角色", type: "select", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
+                { key: "role", label: "授权角色（支持兼岗多选）", type: "select", multiple: true, joinSep: "、", required: true, options: ROLES.map(x => x.name), value: r.role, full: true },
                 { key: "posts", label: "小程序岗位叠加", type: "radio", options: ["无额外岗位", "班主任工作台", "财务代收代缴", "后勤维修调度", "新生报名跟进"], value: r.post === "班主任" ? "班主任工作台" : "无额外岗位", full: true }
               ];
               drawer({ title: `配置权限 · ${r.name}`, width: 520, body: form(fs), footer: [{ text: "取消" }, { text: "保存授权", type: "primary", onClick: d => {
@@ -774,13 +774,13 @@
         toolbar: `<span class="muted" style="font-size:12px;">修改范围后可点击「切换视角预览」验证各列表过滤效果</span>`,
         columns: [
           { title: "角色名称", render: r => `<b>${esc(r.name)}</b><div class="muted" style="font-size:12px;">${r.count} 人</div>` },
-          { title: "数据范围", width: 185, render: r => `<select class="select" data-sc-lv="${r.id}" style="width:168px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
+          { title: "数据范围", width: 185, render: r => `<select class="select" data-sc-lv="${r.id}" data-single-only="1" style="width:168px;">${Object.entries(SCOPE_LABELS).map(([k, v]) => `<option value="${k}" ${r.scope === k ? "selected" : ""}>${v}</option>`).join("")}</select>` },
           { title: "示范绑定范围", width: 185, render: r => r.scope === "dept"
-            ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
+            ? `<select class="select" data-sc-val="${r.id}" data-single-only="1" style="width:165px;">${DEPTS.map(d => `<option ${d.name === r.scopeVal ? "selected" : ""}>${d.name}</option>`).join("")}</select>`
             : r.scope === "class"
-              ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
+              ? `<select class="select" data-sc-val="${r.id}" data-single-only="1" style="width:165px;">${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === r.scopeVal ? "selected" : ""}>${c}</option>`).join("")}</select>`
               : r.scope === "area"
-                ? `<select class="select" data-sc-val="${r.id}" style="width:165px;">${["源城区 / 江东新区", "龙川县片区", "紫金县片区", "和平县 / 连平县片区", "东源县片区"].map(a => `<option ${a === r.scopeVal ? "selected" : ""}>${a}</option>`).join("")}</select>`
+                ? `<select class="select" data-sc-val="${r.id}" data-single-only="1" style="width:165px;">${["源城区 / 江东新区", "龙川县片区", "紫金县片区", "和平县 / 连平县片区", "东源县片区"].map(a => `<option ${a === r.scopeVal ? "selected" : ""}>${a}</option>`).join("")}</select>`
                 : `<span class="muted">${r.scope === "school" ? "全校 5 部 118 班" : r.scope === "company" ? esc(r.scopeVal || "单合作企业") : "仅本人经办记录"}</span>` },
           { title: "敏感字段默认脱敏", width: 140, render: r => `<button class="switch ${r.mask ? "on" : ""}" data-mask="${r.id}"></button> <span class="muted" style="font-size:12px;margin-left:4px;">${r.mask ? "脱敏" : "明文"}</span>` },
           { title: "操作", cls: "c-ops", render: () => ops([{ op: "preview", text: "切换视角预览" }]) }

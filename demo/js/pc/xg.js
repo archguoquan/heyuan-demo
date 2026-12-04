@@ -460,7 +460,7 @@
     const studs = PC.scopeFilter(STUDENTS);
     const rules = D.MORAL_RULES.filter(r => r.enabled);
     const fields = [
-      { key: "no", label: "学生", type: "select", required: true, placeholder: "请选择学生", options: studs.map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), value: preset.no || "" },
+      { key: "no", label: "选择学生", type: "select", multiple: true, required: true, full: true, placeholder: "点击搜索学号 / 姓名 / 班级，可多选学生批量录入", options: studs.map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })), value: preset.no ? [preset.no] : [] },
       { key: "ruleId", label: "量化项目", type: "select", required: true, placeholder: "请选择（来自量化规则字典）", options: rules.map(r => ({ value: r.id, label: `[${r.cat}] ${r.name}（${r.points > 0 ? "+" : ""}${r.points} 分/${r.unit}）` })), value: preset.ruleId || "" },
       { key: "count", label: "次数 / 数量", type: "number", required: true, value: 1 },
       { key: "points", label: "分值", type: "input", value: "", hint: "按量化规则自动带出：单项分值 × 次数" },
@@ -473,35 +473,50 @@
     ];
     const al = D.ALERTS.find(a => a.type === "未归寝" && a.targetNo && studs.find(s => s.no === a.targetNo));
     return drawer({
-      title: "新增德育记录", width: 760,
+      title: "新增德育记录（支持搜索多选学生批量录入）", width: 760,
       body: (b) => {
         b.innerHTML = `${al ? `<div class="xg-notice warn">${icon("alarm-warning-line")}<span class="grow">关联预警：${esc(al.title)}（${esc(al.time.slice(5))}）</span><button class="btn sm" data-fill>带入预警信息</button></div>` : ""}
-          <div class="xg-info mt12" data-info>请选择学生，系统将自动带出班级、宿舍与近期德育情况</div>
+          <div class="xg-info mt12" data-info>请选择学生（支持按姓名、学号、班级搜索并多选），系统将自动带出班级、宿舍与近期德育情况</div>
           <div class="mt12">${form(fields)}</div>`;
         const $ = s => b.querySelector(s);
         const sel = $('[name="no"]'), rule = $('[name="ruleId"]'), cnt = $('[name="count"]'), p = $('[name="points"]');
         p.readOnly = true; p.style.background = "var(--surface-2)";
         const upd = () => {
-          const s = stuOf(sel.value), r = ruleOf(rule.value);
-          $("[data-info]").innerHTML = s ? `<b>${esc(s.name)}</b>（${s.gender}） · ${esc(s.cls)} · ${esc(s.dorm)} · 班主任 ${esc(htOf(s.cls))} · 当前德育分 <b class="num">${s.moral}</b> · 近 30 日记录 <b class="num">${D.MORAL_RECORDS.filter(x => x.no === s.no && x.time >= dt(30)).length}</b> 条` : "请选择学生，系统将自动带出班级、宿舍与近期德育情况";
+          const nos = UI.getValues(sel);
+          const list = nos.map(stuOf).filter(Boolean);
+          const r = ruleOf(rule.value);
+          if (list.length === 1) {
+            const s = list[0];
+            $("[data-info]").innerHTML = `<b>${esc(s.name)}</b>（${s.gender}） · ${esc(s.cls)} · ${esc(s.dorm)} · 班主任 ${esc(htOf(s.cls))} · 当前德育分 <b class="num">${s.moral}</b> · 近 30 日记录 <b class="num">${D.MORAL_RECORDS.filter(x => x.no === s.no && x.time >= dt(30)).length}</b> 条`;
+          } else if (list.length > 1) {
+            $("[data-info]").innerHTML = `已多选 <b class="num">${list.length}</b> 名学生批量录入：${list.slice(0, 5).map(s => `${esc(s.name)}（${esc(s.cls)}）`).join("、")}${list.length > 5 ? ` 等 ${list.length} 人` : ""}`;
+          } else {
+            $("[data-info]").innerHTML = "请选择学生（支持按姓名、学号、班级搜索并多选），系统将自动带出班级、宿舍与近期德育情况";
+          }
           if (r) { const v = r.points * Math.max(1, +cnt.value || 1); p.value = (v > 0 ? "+" : "") + v; p.style.color = v < 0 ? "var(--danger)" : "var(--ok)"; $("[data-scope]").outerHTML = `<span data-scope>${esc(r.scope)} · 计入文明班「${esc(DIM_NAME[r.dim] || "文明礼仪")}」维度</span>`; }
         };
         sel.addEventListener("change", upd); rule.addEventListener("change", upd); cnt.addEventListener("input", upd);
         const fill = $("[data-fill]");
-        if (fill) fill.addEventListener("click", () => { sel.value = al.targetNo; rule.value = "R03"; cnt.value = 1; $('[name="place"]').value = "5栋403"; $('[name="by"]').value = "宿管员"; $('[name="remark"]').value = `${al.time.slice(5)} 门禁未刷卡归寝，无有效假条（预警 ${al.id}），次日已联系家长核实。`; upd(); });
+        if (fill) fill.addEventListener("click", () => { UI.setValues(sel, [al.targetNo]); UI.setValues(rule, ["R03"]); cnt.value = 1; $('[name="place"]').value = "5栋403"; UI.setValues($('[name="by"]'), ["宿管员"]); $('[name="remark"]').value = `${al.time.slice(5)} 门禁未刷卡归寝，无有效假条（预警 ${al.id}），次日已联系家长核实。`; upd(); });
         upd();
       },
       footer: [{ text: "取消" }, { text: "保存并推送", type: "primary", onClick: d => {
         const v = readForm(d.body, fields); if (!v) return false;
-        const s = stuOf(v.no), r = ruleOf(v.ruleId); if (!s || !r) return false;
+        const nos = Array.isArray(v.no) ? v.no : [v.no];
+        const stus = nos.map(stuOf).filter(Boolean);
+        const r = ruleOf(v.ruleId); if (!stus.length || !r) return false;
         const count = Math.max(1, +v.count || 1);
-        const rec = { id: STORE.seq("DY2026N"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: r.id, cat: r.cat, item: r.name, points: r.points * count, count, by: v.by, time: v.time.replace("T", " "), place: v.place, remark: v.remark, evidence: !!v.evidence, status: "有效", createdBy: ME, createdAt: nowStr() };
-        D.MORAL_RECORDS.unshift(rec);
-        s.moral = Math.max(0, Math.min(100, s.moral + rec.points));
-        STORE.log(ME, "新增德育记录", `${s.name}（${s.no}）${r.name} ${rec.points > 0 ? "+" : ""}${rec.points}`);
-        STORE.emit("moral:add", { record: rec });
-        toast(`已保存，已推送班主任 ${htOf(s.cls)} 及家长`, "ok");
-        onSaved && onSaved(rec);
+        let lastRec = null;
+        stus.forEach(s => {
+          const rec = { id: STORE.seq("DY2026N"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: r.id, cat: r.cat, item: r.name, points: r.points * count, count, by: v.by, time: v.time.replace("T", " "), place: v.place, remark: v.remark, evidence: !!v.evidence, status: "有效", createdBy: ME, createdAt: nowStr() };
+          D.MORAL_RECORDS.unshift(rec);
+          s.moral = Math.max(0, Math.min(100, s.moral + rec.points));
+          STORE.emit("moral:add", { record: rec });
+          lastRec = rec;
+        });
+        STORE.log(ME, "新增德育记录", `${stus.map(s => s.name).join("、")}（共 ${stus.length} 人）${r.name} ${r.points * count > 0 ? "+" : ""}${r.points * count}`);
+        toast(stus.length > 1 ? `已批量保存 ${stus.length} 名学生的德育记录并推送班主任与家长` : `已保存，已推送班主任 ${htOf(stus[0].cls)} 及家长`, "ok");
+        onSaved && onSaved(lastRec);
       } }]
     });
   }
@@ -908,7 +923,7 @@
       el.innerHTML = `${PC.header({ title: "奖惩处分", desc: "处分按《学生违纪处分办法》执行：拟定 → 公示 → 生效 → 期满解除；奖励记入一人一档与综合素质评价", actions: `${btnExp}<button class="btn primary" data-add>${icon("add-line")}新增奖惩</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const A = all(); el.querySelector("[data-kpi]").innerHTML = kpis([{ label: "本学期处分", value: A.filter(r => r.kind === "处分").length, unit: "人", icon: "file-shield-2-line" }, { label: "本学期奖励", value: A.filter(r => r.kind === "奖励").length, unit: "人", icon: "award-line" }, { label: "公示中", value: A.filter(r => r.status === "公示中").length, icon: "megaphone-line", tone: "warn" }, { label: "可申请解除", value: A.filter(r => r.kind === "处分" && r.status === "已生效").length, icon: "lock-unlock-line", foot: "处分期满 6 个月" }], 4); };
       renderKpi();
-      const fields = [{ key: "kind", label: "类别", type: "radio", options: ["处分", "奖励"], value: "处分" }, { key: "type", label: "等级 / 名称", type: "select", required: true, options: ["警告", "严重警告", "记过", "留校察看", "通报表扬", "校级嘉奖", "优秀学生干部", "三好学生"] }, { key: "no", label: "学生", type: "select", required: true, placeholder: "请选择", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.cls}` })) }, { key: "doc", label: "文号", type: "input", placeholder: "河理工学〔2026〕xx 号" }, { key: "reason", label: "事由", type: "textarea", full: true, required: true }, { key: "att", label: "附件", type: "upload", full: true, placeholder: "调查材料 / 本人陈述" }];
+      const fields = [{ key: "kind", label: "类别", type: "radio", options: ["处分", "奖励"], value: "处分" }, { key: "type", label: "等级 / 名称", type: "select", required: true, options: ["警告", "严重警告", "记过", "留校察看", "通报表扬", "校级嘉奖", "优秀学生干部", "三好学生"] }, { key: "no", label: "选择学生", type: "select", multiple: true, full: true, required: true, placeholder: "点击搜索姓名 / 学号 / 班级，支持多选批量登记", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` })) }, { key: "doc", label: "文号", type: "input", placeholder: "河理工学〔2026〕xx 号" }, { key: "reason", label: "事由", type: "textarea", full: true, required: true }, { key: "att", label: "附件", type: "upload", full: true, placeholder: "调查材料 / 本人陈述" }];
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", selectable: true, dataFn: all,
         filters: [{ key: "q", placeholder: "搜索姓名 / 班级", match: (r, v) => (r.name + r.cls).includes(v) }, { key: "kind", label: "类别", type: "select", options: ["处分", "奖励"], width: 90 }, { key: "type", label: "等级", type: "select", options: ["警告", "严重警告", "记过", "留校察看", "通报表扬", "校级嘉奖", "优秀学生干部", "三好学生"], width: 120 }, { key: "status", label: "状态", type: "select", options: Object.keys(RST), width: 100 }],
@@ -921,7 +936,7 @@
         drawer({ title: `${r.kind} · ${r.type}`, width: 760, body: `${steps(["拟定", "公示中", "已生效"].concat(r.kind === "处分" ? ["已解除"] : []).map((s, i, a) => ({ label: s, state: a.indexOf(r.status) > i ? "done" : a.indexOf(r.status) === i ? (s === "已生效" && r.kind === "奖励" ? "done" : "cur") : "" })))}<div class="mt16">${desc([["学生", `${esc(r.name)}（${esc(r.no)}）`], ["班级", esc(r.cls)], ["类别", esc(r.kind)], ["等级 / 名称", esc(r.type)], ["文号", esc(r.doc)], ["日期", r.date], ["事由", esc(r.reason), true]])}</div><div class="xg-sec">处理记录</div>${timeline([{ time: r.date, text: `${esc(r.by)} 拟定${esc(r.kind)}：${esc(r.type)}` }].concat(r.logs || []))}`,
           footer: next ? [{ text: "关闭" }, { text: next[0], type: "primary", onClick: () => { r.status = next[1]; r.logs = (r.logs || []).concat([{ time: nowStr(), text: `${ME}：${next[0]}`, tone: "ok" }]); STORE.log(ME, `奖惩${next[0]}`, `${r.id} ${r.name} ${r.type}`); toast(`已${next[0]}`, "ok"); t.reload(); renderKpi(); } }] : [{ text: "关闭" }] });
       }
-      UI.on(el, "click", "[data-add]", () => drawer({ title: "新增奖惩", width: 760, body: form(fields), footer: [{ text: "取消" }, { text: "保存为拟定", type: "primary", onClick: d => { const v = readForm(d.body, fields); if (!v) return false; const s = stuOf(v.no); REWARDS.unshift({ id: STORE.seq("JC2026"), kind: v.kind, type: v.type, no: s.no, name: s.name, cls: s.cls, dept: s.dept, reason: v.reason, doc: v.doc || "待编号", date: fmtDate(DATA.TODAY), status: "拟定", by: ME }); STORE.log(ME, "新增奖惩", `${s.name} ${v.type}`); toast("已保存为拟定，可发布公示", "ok"); t.reload(); renderKpi(); } }] }));
+      UI.on(el, "click", "[data-add]", () => drawer({ title: "新增奖惩（支持搜索多选学生）", width: 760, body: form(fields), footer: [{ text: "取消" }, { text: "保存为拟定", type: "primary", onClick: d => { const v = readForm(d.body, fields); if (!v) return false; const nos = Array.isArray(v.no) ? v.no : [v.no]; const stus = nos.map(stuOf).filter(Boolean); stus.forEach(s => REWARDS.unshift({ id: STORE.seq("JC2026"), kind: v.kind, type: v.type, no: s.no, name: s.name, cls: s.cls, dept: s.dept, reason: v.reason, doc: v.doc || "待编号", date: fmtDate(DATA.TODAY), status: "拟定", by: ME })); STORE.log(ME, "新增奖惩", `${stus.map(s => s.name).join("、")} ${v.type}`); toast(`已为 ${stus.length} 名学生保存为拟定，可发布公示`, "ok"); t.reload(); renderKpi(); } }] }));
       bindExport(el, "奖惩处分台账");
     }
   });
