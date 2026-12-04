@@ -74,6 +74,6 @@ buildOne({ entry: "full.html", outFiles: ["heyuan-demo-full.html", "heyuan-demo.
 buildOne({
   entry: "standard.html",
   outFiles: ["heyuan-demo-standard.html"],
-  includeAudio: false,
+  includeAudio: true,
   extraHeadScript: 'window.__DEFAULT_EDITION__ = "standard"; window.__STANDARD_ONLY_BUNDLE__ = true;'
 });

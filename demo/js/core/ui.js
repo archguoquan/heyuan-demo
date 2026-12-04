@@ -320,32 +320,66 @@
   const PALETTE = ["#1B4B8A", "#4A73AA", "#8BA7CC", "#E8710A", "#2F8F5B", "#B9CBE3", "#C98A06", "#C23B30"];
   const chart = {
     palette: PALETTE,
-    // 竖柱：labels, series:[{name,data,color}], stacked
-    bar({ labels, series, height = 200, stacked = false, dark = false, unit = "" }) {
-      const W = 600, H = height, P = { l: 36, r: 10, t: 12, b: 26 };
+    // 竖柱（单系列彩色 / 多系列分组 / 堆叠，支持自定义画布宽与顶部数值）
+    bar({ labels, series, width, height = 200, stacked = false, dark = false, unit = "", showVal = false, colors = null, min = 0, max = null }) {
+      const W = width || 600, H = height;
+      const P = { l: width ? 32 : 36, r: 10, t: showVal ? 18 : 12, b: 24 };
       const iw = W - P.l - P.r, ih = H - P.t - P.b;
-      const max = Math.max(1, ...labels.map((_, i) => stacked ? series.reduce((s, se) => s + se.data[i], 0) : Math.max(...series.map(se => se.data[i]))));
-      const nice = niceMax(max);
-      const bw = iw / labels.length;
-      const inner = stacked ? Math.min(28, bw * 0.5) : Math.min(16, bw * 0.7 / series.length);
+      const rawMax = Math.max(1, ...labels.map((_, i) => stacked ? series.reduce((s, se) => s + se.data[i], 0) : Math.max(...series.map(se => se.data[i]))));
+      const lo = stacked ? 0 : (min || 0);
+      const hi = max != null ? max : (niceMax(Math.max(1, rawMax - lo)) + lo);
+      const span = Math.max(0.001, hi - lo);
+      const bw = iw / Math.max(1, labels.length);
+      const inner = stacked ? Math.min(28, bw * 0.5) : Math.min(series.length === 1 ? 26 : 16, bw * 0.72 / Math.max(1, series.length));
       const gridC = dark ? "rgba(255,255,255,.08)" : "#EEF1F5";
+      const txtStyle = dark ? 'style="fill:#8FA6C4;font-size:10px;"' : 'style="font-size:10px;"';
+      const valFill = dark ? "#CFE6FF" : "#445268";
+      const valFont = series.length >= 2 ? 8.5 : 9.5;
+      const steps = H < 90 ? 2 : 4;
       let g = "";
-      for (let k = 0; k <= 4; k++) { const y = P.t + ih - ih * k / 4; g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="${gridC}"/><text x="${P.l - 6}" y="${y + 4}" text-anchor="end" ${dark ? 'style="fill:#8FA6C4"' : ""}>${fmtShort(nice * k / 4)}</text>`; }
+      for (let k = 0; k <= steps; k++) {
+        const v = lo + span * k / steps;
+        const y = P.t + ih - ih * k / steps;
+        g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${gridC}"/>`;
+        g += `<text x="${P.l - 5}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" ${txtStyle}>${fmtShort(v)}</text>`;
+      }
       labels.forEach((lb, i) => {
         const cx = P.l + bw * i + bw / 2;
         if (stacked) {
-          let acc = 0;
-          series.forEach((se, si) => { const h = ih * se.data[i] / nice; const y = P.t + ih - acc - h; acc += h; g += `<rect x="${cx - inner / 2}" y="${y}" width="${inner}" height="${h}" fill="${se.color || PALETTE[si]}"><title>${lb} ${se.name}: ${se.data[i]}${unit}</title></rect>`; });
+          let acc = 0, totVal = 0;
+          series.forEach((se, si) => {
+            const v = se.data[i] || 0; totVal += v;
+            const h = Math.max(0, ih * v / span);
+            const y = P.t + ih - acc - h; acc += h;
+            g += `<rect x="${(cx - inner / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${inner.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${se.color || PALETTE[si]}"><title>${esc(lb)} ${esc(se.name)}: ${v}${unit}</title></rect>`;
+          });
+          if (showVal && totVal > 0) {
+            g += `<text x="${cx.toFixed(1)}" y="${Math.max(11, P.t + ih - acc - 4).toFixed(1)}" text-anchor="middle" style="fill:${valFill};font-size:10px;font-weight:600;font-family:var(--font-num)">${fmtShort(totVal)}${unit}</text>`;
+          }
         } else {
-          series.forEach((se, si) => { const h = ih * se.data[i] / nice; const x = cx - (inner * series.length) / 2 + inner * si; g += `<rect x="${x}" y="${P.t + ih - h}" width="${inner - 2}" height="${h}" rx="1" fill="${se.color || PALETTE[si]}"><title>${lb} ${se.name}: ${se.data[i]}${unit}</title></rect>`; });
+          const gap = series.length >= 2 ? 2.6 : 2;
+          const stepW = inner + (series.length >= 2 ? 1.4 : 0);
+          series.forEach((se, si) => {
+            const v = se.data[i] || 0;
+            const h = Math.max(2, ih * Math.max(0, v - lo) / span);
+            const x = cx - (stepW * series.length) / 2 + stepW * si + gap / 2;
+            const barW = Math.max(4, stepW - gap);
+            const col = (series.length === 1 && colors && colors[i]) ? colors[i] : (se.color || PALETTE[si]);
+            const y = P.t + ih - h;
+            g += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${col}"><title>${esc(lb)} ${esc(se.name)}: ${v}${unit}</title></rect>`;
+            if (showVal) {
+              g += `<text x="${(x + barW / 2).toFixed(1)}" y="${Math.max(11, y - 4).toFixed(1)}" text-anchor="middle" style="fill:${valFill};font-size:${valFont}px;font-weight:600;font-family:var(--font-num)">${fmtShort(v)}${unit}</text>`;
+            }
+          });
         }
-        g += `<text x="${cx}" y="${H - 8}" text-anchor="middle" ${dark ? 'style="fill:#8FA6C4"' : ""}>${esc(lb)}</text>`;
+        g += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" ${txtStyle}>${esc(lb)}</text>`;
       });
-      return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">${g}</svg>`;
+      const par = width ? "xMidYMid meet" : "none";
+      return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${par}" style="width:100%;height:${H}px">${g}</svg>`;
     },
-    // 折线
-    line({ labels, series, height = 200, dark = false, area = true, unit = "" }) {
-      const W = 600, H = height, P = { l: 36, r: 12, t: 12, b: 26 };
+    // 折线（支持自定义画布宽避免窄栏文字拉伸）
+    line({ labels, series, width, height = 200, dark = false, area = true, unit = "" }) {
+      const W = width || 600, H = height, P = { l: width ? 34 : 36, r: 12, t: 12, b: 24 };
       const iw = W - P.l - P.r, ih = H - P.t - P.b;
       const all = series.flatMap(s => s.data);
       const min0 = Math.min(...all), max0 = Math.max(...all);
@@ -354,17 +388,53 @@
       const X = i => P.l + (labels.length === 1 ? iw / 2 : iw * i / (labels.length - 1));
       const Y = v => P.t + ih - ih * (v - lo) / (hi - lo || 1);
       const gridC = dark ? "rgba(255,255,255,.08)" : "#EEF1F5";
+      const txtStyle = dark ? 'style="fill:#8FA6C4;font-size:10px;"' : 'style="font-size:10px;"';
       let g = "";
-      for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; const y = Y(v); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="${gridC}"/><text x="${P.l - 6}" y="${y + 4}" text-anchor="end" ${dark ? 'style="fill:#8FA6C4"' : ""}>${fmtShort(v)}</text>`; }
-      labels.forEach((lb, i) => { if (labels.length > 12 && i % Math.ceil(labels.length / 8) !== 0) return; g += `<text x="${X(i)}" y="${H - 8}" text-anchor="middle" ${dark ? 'style="fill:#8FA6C4"' : ""}>${esc(lb)}</text>`; });
+      for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; const y = Y(v); g += `<line x1="${P.l}" x2="${W - P.r}" y1="${y}" y2="${y}" stroke="${gridC}"/><text x="${P.l - 5}" y="${y + 3.5}" text-anchor="end" ${txtStyle}>${fmtShort(v)}</text>`; }
+      labels.forEach((lb, i) => { if (labels.length > 12 && i % Math.ceil(labels.length / 8) !== 0) return; g += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" ${txtStyle}>${esc(lb)}</text>`; });
       series.forEach((s, si) => {
         const c = s.color || PALETTE[si];
         const pts = s.data.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
         if (area && si === 0) g += `<polygon points="${X(0)},${P.t + ih} ${pts} ${X(s.data.length - 1)},${P.t + ih}" fill="${c}" opacity="${dark ? .18 : .08}"/>`;
         g += `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" ${s.dash ? 'stroke-dasharray="4 4"' : ""}/>`;
-        s.data.forEach((v, i) => { g += `<circle cx="${X(i)}" cy="${Y(v)}" r="2.5" fill="${dark ? "#081A33" : "#fff"}" stroke="${c}" stroke-width="1.5"><title>${labels[i]} ${s.name}: ${v}${unit}</title></circle>`; });
+        s.data.forEach((v, i) => { g += `<circle cx="${X(i)}" cy="${Y(v)}" r="2.6" fill="${dark ? "#081A33" : "#fff"}" stroke="${c}" stroke-width="1.6"><title>${labels[i]} ${s.name}: ${v}${unit}</title></circle>`; });
       });
-      return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px">${g}</svg>`;
+      const par = width ? "xMidYMid meet" : "none";
+      return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="${par}" style="width:100%;height:${H}px">${g}</svg>`;
+    },
+    // 实心扇形图 / 饼图（与环形图区分，适合结构占比展示）
+    pie({ items, size = 124, dark = false, showPct = true, stroke }) {
+      const valid = (items || []).filter(i => i.value > 0);
+      const tot = valid.reduce((s, i) => s + i.value, 0) || 1;
+      const c = size / 2, r = size / 2 - 3;
+      const sep = stroke || (dark ? "#071A36" : "#fff");
+      let ang0 = -Math.PI / 2, g = "";
+      if (valid.length === 1) {
+        const it = valid[0], col = it.color || PALETTE[0];
+        g += `<circle cx="${c}" cy="${c}" r="${r}" fill="${col}"><title>${esc(it.label)}: ${it.value} (100%)</title></circle>`;
+        if (showPct) g += `<text x="${c}" y="${c + 4}" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#fff;font-family:var(--font-num)">100%</text>`;
+      } else {
+        valid.forEach((it, i) => {
+          const share = it.value / tot;
+          const sweep = share * Math.PI * 2;
+          const ang1 = ang0 + sweep;
+          const x1 = c + r * Math.cos(ang0), y1 = c + r * Math.sin(ang0);
+          const x2 = c + r * Math.cos(ang1), y2 = c + r * Math.sin(ang1);
+          const large = sweep > Math.PI ? 1 : 0;
+          const col = it.color || PALETTE[i % PALETTE.length];
+          const pct = Math.round(share * 100);
+          g += `<path d="M${c.toFixed(2)},${c.toFixed(2)} L${x1.toFixed(2)},${y1.toFixed(2)} A${r.toFixed(2)},${r.toFixed(2)} 0 ${large},1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${col}" stroke="${sep}" stroke-width="1.5" stroke-linejoin="round"><title>${esc(it.label)}: ${it.display ?? it.value} (${pct}%)</title></path>`;
+          if (showPct && pct >= 11) {
+            const mid = ang0 + sweep / 2;
+            const lr = r * 0.62;
+            const lx = c + lr * Math.cos(mid), ly = c + lr * Math.sin(mid) + 3.5;
+            g += `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#fff;pointer-events:none;font-family:var(--font-num)">${pct}%</text>`;
+          }
+          ang0 = ang1;
+        });
+      }
+      g += `<circle cx="${c}" cy="${c}" r="${r}" fill="none" stroke="${dark ? "rgba(130,200,255,.26)" : "rgba(0,0,0,.06)"}" stroke-width="1"/>`;
+      return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block;flex:none;">${g}</svg>`;
     },
     // 环形
     donut({ items, size = 140, thickness = 18, center, dark = false }) {

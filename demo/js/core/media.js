@@ -72,7 +72,7 @@
   function emitState() { subs.forEach(fn => { try { fn({ ...state }); } catch (e) {} }); }
   function resolveAsset(src) {
     if (!src) return "";
-    if (window.__ASSETS__ && window.__ASSETS__[src]) return window.__ASSETS__[src];
+    if (window.__ASSETS__) return window.__ASSETS__[src] || "";
     return src;
   }
 

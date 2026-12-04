@@ -26,25 +26,21 @@
     };
   });
 
-  // ---------- 全局状态 ----------
+  // ---------- 全局状态（标准版与完整版统一完整驾驶舱框架，模块差异按版本无痕替换） ----------
   const STD = !!(window.App && App.isStandard && App.isStandard());
-  const TOUR_STOPS = STD ? [
-    { screen: "overview", scheme: "A", label: "数据汇集总览" },
-    { screen: "teach", scheme: null, label: "教学运行专题" },
-    { screen: "intern", scheme: null, label: "实习就业专题" }
-  ] : [
+  const TOUR_STOPS = [
     { screen: "overview", scheme: "C", label: "迎宾宣传剧场" },
     { screen: "overview", scheme: "A", label: "3D航拍总览" },
-    { screen: "overview", scheme: "B", label: "3D+监控物联" },
-    { screen: "teach", scheme: null, label: "教学与智慧实训" },
-    { screen: "intern", scheme: null, label: "产教融合与实习" },
-    { screen: "safety", scheme: null, label: "校园安全与德育" }
+    { screen: "overview", scheme: "B", label: STD ? "3D+数据中台" : "3D+监控物联" },
+    { screen: "teach", scheme: null, label: STD ? "教学与课程运行" : "教学与智慧实训" },
+    { screen: "intern", scheme: null, label: STD ? "实习与就业服务" : "产教融合与实习" },
+    { screen: "safety", scheme: null, label: STD ? "校园服务与德育" : "校园安全与德育" }
   ];
   const SCREEN_TITLES = STD ? {
-    overview: "智慧校园数据可视分析总览",
-    teach: "教学运行专题分析",
-    intern: "学生实习与就业专题分析",
-    safety: "校园运行监测专题"
+    overview: "智慧校园综合驾驶舱",
+    teach: "教学与课程运行驾驶舱",
+    intern: "实习与就业服务驾驶舱",
+    safety: "校园服务与德育驾驶舱"
   } : {
     overview: "智慧校园综合驾驶舱",
     teach: "教学与智慧实训驾驶舱",
@@ -54,7 +50,7 @@
 
   const st = {
     screen: "overview",          // overview | teach | intern | safety
-    scheme: STD ? "A" : (SCR.defaultScheme || "A"), // A | B | C
+    scheme: SCR.defaultScheme || "A", // A | B | C
     dept: "all",                 // all | zz | dz | jt | sw | ys
     selectedBld: null,           // 方案 A 选中的楼宇浮标
     persp: "3d",                 // 方案 B 主视角：3d | cruise | real | iot
@@ -132,7 +128,8 @@
     const interns = Math.round(S.internsOnDuty * sh);
     const onCampus = Math.max(0, students - interns);
     const attendance = +(S.attendanceRate + dl.att).toFixed(1);
-    const openAlerts = DOMAIN.ALERTS.filter(a => a.status !== "closed" && inDept(a));
+    const stdExAl = { "未归寝": 1, "心理关注": 1, "安全隐患": 1, "实习风险": 1 };
+    const openAlerts = DOMAIN.ALERTS.filter(a => a.status !== "closed" && inDept(a) && (!STD || !stdExAl[a.type]));
     const highAlerts = openAlerts.filter(a => a.level === "high");
     const openRisks = DOMAIN.RISKS.filter(r => r.status !== "closed" && inDept(r));
     const leaves = DOMAIN.LEAVES.filter(inDept);
@@ -182,9 +179,19 @@
     return arr;
   }
 
-  // ---------- 8 栋 3D 校园楼宇浮标定义 ----------
+  // ---------- 8 栋 3D 校园楼宇浮标定义（标准版自动替换超纲模块指标） ----------
   const BUILDINGS = [
-    {
+    STD ? {
+      key: "lab_smart", name: "智能制造教学中心", sub: "尚技楼 · 专业核心课与技能教学",
+      left: 17, top: 36, icon: "book-open-line", img: "assets/campus-lab.jpg", camId: "CAM02",
+      alertMatch: () => false,
+      stats: m => [
+        ["开设专业课程", "14 门"],
+        ["授课教师", Math.round(m.teachers * 0.24) + " 人"],
+        ["今日到课率", m.classAtt + "%"],
+        ["评教均分", m.evalScore + " 分"]
+      ]
+    } : {
       key: "lab_smart", name: "智能制造实训中心", sub: "尚技楼 · 五轴数控 / 工业机器人",
       left: 17, top: 36, icon: "robot-2-line", img: "assets/campus-lab.jpg", camId: "CAM02",
       alertMatch: a => /实训中心|尚技楼|E\d{3}|G\d{3}/.test(a.title),
@@ -195,7 +202,17 @@
         ["准入通过率", m.accessPass + "%"]
       ]
     },
-    {
+    STD ? {
+      key: "lab_base", name: "招生就业服务中心", sub: "校企协同 · 岗位双选与四方电子协议",
+      left: 22, top: 52, icon: "briefcase-4-line", img: "assets/campus-lab.jpg", camId: "CAM02",
+      alertMatch: () => false,
+      stats: m => [
+        ["合作企业", m.companies + " 家"],
+        ["在岗实习生", fmt(m.interns) + " 人"],
+        ["就业落实率", m.employment + "%"],
+        ["专业对口率", m.match + "%"]
+      ]
+    } : {
       key: "lab_base", name: "产教融合实训基地", sub: "校企共建基地 · 现代学徒制工坊",
       left: 22, top: 52, icon: "settings-5-line", img: "assets/campus-lab.jpg", camId: "CAM02",
       alertMatch: () => false,
@@ -213,22 +230,38 @@
       stats: m => [
         ["教学班级", m.classes + " 个"],
         ["今日到课率", m.classAtt + "%"],
-        ["多媒体教室", "118 间"],
+        ["开设课程", "38 门"],
         ["评教均分", m.evalScore + " 分"]
       ]
     },
     {
-      key: "admin", name: "行政楼 · 图书信息中心", sub: "一站式师生服务中心 · 10G 核心机房",
+      key: "admin", name: STD ? "行政楼 · 数据中台中心" : "行政楼 · 图书信息中心",
+      sub: STD ? "5 大系统集成中枢 · OA 办公与财务对账" : "一站式师生服务中心 · 10G 核心机房",
       left: 50, top: 21, icon: "government-line", img: "assets/campus-gate.jpg", camId: "CAM01",
       alertMatch: () => false,
-      stats: m => [
+      stats: m => STD ? [
+        ["5大集成系统", "100% 在线"],
+        ["今日中台汇集", "15,807 条"],
+        ["今日 OA 办件", "38 件"],
+        ["办公正版化", "128 台"]
+      ] : [
         ["教职工", fmt(m.teachers) + " 人"],
         ["今日 OA 办件", "38 件"],
         ["在馆阅览", Math.round(326 * m.sh) + " 人"],
         ["校园网带宽", "10.0 Gbps"]
       ]
     },
-    {
+    STD ? {
+      key: "dorm", name: "学生德育与服务中心", sub: "学工协同 · 德育量化与电子假条",
+      left: 69, top: 25, icon: "medal-line", img: "assets/campus-3d.jpg", camId: "CAM04",
+      alertMatch: a => a.type === "假条逾期",
+      stats: m => [
+        ["在校学生", fmt(m.students) + " 人"],
+        ["德育优良率", "96.8%"],
+        ["电子假条在途", (m.leaveOut + m.leavePending) + " 条"],
+        ["收费完成率", "97.6%"]
+      ]
+    } : {
       key: "dorm", name: "学生宿舍区", sub: "1–6 栋 · 智威人脸门禁考勤",
       left: 69, top: 25, icon: "hotel-bed-line", img: "assets/campus-3d.jpg", camId: "CAM04",
       alertMatch: a => a.type === "未归寝" || /栋/.test(a.title),
@@ -250,16 +283,16 @@
         ["当前体育课", "4 个班"],
         ["在场师生", Math.round(216 * m.sh) + " 人"],
         ["晚间场馆预约", "篮球馆 19:00"],
-        ["安防巡检", "正常"]
+        ["校园巡检", "正常"]
       ]
     },
     {
-      key: "canteen", name: "学生食堂", sub: "一 / 二楼食堂 · 明厨亮灶监管",
+      key: "canteen", name: "学生食堂", sub: "一 / 二楼食堂 · 一卡通与卫检监管",
       left: 77, top: 68, icon: "restaurant-line", img: "assets/campus-gate.jpg", camId: "CAM06",
       alertMatch: () => false,
       stats: m => [
         ["今日就餐", fmt(Math.round(8960 * m.sh)) + " 人次"],
-        ["明厨亮灶", "100% 在线"],
+        ["一卡通汇集", "14,820 条/日"],
         ["食品留样", "已完成"],
         ["一卡通消费", (9.4 * m.sh).toFixed(1) + " 万元"]
       ]
@@ -285,19 +318,31 @@
       transform: "scale(1.36) translate(0%, -13%)",
       cap: "河源理工学校坐落于东环路大学城，占地 600 亩。校南门部署人脸识别闸机与电子假条实时联动核验，日均通行 12,680 人次。"
     },
-    {
+    STD ? {
+      name: "尚技楼 · 专业教学与技能培养区",
+      tag: "航点 2 / 4",
+      transform: "scale(1.42) translate(16%, 2%)",
+      cap: "覆盖智能制造、电子信息、交通旅游等 5 大专业部 26 个专业与 38 门核心课程，课程 100% 自动关联授课教师，产教协同高效运行。"
+    } : {
       name: "尚技楼 · 智能制造与产教实训区",
       tag: "航点 2 / 4",
       transform: "scale(1.42) translate(16%, 2%)",
       cap: "汇聚五轴数控、工业机器人、新能源汽车三电等 133 间现代化实训室与 2,860 台套专业设备，实行安全准入刷卡联锁管控。"
     },
     {
-      name: "中轴景观与崇德 / 明德教学楼群",
+      name: STD ? "行政数据中台与崇德 / 明德教学楼群" : "中轴景观与崇德 / 明德教学楼群",
       tag: "航点 3 / 4",
       transform: "scale(1.34) translate(2%, 11%)",
-      cap: "行政图书信息中心与 118 间智慧教室沿中轴对称排布，10G 校园骨干网全覆盖，今日课堂到课率达 97.6%。"
+      cap: STD
+        ? "行政楼数据中台实时汇集办公 OA、一卡通、报修、新生报名与智慧门户 5 大系统，今日数据一致率 99.5%，课堂到课率达 97.6%。"
+        : "行政图书信息中心与 118 间智慧教室沿中轴对称排布，10G 校园骨干网全覆盖，今日课堂到课率达 97.6%。"
     },
-    {
+    STD ? {
+      name: "学生生活服务区与标准田径运动场",
+      tag: "航点 4 / 4",
+      transform: "scale(1.38) translate(-15%, 4%)",
+      cap: "覆盖德育量化考评、后勤报修工单闭环、财务收缴对账与一卡通就餐服务，等保二级基线与 128 台办公软件正版化全面达标。"
+    } : {
       name: "学生宿舍区与标准田径运动场",
       tag: "航点 4 / 4",
       transform: "scale(1.38) translate(-15%, 4%)",
@@ -311,14 +356,26 @@
       sub: "东环路大学城校本部 · 国家级示范中职学校校门石碑与迎宾广场",
       img: "assets/campus-gate.jpg"
     },
-    {
+    STD ? {
+      title: "智能制造专业部 · 专业课程与校企协同教学现场",
+      sub: "尚技楼专业课教学现场 · 校企双导师带教 · 过程考核与成绩回写全闭环",
+      img: "assets/campus-lab.jpg"
+    } : {
       title: "智能制造专业部 · 工业机器人与数控实训车间",
       sub: "尚技楼真实产线实训现场 · 双导师现场指导 · 实训安全准入 100% 联锁",
       img: "assets/campus-lab.jpg"
     }
   ];
 
-  const IOT_MARKERS = [
+  const IOT_MARKERS = STD ? [
+    { left: 50, top: 76, label: "南门闸机 · 假条核验在线", cls: "blue" },
+    { left: 19, top: 38, label: "专业教学 · 38 门课关联师资", cls: "" },
+    { left: 39, top: 44, label: "教学楼群 · 118 班到课 97.6%", cls: "blue" },
+    { left: 50, top: 22, label: "数据中台 · 5 大系统 100% 在线", cls: "blue" },
+    { left: 69, top: 26, label: "后勤报修 · 按时闭环监测", cls: "" },
+    { left: 77, top: 66, label: "一卡通汇集 · 14,820 条/日", cls: "" },
+    { left: 78, top: 48, label: "等保二级 · 128 台正版化达标", cls: "blue" }
+  ] : [
     { left: 50, top: 76, label: "南门闸机 · 12 通道在线", cls: "blue" },
     { left: 19, top: 38, label: "实训设备网关 · 98.4% 在线", cls: "" },
     { left: 39, top: 44, label: "智慧教室中控 · 118 间在线", cls: "blue" },
@@ -340,14 +397,26 @@
   ];
   const ORIGIN_PT = { x: 565, y: 108 };
 
-  // 各路监控独立视角裁切（让每路缩略与放大画面聚焦对应真实校园分区）
+  // 各路监控独立视角裁切（标准版同步替换超纲模块点位文案）
   const CAM_CROP = { CAM03: "teach", CAM04: "dorm", CAM05: "sports", CAM06: "canteen" };
   const camImg = c => (c.id === "CAM06" ? "assets/campus-3d.jpg" : c.img);
   const camCropAttr = c => (CAM_CROP[c.id] ? `data-cam-crop="${CAM_CROP[c.id]}"` : "");
+  const camView = c => {
+    if (!STD || !c) return c;
+    if (c.id === "CAM02") return { ...c, name: "尚技楼 · 专业课程教学中心", zone: "尚技教学区", status: "在线", metric: "今日到课率 97.9% · 课程排期正常", alert: false };
+    if (c.id === "CAM04") return { ...c, name: "学生生活与报修服务中心", zone: "生活服务区", status: "在线", metric: "后勤报修按时闭环 · 服务平稳", alert: false };
+    return c;
+  };
 
   // ---------- 实时动态池 ----------
   const rnd = DATA.makeRng(5150);
-  const FEED_POOL = [
+  const FEED_POOL = STD ? [
+    () => ({ tag: "门禁", text: `校南门闸机 假条核验放行 · ${DATA.maskName(DATA.genName(rnd))} ${DATA.CLASSES[rnd.int(0, DATA.CLASSES.length - 1)].name}` }),
+    () => ({ tag: "中台", text: `${rnd.pick(["办公 OA", "校园一卡通", "校园报修", "新生报名", "智慧门户"])} 增量数据同步完成 · 校验一致率 99.6%` }),
+    () => ({ tag: "实习", text: `第 ${S.week} 周实习周记与在线测评提交 ${rnd.int(12, 28)} 份 · 合格率 96.4%` }),
+    () => ({ tag: "财务", text: `收缴对账入账 ${rnd.int(4, 18)} 笔 · 财政非税通道实时回写` }),
+    () => ({ tag: "德育", text: `${rnd.pick(["24数控1班", "25电商1班", "25幼保1班", "24机器人1班"])} 文明班晚间量化考核 · 优` })
+  ] : [
     () => ({ tag: "门禁", text: `校南门闸机 假条核验放行 · ${DATA.maskName(DATA.genName(rnd))} ${DATA.CLASSES[rnd.int(0, DATA.CLASSES.length - 1)].name}` }),
     () => ({ tag: "实训", text: `${rnd.pick(DOMAIN.LABS).name} 第 9–10 节实训预约生效` }),
     () => ({ tag: "周记", text: `AI 实习周记初审完成 ${rnd.int(8, 24)} 篇 · 状态正常` }),
@@ -357,8 +426,19 @@
 
   function seedFeed() {
     const items = [];
-    DOMAIN.ALERTS.forEach(a => items.push({ t: a.time, tag: a.type, text: a.title, tone: a.level === "high" ? "accent" : a.level === "mid" ? "warn" : "", dept: a.dept }));
-    DOMAIN.RISKS.filter(r => r.status !== "closed").forEach(r => items.push({ t: r.time, tag: "AI周记", text: `${r.name} · ${r.company.replace(/有限公司|（河源）/g, "")} · 命中“${r.hits.join("、")}”`, tone: r.level === "high" ? "accent" : "warn", dept: r.dept }));
+    const stdExcludeTypes = new Set(["未归寝", "心理关注", "安全隐患", "实习风险"]);
+    const stdTitle = t => (STD ? String(t || "").replace(/实训中心\s*E\d+\s*工业机器人示教器故障/g, "崇德楼 305 多媒体投影设备故障") : t);
+    DOMAIN.ALERTS.filter(a => !STD || !stdExcludeTypes.has(a.type)).forEach(a =>
+      items.push({ t: a.time, tag: a.type, text: stdTitle(a.title), tone: a.level === "high" ? "accent" : a.level === "mid" ? "warn" : "", dept: a.dept })
+    );
+    if (!STD) {
+      DOMAIN.RISKS.filter(r => r.status !== "closed").forEach(r => items.push({ t: r.time, tag: "AI周记", text: `${r.name} · ${r.company.replace(/有限公司|（河源）/g, "")} · 命中“${r.hits.join("、")}”`, tone: r.level === "high" ? "accent" : "warn", dept: r.dept }));
+    } else {
+      items.push({ t: `${today} 15:50`, tag: "中台", text: "5 大集成系统整点汇集 15,807 条 · 标准一致率 99.5%", tone: "" });
+      items.push({ t: `${today} 15:18`, tag: "OA公文", text: "《2026-2027学年期末教学检查通知》完成签批送达", tone: "" });
+      items.push({ t: `${today} 14:42`, tag: "财务", text: "今日学杂费与代收费日清对账完成 · 完成率 97.6%", tone: "" });
+      items.push({ t: `${today} 13:20`, tag: "测评", text: "24数控1班 42 人完成第 14 周实习在线测评 · 合格率 97.6%", tone: "", dept: "智能制造专业部" });
+    }
     DOMAIN.LEAVES.filter(l => l.gateAt).forEach(l => items.push({ t: l.gateAt, tag: "门禁", text: `${l.name} 假条核验${l.gate === "back" ? "返校" : "出校"} · ${l.cls}`, tone: "", dept: l.dept }));
     DOMAIN.REPAIRS.slice(0, 6).forEach(r => items.push({ t: r.time, tag: "报修", text: `${r.place} ${r.desc} · ${r.status}`, tone: r.overtime ? "warn" : "" }));
     st.feed = items.filter(i => i.t).sort((a, b) => b.t.localeCompare(a.t)).slice(0, 24);
@@ -406,9 +486,9 @@
           <div class="ck-weather" title="河源市东环路大学城实时气象">
             ${icon("cloud-line")}<b class="num">21℃</b><span>河源</span>
           </div>
-          ${STD ? "" : `<button class="ck-ctl-btn" data-welcome-btn title="设置来访单位欢迎横幅与隐私脱敏">
+          <button class="ck-ctl-btn" data-welcome-btn title="设置来访单位欢迎横幅与隐私脱敏">
             ${icon("flag-line")}<span>来访迎宾</span>
-          </button>`}
+          </button>
           <button class="ck-ctl-btn" data-tour-btn title="开启后每 15 秒自动巡展轮播，手动点击即暂停">
             ${icon("play-circle-line")}<span>自动轮播</span><em class="ck-tour-cd num hide" data-tour-cd>15s</em>
           </button>
@@ -423,16 +503,16 @@
         </div>
         <div class="ck-nav-mid">
           <nav class="ck-tabs" data-main-tabs>
-            <button class="ck-tab on" data-screen="overview">${icon("home-5-line")}${STD ? "数据汇集总览" : "校园总览"}</button>
-            <button class="ck-tab" data-screen="teach">${icon("book-open-line")}${STD ? "教学运行专题" : "教学与智慧实训"}</button>
-            <button class="ck-tab" data-screen="intern">${icon("briefcase-4-line")}${STD ? "实习就业专题" : "产教融合与实习"}</button>
-            ${STD ? "" : `<button class="ck-tab" data-screen="safety">${icon("shield-check-line")}校园安全与德育</button>`}
+            <button class="ck-tab on" data-screen="overview">${icon("home-5-line")}校园总览</button>
+            <button class="ck-tab" data-screen="teach">${icon("book-open-line")}${STD ? "教学与课程运行" : "教学与智慧实训"}</button>
+            <button class="ck-tab" data-screen="intern">${icon("briefcase-4-line")}${STD ? "实习与就业服务" : "产教融合与实习"}</button>
+            <button class="ck-tab" data-screen="safety">${icon("shield-check-line")}${STD ? "校园服务与德育" : "校园安全与德育"}</button>
           </nav>
-          ${STD ? `<span class="ck-tagline" style="margin-left:8px;">校园数据可视分析与子专题</span>` : `<div class="ck-scheme-wrap" data-scheme-wrap>
+          <div class="ck-scheme-wrap" data-scheme-wrap>
             <button class="ck-scheme-btn" data-scheme="A">${icon("global-line")}方案 A · 3D航拍总览</button>
-            <button class="ck-scheme-btn" data-scheme="B">${icon("vidicon-line")}方案 B · 3D+监控物联</button>
+            <button class="ck-scheme-btn" data-scheme="B">${icon(STD ? "database-2-line" : "vidicon-line")}${STD ? "方案 B · 3D+数据中台" : "方案 B · 3D+监控物联"}</button>
             <button class="ck-scheme-btn" data-scheme="C">${icon("slideshow-line")}方案 C · 迎宾宣传剧场</button>
-          </div>`}
+          </div>
         </div>
         <div class="ck-nav-r">
           <div class="ck-dept-box">
@@ -463,20 +543,24 @@
   }
 
   // =========================================================
-  // 方案 A：3D 航拍生态总览屏（贴合样本一）
+  // 方案 A：3D 航拍生态总览屏（标准版与完整版统一架构 · 柱形/扇形/条形/折线全图形化）
   // =========================================================
   function renderSchemeA(m) {
-    // 顶部 6 张通透核心家底卡
+    // 顶部 6 张通透核心家底卡（标准版无痕替换为在岗实习生与数据中台集成）
     const assets = [
-      { ico: "user-3-line", label: "在校学生", val: fmt(m.students), unit: "人", sub: `住校生 ${fmt(m.boarders)} 人` },
+      { ico: "user-3-line", label: "在校学生", val: fmt(m.students), unit: "人", sub: STD ? `5 大专业部全覆盖` : `住校生 ${fmt(m.boarders)} 人` },
       { ico: "team-line", label: "教职工", val: fmt(m.teachers), unit: "人", sub: `班主任 ${S.headTeachers} 人` },
       { ico: "graduation-cap-line", label: "在招专业", val: m.majors, unit: "个", sub: `${m.enrollItems} 个招生项目` },
       { ico: "community-line", label: "教学班级", val: m.classes, unit: "个", sub: m.dept ? m.dept.short : "5 大专业部" },
-      { ico: "flask-line", label: "实训室", val: m.labCount, unit: "间", sub: `${S.trainingBases} 个实训基地` },
-      { ico: "cpu-line", label: "实训设备", val: fmt(m.devices), unit: "台套", sub: "物联在线率 98.6%" }
+      STD
+        ? { ico: "briefcase-4-line", label: "在岗实习生", val: fmt(m.interns), unit: "人", sub: `合作企业 ${m.companies} 家` }
+        : { ico: "flask-line", label: "实训室", val: m.labCount, unit: "间", sub: `${S.trainingBases} 个实训基地` },
+      STD
+        ? { ico: "database-2-line", label: "数据中台集成", val: "5", unit: "大系统", sub: "接口在线率 100%" }
+        : { ico: "cpu-line", label: "实训设备", val: fmt(m.devices), unit: "台套", sub: "物联在线率 98.6%" }
     ];
 
-    // 左 1：专业建设环形图
+    // 左 1：专业建设实心扇形图（5 大专业部在校生结构占比）
     const deptItems = DEPTS.map((d, i) => ({
       key: d.key, label: d.short, majors: d.majors.length,
       value: deptCount(d), color: DEPT_COLORS[i]
@@ -484,115 +568,134 @@
     const majorBody = `
       <div class="ck-donut-row">
         <div class="ck-donut-wrap">
-          ${chart.donut({ items: deptItems, size: 118, thickness: 15, center: [String(m.majors), "在招专业"], dark: true })}
+          ${chart.pie({ items: deptItems, size: 118, dark: true })}
         </div>
         <div class="ck-dept-list">
           ${deptItems.map(d => `
             <div class="ck-dept-item ${st.dept === d.key ? "on" : ""}" data-pick-dept="${d.key}">
               <i style="background:${d.color}"></i>
               <span>${esc(d.label)}</span>
-              <b class="num">${d.majors} 专业</b>
+              <b class="num">${d.majors}专业</b>
               <em class="num">${Math.round(d.value / TOTAL_ENROLL * 100)}%</em>
             </div>`).join("")}
         </div>
       </div>`;
 
-    // 左 2：教学运行
+    // 左 2：教学运行折线面积图
     const attTrend = trend(m.classAtt, 301 + DEPTS.findIndex(d => d.key === m.k), 7, 6);
     const teachBody = `
-      <div class="ck-mini-grid g3" style="margin-bottom:8px;">
+      <div class="ck-mini-grid g3" style="margin-bottom:6px;">
         <div class="ck-mini-tile"><div class="ck-mini-l">今日到课率</div><div class="ck-mini-v"><b class="num">${m.classAtt}</b><small>%</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">评教均分</div><div class="ck-mini-v"><b class="num">${m.evalScore}</b><small>分</small></div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">1+X 持证率</div><div class="ck-mini-v"><b class="num">${m.cert}</b><small>%</small></div></div>
+        ${STD
+          ? `<div class="ck-mini-tile"><div class="ck-mini-l">成绩及格率</div><div class="ck-mini-v"><b class="num ck-ok">94.8</b><small>%</small></div></div>`
+          : `<div class="ck-mini-tile"><div class="ck-mini-l">1+X 持证率</div><div class="ck-mini-v"><b class="num">${m.cert}</b><small>%</small></div></div>`}
       </div>
-      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:2px;">近 7 个教学日课堂到课趋势</div>
-      ${chart.line({ labels: schoolDays(7), series: [{ name: "到课率", data: attTrend, color: "#58B8FF" }], height: 94, dark: true, unit: "%" })}`;
+      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:2px;">近 7 个教学日课堂到课率趋势</div>
+      ${chart.line({ labels: schoolDays(7), width: 344, series: [{ name: "到课率", data: attTrend, color: "#58B8FF" }], height: 92, dark: true, unit: "%" })}`;
 
-    // 左 3：技能竞赛与成果
-    const awards = [
-      { ico: "trophy-line", tone: "gold", label: "省级及以上获奖", val: S.provincialAwards, pct: 92, bg: "linear-gradient(90deg,#D49C20,#F8D66C)" },
-      { ico: "medal-line", tone: "silver", label: "市级技能竞赛获奖", val: S.cityAwards, pct: 76, bg: "linear-gradient(90deg,#3C84D6,#82C8FF)" },
-      { ico: "award-line", tone: "blue", label: "校级竞赛与技能节", val: S.schoolAwards, pct: 100, bg: "linear-gradient(90deg,#2464B2,#58B4FF)" }
-    ];
-    const awardBody = `
-      <div class="ck-award-list">
-        ${awards.map(a => `
-          <div class="ck-award-row">
-            <div class="ck-award-ico ${a.tone}">${icon(a.ico)}</div>
-            <div class="ck-award-mid">
-              <div class="t"><span>${a.label}</span><b class="num">${a.val} <small style="font-size:11px;color:var(--ck-fg-2);font-weight:400;">项</small></b></div>
-              <div class="bar"><span style="width:${a.pct}%;background:${a.bg}"></span></div>
-            </div>
-          </div>`).join("")}
-      </div>`;
+    // 左 3：柱形图（完整版：近 3 年竞赛获奖分组柱形图；标准版：5 大专业部招生计划与实际在校分组柱形图）
+    const left3Body = STD ? `
+      <div class="ck-chart-leg">
+        <span><i style="background:#3B86E8"></i>招生计划</span>
+        <span><i style="background:#4CE09A"></i>实际在校</span>
+        <span style="margin-left:auto;">完成率 <b class="num ck-ok">${(TOTAL_ENROLL / TOTAL_PLAN * 100).toFixed(1)}%</b></span>
+      </div>
+      ${chart.bar({
+        labels: DEPTS.map(d => d.short),
+        width: 344, height: 118, dark: true, showVal: true,
+        series: [
+          { name: "招生计划", data: DEPTS.map(d => deptPlan(d)), color: "#3B86E8" },
+          { name: "实际在校", data: DEPTS.map(d => deptCount(d)), color: "#4CE09A" }
+        ]
+      })}` : `
+      <div class="ck-chart-leg">
+        <span><i style="background:#F0B94A"></i>省级奖 <b class="num">${S.provincialAwards}</b></span>
+        <span><i style="background:#4EA8FF"></i>市级奖 <b class="num">${S.cityAwards}</b></span>
+        <span><i style="background:#3AD1C5"></i>校级奖 <b class="num">${S.schoolAwards}</b></span>
+      </div>
+      ${chart.bar({
+        labels: ["2024年", "2025年", "2026年"],
+        width: 344, height: 118, dark: true, showVal: true,
+        series: [
+          { name: "省级奖", data: [8, 12, 16], color: "#F0B94A" },
+          { name: "市级奖", data: [34, 42, 52], color: "#4EA8FF" },
+          { name: "校级奖", data: [78, 96, 112], color: "#3AD1C5" }
+        ]
+      })}`;
 
-    // 右 1：学生管理
+    // 右 1：学生管理与德育量化柱形图
+    const deptMoralScores = [94.6, 93.4, 92.8, 94.1, 95.2];
     const stuBody = `
-      <div class="ck-mini-grid g2">
-        <div class="ck-mini-tile">
-          <div class="ck-mini-l">${icon("door-open-line")}今日到校率</div>
-          <div class="ck-mini-v"><b class="num ck-hi">${m.attendance}</b><small>%</small></div>
-          <div class="ck-mini-f">在校 ${fmt(m.onCampus)} 人</div>
-        </div>
-        <div class="ck-mini-tile">
-          <div class="ck-mini-l">${icon("hotel-bed-line")}在校住宿生</div>
-          <div class="ck-mini-v"><b class="num">${fmt(m.boarders)}</b><small>人</small></div>
-          <div class="ck-mini-f">昨日归寝率 ${S.dormReturnRate}%</div>
-        </div>
-        <div class="ck-mini-tile">
-          <div class="ck-mini-l">${icon("star-fill")}德育优良率</div>
-          <div class="ck-mini-v"><b class="num ck-ok">96.8</b><small>%</small></div>
-          <div class="ck-mini-f">12 维文明班量化</div>
-        </div>
-        <div class="ck-mini-tile ${m.leaveOver > 0 ? "warn" : ""}">
-          <div class="ck-mini-l">${icon("file-list-3-line")}电子假条在途</div>
-          <div class="ck-mini-v"><b class="num">${m.leaveOut + m.leavePending}</b><small>条</small></div>
-          <div class="ck-mini-f">出校 ${m.leaveOut} · 待审 ${m.leavePending}</div>
-        </div>
-      </div>`;
+      <div class="ck-mini-grid g3" style="margin-bottom:6px;">
+        <div class="ck-mini-tile"><div class="ck-mini-l">今日到校率</div><div class="ck-mini-v"><b class="num ck-hi">${m.attendance}</b><small>%</small></div></div>
+        ${STD
+          ? `<div class="ck-mini-tile"><div class="ck-mini-l">德育优良率</div><div class="ck-mini-v"><b class="num ck-ok">96.8</b><small>%</small></div></div>`
+          : `<div class="ck-mini-tile"><div class="ck-mini-l">昨日归寝率</div><div class="ck-mini-v"><b class="num ck-ok">${S.dormReturnRate}</b><small>%</small></div></div>`}
+        <div class="ck-mini-tile ${m.leaveOver > 0 ? "warn" : ""}"><div class="ck-mini-l">假条在途</div><div class="ck-mini-v"><b class="num">${m.leaveOut + m.leavePending}</b><small>条</small></div></div>
+      </div>
+      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:2px;">5 大专业部德育量化均分对比（满分 100）</div>
+      ${chart.bar({
+        labels: DEPTS.map(d => d.short),
+        width: 344, height: 96, dark: true, showVal: true, min: 86, max: 100, colors: DEPT_COLORS,
+        series: [{ name: "德育均分", data: deptMoralScores }]
+      })}`;
 
-    // 右 2：就业服务
+    // 右 2：毕业生去向结构实心扇形图
+    const empSlices = [
+      { label: "河源本地就业", value: 52.0, color: "#4EA8FF" },
+      { label: "珠三角就业", value: 26.0, color: "#3AD1C5" },
+      { label: "贯通/三二升学", value: 18.4, color: "#F0B94A" },
+      { label: "跟进落实中", value: 3.6, color: "#4A668A" }
+    ];
     const empBody = `
       <div class="ck-donut-row">
         <div class="ck-donut-wrap">
-          ${chart.donut({
-            items: [{ label: "已落实去向", value: m.employment, color: "#4EB8FF" }, { label: "跟进中", value: +(100 - m.employment).toFixed(1), color: "rgba(255,255,255,0.08)" }],
-            size: 112, thickness: 14, center: [m.employment + "%", "毕业生就业率"], dark: true
-          })}
+          ${chart.pie({ items: empSlices, size: 112, dark: true })}
         </div>
-        <div class="ck-mini-grid" style="flex:1;gap:7px;">
-          <div class="ck-mini-tile"><div class="ck-mini-l">校企合作企业</div><div class="ck-mini-v"><b class="num">${m.companies}</b><small>家</small></div></div>
-          <div class="ck-mini-tile"><div class="ck-mini-l">在岗顶岗实习</div><div class="ck-mini-v"><b class="num ck-hi">${fmt(m.interns)}</b><small>人</small></div></div>
-          <div class="ck-mini-tile"><div class="ck-mini-l">专业对口率</div><div class="ck-mini-v"><b class="num ck-ok">${m.match}</b><small>%</small></div></div>
+        <div class="ck-dept-list" style="gap:5px;">
+          ${empSlices.map(s => `
+            <div class="ck-dept-item" style="cursor:default;padding:2px 4px;">
+              <i style="background:${s.color}"></i>
+              <span>${s.label}</span>
+              <b class="num">${s.value}%</b>
+            </div>`).join("")}
+          <div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 6px;border-radius:4px;background:rgba(20,58,110,.55);border:1px solid rgba(76,148,232,.26);margin-top:2px;">
+            <span>就业率 <b class="num ck-hi">${m.employment}%</b></span>
+            <span>对口率 <b class="num ck-ok">${m.match}%</b></span>
+          </div>
         </div>
       </div>`;
 
-    // 右 3：校园安全
-    const safeWarn = m.highAlerts.length >= 4;
-    const safeBody = `
-      <div class="ck-safe-top ${safeWarn ? "warn" : ""}">
-        <div style="display:flex;align-items:center;gap:8px;font-size:13px;color:#EAF4FF;">
+    // 右 3：水平条形图（完整版：校园安全态势条形指标；标准版：数据中台·财务·报修·等保合规运行条形图）
+    const R = DOMAIN.REPAIRS;
+    const ontimeVal = +((1 - R.filter(r => r.overtime).length / Math.max(1, R.length)) * 100).toFixed(1);
+    const safeWarn = !STD && m.highAlerts.length >= 4;
+    const right3Body = STD ? `
+      <div class="ck-safe-top" style="margin-bottom:8px;padding:6px 10px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#EAF4FF;">
+          ${icon("shield-check-line")}<span>等保二级基线达标 · 正版化 128 台</span>
+        </div>
+        <span class="ck-safe-pill">合规</span>
+      </div>
+      ${bars([
+        { label: "中台数据一致率", value: 99.5, display: "99.5%", tone: "ok" },
+        { label: "OA 公文按期办结", value: 98.2, display: "98.2%", tone: "" },
+        { label: "财务收费完成率", value: 97.6, display: "97.6%", tone: "gold" },
+        { label: "后勤报修按时率", value: ontimeVal, display: ontimeVal + "%", tone: "ok" }
+      ], 100)}` : `
+      <div class="ck-safe-top ${safeWarn ? "warn" : ""}" style="margin-bottom:8px;padding:6px 10px;">
+        <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#EAF4FF;">
           ${icon("shield-check-line")}<span>校园安全运行态势</span>
         </div>
-        <span class="ck-safe-pill">${safeWarn ? "重点关注" : "良好"}</span>
+        <span class="ck-safe-pill" data-screen="safety" style="cursor:pointer;">待处置 ${m.openAlerts.length} 项 →</span>
       </div>
-      <div class="ck-mini-grid g3">
-        <div class="ck-mini-tile">
-          <div class="ck-mini-l">视频监控</div>
-          <div class="ck-mini-v"><b class="num">${S.cameras}</b><small>路</small></div>
-          <div class="ck-mini-f">全校 100% 在线</div>
-        </div>
-        <div class="ck-mini-tile">
-          <div class="ck-mini-l">门禁点位</div>
-          <div class="ck-mini-v"><b class="num">${S.gates}</b><small>处</small></div>
-          <div class="ck-mini-f">智威人脸联动</div>
-        </div>
-        <div class="ck-mini-tile clickable ${m.openAlerts.length ? "warn" : ""}" data-screen="safety" title="点击进入校园安全专题屏">
-          <div class="ck-mini-l">待处置预警</div>
-          <div class="ck-mini-v"><b class="num">${m.openAlerts.length}</b><small>项</small></div>
-          <div class="ck-mini-f">高危 ${m.highAlerts.length} 项 →</div>
-        </div>
-      </div>`;
+      ${bars([
+        { label: `视频监控 (${S.cameras}路)`, value: 100, display: "100%", tone: "ok" },
+        { label: `智威门禁 (${S.gates}处)`, value: 99.6, display: "99.6%", tone: "" },
+        { label: "宿舍归寝核验率", value: S.dormReturnRate, display: S.dormReturnRate + "%", tone: "ok" },
+        { label: "隐患按时整改率", value: 95.8, display: "95.8%", tone: m.highAlerts.length ? "warn" : "ok" }
+      ], 100)}`;
 
     // 中央 3D 校园浮标 + 悬浮楼宇详情卡
     const pinsHtml = BUILDINGS.map(b => {
@@ -602,7 +705,7 @@
         <button class="ck-bpin ${isOn ? "on" : ""} ${als.length ? "has-alert" : ""}" data-bpin="${b.key}" style="left:${b.left}%;top:${b.top}%;">
           <span class="ck-bpin-tag">
             ${icon(b.icon)}<span>${esc(b.name)}</span>
-            ${als.length ? `<i class="ck-bpin-alertdot" title="${als.length} 条待处置预警"></i>` : ""}
+            ${als.length ? `<i class="ck-bpin-alertdot" title="${als.length} 条待处置事项"></i>` : ""}
           </span>
           <span class="ck-bpin-stem"></span>
           <span class="ck-bpin-dot"></span>
@@ -630,7 +733,7 @@
               <button class="ck-bcard-close" data-close-bcard title="收起">${icon("close-line")}</button>
               ${als.length
                 ? `<div class="ck-bcard-al">${lvTag(als[0].level)}<span class="ellipsis">${esc(mask(als[0].title))}</span></div>`
-                : `<div class="ck-bcard-ok">${icon("checkbox-circle-line")}<span>本楼宇当前运行平稳，无未处置预警</span></div>`}
+                : `<div class="ck-bcard-ok">${icon("checkbox-circle-line")}<span>本楼宇当前运行平稳，无未处置事项</span></div>`}
               <div class="ck-bcard-btns">
                 <button class="ck-btn-sm pri" data-open-cam="${b.camId}">${icon("vidicon-line")}查看实景</button>
                 <button class="ck-btn-sm" data-scheme="C">${icon("play-circle-line")}播宣传片</button>
@@ -643,9 +746,9 @@
     return `
       <div class="ck-grid-3">
         <div class="ck-col">
-          ${panel("专业建设", majorBody, { icon: "pie-chart-2-line", extra: `<span class="ck-tagline">${m.dept ? esc(m.dept.short) : "5 大专业部"}</span>`, flex: 1.08 })}
-          ${panel("教学运行", teachBody, { icon: "line-chart-line", extra: `<span class="ck-tagline">教务 · 评教 · 考证</span>`, flex: 1.04 })}
-          ${panel("技能竞赛与成果", awardBody, { icon: "trophy-line", extra: `<span class="ck-tagline">累计获奖 <b class="num">${S.provincialAwards + S.cityAwards + S.schoolAwards}</b> 项</span>`, flex: 0.96 })}
+          ${panel("专业建设与规模分布", majorBody, { icon: "pie-chart-2-line", extra: `<span class="ck-tagline">${m.dept ? esc(m.dept.short) : "扇形占比 · 可点击联动"}</span>`, flex: 1.04 })}
+          ${panel("教学运行趋势", teachBody, { icon: "line-chart-line", extra: `<span class="ck-tagline">${STD ? "教务 · 评教 · 成绩" : "教务 · 评教 · 考证"}</span>`, flex: 1.04 })}
+          ${panel(STD ? "专业部招生与在校对比" : "近 3 年技能竞赛获奖", left3Body, { icon: STD ? "bar-chart-2-line" : "trophy-line", extra: `<span class="ck-tagline">${STD ? "分组柱形对比" : `累计 <b class="num">${S.provincialAwards + S.cityAwards + S.schoolAwards}</b> 项`}</span>`, flex: 1.02 })}
         </div>
         <div class="ck-mid">
           <div class="ck-asset-strip">
@@ -666,16 +769,16 @@
             </div>
             <div class="ck-3d-hud-tl">
               <span class="ck-hud-pill">${icon("map-pin-2-line")}${esc(S.campus)}</span>
-              ${m.openAlerts.length ? `<span class="ck-hud-pill warn">${icon("alarm-warning-line")}待处置预警 <b class="num">${m.openAlerts.length}</b> 项</span>` : ""}
+              ${m.openAlerts.length ? `<span class="ck-hud-pill warn">${icon("alarm-warning-line")}待处置事项 <b class="num">${m.openAlerts.length}</b> 项</span>` : ""}
             </div>
             <div class="ck-pin-layer">${pinsHtml}</div>
             ${bcardHtml || `<div class="ck-3d-tip">${icon("compass-3-line")}点击校园内任意楼宇浮标，查看实景画面与实时运行指标</div>`}
           </div>
         </div>
         <div class="ck-col">
-          ${panel("学生管理", stuBody, { icon: "user-3-line", extra: `<span class="ck-tagline">考勤 · 宿管 · 假条</span>`, flex: 1.04 })}
-          ${panel("就业服务", empBody, { icon: "briefcase-4-line", extra: `<span class="ck-tagline">2026–2027 届</span>`, flex: 1.04 })}
-          ${panel("校园安全", safeBody, { icon: "shield-check-line", extra: `<span class="ck-tagline">监控 · 门禁 · 预警</span>`, flex: 0.98 })}
+          ${panel("学生管理与德育态势", stuBody, { icon: "bar-chart-box-line", extra: `<span class="ck-tagline">${STD ? "考勤 · 德育 · 假条" : "考勤 · 宿管 · 德育"}</span>`, flex: 1.04 })}
+          ${panel("毕业生去向与就业服务", empBody, { icon: "pie-chart-2-line", extra: `<span class="ck-tagline">2026–2027 届扇形分析</span>`, flex: 1.04 })}
+          ${panel(STD ? "中台 · 财务与合规运行" : "校园安全运行态势", right3Body, { icon: "shield-check-line", extra: `<span class="ck-tagline">${STD ? "等保二级 · 128正版化" : "监控 · 门禁 · 整改"}</span>`, flex: 1.00 })}
         </div>
       </div>
       <div class="ck-foot-bar">
@@ -691,7 +794,7 @@
   }
 
   // =========================================================
-  // 方案 B：3D 实景 + 监控物联屏（贴合样本二）
+  // 方案 B：3D 实景 + 监控物联屏（标准版：3D 实景 + 数据中台汇集屏）
   // =========================================================
   function renderSchemeB(m) {
     // 左 1：学校基本概况
@@ -707,49 +810,56 @@
         <div class="ck-mini-tile"><div class="ck-mini-l">在校学生</div><div class="ck-mini-v"><b class="num">${fmt(m.students)}</b><small>人</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">教职工</div><div class="ck-mini-v"><b class="num">${fmt(m.teachers)}</b><small>人</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">在招专业</div><div class="ck-mini-v"><b class="num ck-hi">${m.majors}</b><small>个</small></div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">实训室 / 基地</div><div class="ck-mini-v"><b class="num">${m.labCount}</b><small>间</small></div></div>
+        ${STD
+          ? `<div class="ck-mini-tile"><div class="ck-mini-l">教学班级</div><div class="ck-mini-v"><b class="num">${m.classes}</b><small>个</small></div></div>`
+          : `<div class="ck-mini-tile"><div class="ck-mini-l">实训室 / 基地</div><div class="ck-mini-v"><b class="num">${m.labCount}</b><small>间</small></div></div>`}
       </div>`;
 
-    // 左 2：师生结构
+    // 左 2：师生结构实心扇形图
     const totalPop = m.students + m.teachers;
     const dayStu = Math.max(0, m.students - m.boarders);
+    const structSlices = STD ? [
+      { label: "在校学习生", value: m.onCampus, color: "#4EB8FF" },
+      { label: "在岗实习生", value: m.interns, color: "#3AD1C5" },
+      { label: "教职工", value: m.teachers, color: "#F0B94A" }
+    ] : [
+      { label: "住校学生", value: m.boarders, color: "#4EB8FF" },
+      { label: "走读学生", value: dayStu, color: "#3AD1C5" },
+      { label: "教职工", value: m.teachers, color: "#F0B94A" }
+    ];
     const structBody = `
       <div class="ck-donut-row">
         <div class="ck-donut-wrap">
-          ${chart.donut({
-            items: [
-              { label: "住校生", value: m.boarders, color: "#4EB8FF" },
-              { label: "走读生", value: dayStu, color: "#3AD1C5" },
-              { label: "教职工", value: m.teachers, color: "#F0B94A" }
-            ],
-            size: 112, thickness: 14, center: [fmt(totalPop), "校园总人数"], dark: true
-          })}
+          ${chart.pie({ items: structSlices, size: 110, dark: true })}
         </div>
         <div class="ck-dept-list">
-          <div class="ck-dept-item"><i style="background:#4EB8FF"></i><span>住校学生</span><b class="num">${fmt(m.boarders)}</b><em class="num">${Math.round(m.boarders / totalPop * 100)}%</em></div>
-          <div class="ck-dept-item"><i style="background:#3AD1C5"></i><span>走读学生</span><b class="num">${fmt(dayStu)}</b><em class="num">${Math.round(dayStu / totalPop * 100)}%</em></div>
-          <div class="ck-dept-item"><i style="background:#F0B94A"></i><span>教职工</span><b class="num">${fmt(m.teachers)}</b><em class="num">${(m.teachers / totalPop * 100).toFixed(1)}%</em></div>
-          <div class="ck-dept-item"><i style="background:#6E8BFF"></i><span>在岗实习生</span><b class="num">${fmt(m.interns)}</b><em class="num">${Math.round(m.interns / Math.max(1, m.students) * 100)}%</em></div>
+          ${structSlices.map(s => `
+            <div class="ck-dept-item" style="cursor:default;">
+              <i style="background:${s.color}"></i>
+              <span>${s.label}</span>
+              <b class="num">${fmt(s.value)}</b>
+              <em class="num">${(s.value / totalPop * 100).toFixed(1)}%</em>
+            </div>`).join("")}
+          <div class="ck-dept-item" style="cursor:default;">
+            <i style="background:#6E8BFF"></i>
+            <span>${STD ? "招生项目数" : "在岗实习生"}</span>
+            <b class="num">${STD ? m.enrollItems + " 项" : fmt(m.interns)}</b>
+            <em class="num">${STD ? "5部" : Math.round(m.interns / Math.max(1, m.students) * 100) + "%"}</em>
+          </div>
         </div>
       </div>`;
 
-    // 左 3：重点专业与实训基地
+    // 左 3：重点专业在校规模 TOP 5 水平条形图
     const keyMajors = [
-      ["数控技术应用", Math.round(920 * m.sh), "智能制造实训中心"],
-      ["工业机器人技术", Math.round(680 * m.sh), "机器人产教基地"],
-      ["新能源汽车维修", Math.round(860 * m.sh), "尚技楼新能源中心"],
-      ["计算机网络与物联", Math.round(740 * m.sh), "信息实训中心"],
-      ["电子商务与直播", Math.round(640 * m.sh), "崇德楼直播基地"]
+      { label: "数控技术应用", value: Math.round(920 * m.sh), tone: "gold" },
+      { label: "新能源汽车维修", value: Math.round(860 * m.sh), tone: "" },
+      { label: "计算机网络技术", value: Math.round(740 * m.sh), tone: "" },
+      { label: "工业机器人技术", value: Math.round(680 * m.sh), tone: "ok" },
+      { label: "电子商务与直播", value: Math.round(640 * m.sh), tone: "" }
     ];
-    const majorTblBody = `
-      <div class="ck-major-tbl">
-        ${keyMajors.map(([n, c, b]) => `
-          <div class="ck-major-row">
-            <span class="m">${icon("settings-5-line")}<span class="ellipsis">${n}</span></span>
-            <span class="n num">${fmt(c)} 人</span>
-            <span class="b ellipsis">${b}</span>
-          </div>`).join("")}
-      </div>`;
+    const majorBarBody = bars(keyMajors.map(km => ({
+      label: km.label, value: km.value, display: fmt(km.value) + " 人", tone: km.tone
+    })), undefined, false);
 
     // 中央主视角（支持 4 种模式切换）
     let stageInner = "";
@@ -802,59 +912,98 @@
             ${REAL_VIEWS.map((v, i) => `
               <button class="ck-real-th ${i === st.realIdx ? "on" : ""}" data-real-i="${i}">
                 <img src="${v.img}" alt="${esc(v.title)}">
-                <span>${i === 0 ? "校南门实景" : "实训车间实景"}</span>
+                <span>${i === 0 ? "校南门实景" : (STD ? "专业教学实景" : "实训车间实景")}</span>
               </button>`).join("")}
           </div>
         </div>`;
     } else {
-      // iot 物联分布
       stageInner = `
         <div class="ck-3d-media">
-          <img class="ck-3d-img" src="assets/campus-3d.jpg" style="filter:saturate(0.82) brightness(0.86);" alt="物联设备分布视图">
+          <img class="ck-3d-img" src="assets/campus-3d.jpg" style="filter:saturate(0.82) brightness(0.86);" alt="${STD ? "数据中台节点分布视图" : "物联设备分布视图"}">
           <div class="ck-3d-vignette"></div>
         </div>
         ${IOT_MARKERS.map(mk => `
           <div class="ck-iot-dot ${mk.cls}" style="left:${mk.left}%;top:${mk.top}%;"><i></i><span>${mk.label}</span></div>`).join("")}
-        <div class="ck-3d-tip">${icon("cpu-line")}全校物联感知终端 4,152 个 · 设备在线率 98.6% · 10G 骨干网运行正常</div>`;
+        <div class="ck-3d-tip">${icon(STD ? "database-2-line" : "cpu-line")}${STD ? "5 大既有系统接口 100% 在线 · 今日数据中台汇集 15,807 条 · 标准一致率 99.5%" : "全校物联感知终端 4,152 个 · 设备在线率 98.6% · 10G 骨干网运行正常"}</div>`;
     }
 
     const perspBtns = [
       ["3d", "global-line", "3D 校园"],
       ["cruise", "compass-3-line", "全景巡航"],
       ["real", "landscape-line", "实景风貌"],
-      ["iot", "cpu-line", "物联分布"]
+      ["iot", STD ? "database-2-line" : "cpu-line", STD ? "中台节点" : "物联分布"]
     ];
 
-    // 中央底部 1：设备运行状态（物联感知）
-    const iotBody = `
-      <div class="ck-iot-row">
+    // 中央底部左：完整版=物联设备状态；标准版=数据中台 5 大系统集成汇集
+    const hubs = [
+      ["办公 OA", "426/日", "99.6%"],
+      ["一卡通", "1.48万", "99.8%"],
+      ["校园报修", "64/日", "99.4%"],
+      ["新生报名", "185/日", "98.9%"],
+      ["智慧门户", "312/日", "99.9%"]
+    ];
+    const botLeftBody = STD ? `
+      <div class="ck-iot-row" style="gap:10px;">
+        <div class="ck-donut-wrap">
+          ${chart.donut({
+            items: [{ label: "一致", value: 99.5, color: "#4AD991" }, { label: "待洗", value: 0.5, color: "rgba(255,255,255,0.08)" }],
+            size: 86, thickness: 10, center: ["99.5%", "一致率"], dark: true
+          })}
+        </div>
+        <div class="ck-std-hub-grid">
+          ${hubs.map(([n, c, q]) => `
+            <div class="ck-std-hub-chip">
+              <div class="t"><span class="ellipsis">${n}</span><i></i></div>
+              <div class="v num">${c}</div>
+              <div class="s">校验 ${q}</div>
+            </div>`).join("")}
+        </div>
+      </div>` : `
+      <div class="ck-iot-row" style="gap:10px;">
         <div class="ck-donut-wrap">
           ${chart.donut({
             items: [{ label: "在线", value: 98.6, color: "#4AD991" }, { label: "离线", value: 1.4, color: "rgba(255,255,255,0.08)" }],
-            size: 82, thickness: 10, center: ["98.6%", "在线率"], dark: true
+            size: 86, thickness: 10, center: ["98.6%", "在线率"], dark: true
           })}
         </div>
-        <div class="ck-iot-cards">
-          <div class="ck-iot-card"><div class="h">${icon("computer-line")}多媒体教室</div><div class="v num">118<small>间</small></div><div class="s">在线率 99.2%</div></div>
-          <div class="ck-iot-card"><div class="h">${icon("robot-2-line")}实训设备</div><div class="v num">${fmt(S.devices)}<small>台</small></div><div class="s">在线率 98.4%</div></div>
-          <div class="ck-iot-card"><div class="h">${icon("server-line")}信息化终端</div><div class="v num">1,174<small>台</small></div><div class="s">在线率 98.8%</div></div>
-          <div class="ck-iot-card"><div class="h">${icon("global-line")}10G 校园网</div><div class="v num">10.0<small>Gbps</small></div><div class="s">运行正常</div></div>
+        <div class="ck-iot-cards c2">
+          <div class="ck-iot-card"><div class="h">${icon("computer-line")}多媒体教室</div><div class="v num">118<small>间 · 99.2%</small></div></div>
+          <div class="ck-iot-card"><div class="h">${icon("robot-2-line")}实训设备</div><div class="v num">${fmt(S.devices)}<small>台 · 98.4%</small></div></div>
+          <div class="ck-iot-card"><div class="h">${icon("server-line")}信息化终端</div><div class="v num">1,174<small>台 · 98.8%</small></div></div>
+          <div class="ck-iot-card"><div class="h">${icon("global-line")}10G 校园网</div><div class="v num">10.0<small>Gbps 正常</small></div></div>
         </div>
       </div>`;
 
-    // 中央底部 2：今日校园运行态势
+    // 中央底部右：竖向柱形图（完整版：近 7 日通行量与在训量；标准版：近 7 日中台数据汇集量万条/日）
     const R = DOMAIN.REPAIRS;
     const ontime = ((1 - R.filter(r => r.overtime).length / Math.max(1, R.length)) * 100).toFixed(1);
-    const opsBody = `
-      <div class="ck-ops-strip">
-        <div class="ck-ops-card">${icon("door-open-line")}<div><span>闸机通行</span><b class="num">12,680<small>人次</small></b></div></div>
-        <div class="ck-ops-card">${icon("flask-line")}<div><span>实训在训</span><b class="num">1,420<small>人</small></b></div></div>
-        <div class="ck-ops-card">${icon("lightbulb-line")}<div><span>今日用电量</span><b class="num">8,420<small>kWh</small></b></div></div>
-        <div class="ck-ops-card">${icon("water-flash-line")}<div><span>今日用水量</span><b class="num">328<small>m³</small></b></div></div>
-        <div class="ck-ops-card">${icon("tools-line")}<div><span>报修按时率</span><b class="num ck-ok">${ontime}<small>%</small></b></div></div>
-      </div>`;
+    const botRightBody = STD ? `
+      <div class="ck-chart-leg" style="margin-bottom:2px;">
+        <span><i style="background:#4EA8FF"></i>历史日汇集</span>
+        <span><i style="background:#F0B94A"></i>今日 15.8 万条</span>
+        <span style="margin-left:auto;">累计主数据 <b class="num ck-gold">464.3 万</b></span>
+      </div>
+      ${chart.bar({
+        labels: ["11/28", "11/29", "11/30", "12/01", "12/02", "12/03", "今日"],
+        width: 460, height: 120, dark: true, showVal: true, unit: "万",
+        colors: ["#3E92EB", "#3E92EB", "#4EA8FF", "#4EA8FF", "#4EA8FF", "#58B8FF", "#F0B94A"],
+        series: [{ name: "汇集量", data: [14.2, 13.8, 15.1, 16.4, 15.9, 16.8, 15.8] }]
+      })}` : `
+      <div class="ck-chart-leg" style="margin-bottom:2px;">
+        <span><i style="background:#4EA8FF"></i>闸机通行(千人次)</span>
+        <span><i style="background:#3AD1C5"></i>在训人天(百人)</span>
+        <span style="margin-left:auto;">报修按时 <b class="num ck-ok">${ontime}%</b></span>
+      </div>
+      ${chart.bar({
+        labels: schoolDays(7),
+        width: 460, height: 120, dark: true, showVal: true,
+        series: [
+          { name: "闸机通行(千)", data: [11.8, 12.2, 12.5, 11.9, 12.9, 12.4, 12.7], color: "#4EA8FF" },
+          { name: "在训人天(百)", data: [13.2, 13.8, 14.1, 13.5, 14.6, 13.9, 14.2], color: "#3AD1C5" }
+        ]
+      })}`;
 
-    // 右 1：课程与考勤（今日）
+    // 右 1：课程与考勤（今日）折线面积图
     const courseTrend = trend(m.classAtt, 610, 7, 5);
     const courseBody = `
       <div class="ck-mini-grid g3" style="margin-bottom:6px;">
@@ -862,10 +1011,10 @@
         <div class="ck-mini-tile"><div class="ck-mini-l">今日到课率</div><div class="ck-mini-v"><b class="num ck-hi">${m.classAtt}</b><small>%</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">到校出勤率</div><div class="ck-mini-v"><b class="num ck-ok">${m.attendance}</b><small>%</small></div></div>
       </div>
-      ${chart.line({ labels: schoolDays(7), series: [{ name: "到课率", data: courseTrend, color: "#4AD991" }], height: 86, dark: true, unit: "%" })}`;
+      ${chart.line({ labels: schoolDays(7), width: 384, series: [{ name: "到课率", data: courseTrend, color: "#4AD991" }], height: 86, dark: true, unit: "%" })}`;
 
     // 右 2：6 路校园实景视频墙
-    const cams = SCR.cameras || [];
+    const cams = (SCR.cameras || []).map(camView);
     const camWallBody = `
       <div class="ck-cam-grid">
         ${cams.slice(0, 6).map(c => `
@@ -877,11 +1026,17 @@
           </button>`).join("")}
       </div>`;
 
-    // 右 3：智慧服务与预警
+    // 右 3：水平条形图（完整版：预警与服务态势；标准版：7 项建设需求运行达标率）
     const devAl = m.openAlerts.filter(a => a.type === "报修超时").length;
     const secAl = m.openAlerts.filter(a => a.type === "未归寝" || a.type === "安全隐患").length;
     const svcOver = R.filter(r => r.overtime && r.status !== "已完成").length;
-    const svcBody = `
+    const svcBody = STD ? bars([
+      { label: "学生综合与教务", value: 100, display: "已上线", tone: "ok" },
+      { label: "实习测评与通讯", value: 96.4, display: "96.4%", tone: "" },
+      { label: "5大系统数据汇集", value: 99.5, display: "99.5%", tone: "ok" },
+      { label: "财务收缴与对账", value: 97.6, display: "97.6%", tone: "gold" },
+      { label: "正版化与等保二级", value: 100, display: "128台", tone: "ok" }
+    ], 100) : `
       <div class="ck-svc-shield">
         <div class="ck-svc-rows">
           <div class="ck-svc-r"><span>物联设备告警</span><b class="num ${devAl ? "ck-or" : "ck-ok"}">${devAl} 条</b></div>
@@ -898,13 +1053,13 @@
       <div class="ck-grid-b">
         <div class="ck-col">
           ${panel("学校基本概况", baseBody, { icon: "building-2-line", extra: `<span class="ck-tagline">省高水平建设单位</span>`, flex: 0.96 })}
-          ${panel("师生结构分布", structBody, { icon: "team-line", extra: `<span class="ck-tagline">总计 <b class="num">${fmt(totalPop)}</b> 人</span>`, flex: 0.96 })}
-          ${panel("重点专业与实训基地", majorTblBody, { icon: "settings-5-line", extra: `<span class="ck-tagline">26 专业 · 12 基地</span>`, flex: 1.16 })}
+          ${panel("师生结构分布", structBody, { icon: "pie-chart-2-line", extra: `<span class="ck-tagline">总计 <b class="num">${fmt(totalPop)}</b> 人</span>`, flex: 0.98 })}
+          ${panel("重点专业在校规模 TOP 5", majorBarBody, { icon: "bar-chart-box-line", extra: `<span class="ck-tagline">${m.majors} 专业 · 条形排行</span>`, flex: 1.12 })}
         </div>
         <div class="ck-mid">
           <div class="ck-3d-stage">
             <div class="ck-3d-hud-tl">
-              <span class="ck-hud-pill">${icon("live-line")}实景物联主视角 · ${perspBtns.find(p => p[0] === st.persp)[2]}</span>
+              <span class="ck-hud-pill">${icon("live-line")}${STD ? "实景中台主视角" : "实景物联主视角"} · ${perspBtns.find(p => p[0] === st.persp)[2]}</span>
             </div>
             ${stageInner}
             <div class="ck-persp-rail">
@@ -914,15 +1069,15 @@
                 </button>`).join("")}
             </div>
           </div>
-          <div class="ck-b-bottom">
-            ${panel("设备运行状态（物联感知）", iotBody, { icon: "cpu-line", extra: `<span class="ck-tagline">实时心跳监测 · 正常</span>` })}
-            ${panel("今日校园运行态势", opsBody, { icon: "bar-chart-box-line", extra: `<span class="ck-tagline">通行 · 实训 · 能耗 · 报修</span>` })}
+          <div class="ck-b-bottom cols2">
+            ${panel(STD ? "数据中台 · 5 大系统集成汇集" : "设备运行状态（物联感知）", botLeftBody, { icon: STD ? "database-2-line" : "cpu-line", extra: `<span class="ck-tagline">${STD ? "5大系统 100% 在线" : "实时心跳监测 · 正常"}</span>` })}
+            ${panel(STD ? "近 7 日中台数据汇集量（万条/日）" : "近 7 日校园通行与实训柱形图", botRightBody, { icon: "bar-chart-2-line", extra: `<span class="ck-tagline">${STD ? "每日自动汇集" : "日均 1.24 万通行"}</span>` })}
           </div>
         </div>
         <div class="ck-col">
-          ${panel("课程与考勤（今日）", courseBody, { icon: "book-open-line", extra: `<span class="ck-tagline">第 ${S.week} 周</span>`, flex: 0.86 })}
-          ${panel("校园实景视频墙（6 路）", camWallBody, { icon: "vidicon-line", extra: `<span class="ck-tagline">在线 <b class="num ck-ok">${S.cameras}</b> 路 · 点击放大</span>`, flex: 1.48, top: true })}
-          ${panel("智慧服务与预警", svcBody, { icon: "shield-check-line", extra: `<span class="ck-tagline">跨端联动</span>`, flex: 0.78 })}
+          ${panel("课程与考勤（今日）", courseBody, { icon: "book-open-line", extra: `<span class="ck-tagline">第 ${S.week} 周</span>`, flex: 0.88 })}
+          ${panel("校园实景视频墙（6 路）", camWallBody, { icon: "vidicon-line", extra: `<span class="ck-tagline">在线 <b class="num ck-ok">${S.cameras}</b> 路 · 点击放大</span>`, flex: 1.38, top: true })}
+          ${panel(STD ? "核心需求模块运行达标率" : "智慧服务与预警", svcBody, { icon: "shield-check-line", extra: `<span class="ck-tagline">${STD ? "7 项需求全覆盖" : "跨端联动"}</span>`, flex: 0.86 })}
         </div>
       </div>`;
   }
@@ -1121,7 +1276,7 @@
   }
 
   // =========================================================
-  // 专题业务屏 1：教学与智慧实训
+  // 专题业务屏 1：教学与智慧实训（标准版：教学与课程运行 · 全图形化可视化）
   // =========================================================
   function renderTeachScreen(m) {
     const activeDeptKey = st.dept !== "all" ? st.dept : st.teachDept;
@@ -1130,14 +1285,14 @@
     const cnt34 = allItems.filter(i => i.level === "3+4中本贯通").length;
     const cnt32 = allItems.filter(i => i.level === "三二分段").length;
 
-    // 左 1：专业结构与贯通培养
+    // 左 1：专业结构与贯通培养（条形图 + 贯通 KPI）
     const structBody = `
       <div class="ck-mini-grid g3" style="margin-bottom:10px;">
         <div class="ck-mini-tile"><div class="ck-mini-l">在招专业</div><div class="ck-mini-v"><b class="num ck-hi">${m.majors}</b><small>个</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">3+4 中本贯通</div><div class="ck-mini-v"><b class="num ck-gold">${cnt34}</b><small>项目</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">三二分段</div><div class="ck-mini-v"><b class="num ck-ok">${cnt32}</b><small>项目</small></div></div>
       </div>
-      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:8px;">5 大专业部在校规模（点击顶部专业部联动实训矩阵）</div>
+      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:8px;">5 大专业部在校规模排行（条形图）</div>
       ${bars(DEPTS.map((d) => ({
         label: `${d.short} (${d.majors.length}专业)`,
         value: deptCount(d),
@@ -1146,10 +1301,12 @@
       })))}
       <div class="ck-mini-grid g2" style="margin-top:12px;">
         <div class="ck-mini-tile"><div class="ck-mini-l">“双师型”教师占比</div><div class="ck-mini-v"><b class="num ck-ok">76.5</b><small>%</small></div><div class="ck-mini-f">教职工 ${S.teachers} 人</div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">校内实训基地</div><div class="ck-mini-v"><b class="num ck-hi">${S.trainingBases}</b><small>个</small></div><div class="ck-mini-f">实训设备 ${fmt(S.devices)} 台套</div></div>
+        ${STD
+          ? `<div class="ck-mini-tile"><div class="ck-mini-l">开设核心课程</div><div class="ck-mini-v"><b class="num ck-hi">38</b><small>门</small></div><div class="ck-mini-f">100% 关联授课教师</div></div>`
+          : `<div class="ck-mini-tile"><div class="ck-mini-l">校内实训基地</div><div class="ck-mini-v"><b class="num ck-hi">${S.trainingBases}</b><small>个</small></div><div class="ck-mini-f">实训设备 ${fmt(S.devices)} 台套</div></div>`}
       </div>`;
 
-    // 左 2：教学运行与趋势
+    // 左 2：教学运行与趋势（折线面积图）
     const att10 = trend(m.classAtt, 700, 10, 7);
     const runBody = `
       <div class="ck-mini-grid g3" style="margin-bottom:8px;">
@@ -1158,82 +1315,203 @@
         <div class="ck-mini-tile"><div class="ck-mini-l">评教参评率</div><div class="ck-mini-v"><b class="num ck-ok">${m.evalJoin}</b><small>%</small></div></div>
       </div>
       <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:3px;">近 10 个教学日课堂到课率趋势</div>
-      ${chart.line({ labels: schoolDays(10), series: [{ name: "到课率", data: att10, color: "#58B8FF" }], height: 112, dark: true, unit: "%" })}`;
+      ${chart.line({ labels: schoolDays(10), width: 344, series: [{ name: "到课率", data: att10, color: "#58B8FF" }], height: 112, dark: true, unit: "%" })}`;
 
-    // 中央上：5 大专业部 × 133 间实训室交互热力矩阵
-    const labRows = DOMAIN.LABS;
-    const selLab = labRows.find(l => l.code === st.selLabCode) || labRows[0];
+    // 中央主区域：完整版=133间实训室热力矩阵 + 车间实景；标准版=教学资源分组柱形图 + 双扇形图 + 到课率对比柱形图
     const majorList = activeDept ? activeDept.majors : DEPTS.flatMap(d => d.majors);
-    const matrixBody = `
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;">
-        <div class="ck-heat-filters">
-          <button class="ck-chip ${activeDeptKey === "all" ? "on" : ""}" data-teach-dept="all">全部 133 间</button>
-          ${DEPTS.map(d => `<button class="ck-chip ${activeDeptKey === d.key ? "on" : ""}" data-teach-dept="${d.key}">${esc(d.short)}</button>`).join("")}
+    let midHtml = "";
+    if (STD) {
+      const deptTeacherCnt = [72, 68, 76, 62, 64];
+      const deptClassCnt = [24, 24, 26, 20, 24];
+      const deptCourseCnt = [14, 13, 15, 11, 12];
+      const courseSlices = [
+        { label: "专业核心课", value: 17, color: "#4EA8FF" },
+        { label: "专业技能课", value: 12, color: "#3AD1C5" },
+        { label: "公共基础课", value: 9, color: "#F0B94A" }
+      ];
+      const scoreSlices = [
+        { label: "优秀 (≥85)", value: 28, color: "#4CE09A" },
+        { label: "良好 (75–84)", value: 41, color: "#4EA8FF" },
+        { label: "合格 (60–74)", value: 26, color: "#F0B94A" },
+        { label: "待补考 (<60)", value: 5, color: "#E8710A" }
+      ];
+      const stdCenterTop = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;">
+          <div class="ck-heat-filters">
+            <button class="ck-chip ${activeDeptKey === "all" ? "on" : ""}" data-teach-dept="all">全部 5 个专业部</button>
+            ${DEPTS.map(d => `<button class="ck-chip ${activeDeptKey === d.key ? "on" : ""}" data-teach-dept="${d.key}">${esc(d.short)}</button>`).join("")}
+          </div>
+          <div class="ck-chart-leg" style="margin:0;">
+            <span><i style="background:#4EA8FF"></i>专任教师</span>
+            <span><i style="background:#3AD1C5"></i>教学班级</span>
+            <span><i style="background:#F0B94A"></i>开设课程</span>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ck-fg-2);">
-          <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#E8710A;margin-right:4px;"></i>高负荷 ≥85%</span>
-          <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#4EA8FF;margin-right:4px;"></i>活跃 60–84%</span>
-          <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#244B7D;margin-right:4px;"></i>空闲 &lt;60%</span>
-        </div>
-      </div>
-      <div class="ck-lab-matrix">
-        ${labRows.map(l => {
-          const match = !activeDept || l.dept === activeDept.name;
-          const heat = l.util >= 85 ? "hot" : l.util >= 60 ? "mid" : "";
-          return `
-            <button class="ck-lab-cell ${heat} ${match ? "" : "dim"} ${selLab.code === l.code ? "sel" : ""}" data-lab-code="${l.code}">
-              <div class="ck-lab-top">
-                <span class="ck-lab-code num">${esc(l.code)} · ${esc(l.building)}</span>
-                <span class="ck-lab-risk ${l.risk === "高" ? "hi" : ""}">${l.risk}风险</span>
+        ${chart.bar({
+          labels: DEPTS.map(d => d.name.replace("专业部", "")),
+          width: 960, height: 184, dark: true, showVal: true,
+          series: [
+            { name: "专任教师(人)", data: deptTeacherCnt, color: "#4EA8FF" },
+            { name: "教学班级(个)", data: deptClassCnt, color: "#3AD1C5" },
+            { name: "开设课程(门)", data: deptCourseCnt, color: "#F0B94A" }
+          ]
+        })}
+        <div class="ck-std-teach-pies">
+          <div class="ck-pie-card">
+            <div class="ck-pie-card-t"><span>全校课程结构占比（扇形图）</span><span>共 38 门 · 100% 关联教师</span></div>
+            <div class="ck-donut-row" style="gap:12px;">
+              <div class="ck-donut-wrap">${chart.pie({ items: courseSlices, size: 108, dark: true })}</div>
+              <div class="ck-dept-list" style="gap:5px;">
+                ${courseSlices.map(s => `
+                  <div class="ck-dept-item" style="cursor:default;padding:2px 4px;">
+                    <i style="background:${s.color}"></i><span>${s.label}</span>
+                    <b class="num">${s.value} 门</b><em class="num">${Math.round(s.value / 38 * 100)}%</em>
+                  </div>`).join("")}
               </div>
-              <div class="ck-lab-name" title="${esc(l.name)}">${esc(l.name)}</div>
-              <div class="ck-lab-meta"><span>${esc(l.dept.replace("专业部", ""))} · ${l.seats}工位</span><b class="num" style="color:#fff;">${l.util}%</b></div>
-              <div class="ck-lab-bar"><i style="width:${l.util}%"></i></div>
-            </button>`;
-        }).join("")}
-      </div>
-      <div class="ck-major-pills">
-        <span style="font-size:11px;color:#8AB6E4;line-height:22px;margin-right:4px;">${activeDept ? esc(activeDept.name) : "全校"}开设专业（${majorList.length}）：</span>
-        ${majorList.slice(0, 16).map(mj => `<span class="ck-mpill ${mj === "数控技术应用" || mj === "电子技术应用" ? "hi" : ""}">${esc(mj)}</span>`).join("")}
-        ${majorList.length > 16 ? `<span class="ck-mpill">等 ${majorList.length} 个专业</span>` : ""}
-      </div>`;
-
-    // 中央下：智能制造车间实景窗 + 虚拟仿真与选中实训室态势
-    const labShowcaseHtml = `
-      <div class="ck-lab-showcase">
-        <div class="ck-workshop-win">
-          <img src="assets/campus-lab.jpg" alt="智能制造实训中心车间实景">
-          <div class="ck-3d-hud-tl">
-            <span class="ck-hud-pill">${icon("live-line")}尚技楼 · 智能制造车间实景</span>
-          </div>
-          <div class="ck-workshop-cap">
-            <div>
-              <b>五轴数控加工与工业机器人实训基地</b>
-              <span>当前聚焦：${esc(selLab.code)} ${esc(selLab.name)}（${esc(selLab.building)} · ${selLab.seats} 工位 · 利用率 ${selLab.util}%）</span>
             </div>
-            <button class="ck-btn-sm pri" style="flex:none;" data-open-cam="CAM02">${icon("vidicon-line")}高清巡检</button>
+          </div>
+          <div class="ck-pie-card">
+            <div class="ck-pie-card-t"><span>期中成绩等级分布（扇形图）</span><span>综合及格率 94.8%</span></div>
+            <div class="ck-donut-row" style="gap:12px;">
+              <div class="ck-donut-wrap">${chart.pie({ items: scoreSlices, size: 108, dark: true })}</div>
+              <div class="ck-dept-list" style="gap:4px;">
+                ${scoreSlices.map(s => `
+                  <div class="ck-dept-item" style="cursor:default;padding:2px 4px;">
+                    <i style="background:${s.color}"></i><span>${s.label}</span>
+                    <b class="num">${s.value}%</b>
+                  </div>`).join("")}
+              </div>
+            </div>
           </div>
         </div>
-        ${panel("虚拟仿真与排期运行", `
-          <div class="ck-mini-grid g2" style="margin-bottom:8px;">
-            <div class="ck-mini-tile"><div class="ck-mini-l">本周实训预约</div><div class="ck-mini-v"><b class="num ck-hi">${m.bookings}</b><small>节次</small></div></div>
-            <div class="ck-mini-tile"><div class="ck-mini-l">今日实训排课</div><div class="ck-mini-v"><b class="num">${m.bookingsToday}</b><small>节次</small></div></div>
-            <div class="ck-mini-tile"><div class="ck-mini-l">仿真教学资源</div><div class="ck-mini-v"><b class="num ck-ok">28</b><small>模块</small></div></div>
-            <div class="ck-mini-tile"><div class="ck-mini-l">平均利用率</div><div class="ck-mini-v"><b class="num">${m.labUtil}</b><small>%</small></div></div>
-          </div>
-          <div style="font-size:11px;color:#9BBBE0;line-height:1.5;padding:7px 9px;border-radius:4px;background:rgba(16,48,92,.48);border:1px solid rgba(72,138,224,.22);">
-            选中室管理员：<b style="color:#fff;">${esc(mask(selLab.admin))}</b> · 高危设备刷卡联锁已启用，在线通过安全准入方可启动实训工位。
-          </div>`, { icon: "flask-line", extra: `<span class="ck-tagline">国家级基地</span>` })}
-      </div>`;
+        <div class="ck-major-pills" style="margin-top:8px;">
+          <span style="font-size:11px;color:#8AB6E4;line-height:22px;margin-right:4px;">${activeDept ? esc(activeDept.name) : "全校"}在招专业（${majorList.length}）：</span>
+          ${majorList.slice(0, 14).map(mj => `<span class="ck-mpill ${mj === "数控技术应用" || mj === "电子技术应用" ? "hi" : ""}">${esc(mj)}</span>`).join("")}
+          ${majorList.length > 14 ? `<span class="ck-mpill">等 ${majorList.length} 个专业</span>` : ""}
+        </div>`;
 
-    // 右 1：实训室利用率 TOP 5
+      const deptAttArr = [98.2, 97.4, 96.9, 97.6, 98.1];
+      const stdCenterBot = `
+        <div class="ck-lab-showcase">
+          <div class="ck-workshop-win">
+            <img src="assets/campus-gate.jpg" alt="崇德楼明德楼教学区实景">
+            <div class="ck-3d-hud-tl">
+              <span class="ck-hud-pill">${icon("live-line")}崇德楼 · 明德楼智慧教学区</span>
+            </div>
+            <div class="ck-workshop-cap">
+              <div>
+                <b>全校 118 个教学班课表排课与成绩闭环</b>
+                <span>本周排课 1,480 节次 · 评教参评率 ${m.evalJoin}% · 课程 100% 绑定任课教师</span>
+              </div>
+              <button class="ck-btn-sm pri" style="flex:none;" data-open-cam="CAM03">${icon("vidicon-line")}教学区实景</button>
+            </div>
+          </div>
+          ${panel("各专业部今日到课率对比（柱形图）", `
+            ${chart.bar({
+              labels: DEPTS.map(d => d.short),
+              width: 440, height: 146, dark: true, showVal: true, min: 92, max: 100, unit: "%", colors: DEPT_COLORS,
+              series: [{ name: "今日到课率", data: deptAttArr }]
+            })}`, { icon: "bar-chart-2-line", extra: `<span class="ck-tagline">全校均率 <b class="num ck-hi">${m.classAtt}%</b></span>` })}
+        </div>`;
+
+      midHtml = `
+        ${panel("5 大专业部教学资源与课程成绩可视化分析", stdCenterTop, { icon: "bar-chart-2-line", extra: `<span class="ck-tagline">分组柱形 + 双扇形分析</span>`, flex: 1, top: true })}
+        ${stdCenterBot}`;
+    } else {
+      const labRows = DOMAIN.LABS;
+      const selLab = labRows.find(l => l.code === st.selLabCode) || labRows[0];
+      const matrixBody = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px;">
+          <div class="ck-heat-filters">
+            <button class="ck-chip ${activeDeptKey === "all" ? "on" : ""}" data-teach-dept="all">全部 133 间</button>
+            ${DEPTS.map(d => `<button class="ck-chip ${activeDeptKey === d.key ? "on" : ""}" data-teach-dept="${d.key}">${esc(d.short)}</button>`).join("")}
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;font-size:11px;color:var(--ck-fg-2);">
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#E8710A;margin-right:4px;"></i>高负荷 ≥85%</span>
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#4EA8FF;margin-right:4px;"></i>活跃 60–84%</span>
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#244B7D;margin-right:4px;"></i>空闲 &lt;60%</span>
+          </div>
+        </div>
+        <div class="ck-lab-matrix">
+          ${labRows.map(l => {
+            const match = !activeDept || l.dept === activeDept.name;
+            const heat = l.util >= 85 ? "hot" : l.util >= 60 ? "mid" : "";
+            return `
+              <button class="ck-lab-cell ${heat} ${match ? "" : "dim"} ${selLab.code === l.code ? "sel" : ""}" data-lab-code="${l.code}">
+                <div class="ck-lab-top">
+                  <span class="ck-lab-code num">${esc(l.code)} · ${esc(l.building)}</span>
+                  <span class="ck-lab-risk ${l.risk === "高" ? "hi" : ""}">${l.risk}风险</span>
+                </div>
+                <div class="ck-lab-name" title="${esc(l.name)}">${esc(l.name)}</div>
+                <div class="ck-lab-meta"><span>${esc(l.dept.replace("专业部", ""))} · ${l.seats}工位</span><b class="num" style="color:#fff;">${l.util}%</b></div>
+                <div class="ck-lab-bar"><i style="width:${l.util}%"></i></div>
+              </button>`;
+          }).join("")}
+        </div>
+        <div class="ck-major-pills">
+          <span style="font-size:11px;color:#8AB6E4;line-height:22px;margin-right:4px;">${activeDept ? esc(activeDept.name) : "全校"}开设专业（${majorList.length}）：</span>
+          ${majorList.slice(0, 16).map(mj => `<span class="ck-mpill ${mj === "数控技术应用" || mj === "电子技术应用" ? "hi" : ""}">${esc(mj)}</span>`).join("")}
+          ${majorList.length > 16 ? `<span class="ck-mpill">等 ${majorList.length} 个专业</span>` : ""}
+        </div>`;
+
+      const labShowcaseHtml = `
+        <div class="ck-lab-showcase">
+          <div class="ck-workshop-win">
+            <img src="assets/campus-lab.jpg" alt="智能制造实训中心车间实景">
+            <div class="ck-3d-hud-tl">
+              <span class="ck-hud-pill">${icon("live-line")}尚技楼 · 智能制造车间实景</span>
+            </div>
+            <div class="ck-workshop-cap">
+              <div>
+                <b>五轴数控加工与工业机器人实训基地</b>
+                <span>当前聚焦：${esc(selLab.code)} ${esc(selLab.name)}（${esc(selLab.building)} · ${selLab.seats} 工位 · 利用率 ${selLab.util}%）</span>
+              </div>
+              <button class="ck-btn-sm pri" style="flex:none;" data-open-cam="CAM02">${icon("vidicon-line")}高清巡检</button>
+            </div>
+          </div>
+          ${panel("虚拟仿真与排期运行", `
+            <div class="ck-mini-grid g2" style="margin-bottom:8px;">
+              <div class="ck-mini-tile"><div class="ck-mini-l">本周实训预约</div><div class="ck-mini-v"><b class="num ck-hi">${m.bookings}</b><small>节次</small></div></div>
+              <div class="ck-mini-tile"><div class="ck-mini-l">今日实训排课</div><div class="ck-mini-v"><b class="num">${m.bookingsToday}</b><small>节次</small></div></div>
+              <div class="ck-mini-tile"><div class="ck-mini-l">仿真教学资源</div><div class="ck-mini-v"><b class="num ck-ok">28</b><small>模块</small></div></div>
+              <div class="ck-mini-tile"><div class="ck-mini-l">平均利用率</div><div class="ck-mini-v"><b class="num">${m.labUtil}</b><small>%</small></div></div>
+            </div>
+            <div style="font-size:11px;color:#9BBBE0;line-height:1.5;padding:7px 9px;border-radius:4px;background:rgba(16,48,92,.48);border:1px solid rgba(72,138,224,.22);">
+              选中室管理员：<b style="color:#fff;">${esc(mask(selLab.admin))}</b> · 高危设备刷卡联锁已启用，在线通过安全准入方可启动实训工位。
+            </div>`, { icon: "flask-line", extra: `<span class="ck-tagline">国家级基地</span>` })}
+        </div>`;
+
+      midHtml = `
+        ${panel("5 大专业部 × 133 间实训室交互热力矩阵", matrixBody, { icon: "settings-5-line", extra: `<span class="ck-tagline">总计 <b class="num">${S.labs}</b> 间 · 实时负荷监测</span>`, flex: 1, top: true })}
+        ${labShowcaseHtml}`;
+    }
+
+    // 右 1：条形图（完整版：实训室利用率 TOP 5；标准版：各专业部评教均分排行）
     const topLabs = m.labs.slice().sort((a, b) => b.util - a.util).slice(0, 5);
-    const topLabBody = bars(topLabs.map(l => ({
+    const right1Body = STD ? bars([
+      { label: "智能制造专业部", value: 94.2, display: "94.2 分", tone: "gold" },
+      { label: "艺术教育专业部", value: 93.8, display: "93.8 分", tone: "ok" },
+      { label: "商务管理专业部", value: 93.4, display: "93.4 分", tone: "" },
+      { label: "电子信息专业部", value: 92.9, display: "92.9 分", tone: "" },
+      { label: "交通旅游专业部", value: 92.4, display: "92.4 分", tone: "" }
+    ], 100, true) : bars(topLabs.map(l => ({
       label: `${l.code} ${l.name}`, value: l.util, display: l.util + "%", tone: l.util >= 88 ? "warn" : ""
     })), 100, true);
 
-    // 右 2：安全准入通过率 91.4%
-    const accessBody = `
+    // 右 2：环形图（完整版：实训安全准入通过率；标准版：全校课程成绩及格率）
+    const right2Body = STD ? `
+      <div class="ck-donut-row">
+        <div class="ck-donut-wrap">
+          ${chart.donut({
+            items: [{ label: "及格", value: 94.8, color: "#4AD991" }, { label: "待补考", value: 5.2, color: "rgba(255,255,255,0.08)" }],
+            size: 102, thickness: 13, center: ["94.8%", "成绩及格率"], dark: true
+          })}
+        </div>
+        <div class="ck-mini-grid" style="flex:1;gap:6px;">
+          <div class="ck-mini-tile"><div class="ck-mini-l">课程关联教师率</div><div class="ck-mini-v"><b class="num ck-ok">100</b><small>%</small></div></div>
+          <div class="ck-mini-tile"><div class="ck-mini-l">本周已排课节</div><div class="ck-mini-v"><b class="num ck-hi">1,480</b><small>节</small></div></div>
+        </div>
+      </div>` : `
       <div class="ck-donut-row">
         <div class="ck-donut-wrap">
           ${chart.donut({
@@ -1247,27 +1525,28 @@
         </div>
       </div>`;
 
-    // 右 3：1+X 持证与技能大赛获奖榜
-    const winners = [
-      ["广东省工业机器人技术应用", "省一等奖", "gold"],
-      ["广东省新能源汽车三电检修", "省一等奖", "gold"],
-      ["广东省数控综合加工技术", "省二等奖", "silver"],
-      ["广东省直播电商运营赛项", "省二等奖", "silver"],
-      ["河源市中职技能大赛中餐烹饪", "市一等奖", "blue"]
-    ];
-    const contestBody = `
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:4px;background:rgba(20,58,110,.55);border:1px solid rgba(76,148,232,.26);margin-bottom:8px;font-size:12px;">
+    // 右 3：竖向柱形图（完整版：5 大专业部 1+X 持证率柱形图；标准版：5 大专业部成绩优良率柱形图）
+    const deptCertArr = [84.2, 81.5, 76.4, 74.8, 79.2];
+    const deptGoodArr = [72.6, 69.8, 66.4, 70.5, 74.2];
+    const right3Body = STD ? `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:4px;background:rgba(20,58,110,.55);border:1px solid rgba(76,148,232,.26);margin-bottom:6px;font-size:12px;">
+        <span>全校优良率 <b class="num ck-hi" style="font-size:15px;">69.0%</b></span>
+        <span>期中成绩录入 <b class="num ck-ok">100%</b></span>
+      </div>
+      ${chart.bar({
+        labels: DEPTS.map(d => d.short),
+        width: 344, height: 146, dark: true, showVal: true, min: 55, max: 85, unit: "%", colors: DEPT_COLORS,
+        series: [{ name: "成绩优良率", data: deptGoodArr }]
+      })}` : `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:4px;background:rgba(20,58,110,.55);border:1px solid rgba(76,148,232,.26);margin-bottom:6px;font-size:12px;">
         <span>1+X 持证率 <b class="num ck-hi" style="font-size:15px;">${m.cert}%</b></span>
         <span>省奖 <b class="num ck-gold">${S.provincialAwards}</b> · 市奖 <b class="num">${S.cityAwards}</b></span>
       </div>
-      <div class="ck-rank-list">
-        ${winners.map(([t, lv, c], i) => `
-          <div class="ck-rank-row" style="padding:5px 8px;">
-            <span class="ck-rank-no ${i < 2 ? "r1" : i < 4 ? "r2" : "r3"}">${i + 1}</span>
-            <span class="ellipsis" style="color:#EAF4FF;flex:1;">${t}</span>
-            <span style="font-size:11px;color:${c === "gold" ? "#F6D05C" : c === "silver" ? "#A8D4FF" : "#68DC9E"};flex:none;">${lv}</span>
-          </div>`).join("")}
-      </div>`;
+      ${chart.bar({
+        labels: DEPTS.map(d => d.short),
+        width: 344, height: 146, dark: true, showVal: true, min: 60, max: 95, unit: "%", colors: DEPT_COLORS,
+        series: [{ name: "1+X 持证率", data: deptCertArr }]
+      })}`;
 
     return `
       <div class="ck-grid-3">
@@ -1275,14 +1554,11 @@
           ${panel("专业结构与贯通培养", structBody, { icon: "graduation-cap-line", extra: `<span class="ck-tagline">${S.enrollItems} 个招生项目</span>`, flex: 1.08 })}
           ${panel("教学运行与课堂质量", runBody, { icon: "line-chart-line", extra: `<span class="ck-tagline">教学诊改常态化</span>`, flex: 0.96 })}
         </div>
-        <div class="ck-mid">
-          ${panel("5 大专业部 × 133 间实训室交互热力矩阵", matrixBody, { icon: "settings-5-line", extra: `<span class="ck-tagline">总计 <b class="num">${S.labs}</b> 间 · 实时负荷监测</span>`, flex: 1, top: true })}
-          ${labShowcaseHtml}
-        </div>
+        <div class="ck-mid">${midHtml}</div>
         <div class="ck-col">
-          ${panel("实训室利用率 TOP 5", topLabBody, { icon: "bar-chart-box-line", extra: `<span class="ck-tagline">本周排期</span>`, flex: 0.98 })}
-          ${panel("实训安全准入考核", accessBody, { icon: "shield-check-line", extra: `<span class="ck-tagline">刷卡联锁</span>`, flex: 0.86 })}
-          ${panel("1+X 持证与技能大赛获奖榜", contestBody, { icon: "trophy-line", extra: `<span class="ck-tagline">岗课赛证融通</span>`, flex: 1.18 })}
+          ${panel(STD ? "各专业部评教均分 TOP 5" : "实训室利用率 TOP 5", right1Body, { icon: "bar-chart-box-line", extra: `<span class="ck-tagline">${STD ? "学生评教条形榜" : "本周排期"}</span>`, flex: 0.98 })}
+          ${panel(STD ? "课程成绩与排课总览" : "实训安全准入考核", right2Body, { icon: STD ? "pie-chart-2-line" : "shield-check-line", extra: `<span class="ck-tagline">${STD ? "全校期中统计" : "刷卡联锁"}</span>`, flex: 0.86 })}
+          ${panel(STD ? "各专业部成绩优良率柱形图" : "各专业部 1+X 持证率柱形图", right3Body, { icon: STD ? "bar-chart-2-line" : "trophy-line", extra: `<span class="ck-tagline">${STD ? "柱形对比分析" : "岗课赛证融通"}</span>`, flex: 1.18 })}
         </div>
       </div>`;
   }
@@ -1312,24 +1588,32 @@
         <b class="num ck-ok">示例生效 ${agDone}/${DOMAIN.AGREEMENTS.length}</b>
       </div>`;
 
-    // 左 2：升学就业立交桥
+    // 左 2：升学就业去向结构扇形图
+    const destSlices = [
+      { label: "河源本地就业", value: 52.0, color: "#4EA8FF" },
+      { label: "珠三角就业", value: 26.0, color: "#3AD1C5" },
+      { label: "三二分段升学", value: 14.5, color: "#F0B94A" },
+      { label: "3+4 贯通升本", value: 3.9, color: "#6E8BFF" },
+      { label: "待确认跟进", value: 3.6, color: "#4A668A" }
+    ];
     const bridgeBody = `
-      <div class="ck-donut-row" style="margin-bottom:10px;">
+      <div class="ck-donut-row" style="margin-bottom:8px;">
         <div class="ck-donut-wrap">
-          ${chart.donut({
-            items: [{ label: "已落实", value: m.employment, color: "#4EB8FF" }, { label: "待确认", value: +(100 - m.employment).toFixed(1), color: "rgba(255,255,255,0.08)" }],
-            size: 104, thickness: 13, center: [m.employment + "%", "就业落实率"], dark: true
-          })}
+          ${chart.pie({ items: destSlices, size: 112, dark: true })}
         </div>
-        <div class="ck-mini-grid" style="flex:1;gap:6px;">
-          <div class="ck-mini-tile"><div class="ck-mini-l">专业对口率</div><div class="ck-mini-v"><b class="num ck-ok">${m.match}</b><small>%</small></div></div>
-          <div class="ck-mini-tile"><div class="ck-mini-l">服务河源本地</div><div class="ck-mini-v"><b class="num ck-gold">62.8</b><small>%</small></div></div>
+        <div class="ck-dept-list" style="gap:4px;">
+          ${destSlices.map(s => `
+            <div class="ck-dept-item" style="cursor:default;padding:2px 4px;">
+              <i style="background:${s.color}"></i>
+              <span>${s.label}</span>
+              <b class="num">${s.value}%</b>
+            </div>`).join("")}
         </div>
       </div>
       <div class="ck-mini-grid g3">
-        <div class="ck-mini-tile"><div class="ck-mini-l">3+4 贯通</div><div class="ck-mini-v"><b class="num">188</b><small>人</small></div><div class="ck-mini-f">本科直通通道</div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">三二分段</div><div class="ck-mini-v"><b class="num">929</b><small>人</small></div><div class="ck-mini-f">对接省内高职</div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">优质顶岗</div><div class="ck-mini-v"><b class="num">${m.companies}</b><small>企</small></div><div class="ck-mini-f">高新区+珠三角</div></div>
+        <div class="ck-mini-tile"><div class="ck-mini-l">就业落实率</div><div class="ck-mini-v"><b class="num ck-hi">${m.employment}</b><small>%</small></div></div>
+        <div class="ck-mini-tile"><div class="ck-mini-l">专业对口率</div><div class="ck-mini-v"><b class="num ck-ok">${m.match}</b><small>%</small></div></div>
+        <div class="ck-mini-tile"><div class="ck-mini-l">3+4 / 三二</div><div class="ck-mini-v"><b class="num ck-gold">1,117</b><small>人</small></div></div>
       </div>`;
 
     // 中央：河源高新区 + 珠三角 126 家合作企业 SVG 区域流向飞线图
@@ -1438,10 +1722,42 @@
         </button>
       </div>`;
 
-    // 右 1：AI 周记风控实时队列
-    const riskList = DOMAIN.RISKS.filter(r => m.inDept(r)).slice(0, 5);
+    // 右 1：完整版=AI 周记风控分布条形图+队列；标准版=实习在线测评柱形图+四方电子协议扇形图
+    const riskList = DOMAIN.RISKS.filter(r => m.inDept(r)).slice(0, 4);
     const highRiskCnt = m.openRisks.filter(r => r.level === "high").length;
-    const riskBody = `
+    const agList = DOMAIN.AGREEMENTS || [];
+    const agStatusCounts = [
+      { label: "已生效备案", value: Math.max(1, agList.filter(a => a.status === "已生效").length), color: "#4CE09A" },
+      { label: "待招就科备案", value: Math.max(1, agList.filter(a => a.status === "待招就科备案").length), color: "#4EA8FF" },
+      { label: "待企业盖章", value: Math.max(1, agList.filter(a => a.status === "待企业盖章").length), color: "#F0B94A" },
+      { label: "待家长确认", value: Math.max(1, agList.filter(a => a.status === "待家长确认").length), color: "#E8710A" }
+    ];
+    const evalPassRates = [97.2, 95.8, 94.6, 96.4, 96.9];
+    const right1InternBody = STD ? `
+      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:2px;">5 大专业部实习在线测评合格率（柱形图）</div>
+      ${chart.bar({
+        labels: DEPTS.map(d => d.short),
+        width: 344, height: 126, dark: true, showVal: true, min: 86, max: 100, unit: "%", colors: DEPT_COLORS,
+        series: [{ name: "测评合格率", data: evalPassRates }]
+      })}
+      <div style="font-size:11px;color:var(--ck-fg-2);margin:6px 0 4px;">四方电子协议签署进度（扇形图）</div>
+      <div class="ck-donut-row" style="gap:12px;">
+        <div class="ck-donut-wrap">${chart.pie({ items: agStatusCounts, size: 100, dark: true })}</div>
+        <div class="ck-dept-list" style="gap:4px;">
+          ${agStatusCounts.map(s => `
+            <div class="ck-dept-item" style="cursor:default;padding:2px 4px;">
+              <i style="background:${s.color}"></i><span>${s.label}</span>
+              <b class="num">${s.value} 份</b>
+            </div>`).join("")}
+        </div>
+      </div>` : `
+      <div style="margin-bottom:8px;">
+        ${bars([
+          { label: "超时加班 / 欠薪", value: 2, display: "2 例", tone: "warn" },
+          { label: "情绪波动 / 退岗", value: 2, display: "2 例", tone: "warn" },
+          { label: "安全防护 / 雷同", value: 2, display: "2 例", tone: "" }
+        ], 3)}
+      </div>
       <div class="ck-risk-list">
         ${riskList.map(r => `
           <div class="ck-risk-item ${r.level === "high" ? "high" : ""}" data-open-risk="${r.id}">
@@ -1474,45 +1790,72 @@
     return `
       <div class="ck-grid-3">
         <div class="ck-col">
-          ${panel("顶岗实习过程管控", internBody, { icon: "briefcase-4-line", extra: `<span class="ck-tagline">打卡 · 周记 · 协议</span>`, flex: 1.08 })}
-          ${panel("升学就业立交桥", bridgeBody, { icon: "graduation-cap-line", extra: `<span class="ck-tagline">就业率 <b class="num">${m.employment}%</b></span>`, flex: 0.96 })}
+          ${panel("顶岗实习过程管控", internBody, { icon: "briefcase-4-line", extra: `<span class="ck-tagline">漏斗转化 · 打卡周记</span>`, flex: 1.04 })}
+          ${panel("升学就业去向结构", bridgeBody, { icon: "pie-chart-2-line", extra: `<span class="ck-tagline">扇形去向分析</span>`, flex: 1.00 })}
         </div>
         <div class="ck-mid">${flowMapHtml}</div>
         <div class="ck-col">
-          ${panel("AI 周记风控实时队列", riskBody, { icon: "ai-generate", extra: `<span class="ck-tagline">待核 <b class="num ck-or">${m.openRisks.length}</b> · 高风险 <b class="num ck-or">${highRiskCnt}</b></span>`, flex: 1.32, top: true })}
+          ${panel(STD ? "实习在线测评与四方协议" : "AI 周记风控实时队列", right1InternBody, { icon: STD ? "bar-chart-2-line" : "ai-generate", extra: STD ? `<span class="ck-tagline">柱形 + 扇形分析</span>` : `<span class="ck-tagline">待核 <b class="num ck-or">${m.openRisks.length}</b> · 高风险 <b class="num ck-or">${highRiskCnt}</b></span>`, flex: 1.32, top: true })}
           ${panel("重点合作企业接收规模 TOP 5", coBody, { icon: "building-line", extra: `<span class="ck-tagline">共 ${S.partnerCompanies} 家</span>`, flex: 0.86 })}
         </div>
       </div>`;
   }
 
   // =========================================================
-  // 专题业务屏 3：校园安全与德育
+  // 专题业务屏 3：校园安全与德育（标准版：校园服务与德育 · 替换宿舍归寝与随手拍）
   // =========================================================
   function renderSafetyScreen(m) {
-    // 左 1：电子假条四步门禁联动
+    // 左 1：电子假条四步门禁联动 + 近 5 日假条柱形图
     const leaveBody = `
-      <div class="ck-pipe">
+      <div class="ck-pipe" style="margin-bottom:6px;">
         <div class="ck-pipe-s"><b>01</b><span>学生提交</span></div>
         <div class="ck-pipe-s"><b>02</b><span>家长确认</span></div>
         <div class="ck-pipe-s"><b>03</b><span>班主任审</span></div>
         <div class="ck-pipe-s"><b>04</b><span>闸机核验</span></div>
       </div>
-      <div class="ck-mini-grid g4">
-        <div class="ck-mini-tile"><div class="ck-mini-l">待审批</div><div class="ck-mini-v"><b class="num">${m.leavePending}</b></div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">核验出校</div><div class="ck-mini-v"><b class="num ck-hi">${m.leaveOut}</b></div></div>
-        <div class="ck-mini-tile"><div class="ck-mini-l">已销假</div><div class="ck-mini-v"><b class="num ck-ok">${m.leaveBack}</b></div></div>
-        <div class="ck-mini-tile ${m.leaveOver ? "warn" : ""}"><div class="ck-mini-l">逾期未销</div><div class="ck-mini-v"><b class="num">${m.leaveOver}</b></div></div>
-      </div>`;
+      <div class="ck-mini-grid g4" style="margin-bottom:4px;">
+        <div class="ck-mini-tile" style="padding:5px 6px;"><div class="ck-mini-l">待审</div><div class="ck-mini-v"><b class="num" style="font-size:17px;">${m.leavePending}</b></div></div>
+        <div class="ck-mini-tile" style="padding:5px 6px;"><div class="ck-mini-l">出校</div><div class="ck-mini-v"><b class="num ck-hi" style="font-size:17px;">${m.leaveOut}</b></div></div>
+        <div class="ck-mini-tile" style="padding:5px 6px;"><div class="ck-mini-l">已销</div><div class="ck-mini-v"><b class="num ck-ok" style="font-size:17px;">${m.leaveBack}</b></div></div>
+        <div class="ck-mini-tile ${m.leaveOver ? "warn" : ""}" style="padding:5px 6px;"><div class="ck-mini-l">逾期</div><div class="ck-mini-v"><b class="num" style="font-size:17px;">${m.leaveOver}</b></div></div>
+      </div>
+      ${chart.bar({
+        labels: schoolDays(5),
+        width: 344, height: 74, dark: true, showVal: true,
+        series: [{ name: "假条核验量", data: [14, 18, 12, 16, 15], color: "#4EA8FF" }]
+      })}`;
 
-    // 左 2：宿舍归寝考勤
+    // 左 2：完整版=宿舍归寝条形图；标准版=后勤报修工单类型分布扇形图
     const unret = m.openAlerts.filter(a => a.type === "未归寝").length;
+    const R = DOMAIN.REPAIRS;
+    const ontime = ((1 - R.filter(r => r.overtime).length / Math.max(1, R.length)) * 100).toFixed(1);
+    const repGroups = [
+      { label: "空调 / 电类照明", value: R.filter(r => /空调|电类/.test(r.cat)).length || 9, color: "#4EA8FF" },
+      { label: "网络与办公 IT", value: R.filter(r => /网络|多媒体/.test(r.cat)).length || 8, color: "#3AD1C5" },
+      { label: "水具 / 门窗桌椅", value: R.filter(r => /水具|门窗|桌椅/.test(r.cat)).length || 11, color: "#F0B94A" },
+      { label: "其他公共设施", value: Math.max(4, R.length - R.filter(r => /空调|电类|网络|多媒体|水具|门窗|桌椅/.test(r.cat)).length), color: "#6E8BFF" }
+    ];
     const dormRates = [
       { label: "1 栋男生宿舍", value: 99.7, display: "99.7%", tone: "ok" },
       { label: "2 栋男生宿舍", value: 99.5, display: "99.5%", tone: "ok" },
       { label: "3 栋女生宿舍", value: 99.8, display: "99.8%", tone: "ok" },
       { label: "5 栋（待核查）", value: 97.6, display: "97.6%", tone: unret ? "warn" : "ok" }
     ];
-    const dormBody = `
+    const left2SecBody = STD ? `
+      <div class="ck-donut-row" style="gap:12px;">
+        <div class="ck-donut-wrap">${chart.pie({ items: repGroups, size: 108, dark: true })}</div>
+        <div class="ck-dept-list" style="gap:5px;">
+          ${repGroups.map(g => `
+            <div class="ck-dept-item" style="cursor:default;padding:2px 4px;">
+              <i style="background:${g.color}"></i><span>${g.label}</span>
+              <b class="num">${g.value} 单</b>
+            </div>`).join("")}
+          <div style="display:flex;justify-content:space-between;font-size:11px;padding:4px 6px;border-radius:4px;background:rgba(20,58,110,.55);border:1px solid rgba(76,148,232,.26);">
+            <span>工单总数 <b class="num">${R.length}</b></span>
+            <span>按时率 <b class="num ck-ok">${ontime}%</b></span>
+          </div>
+        </div>
+      </div>` : `
       <div class="ck-mini-grid g3" style="margin-bottom:8px;">
         <div class="ck-mini-tile"><div class="ck-mini-l">昨日归寝率</div><div class="ck-mini-v"><b class="num ck-ok">${S.dormReturnRate}</b><small>%</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">住校人数</div><div class="ck-mini-v"><b class="num">${fmt(m.boarders)}</b><small>人</small></div></div>
@@ -1520,24 +1863,41 @@
       </div>
       ${bars(dormRates, 100)}`;
 
-    // 左 3：安全隐患随手拍闭环
+    // 左 3：完整版=安全隐患随手拍分类条形图；标准版=财务收费与办公 OA 运行条形图
     const hazAlerts = DOMAIN.ALERTS.filter(a => a.type === "安全隐患");
-    const hazBody = `
+    const left3SecBody = STD ? `
+      ${bars([
+        { label: "智能制造收费率", value: 98.4, display: "98.4%", tone: "ok" },
+        { label: "艺术教育收费率", value: 98.1, display: "98.1%", tone: "ok" },
+        { label: "电子信息收费率", value: 97.9, display: "97.9%", tone: "" },
+        { label: "商务管理收费率", value: 97.5, display: "97.5%", tone: "" },
+        { label: "交通旅游收费率", value: 96.8, display: "96.8%", tone: "gold" }
+      ], 100)}
+      <div style="margin-top:8px;padding:5px 8px;border-radius:4px;background:rgba(16,48,92,.55);border:1px solid rgba(72,138,224,.24);font-size:11px;color:#A8C8EC;display:flex;justify-content:space-between;">
+        <span>OA 公文按期办结 <b class="num ck-ok">98.2%</b></span>
+        <span>会议室利用率 <b class="num ck-hi">78.4%</b></span>
+      </div>` : `
       <div class="ck-mini-grid g3" style="margin-bottom:8px;">
         <div class="ck-mini-tile"><div class="ck-mini-l">本月随手拍</div><div class="ck-mini-v"><b class="num">24</b><small>件</small></div></div>
         <div class="ck-mini-tile"><div class="ck-mini-l">按时整改率</div><div class="ck-mini-v"><b class="num ck-ok">95.8</b><small>%</small></div></div>
         <div class="ck-mini-tile warn"><div class="ck-mini-l">整改中</div><div class="ck-mini-v"><b class="num">${hazAlerts.filter(a => a.status !== "closed").length}</b><small>件</small></div></div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:5px;">
-        ${hazAlerts.slice(0, 2).map(h => `
-          <div style="display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:4px;background:rgba(12,34,68,.55);border:1px solid rgba(232,113,10,.34);font-size:12px;">
-            ${icon("fire-line")}<span class="ellipsis" style="flex:1;color:#F0F7FF;">${esc(mask(h.title))}</span>
-            <span style="color:#FFA24A;flex:none;font-size:11px;">${statTxt(h.status)}</span>
-          </div>`).join("")}
-      </div>`;
+      ${bars([
+        { label: "消防通道排查", value: 100, display: "9/9 已改", tone: "ok" },
+        { label: "用电线路安全", value: 92, display: "7/8 整改", tone: "warn" },
+        { label: "校园设施维护", value: 100, display: "7/7 已改", tone: "ok" }
+      ], 100)}`;
 
-    // 中央上：3D 校园安全态势视图（门禁 / 消防 / 未归寝预警点位）
-    const secPins = [
+    // 中央上：3D 校园态势视图（标准版替换为校门假条/教学区/行政中台OA/食堂一卡通/后勤报修点位）
+    const stdRepAl = m.openAlerts.find(a => a.type === "报修超时");
+    const stdRepDetail = stdRepAl ? { ...stdRepAl, title: String(stdRepAl.title || "").replace(/实训中心\s*E\d+\s*工业机器人示教器故障/g, "崇德楼 305 多媒体投影设备故障") } : null;
+    const secPins = STD ? [
+      { key: "admin", left: 50, top: 21, icon: "database-2-line", label: "行政楼 · 数据中台与 OA 中心", alert: false, camId: "CAM01", detail: null },
+      { key: "repair", left: 69, top: 26, icon: "tools-line", label: "后勤报修服务中心 · 按时率 " + ontime + "%", alert: !!stdRepAl, camId: "CAM04", detail: stdRepDetail },
+      { key: "gate", left: 50, top: 76, icon: "door-open-line", label: "校南门闸机 · 今日 12,680 人次", alert: false, camId: "CAM01", detail: null },
+      { key: "canteen", left: 77, top: 68, icon: "restaurant-line", label: "学生食堂 · 一卡通汇集正常", alert: false, camId: "CAM06", detail: null },
+      { key: "teach", left: 40, top: 44, icon: "book-open-line", label: "教学楼群 · 到课率 " + m.classAtt + "%", alert: false, camId: "CAM03", detail: null }
+    ] : [
       { key: "dorm", left: 69, top: 26, icon: "hotel-bed-line", label: "学生宿舍 5 栋 · 未归寝预警", alert: unret > 0, camId: "CAM04", detail: m.openAlerts.find(a => a.type === "未归寝") },
       { key: "fire", left: 19, top: 38, icon: "fire-line", label: "尚技楼 3F · 消防通道隐患整改中", alert: hazAlerts.some(a => a.status !== "closed"), camId: "CAM02", detail: hazAlerts[0] },
       { key: "gate", left: 50, top: 76, icon: "door-open-line", label: "校南门闸机 · 今日 12,680 人次", alert: false, camId: "CAM01", detail: null },
@@ -1546,8 +1906,8 @@
     ];
     const selPin = st.selSecPin ? secPins.find(p => p.key === st.selSecPin) : null;
 
-    // 中央下：4 路重点安防实景画面
-    const keyCams = ["CAM01", "CAM04", "CAM02", "CAM06"].map(id => (SCR.cameras || []).find(c => c.id === id)).filter(Boolean);
+    // 中央下：4 路重点区域实景画面
+    const keyCams = ["CAM01", "CAM04", "CAM02", "CAM06"].map(id => camView((SCR.cameras || []).find(c => c.id === id))).filter(Boolean);
     const cam4Body = `
       <div class="ck-cam-grid c4">
         ${keyCams.map(c => `
@@ -1559,20 +1919,32 @@
           </button>`).join("")}
       </div>`;
 
-    // 右 1：实时预警与动态流
-    const openSorted = m.openAlerts.slice().sort((a, b) => ({ high: 0, mid: 1, low: 2 }[a.level] - { high: 0, mid: 1, low: 2 }[b.level]));
-    const feedItems = st.feed.filter(i => !i.dept || m.inDept(i)).slice(0, 7);
+    // 右 1：事件类型分布扇形图 + 实时动态流
+    const feedItems = st.feed.filter(i => !i.dept || m.inDept(i)).slice(0, 6);
+    const evSlices = STD ? [
+      { label: "门禁假条", value: 42, color: "#4EA8FF" },
+      { label: "数据中台 / OA", value: 28, color: "#3AD1C5" },
+      { label: "后勤报修", value: 18, color: "#F0B94A" },
+      { label: "财务与德育", value: 12, color: "#56D692" }
+    ] : [
+      { label: "门禁假条", value: 38, color: "#4EA8FF" },
+      { label: "报修与巡检", value: 24, color: "#3AD1C5" },
+      { label: "德育量化", value: 22, color: "#56D692" },
+      { label: "安防与风险预警", value: 16, color: "#E8710A" }
+    ];
     const feedBody = `
-      <div style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;">
-        ${openSorted.slice(0, 3).map(a => `
-          <div style="display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:4px;background:rgba(232,113,10,.10);border:1px solid rgba(232,113,10,.36);font-size:12px;">
-            ${lvTag(a.level)}<span style="color:#FFA856;flex:none;width:54px;">${esc(a.type)}</span>
-            <span class="ellipsis" style="flex:1;color:#FFF5EA;">${esc(mask(a.title))}</span>
-            <span style="color:#FFD09B;font-size:11px;flex:none;">${statTxt(a.status)}</span>
-          </div>`).join("")}
+      <div class="ck-donut-row" style="gap:12px;margin-bottom:8px;padding:6px 8px;border-radius:5px;background:rgba(10,30,62,.52);border:1px solid rgba(64,128,210,.20);">
+        <div class="ck-donut-wrap">${chart.pie({ items: evSlices, size: 88, dark: true })}</div>
+        <div class="ck-dept-list" style="gap:3px;">
+          ${evSlices.map(s => `
+            <div class="ck-dept-item" style="cursor:default;padding:1px 4px;font-size:11px;">
+              <i style="background:${s.color}"></i><span>${s.label}</span>
+              <b class="num">${s.value}%</b>
+            </div>`).join("")}
+        </div>
       </div>
-      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:4px;display:flex;justify-content:space-between;">
-        <span>跨端实时事件动态流</span><span>${isMasked() ? "已隐去全名与心理明细" : "实时同步"}</span>
+      <div style="font-size:11px;color:var(--ck-fg-2);margin-bottom:3px;display:flex;justify-content:space-between;">
+        <span>跨端实时事件动态流</span><span>${isMasked() ? "已开启视察脱敏" : "实时同步"}</span>
       </div>
       <div class="ck-feed-list">
         ${feedItems.map(i => `
@@ -1583,41 +1955,41 @@
           </div>`).join("")}
       </div>`;
 
-    // 右 2：文明班 12 维量化红旗榜
+    // 右 2：文明班 12 维量化红旗榜（图形化条形排行）
     const civilRank = [
-      { cls: "24数控1班", dept: "智能制造", score: "98.8" },
-      { cls: "25幼保1班", dept: "艺术教育", score: "98.2" },
-      { cls: "25电商1班", dept: "商务管理", score: "97.9" },
-      { cls: "24机器人1班", dept: "智能制造", score: "97.4" },
-      { cls: "25新能源1班", dept: "交通旅游", score: "96.9" }
+      { cls: "24数控1班", dept: "智能制造", score: 98.8 },
+      { cls: "25幼保1班", dept: "艺术教育", score: 98.2 },
+      { cls: "25电商1班", dept: "商务管理", score: 97.9 },
+      { cls: "24机器人1班", dept: "智能制造", score: 97.4 },
+      { cls: "25新能源1班", dept: "交通旅游", score: 96.9 }
     ];
     const rankBody = `
-      <div class="ck-rank-list">
+      <div class="ck-rank-list" style="gap:6px;">
         ${civilRank.map((r, i) => `
-          <div class="ck-rank-row">
+          <div class="ck-rank-bar-row">
             <span class="ck-rank-no ${i === 0 ? "r1" : i === 1 ? "r2" : i === 2 ? "r3" : ""}">${i + 1}</span>
-            <span class="ck-rank-cls">${r.cls}</span>
-            <span class="ck-rank-dept">${r.dept}</span>
-            <span class="ck-rank-sc num">${r.score} 分</span>
+            <span class="ck-rank-cls ellipsis">${r.cls}</span>
+            <div class="track"><i class="${i === 0 ? "r1" : i === 1 ? "r2" : "r3"}" style="width:${((r.score - 90) / 10 * 100).toFixed(1)}%"></i></div>
+            <span class="sc num">${r.score}</span>
           </div>`).join("")}
       </div>`;
 
     return `
       <div class="ck-grid-3">
         <div class="ck-col">
-          ${panel("电子假条四步门禁联动", leaveBody, { icon: "door-open-line", extra: `<span class="ck-tagline">家校协同放行</span>`, flex: 0.96 })}
-          ${panel("宿舍归寝考勤态势", dormBody, { icon: "hotel-bed-line", extra: `<span class="ck-tagline">智威人脸门禁</span>`, flex: 1.06 })}
-          ${panel("安全隐患随手拍闭环", hazBody, { icon: "fire-line", extra: `<span class="ck-tagline">总务 · 学工联动</span>`, flex: 0.92 })}
+          ${panel("电子假条四步门禁联动", leaveBody, { icon: "door-open-line", extra: `<span class="ck-tagline">近 5 日核验柱形图</span>`, flex: 1.04 })}
+          ${panel(STD ? "后勤报修工单类型分布" : "宿舍归寝考勤态势", left2SecBody, { icon: STD ? "pie-chart-2-line" : "hotel-bed-line", extra: `<span class="ck-tagline">${STD ? "工单扇形分析" : "智威人脸门禁"}</span>`, flex: 0.98 })}
+          ${panel(STD ? "财务收费与办公 OA 运行" : "安全隐患随手拍闭环", left3SecBody, { icon: STD ? "funds-line" : "fire-line", extra: `<span class="ck-tagline">${STD ? "收缴条形对比" : "总务 · 学工联动"}</span>`, flex: 1.00 })}
         </div>
         <div class="ck-mid">
           <div class="ck-3d-stage">
             <div class="ck-3d-media">
-              <img class="ck-3d-img" src="assets/campus-3d.jpg" style="filter:saturate(0.86) brightness(0.90);" alt="3D 校园安全态势图">
+              <img class="ck-3d-img" src="assets/campus-3d.jpg" style="filter:saturate(0.86) brightness(0.90);" alt="3D 校园态势图">
               <div class="ck-3d-vignette"></div>
             </div>
             <div class="ck-3d-hud-tl">
-              <span class="ck-hud-pill">${icon("shield-check-line")}监控 <b class="num">${S.cameras}</b> 路 · 门禁 <b class="num">${S.gates}</b> 处全在线</span>
-              <span class="ck-hud-pill warn">${icon("alarm-warning-line")}待处置预警 <b class="num">${m.openAlerts.length}</b> 条</span>
+              <span class="ck-hud-pill">${icon("shield-check-line")}${STD ? `门禁 <b class="num">${S.gates}</b> 处 · 5 大系统全在线` : `监控 <b class="num">${S.cameras}</b> 路 · 门禁 <b class="num">${S.gates}</b> 处全在线`}</span>
+              ${m.openAlerts.length ? `<span class="ck-hud-pill warn">${icon("alarm-warning-line")}待处置事项 <b class="num">${m.openAlerts.length}</b> 条</span>` : ""}
             </div>
             <div class="ck-pin-layer">
               ${secPins.map(p => `
@@ -1629,23 +2001,23 @@
             ${selPin ? `
               <div class="ck-cruise-hud" style="right:16px;">
                 <div>
-                  <div class="ck-cruise-tag">${icon(selPin.icon)}${selPin.alert ? "重点预警定位" : "常态安全点位"}</div>
+                  <div class="ck-cruise-tag">${icon(selPin.icon)}${selPin.alert ? "重点事项定位" : "常态运行点位"}</div>
                   <div class="ck-cruise-title">${esc(selPin.label)}</div>
-                  <div class="ck-cruise-cap">${selPin.detail ? esc(mask(selPin.detail.title)) + `（来源：${esc(selPin.detail.source)} · ${statTxt(selPin.detail.status)}）` : "门禁通行与视频巡检均正常，无异常滞留事件。"}</div>
+                  <div class="ck-cruise-cap">${selPin.detail ? esc(mask(selPin.detail.title)) + `（来源：${esc(selPin.detail.source)} · ${statTxt(selPin.detail.status)}）` : "当前区域门禁通行、数据同步与服务保障运行平稳。"}</div>
                 </div>
                 <div style="display:flex;gap:8px;flex:none;">
                   <button class="ck-btn-sm pri" data-open-cam="${selPin.camId}">${icon("vidicon-line")}查看实景</button>
                   <button class="ck-btn-sm" data-sec-pin="">收起</button>
                 </div>
-              </div>` : `<div class="ck-3d-tip">${icon("shield-user-line")}橙色脉冲点位为待处置预警，点击任意安防浮标定位详情</div>`}
+              </div>` : `<div class="ck-3d-tip">${icon("shield-user-line")}点击校园 3D 区域浮标，查看实时运行详情与关联实景画面</div>`}
           </div>
           <div style="flex:none;height:186px;display:flex;">
-            ${panel("重点区域安防实景画面（4 路）", cam4Body, { icon: "vidicon-line", extra: `<span class="ck-tagline">南门闸机 · 宿舍入口 · 实训中心 · 明厨亮灶</span>`, cls: "grow", top: true })}
+            ${panel("重点区域实景画面（4 路）", cam4Body, { icon: "vidicon-line", extra: `<span class="ck-tagline">${STD ? "南门闸机 · 生活服务 · 尚技教学 · 学生食堂" : "南门闸机 · 宿舍入口 · 实训中心 · 明厨亮灶"}</span>`, cls: "grow", top: true })}
           </div>
         </div>
         <div class="ck-col">
-          ${panel("实时预警与动态流", feedBody, { icon: "alarm-warning-line", extra: `<span class="ck-tagline">待处置 <b class="num ck-or">${m.openAlerts.length}</b> · 高 <b class="num ck-or">${m.highAlerts.length}</b></span>`, flex: 1.38, top: true })}
-          ${panel("文明班 12 维量化红旗榜", rankBody, { icon: "medal-line", extra: `<span class="ck-tagline">第 ${S.week} 周流动红旗</span>`, flex: 0.90 })}
+          ${panel(STD ? "实时运行动态与事件构成" : "实时预警与动态流", feedBody, { icon: STD ? "pie-chart-2-line" : "alarm-warning-line", extra: `<span class="ck-tagline">扇形构成 + 实时流</span>`, flex: 1.38, top: true })}
+          ${panel("文明班 12 维量化红旗榜", rankBody, { icon: "medal-line", extra: `<span class="ck-tagline">第 ${S.week} 周条形红旗榜</span>`, flex: 0.90 })}
         </div>
       </div>`;
   }
@@ -1721,7 +2093,7 @@
   }
 
   function openCameraModal(root, camId) {
-    const cams = SCR.cameras || [];
+    const cams = (SCR.cameras || []).map(camView);
     const cam = cams.find(c => c.id === camId) || cams[0];
     if (!cam) return;
     const host = $("[data-modal-host]", root);
@@ -1915,105 +2287,13 @@
     });
   }
 
-  function renderStandardOverview(m) {
-    const hubs = [
-      ["办公 OA 系统", "OAuth2 + 组织同步", "426 条/日", "99.6%"],
-      ["校园一卡通系统", "消费/通行视图汇集", "14,820 条/日", "99.8%"],
-      ["校园报修系统", "工单流转数据汇集", "64 条/日", "99.4%"],
-      ["新生报名系统", "报名与建档汇集", "185 条/日", "98.9%"],
-      ["智慧门户网站", "资讯与安全日志汇集", "312 条/日", "99.9%"]
-    ];
-    const leftTop = `<div class="ck-mini-grid g2">
-      <div class="ck-mini-tile"><div class="ck-mini-l">在校学生</div><div class="ck-mini-v"><b class="num ck-hi">${fmt(m.students)}</b><small>人</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">教职工</div><div class="ck-mini-v"><b class="num ck-hi">${m.teachers}</b><small>人</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">教学班级</div><div class="ck-mini-v"><b class="num">${m.classes}</b><small>个</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">开设专业</div><div class="ck-mini-v"><b class="num ck-gold">${m.majors}</b><small>个</small></div></div>
-    </div>`;
-    const leftBot = bars(DEPTS.map(d => ({
-      label: d.short,
-      value: deptCount(d),
-      display: fmt(Math.round(S.students * deptCount(d) / TOTAL_ENROLL)) + " 人",
-      tone: st.dept === d.key ? "gold" : ""
-    })));
-    const rightTop = `<div class="ck-mini-grid g2">
-      <div class="ck-mini-tile"><div class="ck-mini-l">在岗实习生</div><div class="ck-mini-v"><b class="num ck-hi">${fmt(m.interns)}</b><small>人</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">合作企业</div><div class="ck-mini-v"><b class="num ck-gold">${m.companies}</b><small>家</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">今日定位打卡率</div><div class="ck-mini-v"><b class="num ck-ok">${m.clockRate}</b><small>%</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">就业落实率</div><div class="ck-mini-v"><b class="num ck-ok">${m.employment}</b><small>%</small></div></div>
-    </div>`;
-    const rightBot = `<div class="ck-mini-grid g2">
-      <div class="ck-mini-tile"><div class="ck-mini-l">课堂到课率</div><div class="ck-mini-v"><b class="num ck-ok">${m.classAtt}</b><small>%</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">收费完成率</div><div class="ck-mini-v"><b class="num ck-hi">97.6</b><small>%</small></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">等保二级基线</div><div class="ck-mini-v"><b class="num ck-ok">达标</b></div></div>
-      <div class="ck-mini-tile"><div class="ck-mini-l">办公软件正版化</div><div class="ck-mini-v"><b class="num ck-gold">128</b><small>台</small></div></div>
-    </div>`;
-    const midHub = `
-      <div class="ck-std-hub" style="display:flex;flex-direction:column;gap:14px;height:100%;">
-        ${panel("校园数据中台 · 5 大既有子系统数据汇集监控（需求书第 3 项）", `
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;">
-            <div class="ck-mini-tile"><div class="ck-mini-l">今日数据中台汇集</div><div class="ck-mini-v"><b class="num ck-hi">15,807</b><small>条</small></div></div>
-            <div class="ck-mini-tile"><div class="ck-mini-l">累计汇聚主数据</div><div class="ck-mini-v"><b class="num ck-gold">464.3</b><small>万条</small></div></div>
-            <div class="ck-mini-tile"><div class="ck-mini-l">标准数据一致率</div><div class="ck-mini-v"><b class="num ck-ok">99.5</b><small>%</small></div></div>
-            <div class="ck-mini-tile"><div class="ck-mini-l">5大系统接口在线</div><div class="ck-mini-v"><b class="num ck-ok">100</b><small>%</small></div></div>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px;">
-            ${hubs.map(([n, md, cnt, q]) => `
-              <div style="padding:12px;border-radius:6px;border:1px solid rgba(76,154,242,.36);background:rgba(12,38,76,.74);display:flex;flex-direction:column;gap:5px;">
-                <div style="display:flex;align-items:center;justify-content:space-between;"><b style="font-size:13px;color:#EAF5FF;">${n}</b><span style="width:7px;height:7px;border-radius:50%;background:#4CE09A;"></span></div>
-                <span style="font-size:11px;color:#8AB3DC;">${md}</span>
-                <div class="num" style="font-size:15px;font-weight:700;color:#7CD2FF;margin-top:4px;">${cnt}</div>
-                <span style="font-size:11px;color:#6FE2A8;">校验质量 ${q}</span>
-              </div>`).join("")}
-          </div>
-          <div style="display:grid;grid-template-columns:1.25fr 1fr;gap:14px;flex:1;">
-            <div style="padding:14px;border-radius:6px;border:1px solid rgba(76,154,242,.26);background:rgba(8,26,56,.62);">
-              <div style="font-size:13px;color:#CFE7FF;margin-bottom:10px;font-weight:600;">近 7 日中台运行数据汇集量（万条/日）</div>
-              ${bars([
-                { label: "11-28", value: 14.2, display: "14.2 万" },
-                { label: "11-29", value: 13.8, display: "13.8 万" },
-                { label: "11-30", value: 15.1, display: "15.1 万" },
-                { label: "12-01", value: 16.4, display: "16.4 万" },
-                { label: "12-02", value: 15.9, display: "15.9 万" },
-                { label: "12-03", value: 16.8, display: "16.8 万" },
-                { label: "12-04 今日", value: 15.8, display: "15.8 万", tone: "gold" }
-              ])}
-            </div>
-            <div style="padding:14px;border-radius:6px;border:1px solid rgba(76,154,242,.26);background:rgba(8,26,56,.62);display:flex;flex-direction:column;gap:10px;">
-              <div style="font-size:13px;color:#CFE7FF;font-weight:600;">原始需求书 7 项建设覆盖状态</div>
-              ${[
-                ["1. 学生综合管理（8模块全齐）", "已上线"],
-                ["2. 实习信息化（含IM与在线测评）", "已上线"],
-                ["3. 数据中台与5大系统集成汇集", "运行中"],
-                ["4. 财务管理（按日统计与对账）", "运行中"],
-                ["5. 128台办公软件正版化", "100%激活"],
-                ["6. 智慧门户升级与5年运维", "防护正常"],
-                ["7. 等保二级定级加固与测评", "待复测"]
-              ].map(([k, v]) => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(76,154,242,.18);"><span style="color:#C8E2FA;">${k}</span><span style="color:#6CE6A8;font-weight:600;">${v}</span></div>`).join("")}
-            </div>
-          </div>
-        `, { icon: "database-2-line", extra: `<span class="ck-tagline">校园数据中台实时汇集与专题可视化</span>`, flex: 1, top: true })}
-      </div>`;
-    return `<div class="ck-grid-3">
-      <div class="ck-col">
-        ${panel("学生综合管理概况（需求第 1 项）", leftTop, { icon: "user-3-line", flex: 0.9 })}
-        ${panel("5 大专业部在校规模分布", leftBot, { icon: "bar-chart-box-line", flex: 1.1 })}
-      </div>
-      <div class="ck-mid">${midHub}</div>
-      <div class="ck-col">
-        ${panel("学生实习信息化态势（需求第 2 项）", rightTop, { icon: "briefcase-4-line", flex: 1 })}
-        ${panel("教学 · 财务 · 等保合规总览（第 4/5/7 项）", rightBot, { icon: "shield-check-line", flex: 1 })}
-      </div>
-    </div>`;
-  }
-
   function renderAll(root) {
     syncHeaderUI(root);
     const m = metrics();
     const body = $("[data-body]", root);
     if (!body) return;
     if (st.screen === "overview") {
-      if (STD) body.innerHTML = renderStandardOverview(m);
-      else if (st.scheme === "A") body.innerHTML = renderSchemeA(m);
+      if (st.scheme === "A") body.innerHTML = renderSchemeA(m);
       else if (st.scheme === "B") body.innerHTML = renderSchemeB(m);
       else body.innerHTML = renderSchemeC();
     } else if (st.screen === "teach") {
@@ -2021,7 +2301,7 @@
     } else if (st.screen === "intern") {
       body.innerHTML = renderInternScreen(m);
     } else if (st.screen === "safety") {
-      body.innerHTML = STD ? renderStandardOverview(m) : renderSafetyScreen(m);
+      body.innerHTML = renderSafetyScreen(m);
     }
     syncTheaterAudio(root);
   }

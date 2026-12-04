@@ -2453,3 +2453,135 @@ body.shot .view[data-view="cockpit"] { height: 100vh; }
   text-overflow: ellipsis;
 }
 .ck-cam-sw-btn.on { border-color: #74CCFF; background: #1E60B4; color: #fff; }
+
+/* =========================================================
+   图形化数据可视化增强（扇形图 / 柱形图 / 条形图 / 标准版专题替代）
+   ========================================================= */
+.ck-chart-leg {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--ck-fg-2);
+  margin-bottom: 4px;
+}
+.ck-chart-leg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ck-chart-leg i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+.ck-chart-leg b { color: #fff; font-weight: 600; }
+
+.ck-b-bottom.cols2 {
+  height: 218px;
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 12px;
+}
+.ck-b-bottom.cols2 > .ck-panel { min-width: 0; }
+.ck-iot-cards.c2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.ck-iot-cards.c2 .ck-iot-card { padding: 6px 8px; }
+.ck-iot-cards.c2 .ck-iot-card .v { font-size: 17px; }
+
+.ck-std-hub-grid {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.ck-std-hub-chip {
+  padding: 6px 7px;
+  border-radius: 5px;
+  background: rgba(12, 36, 72, .62);
+  border: 1px solid rgba(72, 146, 232, .28);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 3px;
+  min-width: 0;
+}
+.ck-std-hub-chip .t {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  color: #EAF5FF;
+  font-weight: 600;
+}
+.ck-std-hub-chip .t i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4CE09A;
+  flex: none;
+}
+.ck-std-hub-chip .v { font-size: 14px; font-weight: 700; color: #74CCFF; line-height: 1.15; }
+.ck-std-hub-chip .s { font-size: 10px; color: #67D99C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ck-std-teach-pies {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.ck-pie-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(10, 30, 62, .58);
+  border: 1px solid rgba(68, 134, 218, .24);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.ck-pie-card-t {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: #DCEEFF;
+}
+.ck-pie-card-t span:last-child { font-size: 11px; font-weight: 400; color: var(--ck-fg-2); }
+
+.ck-rank-bar-row {
+  display: grid;
+  grid-template-columns: 22px 88px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(10, 30, 62, .56);
+  border: 1px solid rgba(64, 128, 210, .20);
+  font-size: 12px;
+}
+.ck-rank-bar-row .track {
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .08);
+  overflow: hidden;
+}
+.ck-rank-bar-row .track i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #2A74CC, #66C2FF);
+}
+.ck-rank-bar-row .track i.r1 { background: linear-gradient(90deg, #D49C20, #F8D66C); }
+.ck-rank-bar-row .track i.r2 { background: linear-gradient(90deg, #257D50, #56E09A); }
+.ck-rank-bar-row .track i.r3 { background: linear-gradient(90deg, #2C78CF, #68C8FF); }
+.ck-rank-bar-row .sc { text-align: right; font-weight: 700; color: #68DC9E; font-size: 13px; }
+
