@@ -100,7 +100,7 @@
 
   // ---------- 科室 × 系部管理视角（切岗即自动裁切菜单 + 切换数据范围） ----------
   const ALL_PERSONAS = [
-    { key: "all", label: STD ? "校级综合视角（标准版全模块）" : "校级综合视角（完整版全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
+    { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习）", user: "谢*军", role: "招就科 · 管理员", menus: STD ? ["wb", "stu", "intern", "stat"] : ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },

@@ -65,7 +65,7 @@
     boot() {
       document.body.dataset.edition = edition;
       document.title = edition === "standard"
-        ? `${DATA.SCHOOL.name} · 智慧校园系统平台（不超纲标准版）`
+        ? `${DATA.SCHOOL.name} · 智慧校园系统平台`
         : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`;
       const product = views.filter(v => v.group === "product");
       const docs = views.filter(v => v.group === "docs" && (!v.internal || internal));
@@ -76,10 +76,7 @@
         <span class="group-label">产品演示</span>
         <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
         <div class="spacer"></div>
-        <div class="edition-sw" title="切换对照需求书的标准版与含拓展模块的完整版">
-          <button data-ed="standard" class="${edition === "standard" ? "on" : ""}">${icon("shield-check-line")}标准版（不超纲）</button>
-          <button data-ed="full" class="${edition === "full" ? "on" : ""}">${icon("apps-2-line")}完整版（含超纲）</button>
-        </div>
+        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : `<span class="tag ${edition === "standard" ? "ok" : "accent"}" style="flex:none;">${edition === "standard" ? "标准版" : "拓展完整版"}</span>`}
         ${internal ? `<span class="tag accent">内部版</span>` : ""}
         <div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>

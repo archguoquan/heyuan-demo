@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>河源理工学校 · 智慧校园系统平台（不超纲标准版）</title>
+<title>河源理工学校 · 智慧校园系统平台（标准版）</title>
 <link rel="icon" href="data:,">
 <script>window.__DEFAULT_EDITION__ = "standard";</script>
 <style>
@@ -5720,7 +5720,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     boot() {
       document.body.dataset.edition = edition;
       document.title = edition === "standard"
-        ? `${DATA.SCHOOL.name} · 智慧校园系统平台（不超纲标准版）`
+        ? `${DATA.SCHOOL.name} · 智慧校园系统平台`
         : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`;
       const product = views.filter(v => v.group === "product");
       const docs = views.filter(v => v.group === "docs" && (!v.internal || internal));
@@ -5731,10 +5731,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         <span class="group-label">产品演示</span>
         <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
         <div class="spacer"></div>
-        <div class="edition-sw" title="切换对照需求书的标准版与含拓展模块的完整版">
-          <button data-ed="standard" class="${edition === "standard" ? "on" : ""}">${icon("shield-check-line")}标准版（不超纲）</button>
-          <button data-ed="full" class="${edition === "full" ? "on" : ""}">${icon("apps-2-line")}完整版（含超纲）</button>
-        </div>
+        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : `<span class="tag ${edition === "standard" ? "ok" : "accent"}" style="flex:none;">${edition === "standard" ? "标准版" : "拓展完整版"}</span>`}
         ${internal ? `<span class="tag accent">内部版</span>` : ""}
         <div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>
@@ -8389,7 +8386,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   // ---------- 科室 × 系部管理视角（切岗即自动裁切菜单 + 切换数据范围） ----------
   const ALL_PERSONAS = [
-    { key: "all", label: STD ? "校级综合视角（标准版全模块）" : "校级综合视角（完整版全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
+    { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习）", user: "谢*军", role: "招就科 · 管理员", menus: STD ? ["wb", "stu", "intern", "stat"] : ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
@@ -21853,7 +21850,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             <button class="ck-tab" data-screen="intern">${icon("briefcase-4-line")}${STD ? "实习就业专题" : "产教融合与实习"}</button>
             ${STD ? "" : `<button class="ck-tab" data-screen="safety">${icon("shield-check-line")}校园安全与德育</button>`}
           </nav>
-          ${STD ? `<span class="ck-tagline" style="margin-left:8px;">标准版 · 对应需求书第3项数据可视分析与子专题</span>` : `<div class="ck-scheme-wrap" data-scheme-wrap>
+          ${STD ? `<span class="ck-tagline" style="margin-left:8px;">校园数据可视分析与子专题</span>` : `<div class="ck-scheme-wrap" data-scheme-wrap>
             <button class="ck-scheme-btn" data-scheme="A">${icon("global-line")}方案 A · 3D航拍总览</button>
             <button class="ck-scheme-btn" data-scheme="B">${icon("vidicon-line")}方案 B · 3D+监控物联</button>
             <button class="ck-scheme-btn" data-scheme="C">${icon("slideshow-line")}方案 C · 迎宾宣传剧场</button>
@@ -23416,7 +23413,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               ].map(([k, v]) => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(76,154,242,.18);"><span style="color:#C8E2FA;">${k}</span><span style="color:#6CE6A8;font-weight:600;">${v}</span></div>`).join("")}
             </div>
           </div>
-        `, { icon: "database-2-line", extra: `<span class="ck-tagline">标准版纯数据分析视图 · 无 3D / 监控 / 剧场超纲项</span>`, flex: 1, top: true })}
+        `, { icon: "database-2-line", extra: `<span class="ck-tagline">校园数据中台实时汇集与专题可视化</span>`, flex: 1, top: true })}
       </div>`;
     return `<div class="ck-grid-3">
       <div class="ck-col">
@@ -25305,8 +25302,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   function scopeBody() {
     const isStd = window.App && App.isStandard && App.isStandard();
     const curBadge = isStd
-      ? note("当前处于 <b>标准版（不超纲版本）</b>：仅展示严格对照《建设函附件》7 项原始需求的页面与功能，所有超纲拓展项已自动隐藏。可点击顶部导航右侧随时切换「完整版（含超纲）」。")
-      : note("当前处于 <b>完整版（超纲拓展版本）</b>：在满足原需求书 7 项的基础上，完整保留展厅 3D/播音宣传片大屏、强可控 CMS、实训/心理/宿舍/报修/招生等拓展规划，并在侧栏标注「扩展」以便区分报价。", "warn");
+      ? note("当前为 <b>标准版（不超纲版本）</b>：仅展示严格对照《建设函附件》7 项原始需求的页面与功能，所有超纲拓展项均已剔除。")
+      : note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/报修/招生等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
     const entPolicy = note("<b>企业端优化与预算边界记录：</b>合作企业不可能长期派专人替学校维护数据，因此<b>取消独立企业 Web 端</b>，将企业资质、岗位、简历录用、三方协议盖章与责任险登记全部整合进统一 PC 管理端「实习就业」，由招就科/系部日常代维护；后续若个别企业确有专人配合维护，仅需在统一后台按单企业数据范围配权限，且明确<b>记录为不在本期预算范围内</b>。", "warn");
     const t1 = sec("01", "《建设函附件》7 项需求标准范围（预算内 · 不超纲版全覆盖）",
       table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],

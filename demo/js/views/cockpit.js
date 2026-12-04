@@ -428,7 +428,7 @@
             <button class="ck-tab" data-screen="intern">${icon("briefcase-4-line")}${STD ? "实习就业专题" : "产教融合与实习"}</button>
             ${STD ? "" : `<button class="ck-tab" data-screen="safety">${icon("shield-check-line")}校园安全与德育</button>`}
           </nav>
-          ${STD ? `<span class="ck-tagline" style="margin-left:8px;">标准版 · 对应需求书第3项数据可视分析与子专题</span>` : `<div class="ck-scheme-wrap" data-scheme-wrap>
+          ${STD ? `<span class="ck-tagline" style="margin-left:8px;">校园数据可视分析与子专题</span>` : `<div class="ck-scheme-wrap" data-scheme-wrap>
             <button class="ck-scheme-btn" data-scheme="A">${icon("global-line")}方案 A · 3D航拍总览</button>
             <button class="ck-scheme-btn" data-scheme="B">${icon("vidicon-line")}方案 B · 3D+监控物联</button>
             <button class="ck-scheme-btn" data-scheme="C">${icon("slideshow-line")}方案 C · 迎宾宣传剧场</button>
@@ -1991,7 +1991,7 @@
               ].map(([k, v]) => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(76,154,242,.18);"><span style="color:#C8E2FA;">${k}</span><span style="color:#6CE6A8;font-weight:600;">${v}</span></div>`).join("")}
             </div>
           </div>
-        `, { icon: "database-2-line", extra: `<span class="ck-tagline">标准版纯数据分析视图 · 无 3D / 监控 / 剧场超纲项</span>`, flex: 1, top: true })}
+        `, { icon: "database-2-line", extra: `<span class="ck-tagline">校园数据中台实时汇集与专题可视化</span>`, flex: 1, top: true })}
       </div>`;
     return `<div class="ck-grid-3">
       <div class="ck-col">
