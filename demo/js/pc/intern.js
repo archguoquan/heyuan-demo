@@ -1,0 +1,1257 @@
+/* =========================================================
+   PC · 实习就业（主线 B：一个实习批次的全过程）
+   实习批次 → 企业库 / 企业详情 → 岗位库 → 三方协议 → 过程管理（打卡围栏 / 周记）
+   → AI 风险队列（周记命中 → 派发指导老师 → 电访 → 结案，与预警中心同步）
+   → 实习考评（企业 + 学校按比例合成）→ 就业去向 → 质量报告
+   ========================================================= */
+(function () {
+  "use strict";
+  const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, steps, form, readForm, toast, chart, confirm } = UI;
+  const { SCHOOL, PERSONS, fmt, makeRng, genName, maskName, maskPhone, CLASSES, DEPTS, pad } = DATA;
+  const ME = PERSONS.officer.name;
+  const TODAY = DATA.fmtDate(DATA.TODAY);
+  const nowStr = () => { const d = new Date(); return `${TODAY} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const DEPT_NAMES = DEPTS.map(d => d.name);
+  const shortDept = n => String(n || "").replace("专业部", "");
+  const dAgo = (n, h, m) => DATA.fmtDate(DATA.daysAgo(n, h, m), true);
+
+  UI.style("it", `
+    .it-g2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; }
+    .it-g2e { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+    .it-stages { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line-2); border-radius: var(--r-pc); overflow: hidden; }
+    .it-stage { padding: 12px 14px; border-right: 1px solid var(--line-2); cursor: pointer; background: var(--surface); position: relative; }
+    .it-stage:last-child { border-right: 0; }
+    .it-stage:hover { background: var(--surface-2); }
+    .it-stage .k { font-size: 12px; color: var(--fg-2); display: flex; justify-content: space-between; align-items: center; }
+    .it-stage .v { font-family: var(--font-num); font-size: 22px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .it-stage .m { font-size: 12px; color: var(--fg-3); margin-top: 2px; }
+    .it-stage.cur { box-shadow: inset 0 -3px 0 var(--brand); }
+    .it-stage.cur .v { color: var(--brand); }
+    .it-journal { background: var(--surface-2); border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: var(--r-pc); padding: 12px 16px; line-height: 2; font-size: 14px; }
+    .it-journal mark.hit b { font-weight: 600; }
+    .it-journal.prev { border-left-color: var(--fg-4); color: var(--fg-2); }
+    .it-hit { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px dashed var(--line-2); font-size: 13px; }
+    .it-hit:last-child { border-bottom: 0; }
+    .it-hit .tag { flex: none; }
+    .it-fence { background: #F8F9FB; border: 1px solid var(--line-2); border-radius: var(--r-pc); overflow: hidden; }
+    .it-fence svg { display: block; width: 100%; height: auto; }
+    .it-fence text { font-family: var(--font); font-size: 11px; fill: var(--fg-3); }
+    .it-fence .lb { font-size: 12px; fill: var(--fg-2); }
+    .it-ratio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+    .it-ratio .input { width: 72px; text-align: right; }
+    .it-rbar { display: flex; height: 8px; border-radius: 2px; overflow: hidden; width: 240px; background: var(--line-2); }
+    .it-rbar i { display: block; height: 100%; }
+    .it-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; font-size: 13px; }
+    .it-items > div { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed var(--line-2); padding: 7px 0; gap: 8px; }
+    .it-items .input { width: 72px; height: 28px; text-align: right; }
+    .it-score { font-family: var(--font-num); font-size: 28px; font-weight: 600; color: var(--brand); line-height: 1.1; }
+    .it-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line-2); border-radius: var(--r-pc); }
+    .it-sum > div { padding: 12px 16px; border-right: 1px solid var(--line-2); }
+    .it-sum > div:last-child { border-right: 0; }
+    .it-sum span { font-size: 12px; color: var(--fg-3); }
+    .it-side { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .it-chk-list { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+    .it-rp-kpi { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); margin: 10px 0; }
+    .it-rp-kpi div { padding: 10px 6px; text-align: center; border-right: 1px solid var(--line); }
+    .it-rp-kpi div:last-child { border-right: 0; }
+    .it-rp-kpi b { display: block; font-family: var(--font-num); font-size: 22px; color: var(--brand); line-height: 1.3; }
+    .it-rp-kpi span { font-size: 12px; color: var(--fg-3); }
+    .report-paper p { margin: 6px 0; text-indent: 2em; }
+    .report-paper table.rp-tbl { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; line-height: 1.5; }
+    .report-paper .rp-tbl th, .report-paper .rp-tbl td { border: 1px solid var(--line); padding: 6px 10px; text-align: center; }
+    .report-paper .rp-tbl th { background: var(--surface-2); font-weight: 600; }
+    .report-paper .rp-fig { font-size: 12px; color: var(--fg-3); text-align: center; margin: 2px 0 8px; }
+    .report-paper .rp-sign { text-align: right; margin-top: 36px; }
+    .report-paper ol { margin: 6px 0; padding-left: 2.4em; }
+    .it-donut { display: flex; align-items: center; gap: 28px; justify-content: center; padding: 6px 0; }
+    .it-donut .legend { flex-direction: column; gap: 8px; }
+    .it-doc { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--line-2); font-size: 13px; }
+    .it-doc:last-child { border-bottom: 0; }
+    .it-doc .ico-box { width: 34px; height: 34px; border-radius: var(--r-pc); background: var(--brand-50); color: var(--brand); display: grid; place-items: center; font-size: 17px; flex: none; }
+    .it-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--brand-100); background: var(--brand-50); border-radius: var(--r-pc); font-size: 13px; color: var(--brand-deep); }
+  `);
+
+  // =========================================================
+  // 数据生成（固定种子）
+  // =========================================================
+  const IND_DEPT = {
+    "智能制造": ["智能制造专业部"], "机械制造": ["智能制造专业部"], "电子信息": ["电子信息专业部"], "电子制造": ["电子信息专业部", "智能制造专业部"],
+    "汽车服务": ["交通旅游专业部"], "新能源汽车": ["交通旅游专业部", "智能制造专业部"], "酒店旅游": ["交通旅游专业部"], "餐饮服务": ["交通旅游专业部"],
+    "现代物流": ["商务管理专业部"], "电子商务": ["商务管理专业部"], "财税服务": ["商务管理专业部"], "学前教育": ["艺术教育专业部"],
+    "健康养老": ["艺术教育专业部"], "装饰设计": ["艺术教育专业部"], "服装制造": ["艺术教育专业部"]
+  };
+  const IND_POST = {
+    "智能制造": ["数控车床操作工", "加工中心操作员", "质检员", "工艺技术员"], "机械制造": ["数控磨床操作工", "装配钳工", "质检员"],
+    "电子信息": ["网络运维助理", "服务器装调员", "测试技术员"], "电子制造": ["SMT 操作员", "电子装配工", "AOI 检测员", "焊接工"],
+    "汽车服务": ["机电维修学徒", "售后服务顾问", "钣喷学徒"], "新能源汽车": ["电池包装配工", "整车检测员", "新能源维修学徒"],
+    "酒店旅游": ["前厅接待", "餐饮服务员", "客房服务员"], "餐饮服务": ["中餐厨师助理", "面点学徒", "楼面服务员"],
+    "现代物流": ["仓储管理员", "分拣调度员"], "电子商务": ["电商客服", "直播运营助理", "商品运营助理"], "财税服务": ["会计助理", "出纳助理"],
+    "学前教育": ["保育员", "配班教师助理"], "健康养老": ["养老护理员", "康养服务助理"], "装饰设计": ["设计助理", "施工员助理"], "服装制造": ["制版助理", "缝纫工艺员"]
+  };
+  const RATING = { A: ["A 级", "ok"], B: ["B 级", "brand"], C: ["C 级", "warn"], D: ["D 级", "danger"], "未评级": ["未评级", ""] };
+  const rng = makeRng(20270601);
+
+  // ---- 企业库：DOMAIN.COMPANIES（15 家重点）+ 生成至 SCHOOL.partnerCompanies，在岗人数合计 = SCHOOL.internsOnDuty ----
+  const BASE = DOMAIN.COMPANIES;
+  const GEN_IND = [["智能制造", 14], ["机械制造", 8], ["电子制造", 14], ["电子信息", 10], ["汽车服务", 12], ["新能源汽车", 6], ["酒店旅游", 9], ["餐饮服务", 7], ["现代物流", 8], ["电子商务", 9], ["财税服务", 4], ["学前教育", 6], ["健康养老", 3], ["装饰设计", 3], ["服装制造", 3]];
+  const HEADS = [["河源市", "源城区"], ["河源市", "河源高新区"], ["河源市", "江东新区"], ["东源县", "东源县"], ["龙川县", "龙川县"], ["紫金县", "紫金县"], ["和平县", "和平县"], ["连平县", "连平县"], ["深圳市", "深圳"], ["东莞市", "东莞"], ["惠州市", "惠州"], ["广州市", "广州"]];
+  const CORES = "恒通 粤兴 万德 宏远 华强 创智 鑫源 中科 绿城 佳和 锦辉 东江 新丰 丰源 龙腾 嘉信 明阳 瑞丰 联创 正业 安达 永泰 天润 骏达 汇隆 长盈 普瑞 德信 众诚 金桥".split(" ");
+  const TAILS = {
+    "智能制造": ["精密机械", "数控设备", "自动化科技", "智能装备"], "机械制造": ["五金制品", "模具", "机电设备"], "电子制造": ["电子", "电子科技", "光电科技"],
+    "电子信息": ["信息技术", "通信技术", "网络科技"], "汽车服务": ["汽车销售服务", "汽车维修服务", "汽车贸易"], "新能源汽车": ["新能源汽车服务", "动力电池"],
+    "酒店旅游": ["酒店管理", "大酒店", "旅游发展"], "餐饮服务": ["餐饮管理", "饮食服务"], "现代物流": ["供应链管理", "物流", "仓储服务"],
+    "电子商务": ["电子商务", "网络科技", "文化传媒"], "财税服务": ["财税咨询", "会计服务"], "学前教育": ["幼儿园", "教育咨询"],
+    "健康养老": ["养老服务中心", "康养服务"], "装饰设计": ["装饰工程", "建筑装饰设计"], "服装制造": ["服饰", "制衣"]
+  };
+  const GEN = [];
+  (function () {
+    const used = new Set(BASE.map(c => c.name));
+    const n = SCHOOL.partnerCompanies - BASE.length;
+    const target = SCHOOL.internsOnDuty - BASE.reduce((s, c) => s + c.interns, 0);
+    for (let i = 0; i < n; i++) {
+      const ind = rng.weighted(GEN_IND); let name, head;
+      do { const t = rng.pick(TAILS[ind]); head = rng.pick(HEADS); name = head[0] + rng.pick(CORES) + t + (/幼儿园|中心$/.test(t) ? "" : "有限公司"); } while (used.has(name));
+      used.add(name);
+      GEN.push({ id: "QY" + String(BASE.length + i + 1).padStart(3, "0"), name, industry: ind, area: head[1], interns: rng.int(4, 18), rating: rng.weighted([["A", 30], ["B", 55], ["C", 15]]), risk: 0, contact: maskName(genName(rng)), phone: maskPhone(rng) });
+    }
+    let diff = target - GEN.reduce((s, c) => s + c.interns, 0), k = 0;
+    while (diff !== 0 && k < 100000) { const c = GEN[k % GEN.length]; if (diff > 0) { c.interns++; diff--; } else if (c.interns > 3) { c.interns--; diff++; } k++; }
+    GEN.forEach(c => (c.agreement = c.interns));
+  })();
+  const COMPANIES = BASE.concat(GEN);
+  const INSURERS = ["中国人民财产保险股份有限公司河源市分公司", "中国平安财产保险股份有限公司河源中心支公司", "中国太平洋财产保险股份有限公司河源中心支公司"];
+  const AREA_CODE = a => a.includes("深圳") ? "440300" : a.includes("东莞") ? "441900" : a.includes("惠州") ? "441300" : a.includes("广州") ? "440100" : "441600";
+  COMPANIES.forEach((c, i) => {
+    const r = makeRng(9100 + i);
+    c.depts = c.depts || IND_DEPT[c.industry] || ["智能制造专业部"];
+    if (!c.credit) c.credit = "91" + AREA_CODE(c.area) + "MA" + Array.from({ length: 7 }, () => "0123456789ABCDEFGHJKLMNPQRTUWXY"[r.int(0, 30)]).join("") + "0123456789X"[r.int(0, 10)];
+    c.scale = c.scale || (c.interns > 60 ? "1000 人以上" : c.interns > 30 ? "300–999 人" : c.interns > 12 ? "100–299 人" : "50–99 人");
+    c.since = c.since || 2014 + r.int(0, 10);
+    c.legal = c.legal || maskName(genName(r));
+    c.capital = c.capital || r.pick([200, 500, 1000, 3000, 5000, 10000]) + " 万元";
+    c.insurer = c.insurer || r.pick(INSURERS);
+    c.policy = c.policy || "PZAB2026" + AREA_CODE(c.area) + String(r.int(10000, 99999));
+    c.licExpire = c.licExpire || (i % 9 === 4 ? `2027-01-${pad(r.int(5, 28))}` : `${r.pick([2027, 2028, 2029])}-${pad(r.int(1, 12))}-${pad(r.int(1, 28))}`);
+    c.address = c.address || `${c.area}${r.pick(["兴业大道", "科技三路", "工业园二路", "沿江东路", "创业大道", "长安路"])} ${r.int(8, 268)} 号`;
+    const ms = ["主管", "工程师", "师傅", "经理", "组长"];
+    c.mentors = c.mentors || Array.from({ length: 1 + Math.min(3, Math.floor(c.interns / 14)) }, () => r.pick(DATA.genName(r).split("")) + r.pick(ms));
+    if (c.name === PERSONS.mentor.company) c.mentors[0] = PERSONS.mentor.name;
+    const sc = { A: [90, 97], B: [80, 89], C: [70, 79], D: [55, 69] };
+    c.hist = c.hist || [2023, 2024, 2025].filter(y => y >= c.since).map(y => { const rt = r.weighted([[c.rating, 6], ["A", 2], ["B", 3]]); return { year: y + " 年度", rating: rt, score: r.int(...sc[rt]), sat: r.int(86, 98), by: "招生与就业指导科" }; });
+    c.visits = c.visits || Array.from({ length: r.int(1, 3) }, (_, k) => ({ time: dAgo(8 + k * 21 + r.int(0, 6), r.int(9, 16), r.int(0, 59)), text: `${r.pick(["指导教师", "就业科", "专业部主任"])}到企业巡访：${r.pick(["查看实习岗位与住宿条件，学生反馈良好", "与企业人事核对考勤与报酬发放", "检查劳动防护用品配备情况", "与企业导师交流学生技能提升情况"])}` }));
+    c.logs = c.logs || [];
+  });
+  const companyById = id => COMPANIES.find(c => c.id === id);
+  const companyByName = n => COMPANIES.find(c => c.name === n);
+
+  // ---- 实习生：2024 级班级，共 SCHOOL.internsOnDuty 人 ----
+  const G24 = CLASSES.filter(c => c.grade === "2024级");
+  const CLS_BY_DEPT = {}; G24.forEach(c => (CLS_BY_DEPT[c.dept] = CLS_BY_DEPT[c.dept] || []).push(c));
+  const TEACHER_OF = {}; const rt = makeRng(3131);
+  G24.forEach(c => (TEACHER_OF[c.name] = maskName(genName(rt))));
+  TEACHER_OF["24电子1班"] = "邓*"; TEACHER_OF["24数控1班"] = "钟*文"; TEACHER_OF["24汽修1班"] = "梁*文";
+  const INTERNS = [];
+  (function () {
+    const ri = makeRng(5150); let seq = 0;
+    COMPANIES.forEach(c => {
+      for (let k = 0; k < c.interns; k++) {
+        const dept = ri.pick(c.depts.filter(d => CLS_BY_DEPT[d])); const cl = ri.pick(CLS_BY_DEPT[dept]);
+        const full = genName(ri);
+        const entDone = ri.chance(0.92), schDone = ri.chance(0.86);
+        INTERNS.push({
+          id: "SX" + (270001 + seq++), no: "2024" + String(DEPT_NAMES.indexOf(dept) + 1).padStart(2, "0") + String(ri.int(1000, 9999)), name: maskName(full), gender: ri.chance(0.6) ? "男" : "女",
+          cls: cl.name, dept, major: cl.major, companyId: c.id, company: c.name, post: ri.pick(IND_POST[c.industry] || ["实习员"]), mentor: ri.pick(c.mentors), teacher: TEACHER_OF[cl.name],
+          start: ri.pick(["2026-09-07", "2026-09-07", "2026-09-14", "2026-10-08"]), salary: ri.int(26, 42) * 100, checkin: ri.int(88, 100), journal: ri.chance(0.935), journals: ri.int(11, 13),
+          ent: entDone ? ri.int(70, 97) : null, sch: schDone ? ri.int(70, 96) : null, evalStatus: "", phone: maskPhone(ri),
+          agreeNo: "SF2027" + String(seq).padStart(5, "0"), agree: ri.weighted([["已生效", 96], ["变更待审", 2], ["待企业盖章", 1], ["待监护人签字", 1]]),
+          status: ri.weighted([["在岗", 97], ["请假", 2], ["换岗审批中", 1]]), lastVisit: dAgo(ri.int(3, 40))
+        });
+      }
+    });
+    // 主线人物落位（与 DOMAIN.RISKS、PERSONS 保持一致）
+    const seen = new Set();
+    DOMAIN.RISKS.forEach(r => {
+      if (seen.has(r.no)) return; seen.add(r.no);
+      const c = companyByName(r.company); if (!c) return;
+      const slot = INTERNS.find(x => x.companyId === c.id && !x.key);
+      if (!slot) return;
+      const cl = CLASSES.find(x => x.name === r.cls);
+      Object.assign(slot, { key: true, no: r.no, name: r.name, cls: r.cls, dept: r.dept, major: cl ? cl.major : slot.major, teacher: TEACHER_OF[r.cls] || slot.teacher });
+      if (!TEACHER_OF[r.cls]) TEACHER_OF[r.cls] = slot.teacher;
+      if (r.no === PERSONS.student.no) Object.assign(slot, { mentor: PERSONS.mentor.name, post: "加工中心操作员", ent: 94, sch: 92, checkin: 100, journal: true, journals: 13, salary: 3600, entNote: "该生操作规范，五轴加工中心上手快，本月完成 3 组零件质检零差错，服从车间安排。" });
+    });
+    INTERNS.forEach(i => (i.evalStatus = i.ent == null ? "待企业评" : i.sch == null ? "待学校评" : "已合成"));
+  })();
+  const scopedInterns = () => PC.scopeFilter(INTERNS);
+  const internOf = no => INTERNS.find(i => i.no === no);
+  function scopedCompanies() {
+    if (PC.scope.level === "school") return COMPANIES;
+    const ids = new Set(scopedInterns().map(i => i.companyId));
+    return COMPANIES.filter(c => ids.has(c.id));
+  }
+  const countIn = (c, list) => list.filter(i => i.companyId === c.id).length;
+
+  // ---- 实习批次 ----
+  const BATCHES = [
+    { id: "PC2027-01", name: "2027 届顶岗实习", grade: "2024级", type: "岗位实习（顶岗）", start: "2026-09-07", end: "2027-06-30", students: SCHOOL.internsOnDuty, companies: SCHOOL.partnerCompanies, status: "进行中", owner: "招生与就业指导科 · 叶*", ratio: "企业 60 : 学校 40", funnel: [1986, 1931, SCHOOL.internsOnDuty, 1514, 1138], phase: 3 },
+    { id: "PC2027-02", name: "2027 届现代学徒制（比亚迪订单班）", grade: "2024级", type: "现代学徒制", start: "2026-09-07", end: "2027-06-30", students: 86, companies: 1, status: "进行中", owner: "交通旅游专业部 · 曾*", ratio: "企业 70 : 学校 30", funnel: [90, 88, 86, 80, 72], phase: 3 },
+    { id: "PC2028-01", name: "2028 届跟岗实习", grade: "2025级", type: "跟岗实习", start: "2027-03-01", end: "2027-03-26", students: 0, companies: 0, status: "未开始", owner: "招生与就业指导科 · 叶*", ratio: "企业 50 : 学校 50", funnel: [0, 0, 0, 0, 0], phase: 0 },
+    { id: "PC2026-01", name: "2026 届顶岗实习", grade: "2023级", type: "岗位实习（顶岗）", start: "2025-09-08", end: "2026-06-30", students: 1796, companies: 118, status: "已结束", owner: "招生与就业指导科 · 叶*", ratio: "企业 60 : 学校 40", funnel: [1912, 1874, 1796, 1796, 1731], phase: 5 },
+    { id: "PC2025-01", name: "2025 届顶岗实习", grade: "2022级", type: "岗位实习（顶岗）", start: "2024-09-09", end: "2025-06-30", students: 1702, companies: 109, status: "已归档", owner: "招生与就业指导科 · 叶*", ratio: "企业 60 : 学校 40", funnel: [1810, 1766, 1702, 1702, 1630], phase: 5 }
+  ];
+  BATCHES.forEach(b => (b.logs = b.logs || [{ time: b.start + " 08:30", text: `批次创建并发布，负责人 ${esc(b.owner)}` }]));
+  BATCHES[0].logs.push({ time: "2026-09-01 10:00", text: "完成岗位分配 1,986 人" }, { time: "2026-09-06 17:20", text: "三方协议签订完成 1,931 份，实习责任险统一投保" }, { time: "2026-11-20 09:00", text: "发起中期考评（截止 12-20）", tone: "warn" });
+  const STAGES = ["分配", "签约", "在岗", "考评", "去向"];
+  const STAGE_GO = ["intern/post", "intern/agreement", "intern/process", "intern/eval", "intern/destination"];
+
+  // ---- 历史风险（已结案，仅供队列追溯） ----
+  const HIST_TPL = [
+    ["mid", "这周订单多，晚上加班到十点，回宿舍有点累。", ["晚上加班到十点"], "已与企业确认为临时赶单，已恢复正常班次。"],
+    ["low", "刚到岗位还不太适应，有点想家了，师傅人挺好。", ["有点想家了"], "指导老师电话沟通，学生情绪平稳。"],
+    ["mid", "这个月实习补贴比协议上说的少了两百块，不知道为什么。", ["比协议上说的少了两百块"], "企业核实为代扣餐费，已向学生说明并出具明细。"],
+    ["high", "冲压车间噪音很大，没有发耳塞，下班耳朵一直嗡嗡响。", ["没有发耳塞"], "已约谈企业，补发劳保用品并书面整改。"],
+    ["mid", "说好是做电工的，现在一直在仓库搬货。", ["一直在仓库搬货"], "已与企业协调调回电工岗位，岗位与协议一致。"],
+    ["mid", "连续两周单休，每天站十个小时，脚很痛。", ["每天站十个小时"], "已约谈企业，恢复每日 8 小时工作制及双休。"],
+    ["low", "宿舍六个人一间，热水只有晚上才有。", ["热水只有晚上才有"], "企业已调整热水供应时段。"]
+  ];
+  const HIST_RISKS = [];
+  (function () {
+    const rh = makeRng(6060);
+    for (let k = 0; k < 18; k++) {
+      const i = rh.pick(INTERNS.filter(x => !x.key)); const t = rh.pick(HIST_TPL); const d = rh.int(7, 70);
+      HIST_RISKS.push({ id: "FX" + String(900 - k).padStart(3, "0"), hist: true, level: t[0], no: i.no, name: i.name, cls: i.cls, dept: i.dept, company: i.company, week: `第 ${Math.max(1, 14 - Math.ceil(d / 7))} 周`, hits: t[2], text: t[1], suggestion: "", status: "closed", owner: "指导老师 · " + i.teacher, time: dAgo(d, rh.int(18, 22), rh.int(0, 59)), result: t[3], closedAt: dAgo(d - 2, 10, rh.int(0, 59)) });
+    }
+  })();
+
+  // =========================================================
+  // 公用：实习生详情抽屉
+  // =========================================================
+  function openIntern(i) {
+    const r = makeRng(parseInt(i.no.slice(-4), 10) || 1);
+    const weeks = Array.from({ length: 8 }, (_, k) => `第${7 + k}周`);
+    const rates = weeks.map((_, k) => Math.min(100, i.checkin + r.int(-6, 3) + (k === 7 ? 0 : 0)));
+    const ratio = evalCfg;
+    drawer({
+      title: `实习生 · ${esc(i.name)}`, width: 760,
+      body: (el) => {
+        el.innerHTML = `
+          <div class="row wrap" style="gap:8px;margin-bottom:12px;">${tag(i.status, i.status === "在岗" ? "ok" : "warn")}${tag(i.post, "brand")}<b style="font-size:15px;">${esc(i.name)}</b><span class="muted">${esc(i.no)} · ${esc(i.cls)}</span></div>
+          ${desc([["实习单位", `<a class="btn text" data-co="${i.companyId}">${esc(i.company)}</a>`, true], ["专业", esc(i.major)], ["专业部", esc(i.dept)], ["企业导师", esc(i.mentor)], ["指导教师", esc(i.teacher)], ["上岗日期", i.start], ["实习报酬", `<span class="num">¥${fmt(i.salary)}</span> / 月`], ["三方协议", tag(i.agree, i.agree === "已生效" ? "ok" : "warn")], ["实习责任险", tag("已投保", "ok")], ["最近巡访", i.lastVisit.slice(0, 10)], ["联系电话", i.phone]])}
+          <div class="grid g2 mt12">
+            ${card("近 8 周打卡率", chart.line({ labels: weeks, series: [{ name: "打卡率", data: rates, min: 80 }], height: 150, unit: "%" }))}
+            ${card("考评进度", `<div class="it-sum" style="grid-template-columns:repeat(3,1fr)"><div><span>企业考评</span><div class="it-score">${i.ent ?? "—"}</div></div><div><span>学校考评</span><div class="it-score">${i.sch ?? "—"}</div></div><div><span>合成（${ratio.ent}:${ratio.sch}）</span><div class="it-score" style="color:var(--accent)">${composite(i) ?? "—"}</div></div></div><div class="muted mt12" style="font-size:12px;">周记 ${i.journals}/14 篇 · 本周${i.journal ? "已提交" : "未提交"}</div>`)}
+          </div>
+          ${card("实习记录", timeline([
+            { time: `${TODAY} 08:${pad(r.int(10, 29))}`, text: `上班打卡 · ${esc(i.company.slice(0, 10))} 东门打卡点（围栏内）`, tone: "ok" },
+            { time: dAgo(1, 20, r.int(0, 59)), text: `提交第 14 周周记，AI 初审评分 ${r.int(80, 95)}` },
+            { time: i.lastVisit, text: `指导教师 ${esc(i.teacher)} 电话巡访，学生反馈正常` },
+            { time: i.start + " 08:00", text: "到岗报到，三方协议生效，实习责任险生效", tone: "ok" }
+          ]))}`;
+        UI.on(el, "click", "[data-co]", (e, b) => { document.querySelectorAll(".drawer [data-x]").forEach(x => x.click()); PC.go("intern/company-detail", { id: b.dataset.co }); });
+      },
+      footer: [{ text: "关闭" }]
+    });
+  }
+
+  // =========================================================
+  // 1. 实习批次
+  // =========================================================
+  PC.page("intern/batch", {
+    render(el, ctx) {
+      const I = scopedInterns();
+      const share = I.length / INTERNS.length;
+      const comps = new Set(I.map(i => i.companyId)).size;
+      const cur = BATCHES[0];
+      const fun = cur.funnel.map((v, k) => (k === 2 ? I.length : Math.round(v * share)));
+      const agreeOk = I.filter(i => i.agree === "已生效").length;
+      const byDept = DEPT_NAMES.map(d => ({ d, n: I.filter(i => i.dept === d).length })).filter(x => x.n);
+      el.innerHTML = `
+        ${PC.header({ title: "实习批次", desc: `按届别组织岗位分配、协议签订、在岗管理、考评与去向登记 · 当前视角：${esc(ctx.scope.label)}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出名单</button><button class="btn primary" data-new>${icon("add-line")}新建批次</button>` })}
+        ${kpis([
+          { label: "在岗实习", value: fmt(I.length), unit: "人", icon: "briefcase-4-line", foot: `${esc(cur.name)}` },
+          { label: "合作企业", value: fmt(comps), unit: "家", icon: "building-line", foot: `A 级 ${scopedCompanies().filter(c => c.rating === "A").length} 家` },
+          { label: "三方协议签订率", value: DATA.pct(agreeOk, I.length), unit: "%", icon: "contract-line", foot: `待处理 ${I.length - agreeOk} 份` },
+          { label: "实习责任险", value: "100", unit: "%", icon: "shield-check-line", foot: "统一投保 · 覆盖全部在岗" },
+          { label: "今日打卡率", value: "97.6", unit: "%", icon: "map-pin-user-line", foot: `异常待核实 ${ANOMALIES.filter(a => a.status === "待核实" && PC.scopeFilter([a]).length).length} 条` }
+        ], 5)}
+        <div class="it-g2">
+          <div class="card"><div class="card-hd"><h3>${esc(cur.name)} · 进度</h3><div class="row">${tag("进行中", "brand")}<span class="muted" style="font-size:12px;">${cur.start} 至 ${cur.end}</span></div></div>
+            <div class="card-bd">
+              <div class="it-stages">${STAGES.map((s, k) => `<div class="it-stage ${k === 3 ? "cur" : ""}" data-stage="${k}"><div class="k"><span>${s}</span>${k < 3 ? tag("已完成", "ok") : k === 3 ? tag("进行中", "brand") : tag("登记中", "")}</div><div class="v">${fmt(fun[k])}</div><div class="m">${k ? "转化 " + DATA.pct(fun[k], fun[0]) + "%" : "岗位分配人数"}</div></div>`).join("")}</div>
+              <div class="row between mt16" style="margin-bottom:8px;"><span class="muted" style="font-size:12px;">进度漏斗（点击阶段进入对应管理页）</span><span class="muted" style="font-size:12px;">考评截止 2026-12-20 · 去向登记截止 2027-06-30</span></div>
+              ${chart.funnel({ items: STAGES.map((s, k) => ({ label: s, value: fun[k], color: k === 3 ? "#E8710A" : undefined })) })}
+            </div></div>
+          ${card("在岗分布", `${byDept.length ? chart.hbar({ items: byDept.map(x => ({ label: x.d, value: x.n, display: fmt(x.n) + " 人" })) }) : UI.empty("当前视角无在岗学生")}
+            <div class="mt16 muted" style="font-size:12px;line-height:1.8;">实习地域：河源市内 ${DATA.pct(I.filter(i => !/深圳|东莞|惠州|广州/.test(companyById(i.companyId).area)).length, I.length || 1)}% · 珠三角 ${DATA.pct(I.filter(i => /深圳|东莞|惠州|广州/.test(companyById(i.companyId).area)).length, I.length || 1)}%<br>平均实习报酬 ¥${fmt(Math.round(I.reduce((s, i) => s + i.salary, 0) / (I.length || 1)))} / 月</div>`)}
+        </div>
+        <div class="card" data-tbl></div>`;
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, data: BATCHES, selectable: true, toolbar: "", toolbarLeft: `<b>批次列表</b>`,
+        filters: [
+          { key: "q", placeholder: "批次名称 / 编号", match: (r, v) => (r.name + r.id).includes(v) },
+          { key: "status", label: "状态", type: "select", options: ["未开始", "进行中", "已结束", "已归档"], width: 120 },
+          { key: "type", label: "类型", type: "select", options: ["岗位实习（顶岗）", "跟岗实习", "认识实习", "现代学徒制"], width: 150 }
+        ],
+        batchActions: [{ text: "导出所选批次", icon: "download-2-line", onClick: (rows, api) => { STORE.log(ME, "导出实习批次", rows.map(r => r.id).join("、"), "成功", "学生姓名、手机号已脱敏"); toast(`已导出 ${rows.length} 个批次名单（已脱敏）`, "ok"); api.clearSelection(); } }],
+        columns: [
+          { title: "批次编号", width: 110, render: r => `<span class="num">${r.id}</span>` },
+          { title: "批次名称", render: r => `<b>${esc(r.name)}</b>` },
+          { title: "年级", width: 80, render: r => r.grade },
+          { title: "实习类型", render: r => esc(r.type) },
+          { title: "起止日期", render: r => `<span class="num">${r.start} ~ ${r.end}</span>` },
+          { title: "学生", align: "right", render: r => `<span class="num">${fmt(r.id === cur.id ? I.length : PC.scopeNum(r.students))}</span>` },
+          { title: "企业", align: "right", render: r => `<span class="num">${fmt(r.id === cur.id ? comps : r.companies)}</span>` },
+          { title: "进度", width: 150, render: r => UI.progress(Math.round(r.phase / 5 * 100), r.phase >= 5 ? "ok" : "") },
+          { title: "状态", width: 80, render: r => tag(r.status, { "进行中": "brand", "未开始": "", "已结束": "ok", "已归档": "", "已发布": "accent" }[r.status]) },
+          { title: "负责人", render: r => `<span class="muted">${esc(r.owner)}</span>` },
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "view", text: "详情" }]) }
+        ],
+        onRowClick: r => openBatch(r), onOp: (op, r) => openBatch(r)
+      });
+      function openBatch(b) {
+        const isCur = b.id === cur.id;
+        const f = isCur ? fun : b.funnel;
+        const deptRows = isCur ? byDept : [];
+        const d = drawer({
+          title: `实习批次 · ${esc(b.name)}`, width: 760,
+          body: `<div class="row wrap" style="gap:8px;margin-bottom:14px;">${tag(b.status, b.status === "进行中" ? "brand" : b.status === "已结束" ? "ok" : "")}${tag(b.type, "brand")}<span class="muted">${b.id}</span></div>
+            ${steps(STAGES.map((s, k) => ({ label: s, meta: f[k] ? fmt(f[k]) + " 人" : "", state: k < b.phase ? "done" : k === b.phase ? "cur" : "" })))}
+            <div class="mt16">${desc([["届别 / 年级", `${esc(b.name.slice(0, 7))} · ${b.grade}`], ["实习类型", esc(b.type)], ["实习期限", `${b.start} 至 ${b.end}`], ["成绩合成", esc(b.ratio)], ["负责人", esc(b.owner)], ["实习责任险", "学校统一投保（人保财险）"], ["周记要求", "每周 1 篇，不少于 300 字"], ["打卡要求", "每日上、下班各 1 次，电子围栏校验"]])}</div>
+            ${deptRows.length ? `<div class="card mt12"><div class="card-hd"><h3>分专业部进度</h3></div><div class="card-bd flush"><table class="tbl"><thead><tr><th>专业部</th><th style="text-align:right">在岗</th><th style="text-align:right">企业</th><th style="text-align:right">协议签订</th><th style="text-align:right">企业已评</th><th style="text-align:right">周记提交</th></tr></thead><tbody>${deptRows.map(x => { const L = I.filter(i => i.dept === x.d); return `<tr><td>${esc(x.d)}</td><td class="c-num">${fmt(L.length)}</td><td class="c-num">${new Set(L.map(i => i.companyId)).size}</td><td class="c-num">${DATA.pct(L.filter(i => i.agree === "已生效").length, L.length)}%</td><td class="c-num">${DATA.pct(L.filter(i => i.ent != null).length, L.length)}%</td><td class="c-num">${DATA.pct(L.filter(i => i.journal).length, L.length)}%</td></tr>`; }).join("")}</tbody></table></div></div>` : ""}
+            ${card("批次记录", timeline(b.logs.slice().reverse()))}`,
+          footer: b.status === "未开始" ? [{ text: "取消" }, { text: "发布批次", type: "primary", onClick: () => { b.status = "已发布"; b.logs.push({ time: nowStr(), text: `${ME} 发布批次，已通知各专业部开展岗位对接`, tone: "ok" }); STORE.log(ME, "发布实习批次", `${b.id} ${b.name}`); toast("批次已发布，已推送至各专业部与指导教师", "ok"); t.reload(); } }]
+            : b.status === "进行中" ? [{ text: "关闭" }, { text: "发送考评提醒", onClick: () => { b.logs.push({ time: nowStr(), text: `${ME} 向未完成考评的企业导师发送提醒（${INTERNS.filter(i => i.ent == null).length} 人）`, tone: "warn" }); STORE.log(ME, "发送实习考评提醒", b.id); toast(`已向 ${new Set(INTERNS.filter(i => i.ent == null).map(i => i.companyId)).size} 家企业导师推送考评提醒`, "ok"); } }, { text: "进入考评", type: "primary", onClick: () => PC.go("intern/eval") }]
+            : b.status === "已结束" ? [{ text: "关闭" }, { text: "归档", type: "primary", onClick: () => { b.status = "已归档"; b.logs.push({ time: nowStr(), text: `${ME} 归档批次，资料移交档案室`, tone: "ok" }); STORE.log(ME, "归档实习批次", b.id); toast("批次已归档", "ok"); t.reload(); } }]
+            : [{ text: "关闭" }]
+        });
+        return d;
+      }
+      UI.on(el, "click", "[data-stage]", (e, b) => PC.go(STAGE_GO[+b.dataset.stage]));
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出实习名单", `${cur.name}（${ctx.scope.label}）`, "成功", "学生手机号已脱敏"); toast(`已导出《${cur.name}在岗名单.xlsx》（${fmt(I.length)} 人，手机号已脱敏）`, "ok"); });
+      UI.on(el, "click", "[data-new]", () => {
+        const fields = [
+          { key: "name", label: "批次名称", required: true, placeholder: "例：2028 届顶岗实习", full: true },
+          { key: "grade", label: "实习年级", type: "select", options: ["2025级", "2024级", "2026级"], required: true },
+          { key: "type", label: "实习类型", type: "select", options: ["岗位实习（顶岗）", "跟岗实习", "认识实习", "现代学徒制"], required: true },
+          { key: "start", label: "开始日期", type: "date", required: true, value: "2027-03-01" },
+          { key: "end", label: "结束日期", type: "date", required: true },
+          { key: "dept", label: "适用专业部", type: "select", options: ["全部专业部"].concat(DEPT_NAMES) },
+          { key: "owner", label: "批次负责人", type: "select", options: ["招生与就业指导科 · 叶*", "智能制造专业部 · 刘*", "电子信息专业部 · 何*", "交通旅游专业部 · 曾*", "商务管理专业部 · 温*", "艺术教育专业部 · 罗*"] },
+          { key: "ratio", label: "成绩合成比例", type: "select", options: ["企业 60 : 学校 40", "企业 50 : 学校 50", "企业 70 : 学校 30"] },
+          { key: "checkin", label: "打卡规则", type: "select", options: ["每日上、下班各 1 次", "每日 1 次", "按排班打卡"] },
+          { key: "ins", label: "实习责任险", type: "radio", options: ["学校统一投保", "企业投保"], value: "学校统一投保" },
+          { key: "remark", label: "说明", type: "textarea", full: true, placeholder: "岗位安排原则、安全教育要求等" }
+        ];
+        drawer({
+          title: "新建实习批次", width: 760, body: `<div class="it-banner mb12" style="margin-bottom:14px;">${icon("information-line")}依据《职业学校学生实习管理规定》：岗位实习一般为 6 个月，不得安排加班和夜班，学校应为实习学生投保实习责任保险。</div>${form(fields)}`,
+          footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => {
+            const v = readForm(dd.body, fields); if (!v) return false;
+            if (v.end <= v.start) { const fi = dd.body.querySelector('.fi[data-k="end"]'); fi.classList.add("err"); fi.insertAdjacentHTML("beforeend", `<div class="errmsg">结束日期须晚于开始日期</div>`); return false; }
+            const b = { id: "PC" + (v.grade === "2025级" ? "2028" : v.grade === "2026级" ? "2029" : "2027") + "-" + pad(BATCHES.length + 1), name: v.name, grade: v.grade, type: v.type, start: v.start, end: v.end, students: 0, companies: 0, status: "未开始", owner: v.owner, ratio: v.ratio, funnel: [0, 0, 0, 0, 0], phase: 0, logs: [{ time: nowStr(), text: `${ME} 创建批次（${esc(v.dept)}，${esc(v.checkin)}，${esc(v.ins)}）` }] };
+            BATCHES.splice(1, 0, b);
+            STORE.log(ME, "新建实习批次", `${b.id} ${b.name}`);
+            toast(`已创建批次「${b.name}」，下一步进行岗位分配`, "ok"); t.reload();
+          } }]
+        });
+      });
+    }
+  });
+
+  // =========================================================
+  // 2. 企业库
+  // =========================================================
+  function rateCompany(c, done) {
+    const fields = [
+      { key: "rating", label: "评定等级", type: "radio", options: ["A", "B", "C", "D"], value: c.rating === "未评级" ? "B" : c.rating, required: true },
+      { key: "score", label: "综合得分", type: "number", required: true, value: (c.hist[c.hist.length - 1] || {}).score || 85, hint: "A ≥ 90，B 80–89，C 70–79，D < 70（暂停合作）" },
+      { key: "cycle", label: "评定周期", type: "select", options: ["2026 年度", "2026 年秋季复评", "专项评定"] },
+      { key: "sat", label: "学生满意度 %", type: "number", value: 92 },
+      { key: "basis", label: "评定依据", type: "textarea", full: true, required: true, value: `岗位与协议一致性、劳动防护、报酬发放、企业导师带教、风险事件 ${DOMAIN.RISKS.filter(r => r.company === c.name).length} 起` }
+    ];
+    modal({
+      title: `企业评级 · ${esc(c.name)}`, width: 720, body: form(fields),
+      footer: [{ text: "取消" }, { text: "确认评级", type: "primary", onClick: m => {
+        const v = readForm(m.body, fields); if (!v) return false;
+        const old = c.rating; c.rating = v.rating;
+        c.hist.push({ year: v.cycle, rating: v.rating, score: +v.score, sat: +v.sat || 0, by: ME });
+        c.logs.unshift({ time: nowStr(), text: `${ME} 评级 ${old} → ${v.rating}（${v.score} 分）：${esc(v.basis)}`, tone: v.rating === "D" ? "danger" : "ok" });
+        STORE.log(ME, "企业评级", `${c.name} ${old}→${v.rating}`);
+        STORE.emit("company:update", { company: c });
+        toast(v.rating === "D" ? "已评为 D 级并暂停合作，在岗学生需在 30 日内完成转岗" : `已评定为 ${v.rating} 级`, v.rating === "D" ? "warn" : "ok");
+        done && done();
+      } }]
+    });
+  }
+  function newCompany(done) {
+    const fields = [
+      { key: "name", label: "企业名称", required: true, full: true, placeholder: "与营业执照一致" },
+      { key: "credit", label: "统一社会信用代码", required: true, placeholder: "18 位" },
+      { key: "industry", label: "所属行业", type: "select", options: Object.keys(IND_DEPT), required: true },
+      { key: "area", label: "所在区域", type: "select", options: ["源城区", "河源高新区", "江东新区", "东源县", "龙川县", "紫金县", "和平县", "连平县", "深圳", "东莞", "惠州", "广州"] },
+      { key: "scale", label: "企业规模", type: "select", options: ["50–99 人", "100–299 人", "300–999 人", "1000 人以上"] },
+      { key: "legal", label: "法定代表人" },
+      { key: "coop", label: "合作形式", type: "select", options: ["校外实习基地", "订单班", "现代学徒制", "产业学院"] },
+      { key: "contact", label: "联系人", required: true },
+      { key: "phone", label: "联系电话", required: true },
+      { key: "licExpire", label: "资质有效期至", type: "date", value: "2029-12-31" },
+      { key: "lic", label: "营业执照", type: "upload", placeholder: "PDF / JPG" },
+      { key: "safe", label: "安全生产相关证明", type: "upload", placeholder: "PDF / JPG" },
+      { key: "remark", label: "备注", type: "textarea", full: true }
+    ];
+    drawer({
+      title: "新增合作企业", width: 760, body: form(fields),
+      footer: [{ text: "取消" }, { text: "提交审核", type: "primary", onClick: dd => {
+        const v = readForm(dd.body, fields); if (!v) return false;
+        if (!/^[0-9A-Z]{18}$/.test(v.credit.toUpperCase())) { const fi = dd.body.querySelector('.fi[data-k="credit"]'); fi.classList.add("err"); fi.insertAdjacentHTML("beforeend", `<div class="errmsg">统一社会信用代码应为 18 位数字或大写字母</div>`); return false; }
+        if (companyByName(v.name)) { toast("企业已存在于企业库", "warn"); return false; }
+        const c = { id: "QY" + String(COMPANIES.length + 1).padStart(3, "0"), name: v.name, industry: v.industry, area: v.area, interns: 0, agreement: 0, rating: "未评级", risk: 0, contact: DATA.maskName(v.contact), phone: v.phone.length >= 11 ? v.phone.slice(0, 3) + "****" + v.phone.slice(-4) : v.phone, credit: v.credit.toUpperCase(), scale: v.scale, legal: v.legal ? maskName(v.legal) : "", licExpire: v.licExpire, since: 2026, depts: IND_DEPT[v.industry], mentors: ["待指定"], hist: [], visits: [], logs: [{ time: nowStr(), text: `${ME} 新增企业（${esc(v.coop)}），待实地考察与评级` }] };
+        c.insurer = INSURERS[0]; c.policy = "待投保"; c.capital = "—"; c.address = c.area;
+        COMPANIES.push(c);
+        STORE.log(ME, "新增合作企业", c.name, "成功", "联系电话已脱敏");
+        toast("企业已加入企业库，状态：待评级", "ok");
+        done && done(c);
+      } }]
+    });
+  }
+
+  PC.page("intern/company", {
+    render(el, ctx) {
+      const I = scopedInterns();
+      const list = () => scopedCompanies();
+      const riskOf = c => DOMAIN.RISKS.filter(r => r.company === c.name && r.status !== "closed").length;
+      const expSoon = c => c.licExpire && c.licExpire <= "2027-02-04";
+      const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "合作企业", value: list().length, unit: "家", icon: "building-line", foot: ctx.scope.level === "school" ? `口径：${SCHOOL.partnerCompanies} 家` : `当前视角：${esc(ctx.scope.label)}` },
+        { label: "A 级企业", value: list().filter(c => c.rating === "A").length, unit: "家", icon: "award-line", foot: "优先安排岗位" },
+        { label: "在岗学生", value: fmt(I.length), unit: "人", icon: "team-line" },
+        { label: "资质临期", value: list().filter(expSoon).length, unit: "家", icon: "file-shield-2-line", tone: list().some(expSoon) ? "warn" : "", foot: "60 日内到期" },
+        { label: "存在风险", value: list().filter(c => riskOf(c)).length, unit: "家", icon: "alarm-warning-line", tone: list().some(c => riskOf(c)) ? "danger" : "", foot: "AI 风险未结案" }
+      ], 5);
+      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；评级结果用于岗位分配优先级", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
+        <div data-kpi></div><div class="card" data-tbl></div>`;
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", selectable: true, pageSize: 10, dataFn: list,
+        filters: [
+          { key: "q", placeholder: "企业名称 / 信用代码", match: (r, v) => (r.name + r.credit).includes(v) },
+          { key: "industry", label: "行业", type: "select", options: Object.keys(IND_DEPT), width: 120 },
+          { key: "rating", label: "评级", type: "select", options: ["A", "B", "C", "D", "未评级"], width: 100 },
+          { key: "risk", label: "风险", type: "select", options: [{ value: "1", label: "有未结风险" }, { value: "lic", label: "资质临期" }], match: (r, v) => v === "1" ? riskOf(r) > 0 : expSoon(r), width: 120 }
+        ],
+        batchActions: [
+          { text: "导出所选", icon: "download-2-line", onClick: (rows, api) => { STORE.log(ME, "导出企业信息", rows.length + " 家"); toast(`已导出 ${rows.length} 家企业档案`, "ok"); api.clearSelection(); } },
+          { text: "安排巡访", icon: "route-line", onClick: (rows, api) => { rows.forEach(c => c.visits.unshift({ time: nowStr(), text: `${ME} 安排指导教师巡访（计划本周内完成）`, plan: true })); STORE.log(ME, "批量安排企业巡访", rows.length + " 家"); toast(`已为 ${rows.length} 家企业安排巡访任务，推送至对应指导教师`, "ok"); api.clearSelection(); } }
+        ],
+        columns: [
+          { title: "企业名称", render: r => `<a class="btn text" style="padding:0" data-op="detail">${esc(r.name)}</a>${expSoon(r) ? " " + tag("资质临期", "warn") : ""}` },
+          { title: "行业", render: r => esc(r.industry) },
+          { title: "区域", render: r => `<span class="muted">${esc(r.area)}</span>` },
+          { title: "评级", width: 76, render: r => tag(...RATING[r.rating]) },
+          { title: "在岗", align: "right", render: r => `<span class="num">${countIn(r, I)}</span>` },
+          { title: "对接专业部", render: r => `<span class="muted">${r.depts.map(shortDept).join("、")}</span>` },
+          { title: "实习责任险", render: r => r.policy === "待投保" ? tag("待投保", "warn") : tag("已投保", "ok") },
+          { title: "风险", width: 70, render: r => riskOf(r) ? tag(riskOf(r) + " 起", "danger") : `<span class="muted">—</span>` },
+          { title: "合作起始", render: r => `<span class="num">${r.since}</span>` },
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "detail", text: "详情" }, { op: "rate", text: "评级" }]) }
+        ],
+        onRowClick: r => PC.go("intern/company-detail", { id: r.id }),
+        onOp: (op, r) => op === "rate" ? rateCompany(r, () => { t.reload(); renderKpi(); }) : PC.go("intern/company-detail", { id: r.id })
+      });
+      UI.on(el, "click", "[data-new]", () => newCompany(c => { t.reload(); renderKpi(); }));
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出企业库", ctx.scope.label); toast(`已导出《合作企业库.xlsx》（${list().length} 家）`, "ok"); });
+    }
+  });
+
+  // ---- 企业详情（隐藏页） ----
+  PC.page("intern/company-detail", {
+    title: "企业详情", parent: "intern/company", multi: true,
+    tabTitle: p => { const c = companyById(p.id); return c ? c.name.replace(/有限公司|股份/g, "").slice(0, 10) : "企业详情"; },
+    render(el, ctx) {
+      const c = companyById(ctx.params.id) || COMPANIES[0];
+      const I = scopedInterns().filter(i => i.companyId === c.id);
+      const allI = INTERNS.filter(i => i.companyId === c.id);
+      const risks = DOMAIN.RISKS.concat(HIST_RISKS).filter(r => r.company === c.name);
+      const last = c.hist[c.hist.length - 1];
+      el.innerHTML = `
+        <div class="card"><div class="profile-hd">
+          <div class="avatar-lg">${icon("building-line")}</div>
+          <div class="grow"><h2>${esc(c.name)} ${tag(...RATING[c.rating])} ${tag(c.industry, "brand")}${c.licExpire <= "2027-02-04" ? " " + tag("资质临期", "warn") : ""}</h2>
+            <div class="meta"><span>统一社会信用代码 <span class="num">${c.credit}</span></span><span>${esc(c.area)}</span><span>合作始于 ${c.since} 年</span><span>联系人 ${esc(c.contact)} ${esc(c.phone)}</span></div></div>
+          <div class="row"><button class="btn" data-visit>${icon("route-line")}巡访登记</button><button class="btn" data-rate>${icon("award-line")}评级</button><button class="btn primary" data-assign>${icon("user-add-line")}安排实习生</button></div>
+        </div></div>
+        ${kpis([
+          { label: "在岗学生", value: allI.length, unit: "人", icon: "team-line", foot: ctx.scope.level !== "school" ? `当前视角 ${I.length} 人` : `企业导师 ${c.mentors.length} 名` },
+          { label: "三方协议", value: allI.filter(i => i.agree === "已生效").length, unit: "份", icon: "contract-line", foot: `待处理 ${allI.filter(i => i.agree !== "已生效").length} 份` },
+          { label: "最近考评", value: last ? last.score : "—", unit: last ? "分" : "", icon: "award-line", foot: last ? `${esc(last.year)} · ${last.rating} 级` : "待评级" },
+          { label: "风险记录", value: risks.length, unit: "起", icon: "alarm-warning-line", tone: risks.some(r => r.status !== "closed") ? "danger" : "", foot: `未结案 ${risks.filter(r => r.status !== "closed").length} 起` },
+          { label: "平均实习报酬", value: allI.length ? fmt(Math.round(allI.reduce((s, i) => s + i.salary, 0) / allI.length)) : "—", unit: "元/月", icon: "money-cny-circle-line", foot: "不低于同岗试用期工资 80%" }
+        ], 5)}
+        <div class="card" data-tabs></div>`;
+      const tabsEl = el.querySelector("[data-tabs]");
+      UI.tabs(tabsEl, [
+        { key: "qual", label: "资质信息", render: bd => {
+          const docs = [["营业执照", "file-text-line", `有效期至 ${c.licExpire}`, c.licExpire <= "2027-02-04" ? "warn" : "ok"], ["安全生产标准化证书", "shield-check-line", "三级 · 有效期至 2028-06-30", "ok"], ["实习责任保险保单", "file-shield-2-line", `${esc(c.insurer)} · ${c.policy}`, c.policy === "待投保" ? "warn" : "ok"], ["校企合作协议", "contract-line", `${c.since}-09-01 签订 · 每 3 年续签`, "ok"], ["实习岗位安全评估表", "survey-line", "2026-08-20 实地评估 · 合格", "ok"]];
+          bd.innerHTML = `<div class="card-bd"><div class="grid" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;">
+            <div>${desc([["企业名称", esc(c.name), true], ["法定代表人", esc(c.legal)], ["注册资本", esc(c.capital)], ["企业规模", esc(c.scale)], ["所属行业", esc(c.industry)], ["对接专业部", c.depts.map(esc).join("、"), true], ["企业地址", esc(c.address), true], ["企业导师", c.mentors.map(esc).join("、"), true]])}</div>
+            <div>${docs.map((x, k) => `<div class="it-doc"><span class="ico-box">${icon(x[1])}</span><div class="grow"><div>${x[0]}</div><div class="muted" style="font-size:12px;">${x[2]}</div></div>${tag(x[3] === "ok" ? "有效" : "需更新", x[3])}<button class="btn text" data-doc="${k}">更新</button></div>`).join("")}</div>
+          </div></div>`;
+          UI.on(bd, "click", "[data-doc]", (e, b) => {
+            const doc = docs[+b.dataset.doc]; const f = [{ key: "exp", label: "新有效期至", type: "date", required: true, value: "2029-12-31" }, { key: "file", label: "扫描件", type: "upload", placeholder: "PDF / JPG" }];
+            modal({ title: `更新资质 · ${doc[0]}`, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; if (+b.dataset.doc === 0) c.licExpire = v.exp; if (+b.dataset.doc === 2 && c.policy === "待投保") c.policy = "PZAB2026441600" + String(Date.now()).slice(-5); c.logs.unshift({ time: nowStr(), text: `${ME} 更新资质「${doc[0]}」，有效期至 ${v.exp}` }); STORE.log(ME, "更新企业资质", `${c.name} ${doc[0]}`); toast("资质已更新", "ok"); ctx.refresh(); } }] });
+          });
+        } },
+        { key: "stu", label: "在岗学生", badge: I.length, render: bd => {
+          table(bd, {
+            rowKey: "id", pageSize: 10, data: I, toolbar: `<button class="btn sm" data-x-exp>${icon("download-2-line")}导出</button>`, toolbarLeft: `<span class="muted">企业导师 ${c.mentors.map(esc).join("、")}</span>`,
+            filters: [{ key: "q", placeholder: "姓名 / 学号", match: (r, v) => (r.name + r.no).includes(v) }, { key: "post", label: "岗位", type: "select", options: [...new Set(I.map(i => i.post))], width: 140 }],
+            columns: [
+              { title: "学号", render: r => `<span class="num">${r.no}</span>` }, { title: "姓名", render: r => esc(r.name) }, { title: "班级", render: r => esc(r.cls) },
+              { title: "岗位", render: r => esc(r.post) }, { title: "企业导师", render: r => esc(r.mentor) }, { title: "指导教师", render: r => esc(r.teacher) },
+              { title: "打卡率", width: 140, render: r => UI.progress(r.checkin, r.checkin < 92 ? "warn" : "") }, { title: "本周周记", render: r => r.journal ? tag("已提交", "ok") : tag("未提交", "warn") },
+              { title: "状态", render: r => tag(r.status, r.status === "在岗" ? "ok" : "warn") }
+            ],
+            onRowClick: r => openIntern(r)
+          });
+          UI.on(bd, "click", "[data-x-exp]", () => { STORE.log(ME, "导出企业在岗名单", c.name, "成功", "手机号已脱敏"); toast(`已导出在岗名单（${I.length} 人）`, "ok"); });
+        } },
+        { key: "eval", label: "历史考评", render: bd => {
+          bd.innerHTML = `<div class="card-bd"><div class="grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;">
+            <div>${c.hist.length ? chart.line({ labels: c.hist.map(h => h.year.replace(" 年度", "")), series: [{ name: "综合得分", data: c.hist.map(h => h.score), min: 50 }, { name: "学生满意度", data: c.hist.map(h => h.sat), color: "#E8710A" }], height: 200 }) + chart.legend([{ label: "综合得分" }, { label: "学生满意度", color: "#E8710A" }]) : UI.empty("暂无考评记录")}</div>
+            <div><table class="tbl"><thead><tr><th>评定周期</th><th>等级</th><th style="text-align:right">得分</th><th style="text-align:right">满意度</th><th>评定人</th></tr></thead><tbody>${c.hist.slice().reverse().map(h => `<tr><td>${esc(h.year)}</td><td>${tag(...RATING[h.rating])}</td><td class="c-num">${h.score}</td><td class="c-num">${h.sat}%</td><td class="muted">${esc(h.by)}</td></tr>`).join("") || `<tr><td colspan="5"><div class="tbl-empty">暂无</div></td></tr>`}</tbody></table></div>
+          </div></div>`;
+        } },
+        { key: "risk", label: "风险记录", badge: risks.filter(r => r.status !== "closed").length || "", render: bd => {
+          table(bd, {
+            rowKey: "id", pageSize: 10, data: risks, pager: risks.length > 10 ? undefined : false,
+            columns: [
+              { title: "等级", width: 70, render: r => tag(LV[r.level][0], LV[r.level][1]) }, { title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.cls)}</span>` },
+              { title: "周次", render: r => r.week }, { title: "AI 命中", render: r => r.hits.map(h => tag(h, "accent")).join(" ") || `<span class="muted">—</span>` },
+              { title: "状态", render: r => tag(RS[r.status][0], RS[r.status][1]) }, { title: "处置结果", render: r => `<span class="muted ellipsis" style="max-width:240px;display:inline-block;">${esc(r.result || "—")}</span>` },
+              { title: "时间", render: r => `<span class="num">${r.time.slice(5)}</span>` }
+            ],
+            onRowClick: r => openRisk(r, () => ctx.refresh())
+          });
+        } },
+        { key: "agree", label: "三方协议", render: bd => {
+          table(bd, {
+            rowKey: "id", pageSize: 10, data: allI, filters: [{ key: "agree", label: "状态", type: "select", options: ["已生效", "变更待审", "待企业盖章", "待监护人签字"], width: 140 }],
+            columns: [
+              { title: "协议编号", render: r => `<span class="num">${r.agreeNo}</span>` }, { title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.cls)}</span>` },
+              { title: "岗位", render: r => esc(r.post) }, { title: "实习期限", render: r => `<span class="num">${r.start} ~ 2027-06-30</span>` },
+              { title: "报酬", align: "right", render: r => `<span class="num">¥${fmt(r.salary)}</span>` }, { title: "状态", render: r => tag(r.agree, r.agree === "已生效" ? "ok" : "warn") }
+            ],
+            onRowClick: r => openAgreement(r, () => ctx.refresh())
+          });
+        } },
+        { key: "log", label: "巡访与日志", render: bd => {
+          const items = c.logs.concat(c.visits).sort((a, b) => b.time.localeCompare(a.time));
+          bd.innerHTML = `<div class="card-bd">${items.length ? timeline(items.map(x => ({ time: x.time, text: (x.plan ? tag("计划", "accent") + " " : "") + x.text, tone: x.tone }))) : UI.empty("暂无记录")}</div>`;
+        } }
+      ]);
+      UI.on(el, "click", "[data-rate]", () => rateCompany(c, () => ctx.refresh()));
+      UI.on(el, "click", "[data-visit]", () => {
+        const f = [
+          { key: "who", label: "巡访人", type: "select", options: [...new Set(allI.map(i => "指导教师 · " + i.teacher))].slice(0, 6).concat(["招生与就业指导科 · 叶*"]), required: true },
+          { key: "way", label: "巡访方式", type: "radio", options: ["实地巡访", "视频巡访", "电话巡访"], value: "实地巡访" },
+          { key: "time", label: "巡访时间", type: "datetime", value: TODAY + "T10:00" },
+          { key: "cnt", label: "访谈学生数", type: "number", value: Math.min(8, allI.length) },
+          { key: "content", label: "巡访记录", type: "textarea", full: true, required: true, placeholder: "岗位、住宿、劳动防护、报酬发放、学生思想动态等" },
+          { key: "photo", label: "现场照片", type: "upload", placeholder: "可多张", full: true }
+        ];
+        drawer({ title: `巡访登记 · ${esc(c.name)}`, width: 560, body: form(f).replace('class="form"', 'class="form" style="grid-template-columns:1fr"'), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; c.visits.unshift({ time: v.time.replace("T", " "), text: `${esc(v.who)} ${v.way}（访谈 ${v.cnt} 人）：${esc(v.content)}`, tone: "ok" }); STORE.log(ME, "登记企业巡访", c.name); toast("巡访记录已保存", "ok"); ctx.refresh(); } }] });
+      });
+      UI.on(el, "click", "[data-assign]", () => {
+        if (c.rating === "D") { toast("D 级企业已暂停合作，不能安排实习生", "warn"); return; }
+        const pool = INTERNS.filter(i => c.depts.includes(i.dept) && i.companyId !== c.id).slice(0, 40);
+        const f = [{ key: "stu", label: "学生（换岗 / 待岗）", type: "select", required: true, placeholder: "请选择", options: pool.map(i => ({ value: i.id, label: `${i.name} · ${i.cls} · 现 ${i.company.slice(0, 8)}` })) }, { key: "post", label: "岗位", type: "select", options: IND_POST[c.industry] || ["实习员"] }, { key: "mentor", label: "企业导师", type: "select", options: c.mentors }, { key: "date", label: "到岗日期", type: "date", value: "2026-12-07" }];
+        modal({ title: "安排实习生（换岗）", width: 720, body: form(f) + `<div class="muted mt12" style="font-size:12px;">保存后将生成三方协议变更，待学生、监护人、企业三方确认后生效。</div>`, footer: [{ text: "取消" }, { text: "确认安排", type: "primary", onClick: m => {
+          const v = readForm(m.body, f); if (!v) return false;
+          const s = INTERNS.find(i => i.id === v.stu); const from = companyById(s.companyId);
+          from.interns--; c.interns++;
+          Object.assign(s, { companyId: c.id, company: c.name, post: v.post, mentor: v.mentor, agree: "变更待审", status: "换岗审批中", start: v.date });
+          c.logs.unshift({ time: nowStr(), text: `${ME} 安排 ${esc(s.name)}（${esc(s.cls)}）由 ${esc(from.name)} 换岗至本企业 ${esc(v.post)}` });
+          STORE.log(ME, "安排实习换岗", `${s.name} ${from.name}→${c.name}`);
+          toast(`已安排 ${s.name} 换岗，三方协议变更待确认`, "ok"); ctx.refresh();
+        } }] });
+      });
+    }
+  });
+
+  // =========================================================
+  // 3. 岗位库（◐）
+  // =========================================================
+  const POSTS = [];
+  (function () {
+    const rp = makeRng(7171);
+    COMPANIES.slice(0, 40).forEach((c, k) => {
+      const ps = IND_POST[c.industry] || ["实习员"];
+      ps.slice(0, k % 3 === 0 ? 2 : 1).forEach(p => {
+        const need = rp.int(4, 30); const filled = INTERNS.filter(i => i.companyId === c.id && i.post === p).length;
+        POSTS.push({ id: "GW" + (2027001 + POSTS.length), name: p, companyId: c.id, company: c.name, industry: c.industry, depts: c.depts, dept: c.depts[0], need: Math.max(need, filled), filled, salary: `${rp.int(26, 34) * 100}–${rp.int(36, 46) * 100}`, hours: "每日 8 小时 · 每周不超过 40 小时", night: "否", food: rp.pick(["包食宿", "包住宿 · 餐补 15 元/日", "包工作餐"]), status: k > 36 ? "待审核" : filled >= need ? "已满员" : "招募中", time: dAgo(rp.int(10, 120), 10, 0) });
+      });
+    });
+  })();
+  PC.page("intern/post", {
+    render(el, ctx) {
+      const list = () => PC.scope.level === "school" ? POSTS : PC.scope.level === "dept" ? POSTS.filter(p => p.depts.includes(PC.scope.dept)) : POSTS.filter(p => scopedCompanies().some(c => c.id === p.companyId));
+      const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "岗位总数", value: list().length, unit: "个", icon: "briefcase-4-line" },
+        { label: "招募中", value: list().filter(p => p.status === "招募中").length, unit: "个", icon: "megaphone-line" },
+        { label: "需求人数", value: fmt(list().reduce((s, p) => s + p.need, 0)), unit: "人", icon: "team-line", foot: `已安排 ${fmt(list().reduce((s, p) => s + p.filled, 0))} 人` },
+        { label: "待审核", value: list().filter(p => p.status === "待审核").length, unit: "个", icon: "survey-line", tone: list().some(p => p.status === "待审核") ? "warn" : "", foot: "企业端发布，需学校审核" }
+      ], 4);
+      el.innerHTML = `${PC.header({ title: "岗位库", desc: "企业通过导师端发布实习岗位，学校审核工时、报酬、夜班与劳动防护条款后开放分配", actions: `<button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
+        filters: [{ key: "q", placeholder: "岗位 / 企业", match: (r, v) => (r.name + r.company).includes(v) }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, match: (r, v) => r.depts.includes(v), width: 150 }, { key: "status", label: "状态", type: "select", options: ["招募中", "已满员", "待审核", "已下架"], width: 110 }],
+        batchActions: [{ text: "批量审核通过", icon: "checkbox-circle-line", onClick: (rows, api) => { const td = rows.filter(r => r.status === "待审核"); td.forEach(r => (r.status = "招募中")); STORE.log(ME, "批量审核实习岗位", td.length + " 个"); toast(`已审核通过 ${td.length} 个岗位`, "ok"); api.clearSelection(); renderKpi(); } }],
+        columns: [
+          { title: "岗位编号", render: r => `<span class="num">${r.id}</span>` }, { title: "岗位名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "企业", render: r => esc(r.company) },
+          { title: "对口专业部", render: r => `<span class="muted">${r.depts.map(shortDept).join("、")}</span>` }, { title: "需求 / 已安排", align: "right", render: r => `<span class="num">${r.need} / ${r.filled}</span>` },
+          { title: "月报酬（元）", render: r => `<span class="num">${r.salary}</span>` }, { title: "食宿", render: r => `<span class="muted">${r.food}</span>` },
+          { title: "状态", render: r => tag(r.status, { "招募中": "brand", "已满员": "ok", "待审核": "accent", "已下架": "" }[r.status]) },
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "view", text: r.status === "待审核" ? "审核" : "详情" }]) }
+        ],
+        onRowClick: r => openPost(r), onOp: (op, r) => openPost(r)
+      });
+      function openPost(p) {
+        const stu = INTERNS.filter(i => i.companyId === p.companyId && i.post === p.name);
+        drawer({
+          title: `岗位 · ${esc(p.name)}`, width: 760,
+          body: `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(p.status, p.status === "待审核" ? "accent" : "brand")}<b>${esc(p.company)}</b></div>
+            ${desc([["岗位编号", p.id], ["发布时间", p.time.slice(0, 10)], ["需求人数", p.need + " 人"], ["已安排", p.filled + " 人"], ["月报酬", p.salary + " 元"], ["食宿", esc(p.food)], ["工时制度", p.hours], ["夜班 / 加班", "不安排（协议约定）"], ["劳动防护", "企业提供岗位所需劳保用品", true], ["岗位要求", `对口${p.depts.map(shortDept).join("、")}专业；完成岗前安全教育；${p.industry === "电子制造" ? "无色弱" : "身体健康"}`, true]])}
+            ${card(`已安排学生（${stu.length}）`, stu.length ? `<table class="tbl"><thead><tr><th>姓名</th><th>班级</th><th>企业导师</th><th>上岗日期</th></tr></thead><tbody>${stu.slice(0, 8).map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.cls)}</td><td>${esc(i.mentor)}</td><td class="num">${i.start}</td></tr>`).join("")}</tbody></table>${stu.length > 8 ? `<div class="muted mt12" style="font-size:12px;">另有 ${stu.length - 8} 人</div>` : ""}` : UI.empty("暂未安排"), "", true)}`,
+          footer: p.status === "待审核" ? [{ text: "驳回", onClick: () => { p.status = "已下架"; STORE.log(ME, "驳回实习岗位", p.id); toast("已驳回，并通知企业修改", "warn"); t.reload(); renderKpi(); } }, { text: "审核通过", type: "primary", onClick: () => { p.status = "招募中"; STORE.log(ME, "审核通过实习岗位", p.id); toast("岗位已开放分配", "ok"); t.reload(); renderKpi(); } }]
+            : p.status === "招募中" ? [{ text: "关闭" }, { text: "下架", onClick: () => { p.status = "已下架"; STORE.log(ME, "下架实习岗位", p.id); toast("岗位已下架", "ok"); t.reload(); renderKpi(); } }] : [{ text: "关闭" }]
+        });
+      }
+      UI.on(el, "click", "[data-new]", () => {
+        const f = [
+          { key: "company", label: "实习单位", type: "select", required: true, placeholder: "请选择", options: scopedCompanies().filter(c => c.rating !== "D").slice(0, 60).map(c => ({ value: c.id, label: c.name })) },
+          { key: "name", label: "岗位名称", required: true }, { key: "need", label: "需求人数", type: "number", required: true, value: 10 },
+          { key: "salary", label: "月报酬（元）", required: true, placeholder: "例：3000–3800" }, { key: "food", label: "食宿", type: "select", options: ["包食宿", "包住宿 · 餐补", "包工作餐", "不提供"] },
+          { key: "hours", label: "工时制度", type: "select", options: ["每日 8 小时 · 每周不超过 40 小时"] }, { key: "req", label: "岗位要求", type: "textarea", full: true }
+        ];
+        drawer({ title: "发布实习岗位", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => {
+          const v = readForm(dd.body, f); if (!v) return false;
+          const c = companyById(v.company);
+          POSTS.unshift({ id: "GW" + (2027001 + POSTS.length), name: v.name, companyId: c.id, company: c.name, industry: c.industry, depts: c.depts, dept: c.depts[0], need: +v.need, filled: 0, salary: v.salary, hours: v.hours, night: "否", food: v.food, status: "招募中", time: nowStr() });
+          STORE.log(ME, "发布实习岗位", `${c.name} ${v.name}`); toast("岗位已发布", "ok"); t.reload(); renderKpi();
+        } }] });
+      });
+    }
+  });
+
+  // =========================================================
+  // 4. 三方协议（◐）
+  // =========================================================
+  const EXTRA_AGREE = [];
+  function openAgreement(i, done) {
+    const st = i.agree;
+    const sign = [
+      { label: "学校审核", meta: "就业科", state: "done" },
+      { label: "企业盖章", meta: esc((i.company || "").slice(0, 6)), state: st === "待企业盖章" ? "cur" : "done" },
+      { label: "学生签字", meta: esc(i.name), state: st === "待企业盖章" ? "" : "done" },
+      { label: "监护人签字", meta: "电子签", state: st === "待监护人签字" ? "cur" : st === "待企业盖章" ? "" : "done" },
+      { label: "协议生效", meta: st === "已生效" ? i.start : "", state: st === "已生效" ? "done" : st === "变更待审" ? "cur" : "" }
+    ];
+    drawer({
+      title: `三方协议 · ${i.agreeNo}`, width: 760,
+      body: `<div class="row" style="gap:8px;margin-bottom:14px;">${tag(st, st === "已生效" ? "ok" : "warn")}<b>${esc(i.name)}</b><span class="muted">${esc(i.cls)} · ${esc(i.company)}</span></div>
+        ${steps(sign)}
+        <div class="mt16">${desc([["甲方（学校）", "河源理工学校"], ["乙方（实习单位）", esc(i.company)], ["丙方（学生）", `${esc(i.name)}（${esc(i.no)}）`], ["监护人", "已绑定 · 电子签"], ["实习岗位", esc(i.post)], ["实习期限", `${i.start} 至 2027-06-30`], ["实习报酬", `¥${fmt(i.salary)} / 月，每月 15 日前发放`], ["工作时间", "每日不超过 8 小时，不安排加班和夜班"], ["实习责任险", "学校统一投保 · 人保财险河源市分公司"], ["企业导师", esc(i.mentor)]])}</div>
+        ${card("协议要点核验", `<div class="it-chk-list">${["岗位与所学专业对口或相近", "报酬不低于同岗位试用期工资的 80%", "不安排夜班、加班及高危作业", "企业提供必要的劳动防护用品与岗前安全培训", "实习责任保险覆盖实习期全程"].map(x => `<div class="row">${icon("checkbox-circle-line")}<span>${x}</span></div>`).join("")}</div>`)}`,
+      footer: st === "已生效" ? [{ text: "关闭" }, { text: "下载协议", onClick: () => { STORE.log(ME, "下载三方协议", i.agreeNo); toast(`已下载《${i.agreeNo} 三方协议.pdf》`, "ok"); } }]
+        : [{ text: "关闭" }, { text: "催签", onClick: () => { STORE.log(ME, "三方协议催签", i.agreeNo); toast(`已向${st.replace("待", "").replace("盖章", "").replace("签字", "")}推送签署提醒`, "ok"); } }, { text: st === "变更待审" ? "审核通过" : "登记线下已签", type: "primary", onClick: () => { i.agree = "已生效"; if (i.status === "换岗审批中") i.status = "在岗"; STORE.log(ME, st === "变更待审" ? "审核三方协议变更" : "登记三方协议线下签署", i.agreeNo); toast("协议已生效", "ok"); done && done(); } }]
+    });
+  }
+  PC.page("intern/agreement", {
+    render(el, ctx) {
+      const list = () => PC.scopeFilter(EXTRA_AGREE).concat(scopedInterns());
+      const renderKpi = () => { const L = list(); el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "协议总数", value: fmt(L.length), unit: "份", icon: "contract-line" },
+        { label: "已生效", value: fmt(L.filter(i => i.agree === "已生效").length), unit: "份", icon: "checkbox-circle-line", foot: `签订率 ${DATA.pct(L.filter(i => i.agree === "已生效").length, L.length || 1)}%` },
+        { label: "待签署 / 变更", value: L.filter(i => i.agree !== "已生效").length, unit: "份", icon: "edit-box-line", tone: "warn" },
+        { label: "实习责任险覆盖", value: "100", unit: "%", icon: "shield-check-line", foot: "人保财险 · 统一保单" }
+      ], 4); };
+      el.innerHTML = `${PC.header({ title: "三方协议", desc: "学校、实习单位、学生（含监护人）三方电子签署；未签订协议不得安排上岗", actions: `<button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
+        filters: [{ key: "q", placeholder: "学生 / 企业 / 协议编号", match: (r, v) => (r.name + r.company + r.agreeNo + r.no).includes(v) }, { key: "agree", label: "状态", type: "select", options: ["已生效", "变更待审", "待企业盖章", "待监护人签字"], width: 140 }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }],
+        batchActions: [{ text: "批量催签", icon: "notification-3-line", onClick: (rows, api) => { const td = rows.filter(r => r.agree !== "已生效"); STORE.log(ME, "批量催签三方协议", td.length + " 份"); toast(`已对 ${td.length} 份未生效协议推送签署提醒`, "ok"); api.clearSelection(); } }],
+        columns: [
+          { title: "协议编号", render: r => `<span class="num">${r.agreeNo}</span>` }, { title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.no)}</span>` }, { title: "班级", render: r => esc(r.cls) },
+          { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:220px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` }, { title: "岗位", render: r => esc(r.post) },
+          { title: "生效日期", render: r => `<span class="num">${r.agree === "已生效" ? r.start : "—"}</span>` }, { title: "状态", render: r => tag(r.agree, r.agree === "已生效" ? "ok" : "warn") },
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.agree === "已生效" ? "查看" : "处理" }]) }
+        ],
+        onRowClick: r => openAgreement(r, () => { t.reload(); renderKpi(); }), onOp: (op, r) => openAgreement(r, () => { t.reload(); renderKpi(); })
+      });
+      UI.on(el, "click", "[data-new]", () => {
+        const f = [
+          { key: "name", label: "学生姓名", required: true }, { key: "no", label: "学号", required: true },
+          { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name), required: true }, { key: "company", label: "实习单位", type: "select", required: true, placeholder: "请选择", options: COMPANIES.filter(c => c.rating !== "D").map(c => ({ value: c.id, label: c.name })) },
+          { key: "post", label: "实习岗位", required: true }, { key: "salary", label: "月报酬（元）", type: "number", required: true, value: 3200 },
+          { key: "start", label: "开始日期", type: "date", required: true, value: "2026-12-14" }, { key: "end", label: "结束日期", type: "date", value: "2027-06-30" }
+        ];
+        drawer({ title: "新建三方协议", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "发起签署", type: "primary", onClick: dd => {
+          const v = readForm(dd.body, f); if (!v) return false;
+          const c = companyById(v.company); const cl = G24.find(x => x.name === v.cls);
+          EXTRA_AGREE.unshift({ id: "EX" + Date.now(), agreeNo: "SF2027" + String(INTERNS.length + EXTRA_AGREE.length + 1).padStart(5, "0"), name: maskName(v.name), no: v.no, cls: v.cls, dept: cl.dept, company: c.name, companyId: c.id, post: v.post, salary: +v.salary, start: v.start, mentor: c.mentors[0], agree: "待企业盖章", status: "待上岗" });
+          STORE.log(ME, "发起三方协议签署", `${maskName(v.name)} · ${c.name}`); toast("已发起电子签署，等待企业盖章", "ok"); t.reload(); renderKpi();
+        } }] });
+      });
+    }
+  });
+
+  // =========================================================
+  // 5. 过程管理：打卡围栏 / 异常打卡 / 周记提交
+  // =========================================================
+  const ANOMALIES = [];
+  (function () {
+    const ra = makeRng(8282);
+    const TYPES = [["虚拟定位拦截", 6], ["围栏外打卡", 10], ["未打卡", 6], ["更换设备打卡", 4]];
+    const pool = INTERNS.filter(i => !i.key);
+    for (let k = 0; k < 28; k++) {
+      const i = ra.pick(pool); const type = ra.weighted(TYPES); const d = k < 10 ? 0 : ra.int(1, 6);
+      const detail = type === "虚拟定位拦截" ? `检测到模拟定位应用（${ra.pick(["位置修改类插件", "开发者模式模拟位置", "多开定位软件"])}），已拦截` : type === "围栏外打卡" ? `距围栏 ${(ra.int(6, 380) / 10).toFixed(1)} km · ${ra.pick(["源城区越王大道", "东源县仙塘镇", "火车站附近", "学校宿舍区"])}` : type === "未打卡" ? `${ra.pick(["上班", "下班"])}未打卡，企业考勤显示${ra.pick(["正常出勤", "请假", "无记录"])}` : `更换登录设备（${ra.pick(["HUAWEI nova 11", "OPPO Reno10", "vivo Y78", "Redmi Note 12"])}），需二次人脸核验`;
+      ANOMALIES.push({ id: "YC" + (26120400 - k), time: dAgo(d, ra.pick([8, 8, 9, 17, 18]), ra.int(0, 59)), no: i.no, name: i.name, cls: i.cls, dept: i.dept, company: i.company, companyId: i.companyId, teacher: i.teacher, type, detail, status: d === 0 ? "待核实" : ra.weighted([["已确认异常", 4], ["已补签", 6]]) });
+    }
+    ANOMALIES.sort((a, b) => b.time.localeCompare(a.time));
+  })();
+  function polyIn(pt, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function fenceSvg(c, I) {
+    const r = makeRng(parseInt(c.id.slice(2), 10) * 97 + 11);
+    const F = [[150, 70], [470, 60], [520, 150], [500, 290], [200, 300], [120, 200]];
+    const fence = F.map(p => p.join(",")).join(" ");
+    const bld = [[190, 100, 120, 70, "1 号厂房"], [330, 92, 130, 78, "2 号厂房"], [200, 200, 90, 60, "办公楼"], [310, 200, 70, 60, "食堂"], [400, 200, 80, 70, "员工宿舍"]];
+    const stu = I.slice(0, 60);
+    const anom = ANOMALIES.filter(a => a.companyId === c.id && a.type === "围栏外打卡");
+    let pts = "", inside = 0;
+    stu.forEach((s, k) => {
+      let p, n = 0; do { p = [r.int(140, 510), r.int(70, 295)]; n++; } while (!polyIn(p, F) && n < 50);
+      inside++; pts += `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#2F8F5B" stroke="#fff" stroke-width="1.5"><title>${esc(s.name)} ${TODAY} 08:${pad(r.int(5, 29))} 围栏内</title></circle>`;
+    });
+    const outs = [[585, 60], [600, 300], [70, 320]].slice(0, Math.max(1, anom.length) > 3 ? 3 : Math.max(1, anom.length));
+    outs.forEach((p, k) => { const a = anom[k]; pts += `<line x1="${p[0]}" y1="${p[1]}" x2="${k === 2 ? 160 : 505}" y2="${k === 0 ? 120 : k === 1 ? 270 : 280}" stroke="#C23B30" stroke-dasharray="3 3" stroke-width="1"/><circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#C23B30" stroke="#fff" stroke-width="1.5"/><text x="${p[0] + (k === 2 ? 10 : -10)}" y="${p[1] + (k === 1 ? 18 : -10)}" text-anchor="${k === 2 ? "start" : "end"}" style="fill:#C23B30">${a ? esc(a.name) + " · " + esc(a.detail.split(" · ")[0]) : "围栏外打卡（已拦截）"}</text>`; });
+    return `<div class="it-fence"><svg viewBox="0 0 640 360">
+      <defs><pattern id="itg" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#EEF1F5" stroke-width="1"/></pattern></defs>
+      <rect width="640" height="360" fill="url(#itg)"/>
+      <rect x="0" y="322" width="640" height="18" fill="#E3E7EE"/><text x="560" y="335" class="lb">兴业大道</text>
+      <rect x="548" y="0" width="16" height="322" fill="#E3E7EE"/><text x="556" y="20" class="lb" text-anchor="middle" transform="rotate(90 556 20)">科技三路</text>
+      <polygon points="${fence}" fill="rgba(27,75,138,.06)" stroke="#1B4B8A" stroke-width="1.6" stroke-dasharray="6 4"/>
+      ${bld.map(b => `<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" fill="#E8EBF0" stroke="#C9D1DC"/><text x="${b[0] + b[2] / 2}" y="${b[1] + b[3] / 2 + 4}" text-anchor="middle" class="lb">${b[4]}</text>`).join("")}
+      <g><rect x="${492 - 7}" y="${150 - 7}" width="14" height="14" fill="#1B4B8A"/><text x="476" y="146" text-anchor="end" class="lb" style="fill:#1B4B8A">东门打卡点</text></g>
+      <g><rect x="${440 - 7}" y="${282 - 7}" width="14" height="14" fill="#1B4B8A"/><text x="440" y="304" text-anchor="middle" class="lb" style="fill:#1B4B8A">宿舍打卡点</text></g>
+      ${pts}
+      <text x="160" y="62" class="lb" style="fill:#1B4B8A">电子围栏 · 有效半径约 300 m</text>
+    </svg></div>
+    <div class="row between mt12">${chart.legend([{ label: "围栏内打卡", color: "#2F8F5B", value: inside }, { label: "围栏外 / 拦截", color: "#C23B30", value: outs.length }, { label: "指定打卡点", color: "#1B4B8A" }])}<span class="muted" style="font-size:12px;">定位：小程序 GPS + 基站 + Wi-Fi 混合，模拟定位检测开启</span></div>`;
+  }
+  function openAnomaly(a, done) {
+    drawer({
+      title: `异常打卡 · ${a.id}`, width: 560,
+      body: `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(a.type, a.type === "虚拟定位拦截" ? "danger" : "warn")}${tag(a.status, a.status === "待核实" ? "accent" : a.status === "已补签" ? "ok" : "danger")}</div>
+        ${desc([["学生", `${esc(a.name)}（${esc(a.no)}）`, true], ["班级", esc(a.cls)], ["指导教师", esc(a.teacher)], ["实习单位", esc(a.company), true], ["打卡时间", a.time], ["检测结果", esc(a.detail), true], ["设备信息", a.type === "更换设备打卡" ? "新设备 · 待人脸核验" : "原绑定设备 · Android 13"], ["企业考勤", a.type === "未打卡" ? "待企业导师确认" : "当日正常出勤"]], 2)}
+        <div class="card mt12"><div class="card-hd"><h3>核实处理</h3></div><div class="card-bd">${a.status === "待核实" ? form([{ key: "note", label: "核实说明", type: "textarea", full: true, placeholder: "例：已电话联系企业导师，学生当日在岗，系手机定位漂移。" }]) : `<div class="muted">已处理：${esc(a.result || a.status)}</div>`}</div></div>`,
+      footer: a.status !== "待核实" ? [{ text: "关闭" }] : [{ text: "判定正常（补签）", onClick: d => { const note = d.body.querySelector("textarea").value.trim() || "经核实学生在岗"; a.status = "已补签"; a.result = note; STORE.log(ME, "异常打卡补签", `${a.id} ${a.name}`); toast("已补签并记入考勤", "ok"); done(); } }, { text: "确认异常并通知指导教师", type: "primary", onClick: d => { const note = d.body.querySelector("textarea").value.trim() || "确认异常"; a.status = "已确认异常"; a.result = note; STORE.log(ME, "确认异常打卡", `${a.id} ${a.name} ${a.type}`); toast(`已确认异常，已通知指导教师 ${a.teacher}`, "ok"); done(); } }]
+    });
+  }
+  PC.page("intern/process", {
+    render(el, ctx) {
+      const I = scopedInterns();
+      el.innerHTML = `${PC.header({ title: "过程管理", desc: "定位打卡（电子围栏 + 模拟定位检测）、周记提交与 AI 初审、实习期间请假", actions: `<button class="btn" data-rule>${icon("settings-3-line")}打卡规则</button><button class="btn" data-exp>${icon("download-2-line")}导出考勤</button>` })}<div class="card" data-tabs></div>`;
+      UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "ck", label: "打卡监控", badge: PC.scopeFilter(ANOMALIES).filter(a => a.status === "待核实").length || "", render: bd => {
+          const A = () => PC.scopeFilter(ANOMALIES);
+          const comps = [...new Set(I.map(i => i.companyId))].map(id => companyById(id)).sort((a, b) => countIn(b, I) - countIn(a, I)).slice(0, 12);
+          bd.innerHTML = `<div class="card-bd">
+            <div data-k></div>
+            <div class="it-g2 mt12">
+              <div class="card"><div class="card-hd"><h3>电子围栏</h3><div class="row"><select class="select" data-co style="width:260px;height:28px;">${comps.map(c => `<option value="${c.id}">${esc(c.name)}（${countIn(c, I)} 人）</option>`).join("")}</select></div></div><div class="card-bd" data-fence></div></div>
+              ${card("今日打卡构成", `<div class="it-donut">${chart.donut({ items: [{ label: "正常", value: Math.round(I.length * 0.962), color: "#2F8F5B" }, { label: "迟到", value: Math.round(I.length * 0.014), color: "#C98A06" }, { label: "围栏外", value: A().filter(a => a.type === "围栏外打卡" && a.time.startsWith(TODAY)).length + Math.round(I.length * 0.004), color: "#C23B30" }, { label: "请假", value: I.filter(i => i.status === "请假").length, color: "#8BA7CC" }, { label: "未打卡", value: Math.round(I.length * 0.01), color: "#B4BCC8" }], center: ["97.6%", "打卡率"], size: 150 })}${chart.legend([{ label: "正常", color: "#2F8F5B" }, { label: "迟到", color: "#C98A06" }, { label: "围栏外", color: "#C23B30" }, { label: "请假", color: "#8BA7CC" }, { label: "未打卡", color: "#B4BCC8" }])}</div>
+                <div class="muted mt12" style="font-size:12px;line-height:1.8;">本周拦截模拟定位 ${A().filter(a => a.type === "虚拟定位拦截").length} 次；围栏外打卡需指导教师在 24 小时内核实。</div>`)}
+            </div>
+            <div class="mt12" data-at></div></div>`;
+          const renderK = () => bd.querySelector("[data-k]").innerHTML = kpis([
+            { label: "今日应打卡", value: fmt(I.length), unit: "人", icon: "team-line" },
+            { label: "已打卡", value: fmt(Math.round(I.length * 0.976)), unit: "人", icon: "map-pin-user-line", foot: "打卡率 97.6%" },
+            { label: "异常待核实", value: A().filter(a => a.status === "待核实").length, unit: "条", icon: "alarm-warning-line", tone: "warn" },
+            { label: "模拟定位拦截", value: A().filter(a => a.type === "虚拟定位拦截").length, unit: "次", icon: "forbid-line", tone: "danger", foot: "近 7 日" }
+          ], 4);
+          renderK();
+          const fenceEl = bd.querySelector("[data-fence]");
+          const drawFence = id => { const c = companyById(id); fenceEl.innerHTML = c ? fenceSvg(c, I.filter(i => i.companyId === c.id)) : UI.empty("当前视角无实习单位"); };
+          drawFence(comps[0] && comps[0].id);
+          bd.querySelector("[data-co]").addEventListener("change", e => drawFence(e.target.value));
+          const at = table(bd.querySelector("[data-at]"), {
+            rowKey: "id", pageSize: 10, dataFn: A, selectable: true, toolbar: "", toolbarLeft: "<b>异常打卡</b>",
+            filters: [{ key: "q", placeholder: "学生 / 企业", match: (r, v) => (r.name + r.company + r.no).includes(v) }, { key: "type", label: "类型", type: "select", options: ["虚拟定位拦截", "围栏外打卡", "未打卡", "更换设备打卡"], width: 140 }, { key: "status", label: "状态", type: "select", options: ["待核实", "已确认异常", "已补签"], width: 120 }],
+            batchActions: [{ text: "批量通知指导教师", icon: "send-plane-line", onClick: (rows, api) => { const td = rows.filter(r => r.status === "待核实"); td.forEach(r => (r.status = "已确认异常")); STORE.log(ME, "批量确认异常打卡", td.length + " 条"); toast(`已确认 ${td.length} 条并通知对应指导教师`, "ok"); api.clearSelection(); renderK(); } }],
+            columns: [
+              { title: "打卡时间", render: r => `<span class="num">${r.time.slice(5)}</span>` }, { title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.cls)}</span>` },
+              { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:200px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
+              { title: "异常类型", render: r => tag(r.type, r.type === "虚拟定位拦截" ? "danger" : "warn") }, { title: "检测详情", render: r => `<span class="muted">${esc(r.detail)}</span>` },
+              { title: "状态", render: r => tag(r.status, r.status === "待核实" ? "accent" : r.status === "已补签" ? "ok" : "danger") },
+              { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.status === "待核实" ? "核实" : "查看" }]) }
+            ],
+            onRowClick: r => openAnomaly(r, () => { at.reload(); renderK(); }), onOp: (op, r) => openAnomaly(r, () => { at.reload(); renderK(); })
+          });
+        } },
+        { key: "jn", label: "周记提交", render: bd => {
+          const groups = PC.scope.level === "school" ? DEPT_NAMES.map(d => [shortDept(d), I.filter(i => i.dept === d)]) : [...new Set(I.map(i => i.cls))].slice(0, 10).map(c => [c, I.filter(i => i.cls === c)]);
+          const subRate = I.length ? +(I.filter(i => i.journal).length / I.length * 100).toFixed(1) : 0;
+          bd.innerHTML = `<div class="card-bd">${kpis([
+            { label: "本周应交", value: fmt(I.length), unit: "篇", icon: "file-text-line", foot: "第 14 周 · 截止周日 22:00" },
+            { label: "已提交", value: fmt(I.filter(i => i.journal).length), unit: "篇", icon: "checkbox-circle-line", foot: `提交率 ${subRate}%` },
+            { label: "AI 初审完成", value: fmt(I.filter(i => i.journal).length), unit: "篇", icon: "robot-2-line", foot: `命中风险 ${PC.scopeFilter(DOMAIN.RISKS).filter(r => r.week === "第 14 周" && r.hits.length).length} 篇` },
+            { label: "待导师评阅", value: fmt(Math.round(I.filter(i => i.journal).length * 0.18)), unit: "篇", icon: "edit-box-line", tone: "warn" }
+          ], 4)}
+            <div class="it-g2e mt12">${card(PC.scope.level === "school" ? "各专业部提交率" : "各班提交率", chart.bar({ labels: groups.map(g => g[0]), series: [{ name: "提交率", data: groups.map(g => g[1].length ? +(g[1].filter(i => i.journal).length / g[1].length * 100).toFixed(1) : 0) }], height: 210, unit: "%" }))}
+            ${card("近 8 周提交率", chart.line({ labels: ["第7周", "第8周", "第9周", "第10周", "第11周", "第12周", "第13周", "第14周"], series: [{ name: "提交率", data: [91.2, 92.8, 90.6, 93.5, 94.1, 93.0, 94.8, subRate], min: 85 }], height: 210, unit: "%" }))}</div>
+            <div class="mt12" data-nt></div></div>`;
+          const miss = () => I.filter(i => !i.journal);
+          table(bd.querySelector("[data-nt]"), {
+            rowKey: "id", pageSize: 10, dataFn: miss, selectable: true, toolbar: "", toolbarLeft: "<b>本周未提交名单</b>",
+            filters: [{ key: "q", placeholder: "学生 / 企业", match: (r, v) => (r.name + r.company).includes(v) }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }],
+            batchActions: [{ text: "批量催交", icon: "notification-3-line", onClick: (rows, api) => { rows.forEach(r => (r.reminded = true)); STORE.log(ME, "批量催交实习周记", rows.length + " 人"); toast(`已通过小程序订阅消息向 ${rows.length} 名学生催交`, "ok"); api.clearSelection(); } }],
+            columns: [{ title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.no)}</span>` }, { title: "班级", render: r => esc(r.cls) }, { title: "实习单位", render: r => esc(r.company) }, { title: "指导教师", render: r => esc(r.teacher) }, { title: "累计提交", align: "right", render: r => `<span class="num">${r.journals} / 14</span>` }, { title: "状态", render: r => r.reminded ? tag("已催交", "brand") : tag("未提交", "warn") }, { title: "操作", cls: "c-ops", render: r => ops([{ op: "remind", text: "催交" }]) }],
+            onOp: (op, r) => { r.reminded = true; STORE.log(ME, "催交实习周记", `${r.name} ${r.no}`); toast(`已向 ${r.name} 发送催交提醒`, "ok"); bd.querySelector("[data-nt] tbody") && (bd.querySelector("[data-nt]").querySelector(".tbl").closest("[data-nt]"), null); this; },
+            onRowClick: r => openIntern(r)
+          });
+        } },
+        { key: "lv", label: "实习请假", render: bd => {
+          const L = I.filter(i => i.status === "请假" || i.status === "换岗审批中").slice(0, 30).map((i, k) => (i._leave = i._leave || { type: i.status === "请假" ? ["病假", "事假"][k % 2] : "换岗", days: (k % 3) + 1, st: k % 4 === 0 ? "待审批" : "已批准", reason: i.status === "请假" ? ["感冒发烧就医", "家中有事返乡", "办理身份证"][k % 3] : "岗位与专业不符申请换岗" }, i));
+          table(bd, {
+            rowKey: "id", pageSize: 10, data: L,
+            filters: [{ key: "q", placeholder: "学生 / 企业", match: (r, v) => (r.name + r.company).includes(v) }],
+            columns: [{ title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.cls)}</span>` }, { title: "实习单位", render: r => esc(r.company) }, { title: "类型", render: r => tag(r._leave.type, "brand") }, { title: "天数", align: "right", render: r => `<span class="num">${r._leave.days}</span>` }, { title: "事由", render: r => `<span class="muted">${esc(r._leave.reason)}</span>` }, { title: "企业导师", render: r => esc(r.mentor) }, { title: "状态", render: r => tag(r._leave.st, r._leave.st === "待审批" ? "accent" : "ok") }, { title: "操作", cls: "c-ops", render: r => r._leave.st === "待审批" ? ops([{ op: "ok", text: "同意" }, { op: "no", text: "驳回", danger: true }]) : `<span class="muted">—</span>` }],
+            onOp: (op, r) => { r._leave.st = op === "ok" ? "已批准" : "已驳回"; STORE.log(ME, op === "ok" ? "批准实习请假" : "驳回实习请假", `${r.name} ${r._leave.type}`); toast(op === "ok" ? "已批准，同步通知企业导师" : "已驳回", "ok"); ctx.refresh(); }
+          });
+        } }
+      ]);
+      UI.on(el, "click", "[data-rule]", () => {
+        const f = [{ key: "times", label: "打卡次数", type: "select", options: ["每日上、下班各 1 次", "每日 1 次"] }, { key: "radius", label: "围栏半径（米）", type: "number", value: 300 }, { key: "mock", label: "模拟定位检测", type: "radio", options: ["开启", "关闭"], value: "开启" }, { key: "face", label: "人脸核验", type: "radio", options: ["更换设备时", "每次打卡"], value: "更换设备时" }, { key: "late", label: "迟到判定（分钟）", type: "number", value: 15 }, { key: "verify", label: "异常核实时限", type: "select", options: ["24 小时", "12 小时", "48 小时"] }];
+        modal({ title: "打卡规则", width: 720, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const v = readForm(m.body, f); STORE.log(ME, "修改实习打卡规则", `半径 ${v.radius} m，模拟定位检测${v.mock}`); toast("打卡规则已保存，次日生效", "ok"); } }] });
+      });
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出实习考勤", ctx.scope.label); toast("已导出《实习考勤月报.xlsx》", "ok"); });
+    }
+  });
+
+  // =========================================================
+  // 6. AI 风险队列
+  // =========================================================
+  const LV = { high: ["高危", "danger"], mid: ["中危", "warn"], low: ["低", ""] };
+  const RS = { todo: ["待派发", "accent"], doing: ["处置中", "brand"], closed: ["已结案", "ok"] };
+  const HIT_CAT = h => /加班|凌晨|夜班|十个小时|十点/.test(h) ? ["工时超限", "《职业学校学生实习管理规定》：不得安排学生加班和夜班"] : /工资|补贴|少了/.test(h) ? ["报酬异常", "实习报酬应按协议按时足额发放"] : /难受|不想干|想家/.test(h) ? ["情绪异常", "关注心理状态，必要时转介心理中心"] : /防护|手套|耳塞/.test(h) ? ["劳动保护", "企业应提供必要的劳动防护用品"] : /雷同/.test(h) ? ["内容真实性", "周记与历史内容高度相似"] : /搬货/.test(h) ? ["岗位不符", "岗位应与协议约定一致"] : ["其他", ""];
+  const allRisks = () => PC.scopeFilter(DOMAIN.RISKS.concat(HIST_RISKS));
+  function ensureLogs(r) {
+    if (r.logs) return r.logs;
+    r.logs = [{ time: r.time, text: r.hits.length ? `AI 周记初审命中：${r.hits.map(esc).join("、")}` : `AI 周记初审完成${r.score ? "，评分 " + r.score : ""}`, tone: r.level === "high" ? "danger" : r.hits.length ? "warn" : "ok" }];
+    if (r.status !== "todo" && r.owner) r.logs.push({ time: r.time, text: `派发给 ${esc(r.owner)}` });
+    if (r.status === "closed" && r.result) r.logs.push({ time: r.closedAt || r.time, text: `结案：${esc(r.result)}`, tone: "ok" });
+    return r.logs;
+  }
+  function linkedAlert(r) { return DOMAIN.ALERTS.find(a => a.type === "实习风险" && a.targetNo === r.no); }
+  // 风险 → 预警中心同步（高危必同步；中危有对应预警时一并同步）
+  function syncAlert(r, text) {
+    const a = linkedAlert(r); if (!a) return null;
+    a.logs = a.logs || [{ time: a.time, text: `系统产生预警：${esc(a.title)}`, tone: "danger" }];
+    a.logs.push({ time: nowStr(), text: `[实习风险队列同步] ${text}`, tone: r.status === "closed" ? "ok" : undefined });
+    a.status = r.status; if (r.owner) a.owner = r.owner;
+    if (r.status === "closed") { a.result = r.result; a.closedAt = r.closedAt; }
+    STORE.emit("alert:update", { alert: a, from: "intern" });
+    return a;
+  }
+  STORE.on("alert:update", p => {
+    if (!p || p.from === "intern" || !p.alert || p.alert.type !== "实习风险") return;
+    const a = p.alert; const r = DOMAIN.RISKS.find(x => x.no === a.targetNo);
+    if (!r || r.status === a.status) return;
+    ensureLogs(r);
+    r.status = a.status; if (a.owner) r.owner = a.owner;
+    if (a.status === "closed") { r.result = a.result; r.closedAt = a.closedAt; r.logs.push({ time: a.closedAt || nowStr(), text: `[预警中心同步] 结案：${esc(a.result || "")}`, tone: "ok" }); }
+    else r.logs.push({ time: nowStr(), text: `[预警中心同步] 已派发给 ${esc(a.owner || "")}` });
+    STORE.emit("risk:update", { risk: r, from: "alert" });
+  });
+  function journalHtml(r) {
+    const hits = r.hits.filter(h => r.text.includes(h));
+    if (!hits.length && r.hits.some(h => /雷同/.test(h))) return `<mark class="hit">${esc(r.text)}</mark>`;
+    return r.text.split(/(?<=[。！？])/).map(s => {
+      const hs = hits.filter(h => s.includes(h));
+      if (!hs.length) return esc(s);
+      let x = esc(s); hs.forEach(h => (x = x.split(esc(h)).join(`<b>${esc(h)}</b>`)));
+      return `<mark class="hit">${x}</mark>`;
+    }).join("");
+  }
+  function openRisk(r, onDone) {
+    const logs = ensureLogs(r);
+    const i = internOf(r.no) || {};
+    const a = linkedAlert(r);
+    const teacher = i.teacher || TEACHER_OF[r.cls] || "指导教师";
+    const done = () => { STORE.emit("risk:update", { risk: r }); PC.refreshSide(); onDone && onDone(); };
+    const flow = [
+      { label: "AI 初审命中", meta: r.time.slice(5), state: "done" },
+      { label: "派给指导老师", meta: r.status !== "todo" ? esc((r.owner || "").replace("指导老师 · ", "")) : "", state: r.status === "todo" ? "cur" : "done" },
+      { label: "电访核实", meta: r.call ? r.call.time.slice(5) : "", state: r.status === "doing" && !r.call ? "cur" : (r.call || r.status === "closed") ? "done" : "" },
+      { label: "结案归档", meta: r.closedAt ? r.closedAt.slice(5) : "", state: r.status === "closed" ? "done" : r.call ? "cur" : "" }
+    ];
+    const dispatchF = [
+      { key: "owner", label: "指导老师", type: "select", required: true, options: [`指导老师 · ${teacher}`, "招生与就业指导科 · 叶*", "心理中心 · 何*", `班主任 · ${r.cls === PERSONS.student.cls ? PERSONS.headTeacher.name : "所在班班主任"}`] },
+      { key: "deadline", label: "处置时限", type: "select", options: ["24 小时内", "12 小时内", "3 日内"], value: r.level === "high" ? "24 小时内" : "3 日内" },
+      { key: "notify", label: "同步通知", type: "radio", options: ["微信 + 短信", "仅微信"], value: "微信 + 短信" },
+      { key: "req", label: "处置要求", type: "textarea", full: true, value: r.suggestion }
+    ];
+    const callF = [
+      { key: "who", label: "电访对象", type: "select", required: true, options: ["学生本人", "监护人", "企业导师 · " + (i.mentor || "企业导师"), "企业人事"] },
+      { key: "time", label: "通话时间", type: "datetime", value: TODAY + "T" + nowStr().slice(11) },
+      { key: "dur", label: "通话时长（分钟）", type: "number", value: 8 },
+      { key: "fact", label: "核实结论", type: "radio", options: ["情况属实", "部分属实", "不属实"], value: "情况属实" },
+      { key: "note", label: "电访记录", type: "textarea", full: true, required: true, placeholder: "例：学生反映本周加班至凌晨 1 点 3 次，11 月工资尚未发放；已联系企业人事核实。" }
+    ];
+    const closeF = [
+      { key: "res", label: "处置结论", type: "select", required: true, options: ["企业已整改", "已约谈企业", "已调换岗位", "学生情绪平稳", "经核实为误报"] },
+      { key: "rate", label: "计入企业评级", type: "radio", options: ["是", "否"], value: r.level === "high" ? "是" : "否" },
+      { key: "note", label: "结案说明", type: "textarea", full: true, required: true, placeholder: "例：企业已补发 11 月工资，承诺严格执行 8 小时工作制，学生确认。" }
+    ];
+    const hits = r.hits.length ? r.hits : [];
+    const actCard = r.status === "todo" ? `<div class="card mt12"><div class="card-hd"><h3>派发处置</h3></div><div class="card-bd">${form(dispatchF)}</div></div>`
+      : r.status === "doing" && !r.call ? `<div class="card mt12"><div class="card-hd"><h3>登记电访结果</h3></div><div class="card-bd">${form(callF)}</div></div>`
+      : r.status === "doing" ? `<div class="card mt12"><div class="card-hd"><h3>结案</h3></div><div class="card-bd">${form(closeF)}</div></div>` : "";
+    const d = drawer({
+      title: `风险详情 · ${r.id}`, width: 760,
+      body: `
+        <div class="row wrap" style="gap:8px;margin-bottom:14px;">${tag(LV[r.level][0], LV[r.level][1])}${tag(RS[r.status][0], RS[r.status][1])}${a ? tag("已同步预警 " + a.id, "brand") : ""}<b style="font-size:15px;">${esc(r.name)} · ${esc(r.week)}实习周记</b></div>
+        ${steps(flow)}
+        <div class="mt16">${desc([["学生", `${esc(r.name)}（${esc(r.no)}）`], ["班级", esc(r.cls)], ["实习单位", `<a class="btn text" style="padding:0" data-co>${esc(r.company)}</a>`, true], ["企业导师", esc(i.mentor || "—")], ["指导教师", esc(teacher)], ["提交时间", r.time], ["处置人", esc(r.owner || "")]])}</div>
+        <div class="card mt12"><div class="card-hd"><h3>周记原文</h3><div class="row"><span class="muted" style="font-size:12px;">${r.text.length} 字 · 小程序提交 · 已脱敏</span></div></div><div class="card-bd">
+          <div class="it-journal">${journalHtml(r)}</div>
+          ${r.hits.some(h => /雷同/.test(h)) ? `<div class="muted mt12" style="font-size:12px;margin-bottom:6px;">第 13 周周记（对比）</div><div class="it-journal prev">本周继续学习服务器装机与系统部署，师傅讲解了 RAID 配置，完成了 2 台服务器的上架。</div>` : ""}
+        </div></div>
+        <div class="card mt12"><div class="card-hd"><h3>AI 初审结论</h3><div class="row"><span class="muted" style="font-size:12px;">模型置信度 ${r.level === "high" ? "0.91" : r.level === "mid" ? "0.78" : "0.62"} · 情绪倾向 ${r.level === "high" ? "负面" : r.level === "mid" ? "中性偏负" : "正常"}</span></div></div><div class="card-bd">
+          ${hits.length ? hits.map(h => { const c = HIT_CAT(h); return `<div class="it-hit">${tag(c[0], "accent")}<div class="grow"><div>命中：“${esc(h)}”</div><div class="muted" style="font-size:12px;">${esc(c[1])}</div></div></div>`; }).join("") : `<div class="muted">未命中风险规则${r.score ? `，周记质量评分 ${r.score}` : ""}。</div>`}
+          ${r.suggestion ? `<div class="it-banner mt12">${icon("robot-2-line")}<div><b>处置建议：</b>${esc(r.suggestion)}</div></div>` : ""}
+        </div></div>
+        ${actCard}
+        ${card("处置记录", timeline(logs.concat(r.call && !logs.some(x => x.call) ? [] : [])))}`,
+      footer: r.status === "closed" ? [{ text: "关闭" }]
+        : r.status === "todo" ? [{ text: "取消" }, { text: "标记误报", onClick: dd => { r.status = "closed"; r.owner = ME; r.result = "人工复核为误报"; r.closedAt = nowStr(); logs.push({ time: r.closedAt, text: `${ME} 复核为误报，直接结案`, tone: "ok" }); STORE.log(ME, "实习风险标记误报", `${r.id} ${r.name}`); syncAlert(r, "复核为误报，结案"); toast("已标记误报并结案", "ok"); done(); } }, { text: "派给指导老师", type: "primary", onClick: dispatch }]
+        : !r.call ? [{ text: "取消" }, { text: "登记电访结果", type: "primary", onClick: call }]
+        : [{ text: "取消" }, { text: "结案", type: "primary", onClick: close }]
+    });
+    UI.on(d.el, "click", "[data-co]", () => { const c = companyByName(r.company); d.close(); if (c) PC.go("intern/company-detail", { id: c.id }); });
+    function dispatch(dd) {
+      const v = readForm(dd.body, dispatchF); if (!v) return false;
+      r.status = "doing"; r.owner = v.owner;
+      logs.push({ time: nowStr(), text: `${ME} 派发给 ${esc(v.owner)}，时限 ${v.deadline}，已${v.notify}通知；要求：${esc(v.req)}` });
+      STORE.log(ME, "派发实习风险", `${r.id} ${r.name} → ${v.owner}`);
+      syncAlert(r, `已派发给 ${v.owner}`);
+      toast(`已派发给 ${v.owner}${linkedAlert(r) ? "，预警中心已同步" : ""}`, "ok"); done();
+    }
+    function call(dd) {
+      const v = readForm(dd.body, callF); if (!v) return false;
+      r.call = { time: v.time.replace("T", " "), who: v.who, fact: v.fact, note: v.note };
+      logs.push({ time: r.call.time, text: `${esc(r.owner)} 电访${esc(v.who)}（${v.dur} 分钟），结论：${v.fact}。${esc(v.note)}`, tone: "warn" });
+      STORE.log(r.owner || ME, "登记实习风险电访", `${r.id} ${r.name}`, "成功", "通话内容中的手机号已脱敏");
+      syncAlert(r, `电访${v.who}，${v.fact}`);
+      toast("电访结果已登记，可进行结案", "ok"); done();
+    }
+    function close(dd) {
+      const v = readForm(dd.body, closeF); if (!v) return false;
+      r.status = "closed"; r.result = `${v.res}：${v.note}`; r.closedAt = nowStr();
+      logs.push({ time: r.closedAt, text: `结案（${v.res}）：${esc(v.note)}${v.rate === "是" ? "；已计入企业年度评级" : ""}`, tone: "ok" });
+      if (v.rate === "是") { const c = companyByName(r.company); if (c) c.logs.unshift({ time: r.closedAt, text: `风险事件 ${r.id} 结案（${v.res}），计入年度评级`, tone: "warn" }); }
+      STORE.log(ME, "实习风险结案", `${r.id} ${r.name}`);
+      syncAlert(r, `结案：${v.res}`);
+      toast(`风险已结案${linkedAlert(r) ? "，预警中心对应预警同步结案" : ""}`, "ok"); done();
+    }
+    return d;
+  }
+  PC.openRisk = openRisk;
+
+  PC.page("intern/risk", {
+    render(el, ctx) {
+      let level = ctx.params.level || "";
+      const cnt = (lv, st) => allRisks().filter(r => (!lv || r.level === lv) && (!st || r.status === st)).length;
+      el.innerHTML = `${PC.header({ title: "AI 风险队列", desc: "AI 对实习周记逐篇初审，识别欠薪、超时加班、夜班、劳动保护、情绪异常与内容雷同；高危风险同步至预警中心", actions: `<button class="btn" data-cfg>${icon("settings-3-line")}风险规则</button><button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        <div data-kpi></div>
+        <div class="card"><div class="tbl-toolbar" style="border-bottom:1px solid var(--line-2);"><div class="row"><span class="muted" style="font-size:13px;">风险等级</span><div class="btn-group" data-seg></div></div><div class="row muted" style="font-size:12px;">${icon("robot-2-line")}本周 AI 已初审周记 ${fmt(scopedInterns().filter(i => i.journal).length)} 篇</div></div><div data-tbl></div></div>`;
+      const renderTop = () => {
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "高危待处置", value: cnt("high", "todo"), unit: "条", icon: "alarm-warning-line", tone: cnt("high", "todo") ? "danger" : "", foot: "24 小时内派发" },
+          { label: "中危待处置", value: cnt("mid", "todo"), unit: "条", icon: "error-warning-line", tone: cnt("mid", "todo") ? "warn" : "" },
+          { label: "处置中", value: cnt("", "doing"), unit: "条", icon: "timer-line", foot: "待电访 / 待结案" },
+          { label: "已结案", value: cnt("", "closed"), unit: "条", icon: "checkbox-circle-line", foot: "近 10 周" },
+          { label: "平均处置时长", value: "16.4", unit: "小时", icon: "time-line", foot: "高危 6.2 小时" }
+        ], 5);
+        el.querySelector("[data-seg]").innerHTML = [["", "全部", allRisks().length], ["high", "高危", cnt("high")], ["mid", "中危", cnt("mid")], ["low", "低", cnt("low")]].map(([k, l, n]) => `<button class="btn sm ${level === k ? "on" : ""}" data-lv="${k}">${l} <span class="num">${n}</span></button>`).join("");
+      };
+      renderTop();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", selectable: true, pageSize: 10,
+        dataFn: () => allRisks().filter(r => !level || r.level === level).sort((a, b) => ({ todo: 0, doing: 1, closed: 2 }[a.status] - { todo: 0, doing: 1, closed: 2 }[b.status]) || ({ high: 0, mid: 1, low: 2 }[a.level] - { high: 0, mid: 1, low: 2 }[b.level]) || b.time.localeCompare(a.time)),
+        filters: [
+          { key: "q", placeholder: "学生 / 企业 / 命中词", match: (r, v) => (r.name + r.company + r.hits.join("") + r.no).includes(v) },
+          { key: "status", label: "状态", type: "select", options: [{ value: "todo", label: "待派发" }, { value: "doing", label: "处置中" }, { value: "closed", label: "已结案" }], width: 110 },
+          { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }
+        ],
+        batchActions: [{ text: "批量派给指导老师", icon: "send-plane-line", onClick: (rows, api) => {
+          const td = rows.filter(r => r.status === "todo");
+          td.forEach(r => { ensureLogs(r); const tch = (internOf(r.no) || {}).teacher || TEACHER_OF[r.cls] || "指导教师"; r.status = "doing"; r.owner = "指导老师 · " + tch; r.logs.push({ time: nowStr(), text: `${ME} 批量派发给 ${esc(r.owner)}` }); syncAlert(r, `已派发给 ${r.owner}`); STORE.emit("risk:update", { risk: r }); });
+          STORE.log(ME, "批量派发实习风险", td.length + " 条"); toast(`已派发 ${td.length} 条至对应指导老师`, "ok"); api.clearSelection(); renderTop(); PC.refreshSide();
+        } }],
+        columns: [
+          { title: "等级", width: 64, render: r => tag(LV[r.level][0], LV[r.level][1]) },
+          { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.cls)}</span>` },
+          { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:210px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
+          { title: "周次", width: 76, render: r => r.week },
+          { title: "AI 命中", render: r => r.hits.length ? r.hits.map(h => tag(h, "accent")).join(" ") : `<span class="muted">无</span>` },
+          { title: "状态", width: 76, render: r => tag(RS[r.status][0], RS[r.status][1]) },
+          { title: "处置人", render: r => `<span class="muted">${esc(r.owner || "—")}</span>` },
+          { title: "时间", render: r => `<span class="num">${r.time.slice(5)}</span>` },
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.status === "todo" ? "派发" : r.status === "doing" ? (r.call ? "结案" : "电访") : "查看" }]) }
+        ],
+        onRowClick: r => openRisk(r, () => { t.reload(); renderTop(); }),
+        onOp: (op, r) => openRisk(r, () => { t.reload(); renderTop(); })
+      });
+      UI.on(el, "click", "[data-lv]", (e, b) => { level = b.dataset.lv; renderTop(); t.reload(); });
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出实习风险台账", ctx.scope.label, "成功", "周记原文不导出，学生姓名已脱敏"); toast("已导出《实习风险处置台账.xlsx》（不含周记原文）", "ok"); });
+      UI.on(el, "click", "[data-cfg]", () => {
+        const rules = [["工时超限", "加班、凌晨、夜班、通宵、连续上班", "高危"], ["报酬异常", "工资没发、拖欠、克扣、少发", "高危"], ["情绪异常", "不想干、难受、想死、崩溃", "高危"], ["劳动保护", "没有防护、受伤、烫伤、没发手套", "高危"], ["岗位不符", "搬货、打杂、和专业无关", "中危"], ["内容真实性", "与历史周记相似度 ≥ 85%", "中危"]];
+        modal({ title: "AI 风险识别规则", width: 720, body: `<table class="tbl"><thead><tr><th>风险类别</th><th>识别要素（关键词 + 语义）</th><th>默认等级</th><th>启用</th></tr></thead><tbody>${rules.map((x, k) => `<tr><td>${x[0]}</td><td class="muted">${x[1]}</td><td>${tag(x[2], x[2] === "高危" ? "danger" : "warn")}</td><td><button class="switch on" data-sw="${k}"></button></td></tr>`).join("")}</tbody></table><div class="muted mt12" style="font-size:12px;">高危命中后自动推送指导老师并生成预警中心记录；规则调整记入审计日志。</div>`,
+          footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const off = [...m.body.querySelectorAll(".switch:not(.on)")].map(s => rules[+s.dataset.sw][0]); STORE.log(ME, "修改 AI 风险识别规则", off.length ? "停用：" + off.join("、") : "全部启用"); toast("规则已保存", "ok"); } }] });
+        document.querySelectorAll(".modal [data-sw]").forEach(s => s.addEventListener("click", () => s.classList.toggle("on")));
+      });
+    }
+  });
+
+  // =========================================================
+  // 7. 实习考评（企业 + 学校按比例合成）
+  // =========================================================
+  const evalCfg = { ent: 60, sch: 40, bands: [90, 80, 60] };
+  const ENT_ITEMS = [["职业素养", 20], ["岗位技能", 30], ["劳动纪律", 20], ["团队协作", 15], ["安全规范", 15]];
+  const SCH_ITEMS = [["周记质量", 30], ["打卡出勤", 30], ["巡访表现", 20], ["实习总结", 20]];
+  function composite(i) { if (i.ent == null || i.sch == null) return null; return +(i.ent * evalCfg.ent / 100 + i.sch * evalCfg.sch / 100).toFixed(1); }
+  function gradeOf(v) { if (v == null) return ["—", ""]; const [a, b, c] = evalCfg.bands; return v >= a ? ["优秀", "ok"] : v >= b ? ["良好", "brand"] : v >= c ? ["合格", ""] : ["不合格", "danger"]; }
+  function splitItems(total, items, seed) { const r = makeRng(seed); let acc = 0; return items.map(([n, w], k) => { if (k === items.length - 1) return [n, w, +(total - acc).toFixed(0)]; const v = Math.min(w, Math.max(0, Math.round(w * total / 100 + r.int(-2, 2)))); acc += v; return [n, w, v]; }); }
+  PC.page("intern/eval", {
+    render(el, ctx) {
+      const list = () => scopedInterns();
+      el.innerHTML = `${PC.header({ title: "实习考评", desc: "企业导师按岗位表现评分，指导教师按周记、出勤、巡访评分，按配置比例合成实习成绩并同步至学籍成绩", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出成绩</button><button class="btn primary" data-sync>${icon("exchange-line")}同步至成绩管理</button>` })}
+        <div data-kpi></div>
+        <div class="card"><div class="card-hd"><h3>成绩合成规则</h3><div class="row"><span class="muted" style="font-size:12px;" data-ver></span></div></div><div class="card-bd">
+          <div class="grid" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:24px;">
+            <div><div class="it-ratio"><span>企业考评</span><input class="input num" type="number" min="0" max="100" data-r="ent" value="${evalCfg.ent}"><span>%</span><span class="muted">+</span><span>学校考评</span><input class="input num" type="number" min="0" max="100" data-r="sch" value="${evalCfg.sch}"><span>%</span></div>
+              <div class="row mt12" style="gap:10px;"><div class="it-rbar" data-bar></div><button class="btn primary sm" data-save>${icon("check-line")}保存并重算</button></div>
+              <div class="muted mt12" style="font-size:12px;">等级：优秀 ≥ ${evalCfg.bands[0]} · 良好 ≥ ${evalCfg.bands[1]} · 合格 ≥ ${evalCfg.bands[2]}；不合格须补实习</div></div>
+            <div><div class="muted" style="font-size:12px;margin-bottom:4px;">企业考评项（企业导师）</div><div class="it-items" style="grid-template-columns:1fr 1fr;">${ENT_ITEMS.map(x => `<div><span>${x[0]}</span><span class="num muted">${x[1]}</span></div>`).join("")}</div></div>
+            <div><div class="muted" style="font-size:12px;margin-bottom:4px;">学校考评项（指导教师）</div><div class="it-items" style="grid-template-columns:1fr 1fr;">${SCH_ITEMS.map(x => `<div><span>${x[0]}</span><span class="num muted">${x[1]}</span></div>`).join("")}</div></div>
+          </div></div></div>
+        <div class="card" data-tbl></div>`;
+      const renderTop = () => {
+        const L = list(); const done = L.filter(i => composite(i) != null);
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "参评人数", value: fmt(L.length), unit: "人", icon: "team-line" },
+          { label: "企业已评", value: DATA.pct(L.filter(i => i.ent != null).length, L.length || 1), unit: "%", icon: "building-line", foot: `待评 ${L.filter(i => i.ent == null).length} 人` },
+          { label: "学校已评", value: DATA.pct(L.filter(i => i.sch != null).length, L.length || 1), unit: "%", icon: "school-line", foot: `待评 ${L.filter(i => i.sch == null).length} 人` },
+          { label: "平均成绩", value: done.length ? (done.reduce((s, i) => s + composite(i), 0) / done.length).toFixed(1) : "—", unit: "分", icon: "bar-chart-box-line", foot: `比例 ${evalCfg.ent} : ${evalCfg.sch}` },
+          { label: "优秀率", value: DATA.pct(done.filter(i => composite(i) >= evalCfg.bands[0]).length, done.length || 1), unit: "%", icon: "award-line" }
+        ], 5);
+        el.querySelector("[data-bar]").innerHTML = `<i style="width:${evalCfg.ent}%;background:var(--brand)"></i><i style="width:${evalCfg.sch}%;background:var(--accent)"></i>`;
+        el.querySelector("[data-ver]").textContent = `当前版本：企业 ${evalCfg.ent}% / 学校 ${evalCfg.sch}%`;
+      };
+      renderTop();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, selectable: true, dataFn: () => list().slice().sort((a, b) => (a.key ? -1 : 0) - (b.key ? -1 : 0)),
+        filters: [
+          { key: "q", placeholder: "学生 / 企业", match: (r, v) => (r.name + r.no + r.company).includes(v) },
+          { key: "evalStatus", label: "状态", type: "select", options: ["待企业评", "待学校评", "已合成", "已归档"], width: 120 },
+          { key: "grade", label: "等级", type: "select", options: ["优秀", "良好", "合格", "不合格"], match: (r, v) => gradeOf(composite(r))[0] === v, width: 100 },
+          { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }
+        ],
+        batchActions: [
+          { text: "催企业评分", icon: "notification-3-line", onClick: (rows, api) => { const n = rows.filter(r => r.ent == null).length; STORE.log(ME, "催企业导师考评", n + " 人"); toast(`已向 ${n} 名学生的企业导师推送考评提醒`, "ok"); api.clearSelection(); } },
+          { text: "确认归档", icon: "archive-line", onClick: (rows, api) => { const td = rows.filter(r => r.evalStatus === "已合成"); td.forEach(r => (r.evalStatus = "已归档")); STORE.log(ME, "实习成绩确认归档", td.length + " 人"); toast(`已归档 ${td.length} 人成绩${rows.length > td.length ? `，${rows.length - td.length} 人未完成评分已跳过` : ""}`, "ok"); api.clearSelection(); } }
+        ],
+        columns: [
+          { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.no)}</span>` }, { title: "班级", render: r => esc(r.cls) },
+          { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
+          { title: "企业导师", render: r => esc(r.mentor) },
+          { title: `企业（${evalCfg.ent}%）`, align: "right", render: r => r.ent == null ? `<span class="muted">待评</span>` : `<span class="num">${r.ent}</span>` },
+          { title: `学校（${evalCfg.sch}%）`, align: "right", render: r => r.sch == null ? `<span class="muted">待评</span>` : `<span class="num">${r.sch}</span>` },
+          { title: "实习成绩", align: "right", render: r => composite(r) == null ? `<span class="muted">—</span>` : `<b class="num" style="color:var(--brand)">${composite(r)}</b>` },
+          { title: "等级", render: r => composite(r) == null ? "" : tag(...gradeOf(composite(r))) },
+          { title: "状态", render: r => tag(r.evalStatus, { "已合成": "ok", "已归档": "", "待企业评": "accent", "待学校评": "warn" }[r.evalStatus]) },
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.sch == null ? "评分" : "明细" }]) }
+        ],
+        onRowClick: r => openEval(r), onOp: (op, r) => openEval(r)
+      });
+      function openEval(i) {
+        const entItems = i.ent != null ? splitItems(i.ent, ENT_ITEMS, parseInt(i.no.slice(-4), 10)) : null;
+        const schItems = i.sch != null ? splitItems(i.sch, SCH_ITEMS, parseInt(i.no.slice(-4), 10) + 7) : SCH_ITEMS.map(([n, w]) => [n, w, ""]);
+        drawer({
+          title: `实习考评 · ${esc(i.name)}`, width: 760,
+          body: (bd) => {
+            bd.innerHTML = `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(i.evalStatus, "brand")}<b>${esc(i.name)}</b><span class="muted">${esc(i.cls)} · ${esc(i.company)} · ${esc(i.post)}</span></div>
+              <div class="it-sum"><div><span>企业考评 × ${evalCfg.ent}%</span><div class="it-score" data-e>${i.ent ?? "—"}</div></div><div><span>学校考评 × ${evalCfg.sch}%</span><div class="it-score" data-s>${i.sch ?? "—"}</div></div><div><span>实习成绩</span><div class="it-score" style="color:var(--accent)" data-c>${composite(i) ?? "—"}</div><div data-g>${composite(i) != null ? tag(...gradeOf(composite(i))) : ""}</div></div></div>
+              <div class="grid g2 mt12">
+                ${card(`企业考评 · ${esc(i.mentor)}`, entItems ? `<div class="it-items" style="grid-template-columns:1fr;">${entItems.map(x => `<div><span>${x[0]} <span class="muted">/ ${x[1]}</span></span><b class="num">${x[2]}</b></div>`).join("")}</div><div class="mt12" style="font-size:13px;line-height:1.8;"><span class="muted">评语：</span>${esc(i.entNote || "工作认真，能按岗位作业指导书完成任务，服从安排。")}</div><div class="muted mt12" style="font-size:12px;">导师端提交于 ${dAgo(3, 17, 20)}</div>` : `<div class="empty" style="padding:24px 0;">${icon("time-line")}企业导师尚未评分</div><button class="btn block" data-remind>${icon("notification-3-line")}提醒 ${esc(i.mentor)} 评分</button>`)}
+                ${card(`学校考评 · ${esc(i.teacher)}`, `<div class="it-items" style="grid-template-columns:1fr;">${schItems.map((x, k) => `<div><span>${x[0]} <span class="muted">/ ${x[1]}</span></span><input class="input num" type="number" min="0" max="${x[1]}" data-si="${k}" value="${x[2]}"></div>`).join("")}</div><div class="muted mt12" style="font-size:12px;">参考：打卡率 ${i.checkin}% · 周记 ${i.journals}/14 · 最近巡访 ${i.lastVisit.slice(0, 10)}</div>`)}
+              </div>`;
+            const recalc = () => { const vals = [...bd.querySelectorAll("[data-si]")].map(x => x.value === "" ? null : Math.min(+x.max, Math.max(0, +x.value))); if (vals.some(v => v == null)) return null; const s = vals.reduce((a, b) => a + b, 0); bd.querySelector("[data-s]").textContent = s; if (i.ent != null) { const c = +(i.ent * evalCfg.ent / 100 + s * evalCfg.sch / 100).toFixed(1); bd.querySelector("[data-c]").textContent = c; bd.querySelector("[data-g]").innerHTML = tag(...gradeOf(c)); } return s; };
+            bd.addEventListener("input", e => { if (e.target.matches("[data-si]")) recalc(); });
+            bd._recalc = recalc;
+            UI.on(bd, "click", "[data-remind]", () => { STORE.log(ME, "提醒企业导师考评", `${i.mentor} · ${i.name}`); toast(`已向 ${i.mentor} 推送考评提醒`, "ok"); });
+          },
+          footer: [{ text: "取消" }, { text: "保存学校考评", type: "primary", onClick: dd => {
+            const s = dd.body._recalc(); if (s == null) { toast("请填写全部学校考评项", "warn"); return false; }
+            const old = i.sch; i.sch = s; i.evalStatus = i.ent == null ? "待企业评" : "已合成";
+            STORE.log(ME, "录入学校实习考评", `${i.name} ${old ?? "—"} → ${s}`);
+            toast(composite(i) != null ? `已保存，实习成绩 ${composite(i)}（${gradeOf(composite(i))[0]}）` : "已保存，待企业导师评分后合成", "ok");
+            t.reload(); renderTop();
+          } }]
+        });
+      }
+      UI.on(el, "input", "[data-r]", (e, inp) => { const v = Math.max(0, Math.min(100, +inp.value || 0)); const other = el.querySelector(`[data-r="${inp.dataset.r === "ent" ? "sch" : "ent"}"]`); other.value = 100 - v; el.querySelector("[data-bar]").innerHTML = `<i style="width:${inp.dataset.r === "ent" ? v : 100 - v}%;background:var(--brand)"></i><i style="width:${inp.dataset.r === "ent" ? 100 - v : v}%;background:var(--accent)"></i>`; });
+      UI.on(el, "click", "[data-save]", () => {
+        const e = +el.querySelector('[data-r="ent"]').value, s = +el.querySelector('[data-r="sch"]').value;
+        if (e + s !== 100 || e < 0 || s < 0) { toast("两项比例之和须为 100%", "warn"); return; }
+        if (e === evalCfg.ent) { toast("比例未变化", "info"); return; }
+        confirm(`将合成比例由 <b>企业 ${evalCfg.ent}% : 学校 ${evalCfg.sch}%</b> 调整为 <b>企业 ${e}% : 学校 ${s}%</b>，并重新计算 ${fmt(INTERNS.filter(i => composite(i) != null).length)} 名学生的实习成绩（已归档成绩不受影响）。`, () => {
+          const old = `${evalCfg.ent}:${evalCfg.sch}`; evalCfg.ent = e; evalCfg.sch = s; BATCHES[0].ratio = `企业 ${e} : 学校 ${s}`;
+          STORE.log(ME, "修改实习成绩合成比例", `${old} → ${e}:${s}`);
+          toast("比例已保存，成绩已重新计算", "ok"); ctx.refresh();
+        }, { okText: "保存并重算" });
+      });
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出实习成绩", ctx.scope.label); toast("已导出《实习成绩汇总表.xlsx》", "ok"); });
+      UI.on(el, "click", "[data-sync]", () => { const n = list().filter(i => i.evalStatus === "已归档").length; if (!n) { toast("暂无已归档成绩，请先勾选并确认归档", "warn"); return; } STORE.log(ME, "同步实习成绩至成绩管理", n + " 人"); toast(`已同步 ${n} 人实习成绩至「教学教务 · 成绩管理」`, "ok"); });
+    }
+  });
+
+  // =========================================================
+  // 8. 就业去向（◐）
+  // =========================================================
+  const DEST_TYPES = [["直接就业", 58.6], ["升学（高职）", 34.1], ["参军入伍", 1.9], ["自主创业", 1.8], ["待就业", 3.6]];
+  const GRADS = [];
+  (function () {
+    const rg = makeRng(4646);
+    for (let k = 0; k < 180; k++) {
+      const c = rg.pick(G24); const type = rg.weighted(DEST_TYPES); const comp = rg.pick(COMPANIES.filter(x => x.depts.includes(c.dept)).concat(COMPANIES.slice(0, 2)));
+      GRADS.push({ id: "JY" + (2026001 + k), no: "2023" + String(DEPT_NAMES.indexOf(c.dept) + 1).padStart(2, "0") + String(rg.int(1000, 9999)), name: maskName(genName(rg)), cls: c.name.replace(/^24/, "23"), dept: c.dept, major: c.major, type,
+        unit: type === "直接就业" ? comp.name : type === "升学（高职）" ? rg.pick(["河源职业技术学院", "广东机电职业技术学院", "广东交通职业技术学院", "深圳信息职业技术学院", "广州番禺职业技术学院", "惠州城市职业学院"]) : type === "参军入伍" ? "中国人民解放军" : type === "自主创业" ? rg.pick(["个体经营 · 汽车美容", "个体经营 · 网店", "个体经营 · 烘焙工作室"]) : "—",
+        match: type === "直接就业" ? rg.chance(0.842) : type === "升学（高职）" ? rg.chance(0.9) : false, salary: type === "直接就业" ? rg.int(32, 52) * 100 : null, local: rg.chance(0.61), follow: rg.weighted([["已半年回访", 6], ["待一年回访", 3], ["失联", 1]]), time: `2026-0${rg.int(6, 8)}-${pad(rg.int(1, 28))}` });
+    }
+  })();
+  PC.page("intern/destination", {
+    render(el, ctx) {
+      const list = () => PC.scopeFilter(GRADS);
+      el.innerHTML = `${PC.header({ title: "就业去向", desc: "2026 届毕业生去向登记与跟踪回访（半年 / 一年），数据用于质量报告与职教数据上报", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
+        ${kpis([
+          { label: "就业率", value: SCHOOL.employmentRate, unit: "%", icon: "briefcase-4-line", foot: "含升学 · 2026 届" },
+          { label: "专业对口率", value: SCHOOL.matchRate, unit: "%", icon: "links-line" === "" ? "" : "checkbox-circle-line" },
+          { label: "升学占比", value: "34.1", unit: "%", icon: "graduation-cap-line", foot: "三二分段 / 高职高考" },
+          { label: "本地就业", value: "61.3", unit: "%", icon: "map-pin-2-line", foot: "河源市内" },
+          { label: "待回访", value: list().filter(g => g.follow !== "已半年回访").length, unit: "人", icon: "phone-line", tone: "warn" }
+        ], 5)}
+        <div class="card" data-tbl></div>`;
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
+        filters: [{ key: "q", placeholder: "姓名 / 单位", match: (r, v) => (r.name + r.unit + r.no).includes(v) }, { key: "type", label: "去向", type: "select", options: DEST_TYPES.map(x => x[0]), width: 130 }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }, { key: "follow", label: "回访", type: "select", options: ["已半年回访", "待一年回访", "失联"], width: 120 }],
+        batchActions: [{ text: "发起回访", icon: "phone-line", onClick: (rows, api) => { STORE.log(ME, "发起毕业生回访", rows.length + " 人"); toast(`已向 ${rows.length} 名毕业生推送回访问卷`, "ok"); api.clearSelection(); } }],
+        columns: [
+          { title: "姓名", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>` }, { title: "班级", render: r => esc(r.cls) }, { title: "去向", render: r => tag(r.type, r.type === "待就业" ? "warn" : r.type === "直接就业" ? "brand" : "") },
+          { title: "单位 / 院校", render: r => `<span class="ellipsis" style="max-width:220px;display:inline-block;vertical-align:middle;">${esc(r.unit)}</span>` }, { title: "对口", render: r => r.type === "待就业" ? "—" : r.match ? tag("对口", "ok") : tag("不对口", "") },
+          { title: "月薪", align: "right", render: r => r.salary ? `<span class="num">¥${fmt(r.salary)}</span>` : "—" }, { title: "回访", render: r => tag(r.follow, r.follow === "失联" ? "danger" : r.follow === "已半年回访" ? "ok" : "accent") }, { title: "登记日期", render: r => `<span class="num">${r.time}</span>` }
+        ],
+        onRowClick: g => drawer({
+          title: `就业去向 · ${esc(g.name)}`, width: 560,
+          body: `${desc([["学号", g.no], ["班级", esc(g.cls)], ["专业", esc(g.major), true], ["去向类型", tag(g.type, "brand")], ["专业对口", g.match ? "是" : "否"], ["单位 / 院校", esc(g.unit), true], ["月薪", g.salary ? "¥" + fmt(g.salary) : "—"], ["就业地", g.local ? "河源市内" : "市外"]])}
+            ${card("跟踪回访", timeline([{ time: g.time, text: "毕业去向登记（学生自主填报，班主任审核）", tone: "ok" }].concat(g.follow !== "待一年回访" ? [{ time: "2026-12-01", text: g.follow === "失联" ? "半年回访：电话未接通，短信未回复" : "半年回访：在岗稳定，对工作满意", tone: g.follow === "失联" ? "danger" : undefined }] : [])))}
+            <div class="card mt12"><div class="card-hd"><h3>登记回访</h3></div><div class="card-bd">${form([{ key: "r", label: "回访结果", type: "select", options: ["在岗稳定", "已离职 · 再就业", "已离职 · 待就业", "继续升学", "未联系上"] }, { key: "n", label: "说明", type: "textarea", full: true }])}</div></div>`,
+          footer: [{ text: "取消" }, { text: "保存回访", type: "primary", onClick: d => { const v = d.body.querySelector("select").value; g.follow = v === "未联系上" ? "失联" : "已半年回访"; STORE.log(ME, "登记毕业生回访", `${g.name} ${v}`); toast("回访记录已保存", "ok"); t.reload(); } }]
+        })
+      });
+      UI.on(el, "click", "[data-new]", () => {
+        const f = [{ key: "name", label: "姓名", required: true }, { key: "no", label: "学号", required: true }, { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name.replace(/^24/, "23")) }, { key: "type", label: "去向类型", type: "select", options: DEST_TYPES.map(x => x[0]), required: true }, { key: "unit", label: "单位 / 院校", required: true, full: true }, { key: "match", label: "专业对口", type: "radio", options: ["是", "否"], value: "是" }, { key: "salary", label: "月薪（元）", type: "number" }];
+        drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); } }] });
+      });
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出就业去向", ctx.scope.label, "成功", "身份证号、手机号已脱敏"); toast("已导出《2026 届毕业生去向表.xlsx》", "ok"); });
+    }
+  });
+
+  // =========================================================
+  // 9. 质量报告
+  // =========================================================
+  const YEAR_DATA = {
+    "2026 届": { emp: SCHOOL.employmentRate, match: SCHOOL.matchRate, up: 34.1, local: 61.3, salary: 3860, sat: 95.1 },
+    "2025 届": { emp: 95.8, match: 82.7, up: 31.6, local: 59.8, salary: 3720, sat: 94.3 },
+    "2024 届": { emp: 95.2, match: 81.5, up: 29.4, local: 58.2, salary: 3580, sat: 93.6 }
+  };
+  const DEPT_RATE = { "智能制造专业部": [97.3, 88.6], "电子信息专业部": [96.8, 85.1], "交通旅游专业部": [96.1, 83.4], "商务管理专业部": [95.7, 79.8], "艺术教育专业部": [95.9, 82.6] };
+  const REPORTS = [{ year: "2025 届", type: "就业质量年度报告", time: "2025-12-18 15:20", by: "叶*", status: "已报送" }, { year: "2024 届", type: "就业质量年度报告", time: "2024-12-20 10:05", by: "叶*", status: "已报送" }];
+  function reportHtml(year, scope, secs) {
+    const Y = YEAR_DATA[year];
+    const isDept = scope.level !== "school";
+    const deptName = scope.level === "dept" ? scope.dept : scope.level === "class" ? (CLASSES.find(c => c.name === scope.cls) || {}).dept : "";
+    const emp = isDept && deptName ? DEPT_RATE[deptName][0] : Y.emp, match = isDept && deptName ? DEPT_RATE[deptName][1] : Y.match;
+    const yrs = Object.keys(YEAR_DATA).reverse();
+    const struct = DEST_TYPES.map(([l, v]) => ({ label: l, value: l === "直接就业" ? +(emp - Y.up - 3.7).toFixed(1) : l === "升学（高职）" ? Y.up : l === "待就业" ? +(100 - emp).toFixed(1) : v }));
+    const sec = k => secs.includes(k);
+    const risksN = DOMAIN.RISKS.length + HIST_RISKS.length;
+    return `<div class="report-paper">
+      <h1>河源理工学校${isDept && deptName ? deptName : ""} ${year}毕业生就业质量年度报告</h1>
+      <div class="rp-sub">招生与就业指导科 · 统计截止 ${year === "2026 届" ? "2026-08-31" : year === "2025 届" ? "2025-08-31" : "2024-08-31"} · 生成于 ${TODAY}</div>
+      <h2>一、总体情况</h2>
+      <p>学校为${esc(SCHOOL.title)}，现有在校生 ${fmt(SCHOOL.students)} 人，设 ${SCHOOL.depts} 大专业部、${SCHOOL.majors} 个在招专业，与 ${SCHOOL.partnerCompanies} 家企业建立稳定的实习就业合作关系。${year}毕业生${isDept && deptName ? deptName : "全校"}就业率 ${emp}%，专业对口率 ${match}%，毕业生升学占比 ${Y.up}%，河源市内就业占比 ${Y.local}%。</p>
+      <div class="it-rp-kpi"><div><b>${emp}%</b><span>就业率</span></div><div><b>${match}%</b><span>专业对口率</span></div><div><b>${Y.up}%</b><span>升学占比</span></div><div><b>${Y.local}%</b><span>本地就业</span></div><div><b>${fmt(Y.salary)}</b><span>平均起薪（元）</span></div></div>
+      ${sec("struct") ? `<h2>二、毕业去向结构</h2><p>直接就业仍是毕业生主要去向，升学比例随三二分段、高职高考规模扩大持续提高。</p>
+        <div class="it-donut">${chart.donut({ items: struct.map((s, k) => ({ label: s.label, value: s.value, color: ["#1B4B8A", "#4A73AA", "#8BA7CC", "#2F8F5B", "#E8710A"][k] })), center: [emp + "%", "就业率"], size: 160, thickness: 22 })}${chart.legend(struct.map((s, k) => ({ label: s.label, value: s.value + "%", color: ["#1B4B8A", "#4A73AA", "#8BA7CC", "#2F8F5B", "#E8710A"][k] })))}</div><div class="rp-fig">图 1 ${year}毕业生去向结构</div>` : ""}
+      ${sec("dept") ? `<h2>三、各专业部就业情况</h2>${chart.bar({ labels: DEPT_NAMES.map(shortDept), series: [{ name: "就业率", data: DEPT_NAMES.map(d => DEPT_RATE[d][0]) }, { name: "对口率", data: DEPT_NAMES.map(d => DEPT_RATE[d][1]), color: "#E8710A" }], height: 200, unit: "%" })}${chart.legend([{ label: "就业率" }, { label: "对口率", color: "#E8710A" }])}<div class="rp-fig">图 2 各专业部就业率与对口率（%）</div>
+        <table class="rp-tbl"><thead><tr><th>专业部</th><th>就业率</th><th>对口率</th><th>主要就业领域</th></tr></thead><tbody>${DEPT_NAMES.map(d => `<tr${d === deptName ? ' style="background:var(--brand-50)"' : ""}><td>${d}</td><td>${DEPT_RATE[d][0]}%</td><td>${DEPT_RATE[d][1]}%</td><td>${{ "智能制造专业部": "精密制造、工业机器人运维", "电子信息专业部": "电子制造、网络运维", "交通旅游专业部": "汽车后市场、酒店餐饮", "商务管理专业部": "电商运营、现代物流", "艺术教育专业部": "学前教育、康养服务" }[d]}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${sec("trend") ? `<h2>四、近三年趋势</h2>${chart.line({ labels: yrs, series: [{ name: "就业率", data: yrs.map(y => YEAR_DATA[y].emp), min: 75 }, { name: "对口率", data: yrs.map(y => YEAR_DATA[y].match), color: "#E8710A" }], height: 180, unit: "%" })}${chart.legend([{ label: "就业率" }, { label: "对口率", color: "#E8710A" }])}<div class="rp-fig">图 3 近三届就业率与对口率</div>` : ""}
+      ${sec("process") ? `<h2>五、实习过程管理</h2><p>2027 届顶岗实习在岗 ${fmt(SCHOOL.internsOnDuty)} 人，分布于 ${SCHOOL.partnerCompanies} 家合作企业。三方协议签订、实习责任保险投保实现全覆盖；学生通过小程序完成定位打卡与周记提交，AI 对周记逐篇初审，本学期累计识别风险 ${risksN} 起，全部按“派发指导老师—电访核实—结案”流程处置。</p>` : ""}
+      ${sec("employer") ? `<h2>六、用人单位评价</h2>${chart.hbar({ items: [{ label: "职业素养", value: 96.2, display: "96.2%" }, { label: "岗位技能", value: 93.8, display: "93.8%" }, { label: "劳动纪律", value: 95.4, display: "95.4%" }, { label: "团队协作", value: 94.9, display: "94.9%" }, { label: "综合满意度", value: Y.sat, display: Y.sat + "%" }], max: 100 })}<div class="rp-fig">图 4 用人单位满意度（问卷回收 ${SCHOOL.partnerCompanies - 9} 份）</div>` : ""}
+      ${sec("improve") ? `<h2>七、存在问题与改进措施</h2><ol><li>商务管理类专业对口率相对偏低，下一步扩大电商直播、现代物流订单班规模。</li><li>珠三角地区实习单位巡访频次不足，推行“视频巡访 + 季度实地巡访”相结合。</li><li>部分企业存在临时加班现象，将风险事件纳入企业年度评级，评级结果与岗位分配挂钩。</li></ol>` : ""}
+      <div class="rp-sign">河源理工学校 招生与就业指导科<br>${TODAY.slice(0, 4)} 年 ${+TODAY.slice(5, 7)} 月</div>
+    </div>`;
+  }
+  PC.page("intern/report", {
+    render(el, ctx) {
+      const SECS = [["struct", "毕业去向结构"], ["dept", "各专业部就业情况"], ["trend", "近三年趋势"], ["process", "实习过程管理"], ["employer", "用人单位评价"], ["improve", "问题与改进措施"]];
+      el.innerHTML = `${PC.header({ title: "质量报告", desc: `按届别生成就业质量年度报告；口径与统计分析、职教数据上报一致 · 当前视角：${esc(ctx.scope.label)}` })}
+        <div class="it-side">
+          <div class="col" style="gap:12px;">
+            <div class="card"><div class="card-hd"><h3>报告参数</h3></div><div class="card-bd">
+              <div class="form" style="grid-template-columns:1fr;">
+                <div class="fi"><label>届别</label><select class="select" data-y>${Object.keys(YEAR_DATA).map(y => `<option>${y}</option>`).join("")}</select></div>
+                <div class="fi"><label>报告类型</label><select class="select"><option>就业质量年度报告</option><option>实习工作总结</option></select></div>
+                <div class="fi"><label>包含章节</label><div class="it-chk-list">${SECS.map(s => `<label class="chk"><input type="checkbox" data-sec="${s[0]}" checked>${s[1]}</label>`).join("")}</div></div>
+              </div>
+              <button class="btn primary block mt16" data-gen>${icon("file-chart-line")}生成报告</button>
+            </div></div>
+            <div class="card"><div class="card-hd"><h3>历史报告</h3></div><div class="card-bd flush" data-hist></div></div>
+          </div>
+          <div class="card"><div class="card-hd"><h3>报告预览</h3><div class="row" data-tools></div></div><div class="card-bd" style="background:var(--bg);" data-pv>${UI.empty("选择届别后点击“生成报告”", "file-chart-line")}</div></div>
+        </div>`;
+      const renderHist = () => el.querySelector("[data-hist]").innerHTML = `<table class="tbl"><tbody>${REPORTS.map((r, k) => `<tr class="clickable" data-h="${k}"><td><div>${r.year} ${r.type}</div><div class="muted" style="font-size:12px;">${r.time} · ${esc(r.by)}</div></td><td style="text-align:right">${tag(r.status, r.status === "已报送" ? "ok" : "brand")}</td></tr>`).join("")}</tbody></table>`;
+      renderHist();
+      let cur = null;
+      const gen = (year, log) => {
+        const secs = [...el.querySelectorAll("[data-sec]:checked")].map(x => x.dataset.sec);
+        el.querySelector("[data-pv]").innerHTML = reportHtml(year, ctx.scope, secs);
+        el.querySelector("[data-tools]").innerHTML = `<button class="btn sm" data-print>${icon("printer-line")}打印</button><button class="btn sm" data-word>${icon("file-download-line")}导出 Word</button><button class="btn sm primary" data-pdf>${icon("download-2-line")}导出 PDF</button>`;
+        cur = { year, type: "就业质量年度报告", time: nowStr(), by: ME, status: "草稿" };
+        if (log) { REPORTS.unshift(cur); renderHist(); STORE.log(ME, "生成就业质量报告", `${year}（${ctx.scope.label}）`); toast(`已生成《${year}就业质量年度报告》`, "ok"); }
+      };
+      UI.on(el, "click", "[data-gen]", () => gen(el.querySelector("[data-y]").value, true));
+      UI.on(el, "click", "[data-h]", (e, tr) => { const r = REPORTS[+tr.dataset.h]; el.querySelector("[data-y]").value = r.year; gen(r.year, false); });
+      UI.on(el, "click", "[data-pdf],[data-word]", (e, b) => { const ext = b.hasAttribute("data-pdf") ? "pdf" : "docx"; const y = el.querySelector("[data-y]").value; if (cur) cur.status = "已导出"; renderHist(); STORE.log(ME, "导出就业质量报告", `${y} .${ext}`); toast(`已导出《河源理工学校${y}毕业生就业质量年度报告.${ext}》`, "ok"); });
+      UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印就业质量报告", el.querySelector("[data-y]").value); toast("已发送至打印队列", "ok"); });
+      gen("2026 届", false);
+    }
+  });
+
+  // 供其它模块读取
+  window.INTERN = { COMPANIES, INTERNS, BATCHES, ANOMALIES, evalCfg, composite, openRisk, openIntern };
+})();

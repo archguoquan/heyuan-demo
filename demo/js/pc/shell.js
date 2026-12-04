@@ -1,0 +1,253 @@
+/* =========================================================
+   PC 管理端外壳：OA 顶栏 + 三级菜单 + 多页签 + 面包屑 + 数据视角
+   页面注册：PC.page("xg/leave", { title?, parent?, render(el, ctx) })
+     ctx = { path, params, scope, go(path, params), refresh(), header(opts) }
+   跳转：PC.go("stu/profile", { no: "2024010315" })
+   ========================================================= */
+(function () {
+  "use strict";
+  const { $, $$, icon, emblem, on, esc } = UI;
+
+  // ---------- 菜单树（ext: 扩展模块） ----------
+  const MENU = [
+    { key: "wb", title: "工作台", icon: "dashboard-3-line", children: [
+      { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
+    { key: "stu", title: "学生管理", icon: "user-3-line", children: [
+      { path: "stu/list", title: "学籍档案" }, { path: "stu/class", title: "班级管理" }, { path: "stu/change", title: "学籍异动" },
+      { path: "stu/parent", title: "家长绑定" }, { path: "stu/report", title: "学业报告单" }] },
+    { key: "xg", title: "学工德育", icon: "medal-line", children: [
+      { title: "电子假条", children: [{ path: "xg/leave", title: "审批台账" }, { path: "xg/leave-stat", title: "假条统计" }, { path: "xg/leave-rule", title: "请假规则" }] },
+      { title: "德育量化", children: [{ path: "xg/moral", title: "加分扣分" }, { path: "xg/moral-rule", title: "量化规则" }, { path: "xg/moral-stat", title: "学期统计" }] },
+      { title: "文明班评比", children: [{ path: "xg/civil", title: "评比排名" }, { path: "xg/civil-cycle", title: "评比周期" }] },
+      { path: "xg/reward", title: "奖惩处分" },
+      { title: "心理健康", children: [{ path: "xg/psy-batch", title: "普测批次" }, { path: "xg/psy-focus", title: "关注名单" }, { path: "xg/psy-record", title: "干预记录" }] },
+      { path: "xg/hazard", title: "安全隐患随手拍" }, { path: "xg/ht-eval", title: "班主任考核" }] },
+    { key: "dorm", title: "宿舍管理", icon: "hotel-bed-line", children: [
+      { path: "dorm/rooms", title: "楼栋房间" }, { path: "dorm/beds", title: "床位调整" }, { path: "dorm/check", title: "查寝评分" },
+      { path: "dorm/return", title: "归寝考勤" }, { path: "dorm/best", title: "优秀宿舍" }] },
+    { key: "edu", title: "教学教务", icon: "book-open-line", children: [
+      { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" }, { path: "edu/eval", title: "教学评价" },
+      { path: "edu/cert", title: "1+X 证书" }, { path: "edu/contest", title: "技能竞赛" }] },
+    { key: "intern", title: "实习就业", icon: "briefcase-4-line", children: [
+      { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "企业库" }, { path: "intern/post", title: "岗位库" },
+      { path: "intern/agreement", title: "三方协议" }, { path: "intern/process", title: "过程管理" }, { path: "intern/risk", title: "AI 风险队列" },
+      { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业去向" }, { path: "intern/report", title: "质量报告" }] },
+    { key: "lab", title: "实训管理", icon: "settings-5-line", children: [
+      { path: "lab/rooms", title: "实训室档案" }, { path: "lab/booking", title: "预约排期" }, { path: "lab/access", title: "安全准入" },
+      { path: "lab/device", title: "设备台账" }, { path: "lab/stock", title: "耗材仓库", ext: true }] },
+    { key: "svc", title: "后勤服务", icon: "tools-line", children: [
+      { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
+    { key: "enroll", title: "招生管理", icon: "graduation-cap-line", ext: true, children: [
+      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名审核" }, { path: "enroll/schools", title: "生源学校" }, { path: "enroll/admit", title: "录取通知" }] },
+    { key: "fee", title: "收费管理", icon: "wallet-3-line", ext: true, children: [
+      { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
+    { key: "stat", title: "统计分析", icon: "bar-chart-box-line", children: [
+      { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" }, { path: "stat/lab", title: "实训专题" },
+      { path: "stat/svc", title: "后勤专题" }, { path: "stat/report", title: "职教数据上报" }] },
+    { key: "sys", title: "系统管理", icon: "settings-3-line", children: [
+      { path: "sys/org", title: "组织架构" }, { path: "sys/user", title: "用户管理" }, { path: "sys/role", title: "角色权限" }, { path: "sys/scope", title: "数据权限" },
+      { path: "sys/term", title: "学年学期" }, { path: "sys/dict", title: "数据字典" }, { path: "sys/flow", title: "流程配置" }, { path: "sys/msg", title: "消息模板" }, { path: "sys/audit", title: "三员与审计" }] }
+  ];
+
+  // 路径索引（含面包屑）
+  const INDEX = {};
+  (function walk(nodes, trail, top) {
+    nodes.forEach(n => {
+      const t = trail.concat(n.title);
+      const tp = top || n;
+      if (n.path) INDEX[n.path] = { ...n, trail: t, top: tp };
+      if (n.children) walk(n.children, t, tp);
+    });
+  })(MENU, [], null);
+
+  const PAGES = {};
+  const st = { tabs: [], active: null, collapsed: false, openGroups: new Set(["wb", "xg"]) };
+  let root, sideEl, tabsEl, bodyEl;
+
+  // ---------- 数据视角 ----------
+  const scope = { level: "school", dept: "", cls: "", label: "全校" };
+  function setScope(level, dept, cls) {
+    scope.level = level; scope.dept = dept || ""; scope.cls = cls || "";
+    scope.label = level === "school" ? "全校" : level === "dept" ? dept : cls;
+    renderScope();
+    STORE.emit("scope:change", { ...scope });
+    // 当前页重渲染，其它页签标脏
+    st.tabs.forEach(t => (t.stale = t.path !== st.active));
+    renderPage(st.active, true);
+  }
+  function scopeFilter(rows, deptKey = "dept", clsKey = "cls") {
+    if (scope.level === "dept") return rows.filter(r => r[deptKey] === scope.dept);
+    if (scope.level === "class") return rows.filter(r => r[clsKey] === scope.cls);
+    return rows;
+  }
+  // 按视角缩放全校口径数字（专业部≈1/5，班级≈1/118）
+  function scopeNum(n, minVal = 0) {
+    if (scope.level === "dept") return Math.max(minVal, Math.round(n / 5.2));
+    if (scope.level === "class") return Math.max(minVal, Math.round(n / DATA.SCHOOL.classes));
+    return n;
+  }
+
+  // ---------- 渲染：外框 ----------
+  function mount(el) {
+    root = el;
+    el.innerHTML = `
+      <div class="pc">
+        <header class="oa-bar">
+          <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} OA</b><small>协同办公平台</small></div></div>
+          <nav class="oa-nav">${["首页", "公文", "流程中心", "会议", "知识库"].map(x => `<button data-oa="${x}">${x}</button>`).join("")}<button class="on">智慧校园</button></nav>
+          <div class="oa-right">
+            <span class="input-search oa-search">${icon("search-line")}<input class="input" placeholder="搜索学生 / 功能"></span>
+            <button class="icon-btn oa-ico" data-bell title="消息">${icon("notification-3-line")}<span class="badge">5</span></button>
+            <div class="oa-user"><span class="avatar">周</span><div><b>${esc(DATA.PERSONS.officer.name)}</b><small>${esc(DATA.PERSONS.officer.dept)} · 管理员</small></div>${icon("arrow-down-s-line")}</div>
+          </div>
+        </header>
+        <div class="pc-main">
+          <aside class="pc-side"></aside>
+          <div class="pc-content">
+            <div class="pc-tabs"><div class="pc-tabs-list"></div><div class="pc-scope"></div></div>
+            <div class="pc-body"></div>
+          </div>
+        </div>
+      </div>`;
+    sideEl = $(".pc-side", el); tabsEl = $(".pc-tabs-list", el); bodyEl = $(".pc-body", el);
+    renderSide(); renderScope();
+    on(el, "click", "[data-oa]", (e, b) => UI.toast(`已通过统一身份认证跳转至 OA「${b.dataset.oa}」（演示环境不展开）`, "info"));
+    on(el, "click", "[data-bell]", () => go("wb/alerts"));
+    on($(".oa-search", el), "keydown", "input", (e, i) => { if (e.key === "Enter" && i.value.trim()) { go("stu/list", { q: i.value.trim() }); } });
+    open("wb/home");
+  }
+
+  function renderSide() {
+    const act = st.active ? INDEX[st.active] || PAGES[st.active] : null;
+    const actTop = act && act.top ? act.top.key : (act && act.parent && INDEX[act.parent] ? INDEX[act.parent].top.key : null);
+    sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
+    sideEl.innerHTML = `<div class="side-scroll">${MENU.map(m => {
+      const open = st.openGroups.has(m.key);
+      return `<div class="m1 ${open ? "open" : ""} ${actTop === m.key ? "has-act" : ""}">
+        <button class="m1-btn" data-g="${m.key}" title="${esc(m.title)}">${icon(m.icon)}<span class="m-t">${esc(m.title)}</span>${m.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${icon("arrow-down-s-line", "m-arrow")}</button>
+        <div class="m1-children">${m.children.map(c => c.children
+          ? `<div class="m2-group"><div class="m2-title">${esc(c.title)}</div>${c.children.map(cc => item(cc, 3)).join("")}</div>`
+          : item(c, 2)).join("")}</div></div>`;
+    }).join("")}</div>
+    <button class="side-collapse" data-collapse>${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">收起菜单</span></button>`;
+    function item(n, lv) {
+      const isAct = st.active === n.path || (PAGES[st.active] && PAGES[st.active].parent === n.path);
+      return `<button class="m-item lv${lv} ${isAct ? "act" : ""}" data-p="${n.path}"><span class="m-t">${esc(n.title)}</span>${n.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${badgeFor(n.path)}</button>`;
+    }
+  }
+  function badgeFor(path) {
+    if (path === "wb/alerts") { const n = DOMAIN.ALERTS.filter(a => a.status === "todo").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "xg/leave") { const n = DOMAIN.LEAVES.filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending")).length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "intern/risk") { const n = DOMAIN.RISKS.filter(r => r.status === "todo" && r.level === "high").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    return "";
+  }
+  function bindSide() {
+    on(root, "click", ".pc-side [data-g]", (e, b) => {
+      const k = b.dataset.g;
+      if (st.collapsed) { st.collapsed = false; st.openGroups.add(k); }
+      else st.openGroups.has(k) ? st.openGroups.delete(k) : st.openGroups.add(k);
+      renderSide();
+    });
+    on(root, "click", ".pc-side [data-p]", (e, b) => open(b.dataset.p));
+    on(root, "click", ".pc-side [data-collapse]", () => { st.collapsed = !st.collapsed; renderSide(); });
+    on(root, "click", ".pc-tabs-list [data-t]", (e, b) => { if (e.target.closest("[data-close]")) return; open(b.dataset.t, undefined, true); });
+    on(root, "click", ".pc-tabs-list [data-close]", (e, b) => { e.stopPropagation(); closeTab(b.dataset.close); });
+    on(root, "click", "[data-crumb]", (e, b) => open(b.dataset.crumb));
+  }
+
+  function renderTabs() {
+    tabsEl.innerHTML = st.tabs.map(t => `<button class="pc-tab ${t.path === st.active ? "on" : ""}" data-t="${t.path}" data-key="${esc(t.key)}">${esc(t.title)}${t.path === "wb/home" ? "" : `<span class="tab-x" data-close="${esc(t.key)}">${icon("close-line")}</span>`}</button>`).join("");
+    const on_ = tabsEl.querySelector(".on"); if (on_) on_.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function renderScope() {
+    const el = root && $(".pc-scope", root);
+    if (!el) return;
+    el.innerHTML = `<span class="muted">${icon("eye-line")} 数据视角</span>
+      <select class="select" data-sl><option value="school" ${scope.level === "school" ? "selected" : ""}>全校</option><option value="dept" ${scope.level === "dept" ? "selected" : ""}>专业部</option><option value="class" ${scope.level === "class" ? "selected" : ""}>班级</option></select>
+      ${scope.level === "dept" ? `<select class="select" data-sd>${DATA.DEPTS.map(d => `<option ${d.name === scope.dept ? "selected" : ""}>${d.name}</option>`).join("")}</select>` : ""}
+      ${scope.level === "class" ? `<select class="select" data-sc>${["24数控1班", "24汽修2班", "25幼保1班", "25电商2班", "24网络1班"].map(c => `<option ${c === scope.cls ? "selected" : ""}>${c}</option>`).join("")}</select>` : ""}`;
+    el.onchange = e => {
+      if (e.target.matches("[data-sl]")) { const v = e.target.value; setScope(v, v === "dept" ? DATA.DEPTS[0].name : "", v === "class" ? "24数控1班" : ""); UI.toast(`已切换数据视角：${scope.label}（列表与统计已按数据权限过滤）`, "info"); }
+      if (e.target.matches("[data-sd]")) setScope("dept", e.target.value);
+      if (e.target.matches("[data-sc]")) setScope("class", "", e.target.value);
+    };
+  }
+
+  // ---------- 页签 / 页面 ----------
+  function tabKey(path, params) { return params && Object.keys(params).length && PAGES[path] && PAGES[path].multi ? path + "?" + new URLSearchParams(params).toString() : path; }
+  function open(path, params, fromTab) {
+    let tab = fromTab ? st.tabs.find(t => t.path === path || t.key === path) : null;
+    if (!tab) {
+      const key = tabKey(path, params);
+      tab = st.tabs.find(t => t.key === key);
+      if (!tab) {
+        const meta = INDEX[path] || PAGES[path] || {};
+        tab = { key, path, params: params || {}, title: (PAGES[path] && PAGES[path].tabTitle ? PAGES[path].tabTitle(params || {}) : null) || (PAGES[path] && PAGES[path].title) || meta.title || path, el: document.createElement("div") };
+        tab.el.className = "pc-page";
+        bodyEl.appendChild(tab.el);
+        st.tabs.push(tab);
+        if (st.tabs.length > 10) closeTab(st.tabs.find(t => t.path !== "wb/home" && t !== tab).key);
+        tab.stale = true;
+      } else if (params) { tab.params = params; tab.stale = true; }
+    }
+    st.active = tab.key;
+    const meta = INDEX[tab.path];
+    if (meta && meta.top) st.openGroups.add(meta.top.key);
+    $$(".pc-page", bodyEl).forEach(p => p.classList.toggle("on", p === tab.el));
+    if (tab.stale) renderPage(tab.key);
+    renderTabs(); renderSide();
+    bodyEl.scrollTop = 0;
+    if (App.current() === "pc") history.replaceState(null, "", location.pathname + location.search + "#pc/" + tab.path);
+  }
+  function closeTab(key) {
+    const i = st.tabs.findIndex(t => t.key === key);
+    if (i < 0) return;
+    const [t] = st.tabs.splice(i, 1);
+    t.el.remove();
+    if (st.active === key) { const n = st.tabs[Math.max(0, i - 1)]; open(n.key, undefined, true); }
+    else renderTabs();
+  }
+  function renderPage(key, force) {
+    const tab = st.tabs.find(t => t.key === key);
+    if (!tab) return;
+    tab.stale = false;
+    const def = PAGES[tab.path];
+    const meta = INDEX[tab.path] || {};
+    const trail = meta.trail || (def && def.parent && INDEX[def.parent] ? INDEX[def.parent].trail.concat(def.title) : ["智慧校园", def ? def.title : tab.path]);
+    const crumbs = ["智慧校园"].concat(trail).map((t, i, a) => {
+      const isParent = def && def.parent && i === a.length - 2;
+      return isParent ? `<a data-crumb="${def.parent}">${esc(t)}</a>` : `<span>${esc(t)}</span>`;
+    }).join(`<i>/</i>`);
+    tab.el.innerHTML = `<div class="crumbs">${crumbs}${meta.ext || (meta.top && meta.top.ext) ? UI.ext("扩展模块 · 不在本期报价范围") : ""}</div><div class="page-root"></div>`;
+    const pr = $(".page-root", tab.el);
+    if (!def) { pr.innerHTML = `<div class="card">${UI.empty("该页面正在建设中", "hammer-line")}</div>`; return; }
+    const ctx = {
+      path: tab.path, params: tab.params || {}, scope: { ...scope },
+      go, refresh: () => renderPage(key),
+      setTitle(t) { tab.title = t; renderTabs(); }
+    };
+    try { def.render(pr, ctx); }
+    catch (err) { console.error(err); pr.innerHTML = `<div class="card">${UI.empty("页面渲染出错：" + err.message, "error-warning-line")}</div>`; }
+  }
+  function go(path, params) { if (App.current() !== "pc") App.go("pc"); open(path, params); }
+
+  // 页面头部（标题 + 描述 + 操作）
+  function header({ title, desc, actions = "", tags = "" }) {
+    return `<div class="page-hd"><div><h2>${esc(title)} ${tags}</h2>${desc ? `<p>${desc}</p>` : ""}</div><div class="row">${actions}</div></div>`;
+  }
+
+  const PC = {
+    MENU, INDEX, PAGES, scope, scopeFilter, scopeNum, header, go, open, setScope,
+    page(path, def) { PAGES[path] = def; },
+    refreshSide: () => root && renderSide(),
+    refreshActive: () => st.active && renderPage(st.active)
+  };
+  window.PC = PC;
+
+  App.view("pc", {
+    label: "PC 管理端", icon: "computer-line", group: "product",
+    mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk):/.test(ev)) renderSide(); }); },
+    show(el, sub) { if (sub && (INDEX[sub] || PAGES[sub])) open(sub); }
+  });
+})();

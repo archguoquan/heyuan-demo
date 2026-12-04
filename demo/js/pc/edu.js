@@ -1,0 +1,431 @@
+/* =========================================================
+   PC · 教学教务：课表管理 / 成绩管理 / 教学评价 / 1+X 证书 / 技能竞赛
+   ========================================================= */
+(function () {
+  "use strict";
+  const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, steps, form, readForm, toast, chart, confirm } = UI;
+  const { SCHOOL, PERSONS, CLASSES, STUDENTS, TEACHERS, DEPTS, makeRng, genName, maskName, fmt, pad, fmtDate, daysAgo } = DATA;
+  const ME = PERSONS.officer.name;
+  const JW = "教务科 · 钟*";
+  const nowStr = () => { const d = new Date(); return `${fmtDate(DATA.TODAY)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const exp = name => { STORE.log(ME, "导出", name, "成功", "学生姓名已脱敏"); toast(`已导出《${name}.xlsx》`, "ok"); };
+  const scopedClasses = () => PC.scopeFilter(CLASSES, "dept", "name");
+  const clsDept = n => (CLASSES.find(c => c.name === n) || {}).dept || "";
+  const deptOpts = DEPTS.map(d => d.name);
+  const goProfile = (root, d) => UI.on(root, "click", "[data-profile]", (e, b) => { d && d.close(); PC.go("stu/profile", { no: b.dataset.profile }); });
+
+  UI.style("edu", `
+    .page-root .grid.g5 { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .ed-tt { display:grid; grid-template-columns:96px repeat(5,minmax(0,1fr)); border:1px solid var(--line-2); border-radius:var(--r-pc); overflow:hidden; font-size:12px; }
+    .ed-tt > div { border-right:1px solid var(--line-2); border-bottom:1px solid var(--line-2); min-height:64px; padding:6px; }
+    .ed-tt .th { background:var(--surface-2); text-align:center; font-weight:600; color:var(--fg-2); min-height:auto; padding:8px 4px; }
+    .ed-tt .tl { background:var(--surface-2); color:var(--fg-3); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+    .ed-tt .tl b { color:var(--fg-2); font-weight:600; }
+    .ed-c { height:100%; border-radius:2px; padding:5px 7px; background:var(--brand-50); border-left:3px solid var(--brand); cursor:pointer; line-height:1.45; }
+    .ed-c:hover { background:var(--brand-100); }
+    .ed-c.pub { background:var(--surface-2); border-left-color:var(--brand-200); }
+    .ed-c.lab { background:var(--accent-50); border-left-color:var(--accent); }
+    .ed-c.chg { outline:1px dashed var(--accent); }
+    .ed-c b { display:block; color:var(--fg); font-size:13px; }
+    .ed-c span { color:var(--fg-3); display:block; }
+    .ed-blank { color:var(--fg-4); display:flex; align-items:center; justify-content:center; height:100%; cursor:pointer; }
+    .ed-blank:hover { color:var(--brand); background:var(--surface-2); }
+    .ed-in { width:64px; height:26px; border:1px solid var(--line); border-radius:var(--r-pc); padding:0 6px; font-family:var(--font-num); }
+    .ed-fail { color:var(--danger); font-weight:600; }
+    .ed-q { display:flex; gap:12px; align-items:flex-start; padding:12px 0; border-bottom:1px dashed var(--line-2); font-size:13px; }
+    .ed-q:last-child { border-bottom:0; }
+    .ed-q .qn { width:26px; height:26px; flex:none; border-radius:var(--r-pc); background:var(--brand-50); color:var(--brand); display:grid; place-items:center; font-family:var(--font-num); font-weight:600; }
+    .ed-link { color:var(--brand); cursor:pointer; } .ed-link:hover { text-decoration:underline; }
+  `);
+
+  // ---------- 课程字典 ----------
+  const PUBLIC = ["语文", "数学", "英语", "思想政治", "体育与健康", "历史", "信息技术", "艺术"];
+  const MAJOR = {
+    "智能制造专业部": ["机械制图", "数控车削编程与加工", "数控铣削编程与加工", "CAD/CAM 应用", "钳工实训", "电工电子技术"],
+    "电子信息专业部": ["电子电路基础", "单片机应用技术", "网络设备配置与管理", "物联网技术应用", "C 语言程序设计", "传感器技术"],
+    "交通旅游专业部": ["汽车发动机构造与维修", "汽车底盘构造与维修", "汽车电气设备", "新能源汽车动力电池", "汽车维护", "中式烹调技艺"],
+    "商务管理专业部": ["电子商务基础", "网店运营", "直播营销实务", "基础会计", "物流基础", "市场营销"],
+    "艺术教育专业部": ["幼儿卫生保健", "幼儿心理学", "乐理与视唱", "美术基础", "手工制作", "服装结构制图"]
+  };
+  const PRACTICE = /实训|加工|维修|维护|调|技艺|配置|手工|应用/;
+  const BLOCKS = [["第 1-2 节", "08:00-09:30"], ["第 3-4 节", "09:50-11:20"], ["第 5-6 节", "14:00-15:30"], ["第 7-8 节", "15:50-17:20"], ["晚自习", "19:00-20:30"]];
+  const DAYS = ["周一", "周二", "周三", "周四", "周五"];
+  const tname = (rng) => maskName(genName(rng));
+
+  // ---------- 课表 ----------
+  const TT_CACHE = {}, TT_OVERRIDE = {};
+  function timetable(cls) {
+    if (TT_CACHE[cls]) return TT_CACHE[cls];
+    const dept = clsDept(cls) || "智能制造专业部";
+    const rng = makeRng(hash(cls));
+    const labs = DOMAIN.LABS.filter(l => l.dept === dept);
+    const teachers = {};
+    const tOf = c => teachers[c] || (teachers[c] = c === "语文" && cls === PERSONS.student.cls ? PERSONS.headTeacher.name : tname(rng));
+    const majors = MAJOR[dept];
+    const grid = DAYS.map((d, di) => BLOCKS.map((b, bi) => {
+      if (bi === 4) return { course: "晚自习", teacher: "值班教师", room: "本班教室", kind: "pub" };
+      if (di === 3 && bi === 3) return { course: "班会", teacher: CLASSES.find(c => c.name === cls)?.headTeacher || "班主任", room: "本班教室", kind: "pub" };
+      if (di === 4 && bi === 3) return rng.chance(.5) ? null : { course: "社团活动", teacher: "团委", room: "各社团活动室", kind: "pub" };
+      const isMajor = bi >= 2 ? rng.chance(.75) : rng.chance(.35);
+      const course = isMajor ? rng.pick(majors) : rng.pick(PUBLIC);
+      const lab = isMajor && PRACTICE.test(course) && labs.length;
+      return { course, teacher: tOf(course), room: lab ? `${rng.pick(labs).code} 实训室` : `崇德楼 ${rng.int(2, 5)}${pad(rng.int(1, 16))}`, kind: lab ? "lab" : isMajor ? "" : "pub" };
+    }));
+    return (TT_CACHE[cls] = grid);
+  }
+  const cellOf = (cls, week, d, b) => TT_OVERRIDE[`${cls}|${week}|${d}|${b}`] || timetable(cls)[d][b];
+  const IMPORTS = (() => { const rng = makeRng(611); const out = []; for (let i = 0; i < 14; i++) out.push({ id: "DR" + (2026120 - i), time: fmtDate(daysAgo(i * 7 + rng.int(0, 3), 9, rng.int(0, 59)), true), source: i % 4 === 3 ? "Excel 模板" : "正方教务系统", term: i < 12 ? SCHOOL.term : "2025–2026 学年第二学期", classes: i % 4 === 3 ? rng.int(3, 12) : SCHOOL.classes, lessons: i % 4 === 3 ? rng.int(60, 200) : rng.int(3260, 3340), conflict: rng.weighted([[0, 6], [1, 2], [3, 1]]), by: JW, status: "成功" }); return out; })();
+  const ADJUSTS = (() => { const rng = makeRng(612); const out = []; for (let i = 0; i < 12; i++) { const c = rng.pick(CLASSES); out.push({ id: "TK" + (202612040 - i), cls: c.name, dept: c.dept, week: 14 - Math.floor(i / 4), day: rng.int(0, 4), block: rng.int(0, 3), type: rng.pick(["调课", "代课", "停课"]), reason: rng.pick(["教师外出参加省赛裁判培训", "教师病假", "实训室设备检修", "学校统一安排活动", "教研活动"]), by: tname(rng), time: fmtDate(daysAgo(i, 10, rng.int(0, 59)), true) }); } return out; })();
+
+  PC.page("edu/timetable", {
+    render(el, ctx) {
+      const classes = scopedClasses();
+      const st = { cls: (ctx.params.cls && classes.find(c => c.name === ctx.params.cls) ? ctx.params.cls : (classes.find(c => c.name === PERSONS.student.cls) || classes[0] || {}).name), week: SCHOOL.week };
+      el.innerHTML = `${PC.header({ title: "课表管理", desc: `${SCHOOL.term} · 课表由正方教务系统导入，按班级 / 周次查看，支持调课、代课、停课登记`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课表</button><button class="btn" data-print>${icon("printer-line")}打印</button><button class="btn primary" data-import>${icon("file-upload-line")}导入教务课表</button>` })}
+        <div data-kpi></div>
+        <div class="card"><div class="card-hd"><h3 data-ttl></h3><div class="row">
+          <select class="select" data-dept style="width:150px;"><option value="">全部专业部</option>${[...new Set(classes.map(c => c.dept))].map(d => `<option>${d}</option>`).join("")}</select>
+          <select class="select" data-cls style="width:140px;"></select>
+          <button class="btn sm" data-wk="-1">${icon("arrow-left-s-line")}</button><select class="select" data-week style="width:100px;">${[...Array(20)].map((_, i) => `<option value="${i + 1}" ${i + 1 === st.week ? "selected" : ""}>第 ${i + 1} 周</option>`).join("")}</select><button class="btn sm" data-wk="1">${icon("arrow-right-s-line")}</button>
+        </div></div><div class="card-bd"><div class="ed-tt" data-grid></div>
+        <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>点击课程格可登记调课 / 代课 / 停课</span></div></div></div>
+        <div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "开课班级", value: PC.scopeNum(SCHOOL.classes, 1), unit: "个", icon: "team-line", foot: "含实习年级跟岗课" },
+        { label: "本周课时", value: fmt(PC.scopeNum(3296, 28)), unit: "节", icon: "calendar-schedule-line", foot: `第 ${SCHOOL.week} 周` },
+        { label: "实训课占比", value: "46.2", unit: "%", icon: "settings-5-line", foot: "与实训室排期联动" },
+        { label: "本周调停课", value: PC.scopeFilter(ADJUSTS).filter(a => a.week === SCHOOL.week).length, unit: "次", icon: "exchange-line", tone: "warn" },
+        { label: "最近导入", value: IMPORTS[0].time.slice(5, 10), icon: "file-upload-line", foot: `${IMPORTS[0].source} · 冲突 ${IMPORTS[0].conflict} 处` }
+      ], 5);
+      renderKpi();
+      const fillCls = () => { const d = el.querySelector("[data-dept]").value; const list = classes.filter(c => !d || c.dept === d); if (!list.some(c => c.name === st.cls)) st.cls = (list[0] || {}).name; el.querySelector("[data-cls]").innerHTML = list.map(c => `<option ${c.name === st.cls ? "selected" : ""}>${c.name}</option>`).join(""); };
+      const draw = () => {
+        if (!st.cls) { el.querySelector("[data-grid]").outerHTML = UI.empty("当前视角下无班级"); return; }
+        const c = CLASSES.find(x => x.name === st.cls) || {};
+        el.querySelector("[data-ttl]").innerHTML = `${esc(st.cls)} 周课表 <span class="muted" style="font-weight:400;font-size:12px;">${esc(c.dept || "")} · 班主任 ${esc(c.headTeacher || "")} · 第 ${st.week} 周</span>`;
+        const mon = new Date(2026, 10, 30 + (st.week - SCHOOL.week) * 7);
+        el.querySelector("[data-grid]").innerHTML = `<div class="th">节次</div>${DAYS.map((d, i) => { const x = new Date(mon); x.setDate(x.getDate() + i); return `<div class="th">${d}<div class="muted" style="font-weight:400;">${pad(x.getMonth() + 1)}-${pad(x.getDate())}</div></div>`; }).join("")}` +
+          BLOCKS.map((b, bi) => `<div class="tl"><b>${b[0]}</b>${b[1]}</div>${DAYS.map((_, di) => { const x = cellOf(st.cls, st.week, di, bi); const chg = TT_OVERRIDE[`${st.cls}|${st.week}|${di}|${bi}`]; return `<div>${x ? `<div class="ed-c ${x.kind || ""} ${chg ? "chg" : ""}" data-cell="${di}-${bi}"><b>${esc(x.course)}</b><span>${esc(x.teacher)}</span><span>${esc(x.room)}</span>${chg ? tag(chg.type, "accent") : ""}</div>` : `<div class="ed-blank" data-cell="${di}-${bi}">${icon("add-line")}</div>`}</div>`; }).join("")}`).join("");
+      };
+      fillCls(); draw();
+      UI.on(el, "change", "[data-dept]", () => { fillCls(); draw(); });
+      UI.on(el, "change", "[data-cls]", (e, s) => { st.cls = s.value; draw(); });
+      UI.on(el, "change", "[data-week]", (e, s) => { st.week = +s.value; draw(); });
+      UI.on(el, "click", "[data-wk]", (e, b) => { st.week = Math.min(20, Math.max(1, st.week + +b.dataset.wk)); el.querySelector("[data-week]").value = st.week; draw(); });
+      UI.on(el, "click", "[data-cell]", (e, b) => {
+        const [di, bi] = b.dataset.cell.split("-").map(Number); const cur = cellOf(st.cls, st.week, di, bi) || {};
+        const f = [
+          { key: "type", label: "调整方式", type: "radio", options: ["调课", "代课", "停课"], value: "代课" },
+          { key: "course", label: "课程", type: "input", required: true, value: cur.course || "" },
+          { key: "teacher", label: "授课教师", type: "input", required: true, value: cur.teacher || "" },
+          { key: "room", label: "上课地点", type: "input", value: cur.room || "" },
+          { key: "reason", label: "调整原因", type: "textarea", full: true, required: true, placeholder: "例：任课教师外出参加省赛裁判培训" }
+        ];
+        modal({ title: `调停课登记 · ${st.cls} 第 ${st.week} 周 ${DAYS[di]} ${BLOCKS[bi][0]}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "保存并通知", type: "primary", onClick: m => {
+          const v = readForm(m.body, f); if (!v) return false;
+          TT_OVERRIDE[`${st.cls}|${st.week}|${di}|${bi}`] = v.type === "停课" ? { course: `${v.course}（停课）`, teacher: v.teacher, room: "—", kind: "pub", type: "停课" } : { course: v.course, teacher: v.teacher, room: v.room, kind: cur.kind || "", type: v.type };
+          ADJUSTS.unshift({ id: STORE.seq("TK2026"), cls: st.cls, dept: clsDept(st.cls), week: st.week, day: di, block: bi, type: v.type, reason: v.reason, by: ME, time: nowStr() });
+          STORE.log(ME, "登记" + v.type, `${st.cls} 第${st.week}周 ${DAYS[di]} ${BLOCKS[bi][0]}`);
+          STORE.emit("timetable:update", { cls: st.cls, week: st.week });
+          toast(`已登记${v.type}，学生与家长端课表已同步更新`, "ok"); draw(); renderKpi(); tabs.show("adj");
+        } }] });
+      });
+      const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "imp", label: "导入记录", render: bd => table(bd, { rowKey: "id", data: IMPORTS, pageSize: 5, columns: [
+          { title: "批次", render: r => `<span class="num">${r.id}</span>` }, { title: "导入时间", render: r => `<span class="num">${r.time}</span>` }, { title: "数据来源", key: "source" }, { title: "学期", key: "term" },
+          { title: "班级数", align: "center", render: r => `<span class="num">${r.classes}</span>` }, { title: "课时条目", align: "center", render: r => `<span class="num">${fmt(r.lessons)}</span>` },
+          { title: "冲突", align: "center", render: r => r.conflict ? `<span class="num" style="color:var(--accent)">${r.conflict}</span>` : `<span class="muted">0</span>` }, { title: "操作人", key: "by" }, { title: "结果", render: r => tag(r.status, "ok") }] }) },
+        { key: "adj", label: "调停课记录", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(ADJUSTS), pageSize: 5, filters: [{ key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 100 }, { key: "q", placeholder: "班级", match: (r, v) => r.cls.includes(v), width: 120 }], columns: [
+          { title: "班级", key: "cls" }, { title: "时间", render: r => `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}` }, { title: "方式", render: r => tag(r.type, r.type === "停课" ? "danger" : "accent") },
+          { title: "原因", render: r => esc(r.reason) }, { title: "登记人", key: "by" }, { title: "登记时间", render: r => `<span class="num">${r.time}</span>` }] }) }
+      ]);
+      UI.on(el, "click", "[data-import]", () => {
+        const f = [
+          { key: "src", label: "数据来源", type: "select", options: ["正方教务系统（接口）", "Excel 模板"], value: "正方教务系统（接口）" },
+          { key: "term", label: "学期", type: "select", options: [SCHOOL.term] },
+          { key: "mode", label: "导入方式", type: "radio", options: ["增量更新", "整学期覆盖"], value: "增量更新" },
+          { key: "file", label: "课表文件", type: "upload", placeholder: "接口方式可不上传", full: true }
+        ];
+        modal({ title: "导入教务课表", width: 720, body: form(f) + `<div class="mt12 muted" style="font-size:12px;">导入时自动校验：教师同一时段冲突、实训室同一时段冲突、班级周课时上限。冲突条目将列入导入报告，不覆盖已登记的调停课。</div>`, footer: [{ text: "取消" }, { text: "开始导入", type: "primary", onClick: m => {
+          const v = readForm(m.body, f); if (!v) return false;
+          const rec = { id: STORE.seq("DR"), time: nowStr(), source: v.src.startsWith("正方") ? "正方教务系统" : "Excel 模板", term: v.term, classes: SCHOOL.classes, lessons: 3296, conflict: 2, by: ME, status: "成功" };
+          IMPORTS.unshift(rec); STORE.log(ME, "导入教务课表", `${rec.source} ${rec.classes} 个班 ${rec.lessons} 条`);
+          STORE.emit("timetable:update", { import: rec });
+          toast(`导入完成：${rec.classes} 个班 ${fmt(rec.lessons)} 条课时，发现冲突 2 处`, "ok"); renderKpi(); tabs.show("imp");
+        } }] });
+      });
+      UI.on(el, "click", "[data-exp]", () => exp(`${st.cls} 第${st.week}周课表`));
+      UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印课表", st.cls); toast("已发送至打印队列", "info"); });
+    }
+  });
+
+  // ---------- 成绩管理 ----------
+  const SC_ST = { draft: ["录入中", ""], review: ["待审核", "accent"], approved: ["待发布", "brand"], published: ["已发布", "ok"], returned: ["已退回", "danger"] };
+  const EXAMS = ["期中考试", "期末考试", "学业水平测试", "实训考核"];
+  let SHEETS = null; const MAKEUP = [];
+  function sheetStudents(sh) {
+    if (sh.students) return sh.students;
+    const rng = makeRng(hash(sh.id));
+    const n = Math.min(sh.size, 46);
+    const real = STUDENTS.filter(s => s.cls === sh.cls);
+    sh.students = [...Array(n)].map((_, i) => {
+      const s = real[i];
+      const daily = rng.int(60, 98), exam = rng.weighted([[rng.int(30, 59), 1], [rng.int(60, 99), 9]]);
+      return { no: s ? s.no : `20${sh.cls.slice(0, 2)}${pad(DEPTS.findIndex(d => d.name === sh.dept) + 1)}${String(1000 + i * 37 + rng.int(0, 30))}`, name: s ? s.name : maskName(genName(rng)), daily, exam: sh.status === "draft" && i > n * 0.6 ? "" : exam };
+    });
+    return sh.students;
+  }
+  const total = s => s.exam === "" ? "" : Math.round(s.daily * 0.3 + s.exam * 0.7);
+  function sheetStat(sh) { const st = sheetStudents(sh).filter(s => s.exam !== ""); const t = st.map(total); return { done: st.length, avg: t.length ? (t.reduce((a, b) => a + b, 0) / t.length).toFixed(1) : "—", pass: t.length ? DATA.pct(t.filter(x => x >= 60).length, t.length) : "—", fail: t.filter(x => x < 60).length }; }
+  function sheetData() {
+    if (SHEETS) return SHEETS;
+    const rng = makeRng(7171); SHEETS = [];
+    const pool = [CLASSES.find(c => c.name === PERSONS.student.cls), CLASSES.find(c => c.name === PERSONS.alertStudent.cls)].concat(rng.shuffle(CLASSES).slice(0, 18)).filter(Boolean);
+    pool.forEach((c, i) => {
+      [0, 1].forEach(k => {
+        const major = k === 0 && rng.chance(.6);
+        const course = major ? rng.pick(MAJOR[c.dept]) : rng.pick(["语文", "数学", "英语", "思想政治", "信息技术"]);
+        const exam = major && PRACTICE.test(course) ? "实训考核" : !major && rng.chance(.3) ? "学业水平测试" : "期中考试";
+        const status = rng.weighted([["published", 5], ["review", 2], ["approved", 1], ["draft", 2], ["returned", .5]]);
+        SHEETS.push({ id: `CJ${2026}${pad(i)}${k}`, cls: c.name, dept: c.dept, size: c.size, course, exam, teacher: c.name === PERSONS.student.cls && course === "语文" ? PERSONS.headTeacher.name : tname(rng), deadline: fmtDate(daysAgo(-rng.int(1, 7))), status, logs: [{ time: fmtDate(daysAgo(rng.int(5, 12), 9, 0), true), text: `${JW} 下发录入任务` }] });
+      });
+    });
+    SHEETS.forEach(sh => { if (sh.status !== "draft") sh.logs.push({ time: fmtDate(daysAgo(3, 16, 20), true), text: `${esc(sh.teacher)} 提交审核` }); if (sh.status === "returned") sh.logs.push({ time: fmtDate(daysAgo(2, 10, 0), true), text: "教研组长退回：第 12 号学生期末成绩与试卷不符，请核对", tone: "danger" }); if (["approved", "published"].includes(sh.status)) sh.logs.push({ time: fmtDate(daysAgo(2, 11, 0), true), text: "教研组长审核通过", tone: "ok" }); if (sh.status === "published") { sh.logs.push({ time: fmtDate(daysAgo(1, 9, 0), true), text: `${JW} 发布成绩，学生 / 家长端可查`, tone: "ok" }); pushMakeup(sh); } });
+    return SHEETS;
+  }
+  function pushMakeup(sh) {
+    sheetStudents(sh).forEach(s => { const t = total(s); if (t !== "" && t < 60 && !MAKEUP.some(m => m.sheet === sh.id && m.no === s.no)) MAKEUP.push({ id: `BK${sh.id}${s.no.slice(-3)}`, sheet: sh.id, no: s.no, name: s.name, cls: sh.cls, dept: sh.dept, course: sh.course, exam: sh.exam, score: t, date: "2027-03-02", retake: "", status: "待补考" }); });
+  }
+  PC.page("edu/score", {
+    render(el, ctx) {
+      const all = () => PC.scopeFilter(sheetData());
+      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "任课教师录入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const renderKpi = () => { const a = all(); el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "成绩单", value: a.length, unit: "份", icon: "file-list-3-line", foot: SCHOOL.term },
+        { label: "录入中", value: a.filter(s => ["draft", "returned"].includes(s.status)).length, unit: "份", icon: "edit-line" },
+        { label: "待审核 / 发布", value: a.filter(s => ["review", "approved"].includes(s.status)).length, unit: "份", icon: "time-line", tone: "warn" },
+        { label: "已发布", value: a.filter(s => s.status === "published").length, unit: "份", icon: "checkbox-circle-line" },
+        { label: "待补考", value: PC.scopeFilter(MAKEUP).filter(m => m.status === "待补考").length, unit: "人次", icon: "alarm-warning-line", tone: "danger" }
+      ], 5); };
+      sheetData(); renderKpi();
+      let t, mt;
+      const reload = () => { t && t.reload(); mt && mt.reload(); renderKpi(); };
+      const flow = (sh, to, text, tone) => { sh.status = to; sh.logs.push({ time: nowStr(), text, tone }); if (to === "published") { pushMakeup(sh); STORE.emit("score:publish", { sheet: sh }); } STORE.log(ME, "成绩" + SC_ST[to][0].replace("待", "提交"), `${sh.cls} ${sh.course} ${sh.exam}`); reload(); };
+      const open = sh => {
+        const editable = ["draft", "returned"].includes(sh.status);
+        const idx = { draft: 0, returned: 0, review: 1, approved: 2, published: 3 }[sh.status];
+        const st = sheetStat(sh);
+        const d = drawer({
+          title: `${sh.cls} · ${sh.course} · ${sh.exam}`, width: 960,
+          body: el2 => {
+            el2.innerHTML = `${steps([{ label: "任课教师录入", meta: esc(sh.teacher), state: idx > 0 ? "done" : sh.status === "returned" ? "err" : "cur" }, { label: "教研组长审核", state: idx > 1 ? "done" : idx === 1 ? "cur" : "" }, { label: "教务科发布", state: idx > 2 ? "done" : idx === 2 ? "cur" : "" }, { label: "学生 / 家长可查", state: idx === 3 ? "done" : "" }])}
+              <div class="mt16">${desc([["班级", esc(sh.cls)], ["课程", esc(sh.course)], ["考试类型", sh.exam], ["任课教师", esc(sh.teacher)], ["已录入", `${st.done} / ${sheetStudents(sh).length}`], ["平均分 / 及格率", `${st.avg} / ${st.pass}%`], ["录入截止", sh.deadline], ["状态", tag(SC_ST[sh.status][0], SC_ST[sh.status][1])]], 2)}</div><div class="mt12" data-t></div>`;
+            UI.tabs(el2.querySelector("[data-t]"), [
+              { key: "s", label: "学生成绩", render: bd => {
+                bd.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="tbl"><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>平时（30%）</th><th>考试（70%）</th><th>总评</th><th>备注</th></tr></thead><tbody>${sheetStudents(sh).map((s, i) => { const tt = total(s); return `<tr><td class="num">${i + 1}</td><td class="num">${s.no}</td><td><span class="ed-link" data-profile="${s.no}">${esc(s.name)}</span></td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="daily" value="${s.daily}">` : `<span class="num">${s.daily}</span>`}</td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="exam" value="${s.exam}" placeholder="未录">` : `<span class="num">${s.exam}</span>`}</td><td class="num ${tt !== "" && tt < 60 ? "ed-fail" : ""}">${tt}</td><td>${tt !== "" && tt < 60 ? tag("补考", "danger") : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+                UI.on(bd, "change", ".ed-in", (e, inp) => { const v = inp.value.trim(); const s = sheetStudents(sh)[+inp.dataset.i]; if (v !== "" && (isNaN(+v) || +v < 0 || +v > 100)) { toast("成绩应为 0~100 的数字", "warn"); inp.value = s[inp.dataset.k]; return; } s[inp.dataset.k] = v === "" ? "" : +v; const tt = total(s); const td = inp.closest("tr").children[5]; td.textContent = tt; td.classList.toggle("ed-fail", tt !== "" && tt < 60); });
+              } },
+              { key: "d", label: "分数段分布", render: bd => { const t2 = sheetStudents(sh).map(total).filter(x => x !== ""); const seg = [[0, 59], [60, 69], [70, 79], [80, 89], [90, 100]]; bd.innerHTML = chart.bar({ labels: ["<60", "60-69", "70-79", "80-89", "90+"], series: [{ name: "人数", data: seg.map(([a, b]) => t2.filter(x => x >= a && x <= b).length) }], height: 220, unit: " 人" }); } },
+              { key: "l", label: "流转记录", render: bd => (bd.innerHTML = timeline(sh.logs)) }
+            ]);
+          },
+          footer: editable ? [{ text: "取消" }, { text: "保存草稿", onClick: () => { STORE.log(ME, "保存成绩草稿", `${sh.cls} ${sh.course}`); toast("已保存草稿", "ok"); reload(); } }, { text: "提交审核", type: "primary", onClick: () => { const miss = sheetStudents(sh).filter(s => s.exam === "").length; if (miss) { toast(`还有 ${miss} 名学生未录入考试成绩`, "warn"); return false; } flow(sh, "review", `${esc(sh.teacher)} 提交审核`); toast("已提交教研组长审核", "ok"); } }]
+            : sh.status === "review" ? [{ text: "取消" }, { text: "退回", onClick: () => { flow(sh, "returned", `${ME} 退回：请核对异常分数`, "danger"); toast("已退回任课教师", "warn"); } }, { text: "审核通过", type: "primary", onClick: () => { flow(sh, "approved", `${ME} 审核通过`, "ok"); toast("审核通过，待教务科发布", "ok"); } }]
+            : sh.status === "approved" ? [{ text: "取消" }, { text: "发布成绩", type: "primary", onClick: () => { flow(sh, "published", `${ME} 发布成绩，学生 / 家长端可查`, "ok"); toast(`已发布，${sheetStat(sh).fail} 人进入补考名单`, "ok"); } }]
+            : [{ text: "关闭" }]
+        });
+        goProfile(d.el, d);
+      };
+      UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "sheet", label: "成绩单", render: bd => {
+          t = table(bd, { rowKey: "id", dataFn: all, selectable: true,
+            filters: [
+              { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 160 },
+              { key: "exam", label: "考试", type: "select", options: EXAMS, width: 120 },
+              { key: "status", label: "状态", type: "select", options: Object.keys(SC_ST).map(k => ({ value: k, label: SC_ST[k][0] })), width: 100 },
+              { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }
+            ],
+            batchActions: [{ text: "批量审核通过", icon: "checkbox-multiple-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "review"); x.forEach(r => flow(r, "approved", `${ME} 批量审核通过`, "ok")); toast(`已审核 ${x.length} 份`, "ok"); api.clearSelection(); } }, { text: "批量发布", icon: "send-plane-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "approved"); x.forEach(r => flow(r, "published", `${ME} 批量发布`, "ok")); toast(`已发布 ${x.length} 份`, "ok"); api.clearSelection(); } }],
+            columns: [
+              { title: "班级", render: r => `<b>${esc(r.cls)}</b>` }, { title: "课程", key: "course" }, { title: "考试", key: "exam" }, { title: "任课教师", key: "teacher" },
+              { title: "录入进度", width: 150, render: r => { const s = sheetStat(r); return UI.progress(Math.round(s.done / sheetStudents(r).length * 100)); } },
+              { title: "平均分", align: "center", render: r => `<span class="num">${sheetStat(r).avg}</span>` },
+              { title: "及格率", align: "center", render: r => `<span class="num">${sheetStat(r).pass}${sheetStat(r).pass === "—" ? "" : "%"}</span>` },
+              { title: "状态", render: r => tag(SC_ST[r.status][0], SC_ST[r.status][1]) },
+              { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: { draft: "录入", returned: "修改", review: "审核", approved: "发布", published: "查看" }[r.status] }]) }
+            ], onRowClick: open, onOp: (op, r) => open(r) });
+        } },
+        { key: "mk", label: "补考名单", render: bd => {
+          mt = table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(MAKEUP),
+            filters: [{ key: "q", placeholder: "姓名 / 班级 / 课程", match: (r, v) => (r.name + r.cls + r.course).includes(v), width: 160 }, { key: "status", label: "状态", type: "select", options: ["待补考", "补考通过", "需重修"], width: 110 }],
+            columns: [
+              { title: "学生", render: r => `<span class="ed-link" data-profile="${r.no}">${esc(r.name)}</span>` }, { title: "班级", key: "cls" }, { title: "课程", key: "course" }, { title: "考试", key: "exam" },
+              { title: "原总评", align: "center", render: r => `<span class="num ed-fail">${r.score}</span>` }, { title: "补考时间", render: r => `<span class="num">${r.date}</span>` },
+              { title: "补考成绩", align: "center", render: r => r.retake === "" ? `<span class="muted">—</span>` : `<span class="num">${r.retake}</span>` },
+              { title: "状态", render: r => tag(r.status, r.status === "待补考" ? "accent" : r.status === "补考通过" ? "ok" : "danger") },
+              { title: "操作", cls: "c-ops", render: r => r.status === "待补考" ? ops([{ op: "in", text: "录入补考成绩" }]) : "" }
+            ],
+            onOp: (op, r) => { const f = [{ key: "s", label: "补考成绩", type: "number", required: true }]; modal({ title: `录入补考成绩 · ${r.name} · ${r.course}`, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; r.retake = +v.s; r.status = r.retake >= 60 ? "补考通过" : "需重修"; STORE.log(ME, "录入补考成绩", `${r.name} ${r.course} ${r.retake}`); toast(r.status === "补考通过" ? "补考通过，成绩记 60 分" : "补考未通过，已列入重修名单", r.status === "补考通过" ? "ok" : "warn"); reload(); } }] }); } });
+          goProfile(bd);
+        } }
+      ]);
+      const f = [
+        { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) },
+        { key: "course", label: "课程", type: "input", required: true, placeholder: "例：数控车削编程与加工" },
+        { key: "exam", label: "考试类型", type: "select", options: EXAMS, value: "期末考试" },
+        { key: "teacher", label: "任课教师", type: "input", required: true },
+        { key: "deadline", label: "录入截止", type: "date", required: true, value: "2026-12-18" }
+      ];
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CLASSES.find(x => x.name === v.cls); const sh = { id: STORE.seq("CJ2026"), cls: v.cls, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); STORE.log(ME, "下发成绩录入任务", `${v.cls} ${v.course}`); toast(`已下发，${v.teacher} 将在教师端收到录入提醒`, "ok"); reload(); } }] }));
+      UI.on(el, "click", "[data-exp]", () => exp("成绩汇总表"));
+    }
+  });
+
+  // ---------- 教学评价 ----------
+  const QUESTIONS = [
+    ["教学态度", "教师按时上下课，不随意调课、停课", "五级量表", 10], ["教学态度", "教师备课充分，讲解认真，对学生耐心", "五级量表", 10],
+    ["教学内容", "教学内容与岗位需求结合紧密，案例贴近企业实际", "五级量表", 10], ["教学内容", "能及时引入新技术、新工艺、新规范", "五级量表", 10],
+    ["教学方法", "采用项目教学、任务驱动等方式，课堂互动充分", "五级量表", 10], ["教学方法", "合理使用信息化教学资源与平台", "五级量表", 10],
+    ["实训指导", "实训前进行安全交底，操作规范示范到位", "五级量表", 10], ["实训指导", "实训过程中巡回指导，及时纠正错误操作", "五级量表", 10],
+    ["教学效果", "通过本课程学习，掌握了相应的职业技能", "五级量表", 20], ["意见建议", "你对本课程或任课教师还有哪些意见和建议", "文本题", 0]
+  ].map(([dim, text, type, w], i) => ({ id: "Q" + (i + 1), dim, text, type, w }));
+  const EV_ST = { wait: ["未开始", ""], doing: ["进行中", "brand"], done: ["已结束", "ok"] };
+  const EV_TASKS = (() => { const rng = makeRng(818); const out = []; const kinds = ["学生评教", "同行评教", "督导评教"]; for (let i = 0; i < 14; i++) { const kind = i < 6 ? "学生评教" : rng.pick(kinds); const dept = i % 6 === 5 ? "全校" : DEPTS[i % 5].name; const should = kind === "学生评教" ? (dept === "全校" ? SCHOOL.students : rng.int(900, 1200)) : rng.int(30, 80); const st = i < 6 ? "doing" : i < 8 ? "wait" : "done"; out.push({ id: "PJ" + (202612 - i), name: `${i < 8 ? "2026 秋季" : "2026 春季"}${kind === "学生评教" ? (i % 2 ? "期中" : "期末") : ""}${kind} · ${dept === "全校" ? "全校" : dept.replace("专业部", "")}`, kind, dept, start: fmtDate(daysAgo(i < 8 ? rng.int(1, 6) : 180 + i)), end: fmtDate(daysAgo(i < 8 ? -rng.int(3, 9) : 170 + i)), paper: kind === "学生评教" ? "学生评教问卷 V3" : kind === "同行评教" ? "同行听课评价表" : "督导听课评价表", should, actual: st === "wait" ? 0 : st === "done" ? Math.round(should * rng.int(92, 99) / 100) : Math.round(should * rng.int(55, 85) / 100), status: st, remind: 0 }); } return out; })();
+  const EV_RESULTS = (() => { const rng = makeRng(819); return TEACHERS.filter(t => DEPTS.some(d => d.name === t.org)).slice(0, 22).map((t, i) => { const dims = ["教学态度", "教学内容", "教学方法", "实训指导", "教学效果"].map(() => +(rng.int(840, 990) / 10).toFixed(1)); const score = +(dims.reduce((a, b) => a + b, 0) / 5).toFixed(1); return { id: t.no, name: t.name, dept: t.org, title: t.title, course: rng.pick(MAJOR[t.org].concat(PUBLIC.slice(0, 3))), cls: rng.pick(CLASSES.filter(c => c.dept === t.org)).name, n: rng.int(38, 140), dims, score, comments: rng.shuffle(["讲解清晰，实操示范到位", "希望增加实训课时", "老师很有耐心，答疑及时", "课堂节奏稍快，部分同学跟不上", "案例贴近企业，收获很大", "建议多用仿真软件预习"]).slice(0, 3) }; }).sort((a, b) => b.score - a.score).map((r, i) => ({ ...r, rank: i + 1, level: r.score >= 93 ? "优秀" : r.score >= 88 ? "良好" : "合格" })); })();
+  PC.page("edu/eval", {
+    render(el) {
+      el.innerHTML = `${PC.header({ title: "教学评价", desc: "学生评教、同行评教、督导评教统一发布，学生在小程序匿名作答，结果按维度统计并纳入教师年度考核", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出结果</button><button class="btn primary" data-new>${icon("add-line")}发布评教任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const tasks = () => EV_TASKS.filter(x => x.dept === "全校" || PC.scopeFilter([x]).length);
+      const renderKpi = () => { const doing = tasks().filter(x => x.status === "doing"); const res = PC.scopeFilter(EV_RESULTS); el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "进行中任务", value: doing.length, unit: "个", icon: "survey-line" },
+        { label: "参评率", value: doing.length ? DATA.pct(doing.reduce((a, b) => a + b.actual, 0), doing.reduce((a, b) => a + b.should, 0)) : "—", unit: "%", icon: "user-follow-line", foot: "进行中任务合计" },
+        { label: "问卷题目", value: QUESTIONS.length, unit: "题", icon: "list-check", foot: `${new Set(QUESTIONS.map(q => q.dim)).size} 个维度` },
+        { label: "教师平均分", value: res.length ? (res.reduce((a, b) => a + b.score, 0) / res.length).toFixed(1) : "—", unit: "分", icon: "star-line", foot: "2026 春季学期" },
+        { label: "优秀率", value: res.length ? DATA.pct(res.filter(r => r.level === "优秀").length, res.length) : "—", unit: "%", icon: "award-line" }
+      ], 5); };
+      renderKpi();
+      let tt;
+      const openTask = x => { const rng = makeRng(hash(x.id)); const cls = CLASSES.filter(c => x.dept === "全校" || c.dept === x.dept).slice(0, 8); drawer({ title: x.name, width: 760,
+        body: `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(x.kind, "brand")}${tag(EV_ST[x.status][0], EV_ST[x.status][1])}</div>${desc([["评价范围", esc(x.dept)], ["使用问卷", esc(x.paper)], ["开始日期", x.start], ["截止日期", x.end], ["应评人数", fmt(x.should)], ["已评人数", fmt(x.actual)], ["参评率", UI.progress(+DATA.pct(x.actual, x.should)), true]])}
+          <div class="mt12">${card("各班参评进度", cls.length ? chart.hbar({ items: cls.map(c => { const v = x.status === "wait" ? 0 : x.status === "done" ? rng.int(92, 100) : rng.int(40, 98); return { label: c.name, value: v, display: v + "%", tone: v < 60 ? "warn" : "" }; }), max: 100 }) : UI.empty())}</div>
+          ${x.remind ? `<div class="mt12">${card("催评记录", timeline([...Array(x.remind)].map((_, i) => ({ time: nowStr(), text: `${ME} 向未参评学生推送小程序提醒（第 ${x.remind - i} 次）` }))))}</div>` : ""}`,
+        footer: x.status === "doing" ? [{ text: "关闭" }, { text: "结束任务", onClick: () => { x.status = "done"; STORE.log(ME, "结束评教任务", x.name); toast("任务已结束，结果进入统计", "ok"); tt.reload(); renderKpi(); } }, { text: "一键催评", type: "primary", onClick: () => { x.remind++; x.actual = Math.min(x.should, x.actual + Math.round((x.should - x.actual) * 0.3)); STORE.log(ME, "评教催评", x.name); toast(`已向 ${fmt(x.should - x.actual)} 名未参评人员推送提醒`, "ok"); tt.reload(); renderKpi(); } }]
+          : x.status === "wait" ? [{ text: "关闭" }, { text: "立即开始", type: "primary", onClick: () => { x.status = "doing"; STORE.log(ME, "开始评教任务", x.name); toast("任务已开始，学生小程序已推送评教入口", "ok"); tt.reload(); renderKpi(); } }] : [{ text: "关闭" }] }); };
+      const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "task", label: "评教任务", render: bd => { tt = table(bd, { rowKey: "id", dataFn: tasks,
+          filters: [{ key: "q", placeholder: "任务名称", match: (r, v) => r.name.includes(v), width: 160 }, { key: "kind", label: "类型", type: "select", options: ["学生评教", "同行评教", "督导评教"], width: 110 }, { key: "status", label: "状态", type: "select", options: Object.keys(EV_ST).map(k => ({ value: k, label: EV_ST[k][0] })), width: 100 }],
+          columns: [{ title: "任务名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "类型", render: r => tag(r.kind, "brand") }, { title: "问卷", key: "paper" }, { title: "起止日期", render: r => `<span class="num">${r.start.slice(5)} ~ ${r.end.slice(5)}</span>` },
+            { title: "参评进度", width: 170, render: r => UI.progress(+DATA.pct(r.actual, r.should)) }, { title: "状态", render: r => tag(EV_ST[r.status][0], EV_ST[r.status][1]) }, { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: "详情" }]) }],
+          onRowClick: openTask, onOp: (o, r) => openTask(r) }); } },
+        { key: "paper", label: "问卷配置", render: bd => {
+          const draw = () => { bd.innerHTML = `<div class="row between" style="padding:12px 0;"><div><b>学生评教问卷 V3</b> <span class="muted" style="font-size:12px;">共 ${QUESTIONS.length} 题 · 量表题权重合计 ${QUESTIONS.reduce((a, q) => a + q.w, 0)}</span></div><div class="row"><button class="btn" data-preview>${icon("eye-line")}预览</button><button class="btn primary" data-addq>${icon("add-line")}新增题目</button></div></div>${QUESTIONS.map((q, i) => `<div class="ed-q"><span class="qn">${i + 1}</span><div class="grow"><div>${esc(q.text)}</div><div class="row" style="gap:6px;margin-top:6px;">${tag(q.dim, "brand")}${tag(q.type)}${q.w ? `<span class="muted" style="font-size:12px;">权重 ${q.w}</span>` : ""}</div></div><div class="row" style="gap:0;"><button class="btn text" data-up="${i}" ${i ? "" : "disabled"}>上移</button><button class="btn text" data-edit="${i}">编辑</button><button class="btn text danger" data-del="${i}">删除</button></div></div>`).join("")}`; };
+          const edit = i => { const q = QUESTIONS[i] || { dim: "教学效果", text: "", type: "五级量表", w: 10 }; const f = [{ key: "dim", label: "评价维度", type: "select", options: ["教学态度", "教学内容", "教学方法", "实训指导", "教学效果", "意见建议"], value: q.dim }, { key: "type", label: "题型", type: "select", options: ["五级量表", "单选题", "文本题"], value: q.type }, { key: "w", label: "权重", type: "number", value: q.w }, { key: "text", label: "题目内容", type: "textarea", required: true, full: true, value: q.text }];
+            modal({ title: i == null ? "新增题目" : `编辑第 ${i + 1} 题`, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; const nq = { id: q.id || STORE.seq("Q"), dim: v.dim, type: v.type, w: +v.w || 0, text: v.text }; if (i == null) QUESTIONS.push(nq); else QUESTIONS[i] = nq; STORE.log(ME, i == null ? "新增评教题目" : "编辑评教题目", v.text.slice(0, 20)); toast("问卷已保存，进行中的任务不受影响，下次发布生效", "ok"); draw(); renderKpi(); } }] }); };
+          draw();
+          UI.on(bd, "click", "[data-addq]", () => edit(null));
+          UI.on(bd, "click", "[data-edit]", (e, b) => edit(+b.dataset.edit));
+          UI.on(bd, "click", "[data-up]", (e, b) => { const i = +b.dataset.up; [QUESTIONS[i - 1], QUESTIONS[i]] = [QUESTIONS[i], QUESTIONS[i - 1]]; STORE.log(ME, "调整评教题目顺序", `第 ${i + 1} 题上移`); draw(); });
+          UI.on(bd, "click", "[data-del]", (e, b) => { const i = +b.dataset.del; confirm(`确定删除第 ${i + 1} 题「${esc(QUESTIONS[i].text)}」？`, () => { const q = QUESTIONS.splice(i, 1)[0]; STORE.log(ME, "删除评教题目", q.text.slice(0, 20)); toast("已删除", "ok"); draw(); renderKpi(); }, { danger: true, okText: "删除" }); });
+          UI.on(bd, "click", "[data-preview]", () => modal({ title: "问卷预览 · 学生端", body: QUESTIONS.map((q, i) => `<div style="padding:8px 0;border-bottom:1px dashed var(--line-2);font-size:13px;"><div>${i + 1}. ${esc(q.text)}</div><div class="row mt8" style="gap:14px;color:var(--fg-2);">${q.type === "文本题" ? `<div class="textarea" style="height:48px;width:100%;"></div>` : ["非常同意", "同意", "一般", "不同意", "非常不同意"].map(o => `<label class="chk"><input type="radio" name="p${i}">${o}</label>`).join("")}</div></div>`).join("") }));
+        } },
+        { key: "res", label: "结果统计", render: bd => {
+          const res = () => PC.scopeFilter(EV_RESULTS);
+          const byDept = DEPTS.map(d => { const x = EV_RESULTS.filter(r => r.dept === d.name); return x.length ? +(x.reduce((a, b) => a + b.score, 0) / x.length).toFixed(1) : 0; });
+          bd.innerHTML = `<div class="grid g2 mt12">${card("各专业部平均分", chart.bar({ labels: DEPTS.map(d => d.short), series: [{ name: "平均分", data: byDept }], height: 180 }))}${card("等级分布", `<div class="row" style="gap:24px;justify-content:center;">${chart.donut({ items: ["优秀", "良好", "合格"].map((l, i) => ({ label: l, value: res().filter(r => r.level === l).length, color: ["#1B4B8A", "#8BA7CC", "#C98A06"][i] })), center: [res().length, "参评教师"] })}${chart.legend(["优秀", "良好", "合格"].map((l, i) => ({ label: l, value: res().filter(r => r.level === l).length, color: ["#1B4B8A", "#8BA7CC", "#C98A06"][i] })))}</div>`)}</div><div class="mt12" data-rt></div>`;
+          table(bd.querySelector("[data-rt]"), { rowKey: "id", dataFn: res,
+            filters: [{ key: "q", placeholder: "教师 / 课程", match: (r, v) => (r.name + r.course).includes(v), width: 150 }, { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }, { key: "level", label: "等级", type: "select", options: ["优秀", "良好", "合格"], width: 90 }],
+            columns: [{ title: "排名", align: "center", width: 60, render: r => `<b class="num">${r.rank}</b>` }, { title: "教师", key: "name" }, { title: "职称", key: "title" }, { title: "专业部", key: "dept" }, { title: "课程", key: "course" }, { title: "参评人数", align: "center", render: r => `<span class="num">${r.n}</span>` }, { title: "综合得分", align: "center", render: r => `<b class="num">${r.score}</b>` }, { title: "等级", render: r => tag(r.level, r.level === "优秀" ? "ok" : r.level === "良好" ? "brand" : "warn") }],
+            onRowClick: r => drawer({ title: `评教结果 · ${r.name}`, width: 760, body: `${desc([["教师", esc(r.name)], ["职称", esc(r.title)], ["专业部", esc(r.dept)], ["课程 / 班级", `${esc(r.course)} · ${esc(r.cls)}`], ["综合得分", `<b class="num">${r.score}</b>`], ["全校排名", `${r.rank} / ${EV_RESULTS.length}`]])}<div class="mt12">${card("分维度得分", chart.hbar({ items: ["教学态度", "教学内容", "教学方法", "实训指导", "教学效果"].map((k, i) => ({ label: k, value: r.dims[i] })), max: 100 }))}</div><div class="mt12">${card("学生意见（已匿名）", r.comments.map(c => `<div style="padding:6px 0;border-bottom:1px dashed var(--line-2);font-size:13px;">${esc(c)}</div>`).join(""))}</div>`, footer: [{ text: "关闭" }, { text: "发送反馈", type: "primary", onClick: () => { STORE.log(ME, "发送评教反馈", r.name); toast(`已将评教报告推送给 ${r.name}`, "ok"); } }] })
+          });
+        } }
+      ]);
+      const f = [{ key: "kind", label: "评价类型", type: "select", options: ["学生评教", "同行评教", "督导评教"] }, { key: "dept", label: "评价范围", type: "select", options: ["全校"].concat(deptOpts) }, { key: "paper", label: "使用问卷", type: "select", options: ["学生评教问卷 V3", "同行听课评价表", "督导听课评价表"] }, { key: "start", label: "开始日期", type: "date", required: true, value: "2026-12-07" }, { key: "end", label: "截止日期", type: "date", required: true, value: "2026-12-18" }, { key: "anon", label: "匿名作答", type: "radio", options: ["是", "否"], value: "是" }];
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "发布评教任务", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "发布", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const x = { id: STORE.seq("PJ"), name: `2026 秋季${v.kind} · ${v.dept.replace("专业部", "")}`, kind: v.kind, dept: v.dept, start: v.start, end: v.end, paper: v.paper, should: v.kind === "学生评教" ? (v.dept === "全校" ? SCHOOL.students : 1060) : 48, actual: 0, status: "wait", remind: 0 }; EV_TASKS.unshift(x); STORE.log(ME, "发布评教任务", x.name); toast("评教任务已创建，到开始日期自动推送", "ok"); renderKpi(); tabs.show("task"); } }] }));
+      UI.on(el, "click", "[data-exp]", () => exp("教学评价结果"));
+    }
+  });
+
+  // ---------- 1+X 证书 ----------
+  const CERTS = [
+    ["数控车铣加工", "中级", "武汉华中数控股份有限公司", "智能制造专业部"], ["工业机器人操作与运维", "初级", "北京新奥时代科技有限责任公司", "智能制造专业部"], ["机械产品三维模型设计", "中级", "北京卓创至诚技术有限公司", "智能制造专业部"],
+    ["网络系统建设与运维", "初级", "华为技术有限公司", "电子信息专业部"], ["传感网应用开发", "初级", "北京新大陆时代教育科技有限公司", "电子信息专业部"], ["无人机驾驶", "初级", "中航金城无人系统有限公司", "电子信息专业部"],
+    ["汽车运用与维修（含智能新能源汽车）", "初级", "北京中车行高新技术有限公司", "交通旅游专业部"], ["智能新能源汽车", "中级", "北京中车行高新技术有限公司", "交通旅游专业部"], ["中式烹调", "初级", "广东省职业技能鉴定指导中心", "交通旅游专业部"],
+    ["网店运营推广", "中级", "中联企业管理集团有限公司", "商务管理专业部"], ["直播电商", "初级", "浙江遥望网络科技有限公司", "商务管理专业部"], ["业财一体信息化应用", "初级", "新道科技股份有限公司", "商务管理专业部"],
+    ["幼儿照护", "初级", "湖南金职伟业母婴护理有限公司", "艺术教育专业部"], ["老年照护", "初级", "北京中福长者文化科技有限公司", "艺术教育专业部"]
+  ].map(([name, level, org, dept], i) => ({ id: "ZS" + pad(i + 1), name, level, org, dept, holders: 40 + ((i * 53) % 160), sites: 1 + (i % 3) }));
+  const CT_ST = { pending: ["待审核", "accent"], approved: ["已通过", "ok"], rejected: ["已驳回", "danger"] };
+  const APPS = (() => { const rng = makeRng(1100); const out = []; const pool = STUDENTS.filter(s => s.grade !== "2026级").slice(0, 60); for (let i = 0; i < 26; i++) { const s = i === 0 ? STUDENTS[0] : rng.pick(pool); const cs = CERTS.filter(c => c.dept === s.dept); const c = i === 0 ? CERTS[0] : rng.pick(cs.length ? cs : CERTS); const st = i < 8 ? "pending" : rng.weighted([["approved", 9], ["rejected", 1]]); out.push({ id: "XZ" + (20261204 - i * 2), no: s.no, name: s.name, cls: s.cls, dept: s.dept, cert: c.name, level: c.level, org: c.org, certNo: `${rng.int(1, 9)}${String(rng.int(10000000, 99999999))}${String(rng.int(1000, 9999))}`, examDate: fmtDate(daysAgo(rng.int(20, 90))), score: rng.int(68, 96), submit: fmtDate(daysAgo(Math.floor(i / 2), 10, rng.int(0, 59)), true), status: st, reason: st === "rejected" ? "证书扫描件不清晰，请重新上传" : "" }); } return out; })();
+  PC.page("edu/cert", {
+    render(el) {
+      const all = () => PC.scopeFilter(APPS);
+      el.innerHTML = `${PC.header({ title: "1+X 证书", desc: "学生在小程序上传职业技能等级证书，班主任初审、教务科复核后写入一人一档与电子简历，并按德育细则加分", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记证书</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const renderKpi = () => { const a = all(); el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "持证率", value: SCHOOL.certRate, unit: "%", icon: "award-line", foot: "毕业年级 1+X / 职业技能证书" },
+        { label: "本学期通过", value: a.filter(x => x.status === "approved").length, unit: "本", icon: "checkbox-circle-line" },
+        { label: "待审核", value: a.filter(x => x.status === "pending").length, unit: "本", icon: "time-line", tone: "warn" },
+        { label: "证书种类", value: CERTS.length, unit: "种", icon: "medal-line", foot: "覆盖 5 个专业部" }
+      ], 4); };
+      renderKpi();
+      let t;
+      const decide = (rows, ok, reason) => { rows.forEach(r => { r.status = ok ? "approved" : "rejected"; r.reason = reason || ""; if (ok) { const m = { id: STORE.seq("DY2026"), no: r.no, name: r.name, cls: r.cls, dept: r.dept, ruleId: "R13", cat: "奖励", item: `取得 1+X 证书：${r.cert}（${r.level}）`, points: 5, by: "教务科", time: nowStr(), evidence: true }; DOMAIN.MORAL_RECORDS.unshift(m); STORE.emit("moral:add", { record: m }); } STORE.emit("cert:update", { app: r }); }); STORE.log(ME, ok ? "审核通过 1+X 证书" : "驳回 1+X 证书", rows.map(r => r.name + " " + r.cert).join("；").slice(0, 60)); renderKpi(); t && t.reload(); };
+      const open = r => { const rf = [{ key: "reason", label: "驳回原因", type: "textarea", full: true, placeholder: "驳回时必填" }]; const d = drawer({ title: `证书审核 · ${r.name}`, width: 760,
+        body: `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(CT_ST[r.status][0], CT_ST[r.status][1])}<b>${esc(r.cert)}</b>${tag(r.level, "brand")}</div>
+          ${desc([["学生", `<span class="ed-link" data-profile="${r.no}">${esc(r.name)}</span>（${r.no}）`], ["班级", esc(r.cls)], ["证书名称", esc(r.cert)], ["等级", r.level], ["评价组织", esc(r.org)], ["证书编号", `<span class="num">${r.certNo}</span>`], ["考核日期", r.examDate], ["考核成绩", r.score], ["提交时间", r.submit], ["驳回原因", esc(r.reason || "—")]])}
+          <div class="mt12">${card("证书扫描件", `<div class="row" style="gap:12px;"><div style="width:240px;height:160px;border:1px solid var(--line-2);background:var(--surface-2);display:grid;place-items:center;color:var(--fg-3);font-size:12px;"><div style="text-align:center;"><span style="font-size:32px;color:var(--brand-400);">${icon("file-shield-2-line")}</span><div class="mt8">职业技能等级证书.pdf</div></div></div><div class="col" style="gap:8px;font-size:13px;"><div>${icon("shield-check-line")} 编号格式校验：${tag("通过", "ok")}</div><div>${icon("search-line")} 职业技能等级证书信息管理服务平台查验：${tag(r.status === "rejected" ? "待重新查验" : "一致", r.status === "rejected" ? "warn" : "ok")}</div><div>${icon("user-3-line")} 班主任初审：${tag("已确认", "ok")}</div></div></div>`)}</div>
+          ${r.status === "pending" ? `<div class="mt12">${form(rf)}</div>` : ""}`,
+        footer: r.status === "pending" ? [{ text: "取消" }, { text: "驳回", onClick: dd => { const v = readForm(dd.body, rf); if (!v.reason) { toast("请填写驳回原因", "warn"); return false; } decide([r], false, v.reason); toast("已驳回，学生将收到小程序通知", "warn"); } }, { text: "审核通过", type: "primary", onClick: () => { decide([r], true); toast("已通过，写入一人一档并按德育细则加 5 分", "ok"); } }] : [{ text: "关闭" }] }); goProfile(d.el, d); };
+      UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "a", label: "证书审核", render: bd => { t = table(bd, { rowKey: "id", dataFn: all, selectable: true,
+          filters: [{ key: "q", placeholder: "姓名 / 班级 / 证书", match: (r, v) => (r.name + r.cls + r.cert).includes(v), width: 160 }, { key: "cert", label: "证书", type: "select", options: CERTS.map(c => c.name), width: 160 }, { key: "status", label: "状态", type: "select", options: Object.keys(CT_ST).map(k => ({ value: k, label: CT_ST[k][0] })), width: 100 }, { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }],
+          batchActions: [{ text: "批量通过", icon: "checkbox-multiple-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "pending"); decide(x, true); toast(`已通过 ${x.length} 本`, "ok"); api.clearSelection(); } }],
+          columns: [{ title: "学生", render: r => `<b>${esc(r.name)}</b><div class="muted" style="font-size:12px;">${esc(r.cls)}</div>` }, { title: "证书名称", render: r => esc(r.cert) }, { title: "等级", render: r => tag(r.level, "brand") }, { title: "评价组织", render: r => `<div class="ellipsis muted" style="max-width:200px;">${esc(r.org)}</div>` }, { title: "考核日期", render: r => `<span class="num">${r.examDate}</span>` }, { title: "提交时间", render: r => `<span class="num">${r.submit.slice(5)}</span>` }, { title: "状态", render: r => tag(CT_ST[r.status][0], CT_ST[r.status][1]) }, { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.status === "pending" ? "审核" : "查看" }]) }],
+          onRowClick: open, onOp: (o, r) => open(r) }); } },
+        { key: "c", label: "证书目录", render: bd => { bd.innerHTML = `<div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;margin-top:12px;"><div data-ct></div>${card("各专业部持证率", chart.hbar({ items: DEPTS.map((d, i) => { const v = +(SCHOOL.certRate + [4.1, 1.8, -2.6, 0.9, -3.4][i]).toFixed(1); return { label: d.short, value: v, display: v + "%" }; }), max: 100 }))}</div>`;
+          table(bd.querySelector("[data-ct]"), { rowKey: "id", data: PC.scopeFilter(CERTS), pageSize: 10, columns: [{ title: "证书名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "等级", render: r => tag(r.level, "brand") }, { title: "评价组织", render: r => `<span class="muted">${esc(r.org)}</span>` }, { title: "试点专业部", key: "dept" }, { title: "校内考核站点", align: "center", render: r => `<span class="num">${r.sites}</span>` }, { title: "累计持证", align: "center", render: r => `<span class="num">${r.holders}</span>` }] }); } }
+      ]);
+      const f = [{ key: "name", label: "学生姓名", type: "input", required: true }, { key: "no", label: "学号", type: "input", required: true }, { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) }, { key: "cert", label: "证书", type: "select", required: true, options: CERTS.map(c => `${c.name}（${c.level}）`) }, { key: "certNo", label: "证书编号", type: "input", required: true }, { key: "examDate", label: "考核日期", type: "date", required: true }, { key: "file", label: "证书扫描件", type: "upload", full: true }];
+      UI.on(el, "click", "[data-new]", () => drawer({ title: "登记 1+X 证书", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CERTS.find(x => v.cert.startsWith(x.name)); const r = { id: STORE.seq("XZ2026"), no: v.no, name: v.name, cls: v.cls, dept: clsDept(v.cls), cert: c.name, level: c.level, org: c.org, certNo: v.certNo, examDate: v.examDate, score: "", submit: nowStr(), status: "pending", reason: "" }; APPS.unshift(r); STORE.log(ME, "登记 1+X 证书", `${v.name} ${c.name}`); toast("已登记，进入待审核", "ok"); renderKpi(); t && t.reload(); } }] }));
+      UI.on(el, "click", "[data-exp]", () => exp("1+X 证书台账"));
+    }
+  });
+
+  // ---------- 技能竞赛 ----------
+  const LV_TONE = { "国赛": "accent", "省赛": "brand", "市赛": "", "校赛": "" };
+  const CONTESTS = (() => { const rng = makeRng(1300); return [
+    ["数控车加工", "智能制造专业部"], ["工业机器人系统集成", "智能制造专业部"], ["机电一体化设备组装与调试", "智能制造专业部"], ["网络建设与运维", "电子信息专业部"], ["电子产品设计及制作", "电子信息专业部"], ["无人机组装与调试", "电子信息专业部"], ["汽车机电维修", "交通旅游专业部"], ["新能源汽车维修", "交通旅游专业部"], ["中餐烹饪", "交通旅游专业部"], ["电子商务运营", "商务管理专业部"], ["直播电商", "商务管理专业部"], ["会计技能", "商务管理专业部"], ["幼儿教育技能", "艺术教育专业部"], ["服装设计与工艺", "艺术教育专业部"]
+  ].map(([name, dept], i) => { const level = rng.weighted([["省赛", 5], ["市赛", 4], ["国赛", 1]]); const st = i < 5 ? "备赛中" : i < 7 ? "报名中" : "已结束"; return { id: "JS" + pad(i + 1), name, dept, level, organizer: level === "国赛" ? "教育部等" : level === "省赛" ? "广东省教育厅" : "河源市教育局", date: st === "已结束" ? fmtDate(daysAgo(rng.int(20, 200))) : fmtDate(daysAgo(-rng.int(10, 120))), coach: tname(rng), team: rng.int(2, 6), status: st, result: st === "已结束" ? rng.pick(["一等奖", "二等奖", "三等奖", "优胜奖"]) : "" }; }); })();
+  const TEAMS = CONTESTS.map((c, i) => { const rng = makeRng(1400 + i); const lab = DOMAIN.LABS.find(l => l.dept === c.dept) || DOMAIN.LABS[0]; return { id: "XL" + pad(i + 1), name: `${c.name}训练队`, contest: c.name, dept: c.dept, coach: c.coach, members: [...Array(c.team + rng.int(1, 3))].map(() => ({ name: maskName(genName(rng)), cls: rng.pick(CLASSES.filter(x => x.dept === c.dept)).name })), lab: `${lab.code} ${lab.name}`, hours: rng.int(8, 20), status: c.status === "已结束" ? "常规训练" : "集训中", logs: [...Array(4)].map((_, k) => ({ time: fmtDate(daysAgo(k * 3 + 1, 19, 0), true), text: rng.pick(["完成模拟赛一轮，平均用时缩短 6 分钟", "企业工程师入校指导", "专项训练：工艺卡编制与质检", "安全规范考核，全员通过", "阶段测评，排名前 3 进入正式队"]) })) }; });
+  if (TEAMS[0]) TEAMS[0].members.unshift({ name: "陈*豪", cls: PERSONS.student.cls });
+  const AWARDS = (() => { const rng = makeRng(1500); const out = []; for (let i = 0; i < 18; i++) { const c = rng.pick(CONTESTS); const level = i < 2 ? "省赛" : rng.pick(["省赛", "市赛", "市赛", "国赛", "校赛"]); out.push({ id: "HJ" + (2026120 - i), contest: c.name, dept: c.dept, level, award: rng.pick(["一等奖", "二等奖", "二等奖", "三等奖", "三等奖"]), students: [...Array(rng.int(1, 3))].map(() => maskName(genName(rng))).join("、"), cls: rng.pick(CLASSES.filter(x => x.dept === c.dept)).name, coach: c.coach, date: fmtDate(daysAgo(rng.int(10, 300))), moral: level !== "校赛" }); } return out.sort((a, b) => b.date.localeCompare(a.date)); })();
+  PC.page("edu/contest", {
+    render(el) {
+      el.innerHTML = `${PC.header({ title: "技能竞赛", desc: "统筹赛项报名、训练队集训与获奖登记；市级及以上获奖按德育细则加分并写入一人一档", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-award>${icon("trophy-line")}登记获奖</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const renderKpi = () => { const aw = PC.scopeFilter(AWARDS); el.querySelector("[data-kpi]").innerHTML = kpis([
+        { label: "本学年赛项", value: PC.scopeFilter(CONTESTS).length, unit: "项", icon: "flag-line" },
+        { label: "集训中队伍", value: PC.scopeFilter(TEAMS).filter(t => t.status === "集训中").length, unit: "支", icon: "team-line" },
+        { label: "获奖总数", value: aw.length, unit: "项", icon: "trophy-line" },
+        { label: "省级及以上", value: aw.filter(a => ["省赛", "国赛"].includes(a.level)).length, unit: "项", icon: "award-line", tone: "warn" }
+      ], 4); };
+      renderKpi();
+      let ct, tt, at;
+      const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "c", label: "赛项", render: bd => { ct = table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(CONTESTS),
+          filters: [{ key: "q", placeholder: "赛项名称", match: (r, v) => r.name.includes(v), width: 150 }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛"], width: 90 }, { key: "status", label: "状态", type: "select", options: ["报名中", "备赛中", "已结束"], width: 100 }, { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }],
+          columns: [{ title: "赛项", render: r => `<b>${esc(r.name)}</b>` }, { title: "级别", render: r => tag(r.level, LV_TONE[r.level]) }, { title: "主办", key: "organizer" }, { title: "专业部", key: "dept" }, { title: "比赛日期", render: r => `<span class="num">${r.date}</span>` }, { title: "指导教师", key: "coach" }, { title: "参赛人数", align: "center", render: r => `<span class="num">${r.team}</span>` }, { title: "状态", render: r => tag(r.status, r.status === "已结束" ? "" : r.status === "备赛中" ? "brand" : "accent") }, { title: "成绩", render: r => r.result ? tag(r.result, r.result === "一等奖" ? "accent" : "ok") : `<span class="muted">—</span>` }],
+          onRowClick: r => { const tm = TEAMS.find(x => x.contest === r.name); drawer({ title: `赛项 · ${r.name}`, width: 760, body: `${desc([["级别", tag(r.level, LV_TONE[r.level])], ["主办单位", esc(r.organizer)], ["比赛日期", r.date], ["专业部", esc(r.dept)], ["指导教师", esc(r.coach)], ["状态", esc(r.status)]])}<div class="mt12">${card("参赛队员", tm ? `<table class="tbl"><thead><tr><th>姓名</th><th>班级</th><th>角色</th></tr></thead><tbody>${tm.members.map((m, i) => `<tr><td>${esc(m.name)}</td><td>${esc(m.cls)}</td><td>${i < r.team ? "正式队员" : "替补"}</td></tr>`).join("")}</tbody></table>` : UI.empty(), "", true)}</div><div class="mt12">${card("训练记录", tm ? timeline(tm.logs) : UI.empty())}</div>`, footer: r.status === "报名中" ? [{ text: "关闭" }, { text: "提交报名", type: "primary", onClick: () => { r.status = "备赛中"; STORE.log(ME, "提交竞赛报名", r.name); toast("已提交报名，状态转为备赛中", "ok"); ct.reload(); renderKpi(); } }] : [{ text: "关闭" }] }); } }); } },
+        { key: "t", label: "训练队", render: bd => { tt = table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(TEAMS),
+          filters: [{ key: "q", placeholder: "队伍 / 教练", match: (r, v) => (r.name + r.coach).includes(v), width: 150 }, { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }],
+          columns: [{ title: "训练队", render: r => `<b>${esc(r.name)}</b>` }, { title: "教练", key: "coach" }, { title: "队员", align: "center", render: r => `<span class="num">${r.members.length}</span>` }, { title: "训练场地", key: "lab" }, { title: "周训练时长", align: "center", render: r => `<span class="num">${r.hours} h</span>` }, { title: "状态", render: r => tag(r.status, r.status === "集训中" ? "brand" : "") }, { title: "操作", cls: "c-ops", render: r => ops([{ op: "log", text: "记训练" }]) }],
+          onRowClick: r => drawer({ title: r.name, width: 760, body: `${desc([["对应赛项", esc(r.contest)], ["教练", esc(r.coach)], ["训练场地", esc(r.lab)], ["周训练时长", r.hours + " 小时"]])}<div class="mt12">${card("队员", `<div class="row wrap" style="gap:10px;">${r.members.map(m => tag(`${m.name} · ${m.cls}`)).join("")}</div>`)}</div><div class="mt12">${card("训练记录", timeline(r.logs))}</div>` }),
+          onOp: (o, r) => { const f = [{ key: "text", label: "训练内容", type: "textarea", required: true, full: true }]; modal({ title: `登记训练 · ${r.name}`, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: m => { const v = readForm(m.body, f); if (!v) return false; r.logs.unshift({ time: nowStr(), text: esc(v.text) }); STORE.log(ME, "登记竞赛训练", r.name); toast("已登记训练记录", "ok"); } }] }); } }); } },
+        { key: "a", label: "获奖登记", render: bd => { at = table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(AWARDS),
+          filters: [{ key: "q", placeholder: "学生 / 赛项", match: (r, v) => (r.students + r.contest).includes(v), width: 150 }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], width: 90 }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖"], width: 100 }],
+          columns: [{ title: "获奖学生", render: r => `<b>${esc(r.students)}</b>` }, { title: "班级", key: "cls" }, { title: "赛项", key: "contest" }, { title: "级别", render: r => tag(r.level, LV_TONE[r.level]) }, { title: "奖项", render: r => tag(r.award, r.award === "一等奖" ? "accent" : "ok") }, { title: "指导教师", key: "coach" }, { title: "获奖日期", render: r => `<span class="num">${r.date}</span>` }, { title: "德育加分", render: r => r.moral ? tag("已同步 +10", "ok") : `<span class="muted">—</span>` }] }); } }
+      ]);
+      const f = [{ key: "students", label: "获奖学生", type: "input", required: true, placeholder: "多人用顿号分隔" }, { key: "cls", label: "班级", type: "select", required: true, options: scopedClasses().map(c => c.name) }, { key: "contest", label: "赛项", type: "select", required: true, options: CONTESTS.map(c => c.name) }, { key: "level", label: "级别", type: "select", options: ["国赛", "省赛", "市赛", "校赛"], value: "市赛" }, { key: "award", label: "奖项", type: "select", options: ["一等奖", "二等奖", "三等奖", "优胜奖"] }, { key: "date", label: "获奖日期", type: "date", required: true, value: fmtDate(DATA.TODAY) }, { key: "file", label: "获奖证书", type: "upload", full: true }];
+      UI.on(el, "click", "[data-award]", () => drawer({ title: "登记获奖", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CONTESTS.find(x => x.name === v.contest); const r = { id: STORE.seq("HJ"), contest: v.contest, dept: clsDept(v.cls), level: v.level, award: v.award, students: v.students, cls: v.cls, coach: c.coach, date: v.date, moral: v.level !== "校赛" }; AWARDS.unshift(r); STORE.log(ME, "登记竞赛获奖", `${v.students} ${v.contest} ${v.level}${v.award}`); if (r.moral) { v.students.split(/[、,，]/).filter(Boolean).forEach(n => { const m = { id: STORE.seq("DY2026"), no: "", name: n.trim(), cls: v.cls, dept: r.dept, ruleId: "R11", cat: "奖励", item: `${v.level}${v.contest}${v.award}`, points: 10, by: "教务科", time: nowStr(), evidence: true }; DOMAIN.MORAL_RECORDS.unshift(m); STORE.emit("moral:add", { record: m }); }); } toast(r.moral ? "已登记，并按德育细则同步加 10 分" : "已登记获奖", "ok"); renderKpi(); tabs.show("a"); } }] }));
+      UI.on(el, "click", "[data-exp]", () => exp("技能竞赛获奖台账"));
+    }
+  });
+})();

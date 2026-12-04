@@ -1,0 +1,29 @@
+dashboard-3-line home-5-line home-4-line apps-2-line function-line grid-line layout-grid-line menu-fold-line menu-unfold-line more-2-line more-fill
+user-3-line user-line team-line group-line user-star-line user-settings-line user-add-line user-follow-line parent-line account-box-line contacts-book-2-line
+graduation-cap-line book-open-line book-2-line booklet-line school-line building-2-line building-4-line community-line government-line hotel-bed-line hotel-line
+file-list-3-line file-list-2-line file-text-line file-copy-2-line file-chart-line file-excel-2-line file-download-line file-upload-line file-shield-2-line article-line draft-line contract-line survey-line clipboard-line todo-line task-line
+checkbox-circle-line checkbox-multiple-line close-circle-line error-warning-line alarm-warning-line alert-line information-line question-line forbid-line shield-check-line shield-user-line shield-keyhole-line lock-line lock-unlock-line key-2-line eye-line eye-off-line
+medal-line award-line trophy-line star-line thumb-up-line thumb-down-line heart-pulse-line mental-health-line emotion-line psychotherapy-line
+calendar-schedule-line calendar-line calendar-check-line calendar-event-line time-line timer-line history-line
+bar-chart-box-line bar-chart-2-line line-chart-line pie-chart-2-line funds-line stock-line donut-chart-line
+briefcase-4-line building-line store-2-line map-pin-2-line map-pin-user-line road-map-line route-line compass-3-line global-line
+tools-line hammer-line settings-3-line settings-5-line equalizer-line flask-line microscope-line cpu-line robot-2-line robot-line ai-generate sparkling-line
+bank-card-line wallet-3-line money-cny-circle-line coupon-3-line bill-line receipt-line
+notification-3-line notification-badge-line message-3-line chat-3-line chat-smile-2-line mail-line send-plane-line phone-line customer-service-2-line megaphone-line
+camera-lens-line camera-line qr-code-line qr-scan-2-line scan-2-line fingerprint-line door-open-line door-lock-line
+search-line filter-3-line refresh-line add-line add-circle-line subtract-line delete-bin-line edit-line edit-box-line download-2-line upload-2-line printer-line share-forward-line external-link-line link
+arrow-right-s-line arrow-left-s-line arrow-down-s-line arrow-up-s-line arrow-right-line arrow-left-line arrow-up-line arrow-down-line arrow-right-up-line arrow-go-back-line expand-up-down-line
+check-line close-line more-line list-check list-unordered list-settings-line organization-chart node-tree flow-chart git-branch-line
+database-2-line server-line cloud-line exchange-line swap-line link-m plug-line computer-line smartphone-line tv-2-line macbook-line
+logout-box-r-line login-box-line fullscreen-line fullscreen-exit-line drag-move-2-line pushpin-line bookmark-line flag-line price-tag-3-line
+box-3-line archive-line inbox-line stack-line truck-line car-line steering-2-line restaurant-line cup-line
+image-line vidicon-line live-line play-circle-line slideshow-line presentation-line
+user-heart-line hand-heart-line service-line first-aid-kit-line fire-line flashlight-line lightbulb-line water-flash-line temp-hot-line plug-2-line
+calculator-line scales-3-line ruler-2-line pencil-ruler-2-line draft-fill
+government-fill shield-check-fill checkbox-circle-fill error-warning-fill close-circle-fill information-fill star-fill alarm-warning-fill
+record-circle-line checkbox-blank-circle-line radio-button-line toggle-line
+ai-generate-2
+landscape-line
+wechat-line id-card-line moon-line crosshair-2-line
+
+links-line pause-circle-line user-forbid-line

@@ -1,0 +1,68 @@
+/* =========================================================
+   河源理工智慧校园 · 设计令牌（中职理工风）
+   规则：一屏鲜艳色 ≤ 2（藏青 + 安全橙）；状态色只用于标签与数字
+   ========================================================= */
+:root {
+  /* 品牌 · 工业藏青 */
+  --brand: #1B4B8A;
+  --brand-600: #163F75;
+  --brand-deep: #0F2E57;
+  --brand-900: #0A1F3C;
+  --brand-400: #4A73AA;
+  --brand-200: #B9CBE3;
+  --brand-100: #DCE6F3;
+  --brand-50: #EEF3FA;
+
+  /* 点缀 · 安全橙（仅强调/预警/主 CTA 角标） */
+  --accent: #E8710A;
+  --accent-600: #C95F05;
+  --accent-50: #FDF1E6;
+
+  /* 状态（低饱和工业色） */
+  --ok: #2F8F5B;
+  --ok-50: #EAF5EF;
+  --warn: #C98A06;
+  --warn-50: #FBF4E2;
+  --danger: #C23B30;
+  --danger-50: #FBECEA;
+  --info: var(--brand);
+  --info-50: var(--brand-50);
+  --muted-50: #F1F3F6;
+
+  /* 中性 */
+  --bg: #F3F5F8;
+  --surface: #FFFFFF;
+  --surface-2: #F8F9FB;
+  --line: #DDE2EA;
+  --line-2: #E8EBF0;
+  --fg: #1E2633;
+  --fg-2: #4A5566;
+  --fg-3: #8A94A6;
+  --fg-4: #B4BCC8;
+
+  /* 大屏（与品牌同族） */
+  --ck-bg: #081A33;
+  --ck-panel: rgba(16, 44, 82, .55);
+  --ck-line: #1E3D66;
+  --ck-fg: #DCE6F3;
+  --ck-fg-2: #8FA6C4;
+  --ck-hi: #5B8FD6;
+
+  /* 字体 */
+  --font: "PingFang SC", "Microsoft YaHei", "Source Han Sans SC", "Noto Sans CJK SC", -apple-system, "Segoe UI", sans-serif;
+  --font-num: "DIN Alternate", "Bahnschrift", "DIN", "Roboto Condensed", var(--font);
+  --fs-12: 12px; --fs-13: 13px; --fs-14: 14px; --fs-16: 16px; --fs-20: 20px; --fs-28: 28px;
+
+  /* 形状 */
+  --r-pc: 4px;
+  --r-mp: 8px;
+  --r-lg: 10px;
+  --shadow-1: 0 1px 2px rgba(15, 46, 87, .06);
+  --shadow-2: 0 4px 16px rgba(15, 46, 87, .10);
+  --shadow-3: 0 12px 40px rgba(15, 46, 87, .18);
+
+  /* 布局 */
+  --topnav-h: 44px;
+  --oa-h: 48px;
+  --pc-side-w: 220px;
+}
