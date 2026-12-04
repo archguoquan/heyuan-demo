@@ -8582,23 +8582,75 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           </div>
         </div>`).join("") : empty("暂无待签批公文", "checkbox-circle-line"));
       } else if (tab === "meet") {
-        body = sec("校内会议通知", oa.MEETINGS.map(m => `<div class="mp-card">
-          <div class="row between"><b>${esc(m.title)}</b>${tag(m.status, m.status === "已结束" ? "ok" : "brand")}</div>
+        body = sec("校内会议通知", oa.MEETINGS.filter(m => m.approval !== "已驳回" && m.status !== "已取消").map(m => `<div class="mp-card">
+          <div class="row between"><b>${esc(m.title)}</b>${tag(m.status, m.status === "已结束" ? "ok" : m.status === "待审批" ? "warn" : "brand")}</div>
           <div class="muted mt4" style="font-size:12px;">${esc(m.date)} ${esc(m.slot)} · ${esc(m.room)}</div>
           <div class="row between mt8">
             <span class="muted" style="font-size:12px;">回执 ${m.confirmed}/${m.attendees} 人</span>
-            ${m.status === "已结束" ? tag("已结束", "") : m.myConfirmed ? tag("已确认参会", "ok") : `<button class="mp-btn primary sm" data-act="meetOk" data-v="${esc(m.id)}">确认参会</button>`}
+            ${m.status === "已结束" || m.status === "待审批" ? tag(m.status, m.status === "待审批" ? "warn" : "") : m.myConfirmed ? tag("已确认参会", "ok") : `<button class="mp-btn primary sm" data-act="meetOk" data-v="${esc(m.id)}">确认参会</button>`}
           </div>
         </div>`).join(""));
+      } else if (tab === "rooms") {
+        const rooms = oa.ROOMS || [];
+        const rmTone = { "可用": "ok", "维护中": "warn", "已停用": "danger" };
+        body = sec(`校内会议室（可用 ${rooms.filter(r => r.status === "可用").length}/${rooms.length} 间）`, rooms.map(r => {
+          const booked = (oa.MEETINGS || []).filter(m => m.room === r.name && !["已结束", "已驳回", "已取消"].includes(m.status));
+          return `<div class="mp-card">
+            <div class="row between"><b>${esc(r.name)}</b><div class="row" style="gap:4px;">${tag(r.status, rmTone[r.status] || "")}${tag(r.cap + "人", "brand")}</div></div>
+            <div class="muted mt4" style="font-size:12px;">${esc(r.building || "")} ${esc(r.floor || "")} · ${esc(r.type || "会议室")} · ${r.needApproval ? "需审批" : "免审即约"}</div>
+            <div class="muted mt4" style="font-size:11.5px;">设备：${esc(r.equip)}</div>
+            ${r.status !== "可用" ? `<div class="muted mt4" style="font-size:11.5px;color:var(--warn);">维护说明：${esc(r.note || "暂不可预约")}</div>` : ""}
+            <div class="row between mt8">
+              <span class="muted" style="font-size:11.5px;">近期预约 ${booked.length} 场 · 管理员 ${esc(r.manager || "党政办")}</span>
+              ${r.status === "可用" ? `<button class="mp-btn primary sm" data-act="bookRoom" data-v="${esc(r.name)}">预约</button>` : tag(r.status, rmTone[r.status] || "")}
+            </div>
+          </div>`;
+        }).join(""));
       } else {
         body = sec("自定义应用（动态加载自 PC 端）", mpCustoms.length
           ? cells(mpCustoms.map(m => ({ icon: m.icon || "apps-2-line", t: esc(m.name), s: esc((m.kind === "flow" ? "审批流程" : "数据台账") + " · " + (m.fields || []).length + " 字段 · " + (m.records || []).length + " 条记录"), go: "t-custom", p: { id: m.id } })))
           : empty("暂无发布到小程序的自定义模块，可在 PC 端「办公 OA → 自定义模块中心」开启", "apps-2-line"));
       }
-      return `<div class="mp-pad">${seg([["todo", "待办审批", (todoFlows.length + todoDocs.length) || ""], ["meet", "会议通知"], ["apps", "自定义应用", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
+      return `<div class="mp-pad">${seg([["todo", "待办", (todoFlows.length + todoDocs.length) || ""], ["meet", "会议"], ["rooms", "会议室"], ["apps", "自定义", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
     },
     acts: {
       tab(el) { cur().params.k = el.dataset.v; refresh(); },
+      bookRoom(el) {
+        const roomName = el.dataset.v;
+        const oa = D.OA;
+        if (!oa || !oa.createRoomBooking) return;
+        const slots = oa.ROOM_SLOTS || ["09:00-10:30", "10:30-12:00", "14:30-16:30", "16:30-18:00"];
+        const d0 = DATA.fmtDate(DATA.TODAY), d1 = DATA.fmtDate(DATA.daysAgo(-1)), d2 = DATA.fmtDate(DATA.daysAgo(-2));
+        sheet({
+          title: `预约会议室 · ${roomName}`,
+          body: `<div class="mp-form">
+            ${field("会议主题", `<input class="mp-input" name="rtitle" placeholder="如：智能制造专业部教研例会">`, true)}
+            ${field("使用日期", chips("rdate", [d0, d1, d2], d0), true)}
+            ${field("预约时段", chips("rslot", slots, slots[0]), true)}
+            ${field("预计人数", `<input class="mp-input num" name="rnum" value="18" inputmode="numeric">`, true)}
+          </div>
+          <button type="button" class="mp-btn primary block mt16" data-ok>提交预约</button>`,
+          mount(m, ctx) {
+            m.querySelector("[data-ok]").onclick = () => {
+              const title = val(m, "rtitle");
+              if (!title) return toast("请输入会议主题", "warn");
+              const date = chipVal(m, "rdate") || d0;
+              const slot = chipVal(m, "rslot") || slots[0];
+              const attendees = Math.max(2, +val(m, "rnum") || 15);
+              let res;
+              selfEmit = true;
+              try {
+                res = oa.createRoomBooking({ title, room: roomName, date, slot, host: HT.name, applicant: HT.name, dept: HT.dept, attendees }, "小程序");
+              } finally { selfEmit = false; }
+              if (!res.ok) return toast(res.reason, "warn");
+              ctx.close();
+              sync("out", res.needApproval ? "提交会议室预约审批" : "预约校内会议室", `${roomName} · ${date} ${slot} · ${title}`, [pcT("办公 OA / 会议室管理", "oa/rooms")]);
+              toast(res.needApproval ? "预约已提交，待党政办审批" : "会议室预约成功");
+              refresh();
+            };
+          }
+        });
+      },
       flowOk(el) {
         const f = D.OA && D.OA.FLOWS.find(x => x.id === el.dataset.v); if (!f) return;
         f.status = "已通过"; f.node = "已完成"; f.logs.unshift({ time: now(), text: `${HT.name}（小程序）审批通过`, tone: "ok" });
@@ -9791,7 +9843,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     "app:update": p => p.app && [`录用进度更新`, `${p.app.name} · ${p.app.jobTitle} · ${p.app.status}`],
     "agreement:sign": p => { const a = p.agreement || (p.no && D.AGREEMENTS.find(x => x.no === p.no)); return a ? [`三方协议更新`, `${a.name} · ${a.status}`] : [`三方协议更新`, `协议状态已同步`]; },
     "cms:update": p => { const t = (p.notice && p.notice.title) || (p.article && p.article.title) || (D.NOTICES[0] && D.NOTICES[0].title); return t ? [`门户通知同步`, t] : null; },
-    "oa:update": p => [`OA 协同更新`, (p.doc && p.doc.title) || (p.flow && p.flow.title) || (p.meeting && p.meeting.title) || "状态已同步"],
+    "oa:update": p => [`OA 协同更新`, (p.doc && p.doc.title) || (p.flow && p.flow.title) || (p.meeting && p.meeting.title) || (p.room && `会议室 ${p.room.name}（${p.room.status}）`) || "会议室/日程状态已同步"],
     "im:msg": p => p.thread && p.msg ? [`校企即时消息`, `${p.thread.title} · ${p.msg.text.slice(0, 22)}`] : null,
     "im:group": p => p.thread ? [`校企通讯群组更新`, `${p.thread.title}（${p.thread.memberCount || 2} 人）`] : null,
     "custom:modules": () => [`自定义模块热加载`, `前端应用列表已实时更新`],
@@ -9899,7 +9951,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
     { key: "oa", domain: "一、工作台与数据汇集（第3项）", owner: "党政办×全员", title: "办公 OA", icon: "government-line", children: [
       { path: "oa/doc", title: "公文管理" }, { path: "oa/flow", title: "流程与审批中心" },
-      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/kb", title: "校内知识库" },
+      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/rooms", title: "会议室管理" }, { path: "oa/kb", title: "校内知识库" },
       { path: "oa/builder", title: "自定义模块中心" }] },
     { key: "stat", domain: "一、工作台与数据汇集（第3项）", owner: "信息中心×校级", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
       { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学生专题分析" }, { path: "stat/intern", title: "实习专题分析" }, { path: "stat/svc", title: "报修服务专题" }] },
@@ -9941,7 +9993,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
     { key: "oa", domain: "一、工作台与数据汇集", owner: "党政办×全员", title: "办公 OA", icon: "government-line", children: [
       { path: "oa/doc", title: "公文管理" }, { path: "oa/flow", title: "流程与审批中心" },
-      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/kb", title: "校内知识库" },
+      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/rooms", title: "会议室管理" }, { path: "oa/kb", title: "校内知识库" },
       { path: "oa/builder", title: "自定义模块中心" }] },
     { key: "stat", domain: "一、工作台与数据汇集", owner: "校级统筹", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
       { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" },
@@ -10094,6 +10146,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     },
     canCreateGroup() {
       return !curPersona || curPersona.key !== "ent_coop";
+    },
+    canManageRooms() {
+      return !curPersona || ["all", "office", "it", "zw"].includes(curPersona.key);
     },
     allowedClasses() {
       if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);
@@ -10265,6 +10320,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     if (path === "wb/alerts") { const n = DOMAIN.ALERTS.filter(a => a.status === "todo").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "oa/doc" && DOMAIN.OA) { const n = DOMAIN.OA.DOCS.filter(d => d.status === "待签批").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "oa/flow" && DOMAIN.OA) { const n = DOMAIN.OA.FLOWS.filter(f => f.status === "待审批").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "oa/rooms" && DOMAIN.OA) { const n = DOMAIN.OA.MEETINGS.filter(m => m.approval === "待审批").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "xg/leave") { const n = DOMAIN.LEAVES.filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending")).length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "intern/risk") { const n = DOMAIN.RISKS.filter(r => r.status === "todo" && r.level === "high").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "intern/post") { const n = DOMAIN.JOBS.filter(j => j.status.startsWith("待")).length; return n ? `<span class="badge">${n}</span>` : ""; }
@@ -10660,6 +10716,26 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     .oa-room-slots { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
     .oa-slot { font-size: 12px; padding: 6px 8px; border-radius: 3px; background: var(--brand-50); border-left: 3px solid var(--brand); color: var(--fg-2); }
     .oa-slot.free { background: var(--surface-2); border-left-color: var(--ok); color: var(--fg-3); }
+    .oa-slot.warn { background: var(--accent-50); border-left-color: var(--accent); color: var(--accent-600); }
+    .oa-slot.lock { background: var(--muted-50); border-left-color: var(--fg-4); color: var(--fg-3); }
+    .oa-mtx-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+    .oa-mtx-dates { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .oa-mtx-lg { display: inline-flex; align-items: center; gap: 12px; font-size: 12px; color: var(--fg-3); }
+    .oa-mtx-lg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+    .oa-mtx { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+    .oa-mtx th, .oa-mtx td { border: 1px solid var(--line-2); padding: 8px; vertical-align: top; }
+    .oa-mtx th { background: var(--surface-2); font-weight: 600; color: var(--fg-2); text-align: center; }
+    .oa-mtx th:first-child { text-align: left; width: 220px; }
+    .oa-mtx-rm b { display: block; font-size: 13px; color: var(--fg); }
+    .oa-mtx-rm small { display: block; font-size: 11.5px; color: var(--fg-3); margin-top: 2px; }
+    .oa-mtx-free { width: 100%; min-height: 54px; border: 1px dashed #BBD4EE; border-radius: 4px; background: #F7FBFF; color: var(--brand); font-size: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; }
+    .oa-mtx-free:hover { background: var(--brand-50); border-color: var(--brand); }
+    .oa-mtx-busy { width: 100%; min-height: 54px; padding: 6px 8px; border-radius: 4px; border: 1px solid var(--brand-200); border-left: 3px solid var(--brand); background: var(--brand-50); text-align: left; cursor: pointer; }
+    .oa-mtx-busy b { display: block; font-size: 12px; color: var(--brand-deep); line-height: 1.35; }
+    .oa-mtx-busy small { display: block; font-size: 11px; color: var(--fg-2); margin-top: 2px; }
+    .oa-mtx-busy.pend { border-color: #F7D6B8; border-left-color: var(--accent); background: var(--accent-50); }
+    .oa-mtx-busy.pend b { color: var(--accent-600); }
+    .oa-mtx-lock { min-height: 54px; padding: 6px 8px; border-radius: 4px; background: var(--muted-50); color: var(--fg-3); font-size: 11.5px; display: flex; align-items: center; justify-content: center; text-align: center; }
     .oa-kb-split { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
     @media (max-width: 960px) { .oa-kb-split { grid-template-columns: 1fr; } }
     .cm-banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-pc); background: var(--brand-50); border: 1px solid var(--brand-100); margin-bottom: 12px; font-size: 13px; color: var(--fg); }
@@ -10731,20 +10807,69 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { id: "LC202612031", type: "学校用印申请", title: "学生技能竞赛市级获奖证明盖章", applicant: "吴*平", dept: "教务科", date: fmtDate(daysAgo(3)), urgent: "普通", status: "已驳回", node: "已退回", detail: "24 数控 1 班等 6 名学生获奖证明。", logs: [{ time: `${fmtDate(daysAgo(3))} 14:15`, text: "党政办退回：请附市教育局红头获奖通报复印件", tone: "danger" }] }
   ];
 
+  const ROOM_SLOTS = ["09:00-10:30", "10:30-12:00", "14:30-16:30", "16:30-18:00"];
+  const ROOM_EQUIPS = ["LED 大屏", "双投影幕布", "高清激光投影", "视频会议", "无线投屏", "桌面鹅颈麦", "无线麦", "舞台音响", "录播系统", "智慧平板", "电子白板", "涉密保密终端"];
+  const ROOM_BUILDINGS = ["行政楼", "行政综合楼", "崇德楼", "尚技楼", "明德楼"];
+  const ROOM_TYPES = ["大会议室", "中型会议室", "小型研讨室", "报告厅", "专用会议室", "校企宣讲室"];
+
   const OA_ROOMS = [
-    { id: "RM01", name: "行政楼大会议室 401", cap: 60, equip: "LED 大屏 / 视频会议 / 无线投屏", status: "可用" },
-    { id: "RM02", name: "一楼学术报告厅", cap: 280, equip: "舞台音响 / 双投影 / 录播系统", status: "可用" },
-    { id: "RM03", name: "党委会议室 302", cap: 24, equip: "智慧平板 / 涉密保密会议终端", status: "可用" },
-    { id: "RM04", name: "教务研讨室 205", cap: 18, equip: "电子白板 / 视频教研终端", status: "可用" },
-    { id: "RM05", name: "实训中心会议室 E301", cap: 36, equip: "校企宣讲大屏 / 无线麦", status: "可用" }
+    { id: "RM01", name: "行政楼大会议室 401", building: "行政楼", floor: "4F", type: "大会议室", cap: 60, equips: ["LED 大屏", "视频会议", "无线投屏", "桌面鹅颈麦"], equip: "LED 大屏 / 视频会议 / 无线投屏 / 桌面鹅颈麦", manager: "刘*明", managerDept: "党政办公室", phone: "0762-3692108", needApproval: false, status: "可用", note: "日常行政例会与中层干部会议优先使用" },
+    { id: "RM02", name: "一楼学术报告厅", building: "行政综合楼", floor: "1F", type: "报告厅", cap: 280, equips: ["舞台音响", "双投影幕布", "录播系统", "无线麦"], equip: "舞台音响 / 双投影幕布 / 录播系统 / 无线麦", manager: "刘*明", managerDept: "党政办公室", phone: "0762-3692108", needApproval: true, status: "可用", note: "全校大会、学术讲座及双选宣讲会使用，须党政办审批" },
+    { id: "RM03", name: "党委会议室 302", building: "行政楼", floor: "3F", type: "专用会议室", cap: 24, equips: ["智慧平板", "涉密保密终端", "视频会议"], equip: "智慧平板 / 涉密保密终端 / 视频会议", manager: "刘*明", managerDept: "党政办公室", phone: "0762-3692108", needApproval: true, status: "可用", note: "党委会、校长办公会专用，须提前提交审批" },
+    { id: "RM04", name: "教务研讨室 205", building: "崇德楼", floor: "2F", type: "小型研讨室", cap: 18, equips: ["电子白板", "视频会议", "无线投屏"], equip: "电子白板 / 视频会议 / 无线投屏", manager: "吴*平", managerDept: "教务科", phone: "0762-3692115", needApproval: false, status: "可用", note: "教研组集体备课、精品课程评审免审即约" },
+    { id: "RM05", name: "实训中心会议室 E301", building: "尚技楼", floor: "3F", type: "校企宣讲室", cap: 36, equips: ["LED 大屏", "无线麦", "无线投屏"], equip: "LED 大屏 / 无线麦 / 无线投屏", manager: "王*强", managerDept: "实训中心", phone: "0762-3692136", needApproval: false, status: "可用", note: "校企合作洽谈、企业宣讲与实训评审使用" },
+    { id: "RM06", name: "崇德楼阶梯会议室 108", building: "崇德楼", floor: "1F", type: "中型会议室", cap: 120, equips: ["高清激光投影", "无线麦", "录播系统"], equip: "高清激光投影 / 无线麦 / 录播系统", manager: "张*华", managerDept: "总务科", phone: "0762-3692140", needApproval: true, status: "维护中", note: "投影灯泡更换及音响检修，预计 12-06 恢复开放" }
   ];
 
   const OA_MEETINGS = [
-    { id: "HY20261204", title: "智慧校园平台 7 项建设验收与数据中台联调推进会", room: "行政楼大会议室 401", date: todayStr, slot: "14:30-16:30", host: "校领导", dept: "信息中心", attendees: 22, confirmed: 19, myConfirmed: false, status: "即将开始", minutes: "1. 核对需求书 7 项功能交付进度；2. 确认报修、新生报名与办公 OA 数据汇集接口上线窗口；3. 安排 128 台办公电脑软件正版化批量激活核验。" },
-    { id: "HY20261205", title: "2026 年冬季校园安全工作暨班主任例会", room: "一楼学术报告厅", date: fmtDate(daysAgo(-1)), slot: "09:00-10:30", host: "周*敏", dept: "学生科", attendees: 118, confirmed: 106, myConfirmed: false, status: "待召开", minutes: "" },
-    { id: "HY20261206", title: "校企合作订单班人才培养方案评审会", room: "实训中心会议室 E301", date: fmtDate(daysAgo(-2)), slot: "15:00-17:00", host: "谢*军", dept: "招生与就业指导科", attendees: 16, confirmed: 14, myConfirmed: true, status: "待召开", minutes: "" },
-    { id: "HY20261202", title: "2026 年度财务预算执行分析会", room: "党委会议室 302", date: fmtDate(daysAgo(2)), slot: "10:00-11:30", host: "李*梅", dept: "财务室", attendees: 14, confirmed: 14, myConfirmed: true, status: "已结束", minutes: "各部门加快年度项目报销结算，确保财政专项预算执行率达到 95% 以上，所有支出自动入总账备查。" }
+    { id: "HY20261204", title: "智慧校园平台 7 项建设验收与数据中台联调推进会", room: "行政楼大会议室 401", date: todayStr, slot: "14:30-16:30", host: "校领导", applicant: "陈*工", dept: "信息中心", attendees: 22, confirmed: 19, myConfirmed: false, approval: "已通过", status: "即将开始", source: "PC 端", minutes: "1. 核对需求书 7 项功能交付进度；2. 确认报修、新生报名与办公 OA 数据汇集接口上线窗口；3. 安排 128 台办公电脑软件正版化批量激活核验。" },
+    { id: "HY20261205", title: "2026 年冬季校园安全工作暨班主任例会", room: "一楼学术报告厅", date: fmtDate(daysAgo(-1)), slot: "09:00-10:30", host: "周*敏", applicant: "周*敏", dept: "学生科", attendees: 118, confirmed: 106, myConfirmed: false, approval: "已通过", status: "待召开", source: "PC 端", minutes: "" },
+    { id: "HY20261206", title: "校企合作订单班人才培养方案评审会", room: "实训中心会议室 E301", date: fmtDate(daysAgo(-2)), slot: "14:30-16:30", host: "谢*军", applicant: "谢*军", dept: "招生与就业指导科", attendees: 16, confirmed: 14, myConfirmed: true, approval: "已通过", status: "待召开", source: "PC 端", minutes: "" },
+    { id: "HY20261207", title: "2027 届顶岗实习重点合作企业进校宣讲会", room: "一楼学术报告厅", date: todayStr, slot: "16:30-18:00", host: "谢*军", applicant: "谢*军", dept: "招生与就业指导科", attendees: 220, confirmed: 1, myConfirmed: false, approval: "待审批", status: "待审批", source: "PC 端", minutes: "" },
+    { id: "HY20261208", title: "智能制造高水平专业群建设中期预审会", room: "党委会议室 302", date: fmtDate(daysAgo(-1)), slot: "14:30-16:30", host: "陈*国", applicant: "陈*国", dept: "智能制造专业部", attendees: 18, confirmed: 1, myConfirmed: false, approval: "待审批", status: "待审批", source: "小程序", minutes: "" },
+    { id: "HY20261202", title: "2026 年度财务预算执行分析会", room: "党委会议室 302", date: fmtDate(daysAgo(2)), slot: "10:30-12:00", host: "李*梅", applicant: "李*梅", dept: "财务室", attendees: 14, confirmed: 14, myConfirmed: true, approval: "已通过", status: "已结束", source: "PC 端", minutes: "各部门加快年度项目报销结算，确保财政专项预算执行率达到 95% 以上，所有支出自动入总账备查。" }
   ];
+
+  function checkRoomBooking(roomName, date, slot, excludeId = "") {
+    const rm = OA_ROOMS.find(r => r.name === roomName);
+    if (!rm) return { ok: false, reason: `未找到会议室「${roomName}」` };
+    if (rm.status !== "可用") {
+      return { ok: false, reason: `「${rm.name}」当前处于「${rm.status}」状态${rm.note ? "（" + rm.note + "）" : ""}，暂不可预约` };
+    }
+    const conflict = OA_MEETINGS.find(m => m.id !== excludeId && m.room === roomName && m.date === date && m.slot === slot && !["已结束", "已驳回", "已取消"].includes(m.status) && !["已驳回", "已取消"].includes(m.approval));
+    if (conflict) {
+      return { ok: false, reason: `预约冲突：${roomName} 在 ${date} ${slot} 已被「${conflict.title}」（${conflict.dept}）占用` };
+    }
+    return { ok: true, room: rm };
+  }
+
+  function createRoomBooking(data, source = "PC 端") {
+    const chk = checkRoomBooking(data.room, data.date, data.slot);
+    if (!chk.ok) return { ok: false, reason: chk.reason };
+    const needApp = !!chk.room.needApproval;
+    const pickedN = Array.isArray(data.participants) ? data.participants.length : 0;
+    const rec = {
+      id: STORE.seq("HY2026"),
+      title: data.title,
+      room: data.room,
+      date: data.date,
+      slot: data.slot,
+      host: data.host || data.applicant || ME(),
+      applicant: data.applicant || ME(),
+      dept: data.dept || "党政办公室",
+      attendees: Math.max(+data.attendees || 0, pickedN) || 15,
+      confirmed: 1,
+      myConfirmed: true,
+      approval: needApp ? "待审批" : "已通过",
+      status: needApp ? "待审批" : "待召开",
+      source,
+      minutes: ""
+    };
+    OA_MEETINGS.unshift(rec);
+    STORE.log(rec.applicant, needApp ? "提交会议室预约审批" : "预约会议室并发起会议", `${rec.room} ${rec.date} ${rec.slot} · ${rec.title}`);
+    STORE.emit("oa:update", { type: "meeting", meeting: rec });
+    return { ok: true, record: rec, needApproval: needApp };
+  }
 
   const OA_KB = [
     { id: "KB01", cat: "党建与校务制度", title: "河源理工学校公文处理与印章使用管理办法（2026修订）", dept: "党政办公室", date: "2026-09-10", views: 412, ext: "PDF", body: "第一章 总则：为规范学校公文拟制、审核、签发、归档及印章管理，全校发文统一通过 OA 公文管理模块流转，严禁白纸盖章与越级用印。涉及对外合作协议、财务大额合同须经分管校领导及党政办双审。" },
@@ -11127,6 +11252,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ROOMS: OA_ROOMS,
     MEETINGS: OA_MEETINGS,
     KB: OA_KB,
+    ROOM_SLOTS,
+    ROOM_EQUIPS,
+    checkRoomBooking,
+    createRoomBooking,
     renderCustomPage,
     addCustomRecord,
     syncFrontends
@@ -11374,6 +11503,41 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
 
+  // ---------- 共享会议室预约抽屉（供 oa/meeting 与 oa/rooms 共用） ----------
+  function openBookRoomDrawer(preset = {}, onDone) {
+    const availRooms = OA_ROOMS.filter(r => r.status === "可用");
+    if (!availRooms.length) { toast("当前暂无可用会议室，请先在会议室管理中启用", "warn"); return; }
+    const tOpts = (DATA.TEACHERS || []).slice(0, 45).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
+    const rOpts = OA_ROOMS.map(r => ({
+      value: r.name,
+      label: `${r.name}（${r.cap}人 · ${r.status}${r.needApproval ? " · 需审批" : " · 免审即约"}）`
+    }));
+    const defaultRoom = preset.room || availRooms[0].name;
+    const fs = [
+      { key: "title", label: "会议主题", required: true, full: true, placeholder: "请输入会议或活动主题" },
+      { key: "room", label: "预约会议室", type: "select", required: true, options: rOpts, value: defaultRoom },
+      { key: "dept", label: "申请部门", type: "select", required: true, options: DEPTS_ALL, value: (PC.scope && PC.scope.dept) || "党政办公室" },
+      { key: "date", label: "使用日期", type: "date", required: true, value: preset.date || todayStr },
+      { key: "slot", label: "预约时段", type: "select", required: true, options: ROOM_SLOTS, value: preset.slot || ROOM_SLOTS[0] },
+      { key: "host", label: "主持人", type: "select", required: true, options: tOpts, value: tOpts[0] ? tOpts[0].value : ME() },
+      { key: "attendees", label: "预计参会人数", type: "number", required: true, value: 20 },
+      { key: "participants", label: "参会教师 / 通知对象", type: "select", multiple: true, full: true, placeholder: "搜索姓名或部门，可多选参会教职工", options: tOpts }
+    ];
+    drawer({
+      title: "预约会议室 / 发起会议通知", width: 640,
+      body: `<div class="cm-banner" style="margin-bottom:12px;">${icon("shield-check-line")}<span>系统自动校验会议室状态（维护/停用自动拦截）及同日期时段冲突；标注「需审批」的大型或专用会议室提交后将推送党政办审核。</span></div>${form(fs)}`,
+      footer: [{ text: "取消" }, {
+        text: "提交预约", type: "primary", onClick: d => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const res = createRoomBooking({ ...v, applicant: ME() }, "PC 端");
+          if (!res.ok) { toast(res.reason, "danger"); return false; }
+          toast(res.needApproval ? `预约申请已提交，待党政办审批（${v.room}）` : `预约成功（${v.room} ${v.date} ${v.slot}），已同步推送参会通知`, "ok");
+          onDone && onDone(res.record);
+        }
+      }]
+    });
+  }
+
   // =========================================================
   // 五、OA 页面 3：会议与日程管理（oa/meeting）
   // =========================================================
@@ -11383,15 +11547,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ${PC.header({
           title: "会议与日程管理",
           desc: "支持校内会议通知下发、参会回执统计、会议室预约冲突自动检测及会议纪要归档",
-          actions: `<button class="btn primary" data-new>${icon("calendar-event-line")}预约会议室 / 发起会议</button>`
+          actions: `<button class="btn" data-go-rooms>${icon("building-2-line")}会议室管理</button><button class="btn primary" data-new>${icon("calendar-event-line")}预约会议室 / 发起会议</button>`
         })}
         <div data-kpi></div>
         <div class="card" data-tabs></div>`;
 
       const renderKpi = () => {
+        const activeRooms = OA_ROOMS.filter(r => r.status === "可用").length;
+        const pend = OA_MEETINGS.filter(m => m.approval === "待审批").length;
         el.querySelector("[data-kpi]").innerHTML = kpis([
-          { label: "近期会议", value: OA_MEETINGS.length, unit: "场", icon: "calendar-event-line", foot: `待召开 ${OA_MEETINGS.filter(m => m.status !== "已结束").length} 场` },
-          { label: "校内会议室", value: OA_ROOMS.length, unit: "间", icon: "building-2-line", foot: "预约自动冲突检测" },
+          { label: "近期会议", value: OA_MEETINGS.filter(m => m.approval !== "已驳回" && m.status !== "已取消").length, unit: "场", icon: "calendar-event-line", foot: `待召开 ${OA_MEETINGS.filter(m => m.status === "待召开" || m.status === "即将开始").length} 场 · 待审批 ${pend} 场` },
+          { label: "校内可用会议室", value: `${activeRooms}/${OA_ROOMS.length}`, unit: "间", icon: "building-2-line", foot: `维护/停用 ${OA_ROOMS.length - activeRooms} 间` },
           { label: "平均参会回执率", value: "91.8", unit: "%", icon: "checkbox-circle-line" },
           { label: "已归档会议纪要", value: OA_MEETINGS.filter(m => m.minutes).length, unit: "份", icon: "file-text-line" }
         ], 4);
@@ -11399,21 +11565,34 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       renderKpi();
 
       let mt = null, roomBox = null;
+      const RM_TONE = { "可用": "ok", "维护中": "warn", "已停用": "danger" };
       const renderRooms = () => {
         if (!roomBox) return;
         roomBox.innerHTML = `<div class="oa-room-grid">${OA_ROOMS.map(rm => {
-          const booked = OA_MEETINGS.filter(m => m.room === rm.name && m.status !== "已结束");
+          const booked = OA_MEETINGS.filter(m => m.room === rm.name && !["已结束", "已驳回", "已取消"].includes(m.status));
           return `<div class="oa-room">
-            <div class="oa-room-hd"><b>${esc(rm.name)}</b>${tag(`容纳 ${rm.cap} 人`, "brand")}</div>
+            <div class="oa-room-hd">
+              <b>${esc(rm.name)}</b>
+              <div class="row" style="gap:4px;">${tag(rm.status, RM_TONE[rm.status] || "")}${tag(`容纳 ${rm.cap} 人`, "brand")}</div>
+            </div>
+            <div class="muted" style="font-size:12px;">${esc(rm.building)} ${esc(rm.floor)} · ${esc(rm.type)} · ${rm.needApproval ? "需审批" : "免审即约"}</div>
             <div class="muted" style="font-size:12px;">${esc(rm.equip)}</div>
             <div class="oa-room-slots">
-              ${booked.length ? booked.map(b => `<div class="oa-slot"><b>${esc(b.date)} ${esc(b.slot)}</b><br>${esc(b.title)}（${esc(b.dept)}）</div>`).join("") : `<div class="oa-slot free">近期时段空闲，可直接预约</div>`}
+              ${rm.status !== "可用"
+                ? `<div class="oa-slot lock">当前${esc(rm.status)}：${esc(rm.note || "暂不可预约")}</div>`
+                : booked.length
+                  ? booked.map(b => `<div class="oa-slot ${b.approval === "待审批" ? "warn" : ""}"><b>${esc(b.date)} ${esc(b.slot)}</b> ${b.approval === "待审批" ? "（待审批）" : ""}<br>${esc(b.title)}（${esc(b.dept)}）</div>`).join("")
+                  : `<div class="oa-slot free">近期时段空闲，可直接预约</div>`}
+            </div>
+            <div class="row between" style="margin-top:auto;padding-top:6px;border-top:1px dashed var(--line-2);">
+              <span class="muted" style="font-size:11.5px;">管理员：${esc(rm.manager)}</span>
+              <button type="button" class="btn sm ${rm.status === "可用" ? "primary" : ""}" data-quick-book="${esc(rm.name)}" ${rm.status !== "可用" ? "disabled" : ""}>${rm.status === "可用" ? "立即预约" : rm.status}</button>
             </div>
           </div>`;
         }).join("")}</div>`;
       };
 
-      const MST = { "即将开始": "accent", "待召开": "brand", "已结束": "ok" };
+      const MST = { "即将开始": "accent", "待召开": "brand", "待审批": "warn", "已结束": "ok", "已驳回": "danger", "已取消": "" };
       tabs(el.querySelector("[data-tabs]"), [
         {
           key: "list", label: "会议通知与纪要",
@@ -11425,8 +11604,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
                 { title: "会议室", width: 155, render: r => esc(r.room) },
                 { title: "会议时间", width: 160, render: r => `<span class="num">${r.date} ${r.slot}</span>` },
                 { title: "牵头部门 / 主持", width: 155, render: r => `${esc(r.dept)} · ${esc(r.host)}` },
-                { title: "回执", width: 90, render: r => `<span class="num">${r.confirmed}/${r.attendees}</span>` },
-                { title: "状态", width: 82, render: r => tag(r.status, MST[r.status]) },
+                { title: "回执", width: 84, render: r => `<span class="num">${r.confirmed}/${r.attendees}</span>` },
+                { title: "状态", width: 82, render: r => tag(r.status, MST[r.status] || "") },
                 { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "纪要与回执" }]) }
               ],
               onRowClick: r => openMeeting(r),
@@ -11440,7 +11619,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       function openMeeting(m) {
         drawer({
           title: `会议详情 · ${m.id}`, width: 640,
-          body: `${desc([["会议主题", `<b>${esc(m.title)}</b>`, true], ["会议室", esc(m.room)], ["会议时间", `${m.date} ${m.slot}`], ["牵头部门", esc(m.dept)], ["主持人", esc(m.host)], ["回执进度", `${m.confirmed} / ${m.attendees} 人已确认`], ["会议状态", tag(m.status, MST[m.status])]], 2)}
+          body: `${desc([["会议主题", `<b>${esc(m.title)}</b>`, true], ["会议室", esc(m.room)], ["会议时间", `${m.date} ${m.slot}`], ["牵头部门", esc(m.dept)], ["主持人", esc(m.host)], ["审批状态", tag(m.approval || "已通过", MST[m.approval || "已通过"] || "ok")], ["回执进度", `${m.confirmed} / ${m.attendees} 人已确认`], ["会议状态", tag(m.status, MST[m.status] || "")]], 2)}
             <div class="card mt12"><div class="card-hd"><h3>会议纪要与议定事项</h3></div><div class="card-bd"><textarea class="textarea" data-min style="width:100%;min-height:110px;" placeholder="记录会议纪要与任务分工...">${esc(m.minutes || "")}</textarea></div></div>`,
           footer: [
             { text: "关闭" },
@@ -11449,38 +11628,346 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         });
       }
 
-      UI.on(el, "click", "[data-new]", () => {
-        const tOpts = (DATA.TEACHERS || []).slice(0, 45).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
+      UI.on(el, "click", "[data-go-rooms]", () => PC.go("oa/rooms"));
+      UI.on(el, "click", "[data-new]", () => openBookRoomDrawer({}, () => { mt && mt.reload(); renderRooms(); renderKpi(); }));
+      UI.on(el, "click", "[data-quick-book]", (e, b) => openBookRoomDrawer({ room: b.dataset.quickBook }, () => { mt && mt.reload(); renderRooms(); renderKpi(); }));
+
+      const offOa = STORE.on("oa:update", () => { if (!el.isConnected) { offOa(); return; } mt && mt.reload(); renderRooms(); renderKpi(); });
+    }
+  });
+
+  // =========================================================
+  // 五（续）、OA 页面 3B：会议室管理（oa/rooms）
+  // =========================================================
+  PC.page("oa/rooms", {
+    render(el) {
+      const canManage = PC.perm.canManageRooms();
+      const RM_TONE = { "可用": "ok", "维护中": "warn", "已停用": "danger" };
+      const AP_TONE = { "待审批": "warn", "已通过": "ok", "已驳回": "danger", "已取消": "" };
+      let schedDate = todayStr;
+      let rt = null, bt = null, schedBox = null;
+
+      el.innerHTML = `
+        ${PC.header({
+          title: "会议室管理",
+          desc: "统一维护校内会议室与报告厅档案、设施配置、启停维护状态，支持可视化时段占用矩阵、冲突拦截与预约审批",
+          actions: `<button class="btn" data-go-meet>${icon("calendar-event-line")}会议与日程</button><button class="btn ${canManage ? "" : "primary"}" data-book>${icon("calendar-check-line")}预约会议室</button>${canManage ? `<button class="btn primary" data-add-room>${icon("add-line")}新增会议室</button>` : ""}`
+        })}
+        ${canManage ? "" : `<div class="cm-banner">${icon("shield-user-line")}<span>当前角色（${esc(PC.perm.current().role)}）可实时查看校内会议室设施、时段占用并在线提交预约；会议室档案增改、维护停用及大型场馆预约审批由党政办 / 校级管理员统一管理。</span></div>`}
+        <div data-kpi></div>
+        <div class="card" data-tabs></div>`;
+
+      const renderKpi = () => {
+        const totalCap = OA_ROOMS.reduce((s, r) => s + (+r.cap || 0), 0);
+        const avail = OA_ROOMS.filter(r => r.status === "可用").length;
+        const pend = OA_MEETINGS.filter(m => m.approval === "待审批").length;
+        const activeBook = OA_MEETINGS.filter(m => !["已结束", "已驳回", "已取消"].includes(m.status)).length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "校内会议室总数", value: OA_ROOMS.length, unit: "间", icon: "building-2-line", foot: `合计容纳 ${fmt(totalCap)} 人` },
+          { label: "当前开放可用", value: avail, unit: "间", icon: "checkbox-circle-line", foot: `维护/停用 ${OA_ROOMS.length - avail} 间` },
+          { label: "待审批预约", value: pend, unit: "条", icon: "time-line", tone: pend ? "warn" : "", foot: "报告厅与专用室需审批" },
+          { label: "有效预约场次", value: activeBook, unit: "场", icon: "calendar-check-line", foot: "系统自动检测时段冲突" }
+        ], 4);
+      };
+      renderKpi();
+
+      const refreshAll = () => {
+        renderKpi();
+        rt && rt.reload();
+        bt && bt.reload();
+        renderSchedule();
+        const tBtns = el.querySelectorAll("[data-tabs] .tabs .tab");
+        if (tBtns[0]) { const b = tBtns[0].querySelector(".badge"); if (b) b.textContent = String(OA_ROOMS.length); }
+        if (tBtns[2]) {
+          const pc = pendCnt();
+          let b = tBtns[2].querySelector(".badge");
+          if (pc) {
+            if (!b) { b = document.createElement("span"); b.className = "badge"; tBtns[2].appendChild(b); }
+            b.textContent = String(pc);
+          } else if (b) b.remove();
+        }
+      };
+
+      const guardRoomAdmin = () => {
+        if (!canManage) { toast("权限受限：仅党政办、总务科及校级管理员可维护会议室档案或审批预约", "warn"); return false; }
+        return true;
+      };
+
+      const openRoomDrawer = (room = null) => {
+        if (!guardRoomAdmin()) return;
+        const isEdit = !!room;
+        const tOpts = (DATA.TEACHERS || []).slice(0, 45).map(t => ({ value: t.name, label: `${t.name} · ${t.org}` }));
+        const mgrOpts = [{ value: "刘*明", label: "刘*明 · 党政办公室" }, { value: "吴*平", label: "吴*平 · 教务科" }, { value: "王*强", label: "王*强 · 实训中心" }, { value: "张*华", label: "张*华 · 总务科" }, ...tOpts];
         const fs = [
-          { key: "title", label: "会议主题", required: true, full: true, placeholder: "请输入会议名称" },
-          { key: "room", label: "预约会议室", type: "select", required: true, options: OA_ROOMS.map(r => r.name) },
-          { key: "dept", label: "牵头部门", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
-          { key: "date", label: "会议日期", type: "date", required: true, value: todayStr },
-          { key: "slot", label: "会议时段", type: "select", required: true, options: ["09:00-10:30", "10:30-12:00", "14:30-16:30", "16:30-18:00"] },
-          { key: "host", label: "主持人", type: "select", required: true, options: tOpts, value: tOpts[0] ? tOpts[0].value : ME() },
-          { key: "attendees", label: "预计总人数", type: "number", required: true, value: 20 },
-          { key: "participants", label: "参会教师 / 通知对象", type: "select", multiple: true, full: true, placeholder: "搜索姓名或部门，可多选参会教职工", options: tOpts }
+          { key: "name", label: "会议室名称", required: true, full: true, value: room ? room.name : "", placeholder: "例如：明德楼三楼多功能会议室 305" },
+          { key: "building", label: "所在楼栋", type: "select", required: true, options: ROOM_BUILDINGS, value: room ? room.building : ROOM_BUILDINGS[0] },
+          { key: "floor", label: "楼层 / 房号", required: true, value: room ? room.floor : "3F", placeholder: "如：3F" },
+          { key: "type", label: "会议室类型", type: "select", required: true, options: ROOM_TYPES, value: room ? room.type : ROOM_TYPES[1] },
+          { key: "cap", label: "容纳人数", type: "number", required: true, value: room ? room.cap : 40 },
+          { key: "manager", label: "责任管理员", type: "select", required: true, options: mgrOpts, value: room ? room.manager : "刘*明" },
+          { key: "managerDept", label: "归口管理科室", type: "select", required: true, options: DEPTS_ALL, value: room ? room.managerDept : "党政办公室" },
+          { key: "phone", label: "管理员联系电话", value: room ? room.phone : "0762-3692108", placeholder: "办公分机或脱敏手机号" },
+          { key: "status", label: "当前状态", type: "radio", required: true, options: ["可用", "维护中", "已停用"], value: room ? room.status : "可用" },
+          { key: "needApproval", label: "预约审批规则", type: "radio", required: true, options: ["免审即约", "需党政办审批"], value: room && room.needApproval ? "需党政办审批" : "免审即约" },
+          { key: "equips", label: "配备设施（可搜索多选）", type: "select", multiple: true, required: true, full: true, placeholder: "搜索并多选大屏、音响、视频会议、录播等设施", options: ROOM_EQUIPS, value: room ? (room.equips || []) : ["LED 大屏", "无线投屏"] },
+          { key: "note", label: "使用说明 / 维护备注", type: "textarea", full: true, value: room ? (room.note || "") : "", placeholder: "如：设备使用须知或维护预计恢复时间" }
         ];
         drawer({
-          title: "预约会议室 / 发起会议通知", width: 640, body: form(fs),
+          title: isEdit ? `编辑会议室 · ${room.id}` : "新增校内会议室",
+          width: 640, body: form(fs),
           footer: [{ text: "取消" }, {
-            text: "确认预约并通知", type: "primary", onClick: d => {
+            text: isEdit ? "保存修改" : "确认新增", type: "primary", onClick: d => {
               const v = readForm(d.body, fs); if (!v) return false;
-              const conflict = OA_MEETINGS.find(m => m.room === v.room && m.date === v.date && m.slot === v.slot && m.status !== "已结束");
-              if (conflict) { toast(`预约冲突：${v.room} 在 ${v.date} ${v.slot} 已被「${conflict.title}」占用`, "danger"); return false; }
-              const pickedN = Array.isArray(v.participants) ? v.participants.length : 0;
-              const rec = { id: STORE.seq("HY2026"), ...v, attendees: Math.max(+v.attendees || 0, pickedN) || 15, confirmed: 1, myConfirmed: true, status: "待召开", minutes: "" };
-              OA_MEETINGS.unshift(rec);
-              STORE.log(ME(), "预约会议室并发起会议", `${rec.room} ${rec.date} ${rec.slot}${pickedN ? `（已选 ${pickedN} 位参会教师）` : ""}`);
-              STORE.emit("oa:update", { type: "meeting", meeting: rec });
-              toast(`会议室预约成功，已向${pickedN ? `所选 ${pickedN} 位` : ""}参会教师发送小程序通知`, "ok");
-              mt && mt.reload(); renderRooms(); renderKpi();
+              const dup = OA_ROOMS.find(r => r.name === v.name && (!isEdit || r.id !== room.id));
+              if (dup) { toast(`会议室名称「${v.name}」已存在`, "danger"); return false; }
+              const eqArr = Array.isArray(v.equips) ? v.equips : [];
+              const oldName = room ? room.name : "";
+              const payload = {
+                name: v.name, building: v.building, floor: v.floor, type: v.type,
+                cap: Math.max(4, +v.cap || 20), equips: eqArr, equip: eqArr.join(" / "),
+                manager: v.manager, managerDept: v.managerDept, phone: v.phone || "0762-3692108",
+                needApproval: v.needApproval === "需党政办审批", status: v.status, note: v.note || ""
+              };
+              if (isEdit) {
+                Object.assign(room, payload);
+                if (oldName && oldName !== payload.name) {
+                  OA_MEETINGS.forEach(m => { if (m.room === oldName) m.room = payload.name; });
+                }
+                STORE.log(ME(), "编辑会议室档案", `${room.id} ${room.name}（${room.status}）`);
+                toast(`已更新会议室「${room.name}」`, "ok");
+              } else {
+                const nr = { id: "RM" + String(OA_ROOMS.length + 1).padStart(2, "0"), ...payload };
+                OA_ROOMS.push(nr);
+                STORE.log(ME(), "新增会议室档案", `${nr.id} ${nr.name}（容纳 ${nr.cap} 人）`);
+                toast(`已新增会议室「${nr.name}」并同步至会议预约系统`, "ok");
+              }
+              STORE.emit("oa:update", { type: "room" });
+              refreshAll();
             }
           }]
         });
+      };
+
+      const toggleRoomStatus = rm => {
+        if (!guardRoomAdmin()) return;
+        const fs = [
+          { key: "status", label: "变更会议室状态", type: "radio", required: true, full: true, options: ["可用", "维护中", "已停用"], value: rm.status === "可用" ? "维护中" : "可用" },
+          { key: "note", label: "维护原因 / 恢复说明", type: "textarea", full: true, value: rm.note || "", placeholder: "如：投影检修暂停预约，预计 12-08 恢复开放" }
+        ];
+        modal({
+          title: `会议室状态维护 · ${rm.name}`,
+          width: 480, body: form(fs),
+          footer: [{ text: "取消" }, {
+            text: "确认变更", type: "primary", onClick: d => {
+              const v = readForm(d.body, fs); if (!v) return false;
+              rm.status = v.status;
+              rm.note = v.note || "";
+              STORE.log(ME(), "变更会议室状态", `${rm.name} → ${rm.status}`);
+              STORE.emit("oa:update", { type: "room", room: rm });
+              toast(`已将「${rm.name}」设为「${rm.status}」`, rm.status === "可用" ? "ok" : "warn");
+              refreshAll();
+            }
+          }]
+        });
+      };
+
+      const approveBooking = (m, pass) => {
+        if (!guardRoomAdmin()) return;
+        m.approval = pass ? "已通过" : "已驳回";
+        m.status = pass ? "待召开" : "已驳回";
+        STORE.log(ME(), pass ? "审批通过会议室预约" : "驳回会议室预约", `${m.id} ${m.room} ${m.date} ${m.slot}`);
+        STORE.emit("oa:update", { type: "meeting", meeting: m });
+        toast(pass ? `已同意「${m.room}」预约申请` : `已驳回「${m.room}」预约申请`, pass ? "ok" : "warn");
+        refreshAll();
+      };
+
+      const openBookingDetail = m => {
+        const isPend = m.approval === "待审批";
+        drawer({
+          title: `预约详情 · ${m.id}`, width: 580,
+          body: desc([
+            ["预约单号", `<span class="num">${esc(m.id)}</span>`],
+            ["审批状态", tag(m.approval || "已通过", AP_TONE[m.approval || "已通过"] || "ok")],
+            ["会议主题", `<b>${esc(m.title)}</b>`, true],
+            ["预约会议室", esc(m.room)],
+            ["使用时段", `<span class="num">${esc(m.date)} ${esc(m.slot)}</span>`],
+            ["申请部门", esc(m.dept)],
+            ["申请人 / 主持", `${esc(m.applicant || m.host)} · ${esc(m.host)}`],
+            ["预计人数", `${m.attendees} 人`],
+            ["提交来源", esc(m.source || "PC 端")]
+          ], 2),
+          footer: isPend && canManage
+            ? [{ text: "关闭" }, { text: "驳回预约", type: "danger", onClick: () => approveBooking(m, false) }, { text: "审批通过", type: "primary", onClick: () => approveBooking(m, true) }]
+            : [{ text: "关闭" }]
+        });
+      };
+
+      function renderSchedule() {
+        if (!schedBox) return;
+        const quickDates = [
+          [todayStr, `今天 (${todayStr.slice(5)})`],
+          [fmtDate(daysAgo(-1)), `明天 (${fmtDate(daysAgo(-1)).slice(5)})`],
+          [fmtDate(daysAgo(-2)), `后天 (${fmtDate(daysAgo(-2)).slice(5)})`]
+        ];
+        schedBox.innerHTML = `
+          <div class="oa-mtx-bar">
+            <div class="oa-mtx-dates">
+              ${quickDates.map(([d, l]) => `<button type="button" class="btn sm ${schedDate === d ? "primary" : ""}" data-sdate="${d}">${l}</button>`).join("")}
+              <input type="date" class="input" data-sdate-in value="${esc(schedDate)}" style="width:146px;height:30px;">
+            </div>
+            <div class="oa-mtx-lg">
+              <span><i style="background:#E8F2FC;border:1px solid var(--brand);"></i>已占用</span>
+              <span><i style="background:#FFF3E0;border:1px solid var(--accent);"></i>待审批</span>
+              <span><i style="background:#F7FBFF;border:1px dashed var(--brand);"></i>空闲可约（点击即约）</span>
+              <span><i style="background:var(--muted-50);border:1px solid var(--line);"></i>维护 / 停用</span>
+            </div>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="oa-mtx">
+              <thead>
+                <tr>
+                  <th>会议室（状态 / 容量）</th>
+                  ${ROOM_SLOTS.map(sl => `<th class="num">${sl}</th>`).join("")}
+                </tr>
+              </thead>
+              <tbody>
+                ${OA_ROOMS.map(rm => `<tr>
+                  <td class="oa-mtx-rm">
+                    <b>${esc(rm.name)}</b>
+                    <small>${esc(rm.building)} ${esc(rm.floor)} · 容纳 ${rm.cap} 人 · ${tag(rm.status, RM_TONE[rm.status] || "")}</small>
+                  </td>
+                  ${ROOM_SLOTS.map(sl => {
+                    if (rm.status !== "可用") {
+                      return `<td><div class="oa-mtx-lock">${esc(rm.status)}<br>${esc((rm.note || "暂不可预约").slice(0, 18))}</div></td>`;
+                    }
+                    const hit = OA_MEETINGS.find(m => m.room === rm.name && m.date === schedDate && m.slot === sl && !["已驳回", "已取消"].includes(m.approval) && m.status !== "已取消");
+                    if (hit) {
+                      const pend = hit.approval === "待审批";
+                      return `<td><button type="button" class="oa-mtx-busy ${pend ? "pend" : ""}" data-view-bk="${esc(hit.id)}">
+                        <b class="ellipsis">${pend ? "[待审] " : ""}${esc(hit.title)}</b>
+                        <small>${esc(hit.dept)} · ${hit.attendees}人</small>
+                      </button></td>`;
+                    }
+                    return `<td><button type="button" class="oa-mtx-free" data-slot-book="${esc(rm.name)}" data-slot="${esc(sl)}"><span>空闲</span><small>+ 点击预约</small></button></td>`;
+                  }).join("")}
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>`;
+      }
+
+      const pendCnt = () => OA_MEETINGS.filter(m => m.approval === "待审批").length;
+      tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "archive", label: "会议室档案管理", badge: String(OA_ROOMS.length),
+          render(box) {
+            rt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => OA_ROOMS,
+              filters: [
+                { key: "q", placeholder: "搜索会议室名称、设备或管理员", width: 220, match: (r, v) => (r.name + r.equip + r.manager + r.building).includes(v) },
+                { key: "building", label: "楼栋", type: "select", options: ROOM_BUILDINGS, width: 110 },
+                { key: "status", label: "状态", type: "select", options: ["可用", "维护中", "已停用"], width: 100 }
+              ],
+              columns: [
+                { title: "编号", width: 72, render: r => `<span class="num">${esc(r.id)}</span>` },
+                { title: "会议室名称 / 位置", render: r => `<b>${esc(r.name)}</b><div class="muted" style="font-size:11.5px;margin-top:2px;">${esc(r.building)} ${esc(r.floor)} · ${esc(r.type)}</div>` },
+                { title: "容纳人数", width: 90, align: "right", render: r => `<b class="num">${r.cap}</b> 人` },
+                { title: "配备设施", render: r => `<div style="display:flex;flex-wrap:wrap;gap:4px;">${(r.equips || r.equip.split(" / ")).slice(0, 4).map(e => tag(e, "")).join("")}</div>` },
+                { title: "管理员 / 科室", width: 145, render: r => `${esc(r.manager)}<div class="muted" style="font-size:11px;">${esc(r.managerDept)}</div>` },
+                { title: "审批规则", width: 92, render: r => r.needApproval ? tag("需审批", "accent") : tag("免审即约", "brand") },
+                { title: "状态", width: 82, render: r => tag(r.status, RM_TONE[r.status] || "") },
+                {
+                  title: "操作", cls: "c-ops",
+                  render: r => ops([
+                    r.status === "可用" ? { op: "book", text: "预约" } : null,
+                    canManage ? { op: "edit", text: "编辑" } : null,
+                    canManage ? { op: "toggle", text: r.status === "可用" ? "维护/停用" : "恢复启用" } : null,
+                    canManage ? { op: "del", text: "删除", danger: true } : null
+                  ])
+                }
+              ],
+              onOp(op, r) {
+                if (op === "book") openBookRoomDrawer({ room: r.name }, refreshAll);
+                else if (op === "edit") openRoomDrawer(r);
+                else if (op === "toggle") toggleRoomStatus(r);
+                else if (op === "del") {
+                  if (!guardRoomAdmin()) return;
+                  const used = OA_MEETINGS.some(m => m.room === r.name && !["已结束", "已驳回", "已取消"].includes(m.status));
+                  if (used) { toast(`无法删除：「${r.name}」尚有待召开或待审批的预约场次，请先调整或改为停用`, "danger"); return; }
+                  confirm(`确认删除会议室「${esc(r.name)}」？`, () => {
+                    const i = OA_ROOMS.indexOf(r); if (i >= 0) OA_ROOMS.splice(i, 1);
+                    STORE.log(ME(), "删除会议室档案", `${r.id} ${r.name}`);
+                    STORE.emit("oa:update", { type: "room" });
+                    toast("已删除会议室档案", "ok");
+                    refreshAll();
+                  }, { danger: true });
+                }
+              }
+            });
+          }
+        },
+        {
+          key: "schedule", label: "可视化占用排期表",
+          render(box) { schedBox = box; renderSchedule(); }
+        },
+        {
+          key: "approvals", label: "预约审批与记录", badge: pendCnt() ? String(pendCnt()) : "",
+          render(box) {
+            bt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => OA_MEETINGS,
+              filters: [
+                { key: "q", placeholder: "搜索会议主题、会议室或部门", width: 220, match: (r, v) => (r.title + r.room + r.dept + (r.applicant || "")).includes(v) },
+                { key: "approval", label: "审批状态", type: "select", options: ["待审批", "已通过", "已驳回", "已取消"], width: 105 },
+                { key: "room", label: "会议室", type: "select", options: OA_ROOMS.map(r => r.name), width: 160 }
+              ],
+              columns: [
+                { title: "单号", width: 108, render: r => `<span class="num">${esc(r.id)}</span>` },
+                { title: "预约会议室", width: 155, render: r => `<b>${esc(r.room)}</b>` },
+                { title: "会议主题", render: r => esc(r.title) },
+                { title: "使用时间", width: 156, render: r => `<span class="num">${esc(r.date)} ${esc(r.slot)}</span>` },
+                { title: "申请部门 / 人", width: 145, render: r => `${esc(r.dept)}<div class="muted" style="font-size:11px;">${esc(r.applicant || r.host)} · ${r.attendees}人</div>` },
+                { title: "审批状态", width: 86, render: r => tag(r.approval || "已通过", AP_TONE[r.approval || "已通过"] || "ok") },
+                {
+                  title: "操作", cls: "c-ops",
+                  render: r => ops([
+                    canManage && r.approval === "待审批" ? { op: "ok", text: "同意" } : null,
+                    canManage && r.approval === "待审批" ? { op: "no", text: "驳回", danger: true } : null,
+                    !["已结束", "已驳回", "已取消"].includes(r.status) ? { op: "cancel", text: "取消预约", danger: true } : null,
+                    { op: "view", text: "详情" }
+                  ])
+                }
+              ],
+              onRowClick: r => openBookingDetail(r),
+              onOp(op, r) {
+                if (op === "ok") approveBooking(r, true);
+                else if (op === "no") approveBooking(r, false);
+                else if (op === "cancel") {
+                  confirm(`确认取消「${esc(r.room)}」（${r.date} ${r.slot}）的预约？取消后时段立即释放。`, () => {
+                    r.approval = "已取消"; r.status = "已取消";
+                    STORE.log(ME(), "取消会议室预约", `${r.id} ${r.room}`);
+                    STORE.emit("oa:update", { type: "meeting", meeting: r });
+                    toast("预约已取消，会议室时段已释放", "ok");
+                    refreshAll();
+                  }, { danger: true });
+                } else openBookingDetail(r);
+              }
+            });
+          }
+        }
+      ]);
+
+      UI.on(el, "click", "[data-go-meet]", () => PC.go("oa/meeting"));
+      UI.on(el, "click", "[data-book]", () => openBookRoomDrawer({}, refreshAll));
+      UI.on(el, "click", "[data-add-room]", () => openRoomDrawer(null));
+      UI.on(el, "click", "[data-sdate]", (e, b) => { schedDate = b.dataset.sdate; renderSchedule(); });
+      UI.on(el, "change", "[data-sdate-in]", (e, inp) => { if (inp.value) { schedDate = inp.value; renderSchedule(); } });
+      UI.on(el, "click", "[data-slot-book]", (e, b) => openBookRoomDrawer({ room: b.dataset.slotBook, date: schedDate, slot: b.dataset.slot }, refreshAll));
+      UI.on(el, "click", "[data-view-bk]", (e, b) => {
+        const hit = OA_MEETINGS.find(m => m.id === b.dataset.viewBk);
+        if (hit) openBookingDetail(hit);
       });
 
-      const offOa = STORE.on("oa:update", () => { if (!el.isConnected) { offOa(); return; } mt && mt.reload(); renderRooms(); renderKpi(); });
+      const offOa = STORE.on("oa:update", () => { if (!el.isConnected) { offOa(); return; } refreshAll(); });
     }
   });
 

@@ -17,7 +17,7 @@
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
     { key: "oa", domain: "一、工作台与数据汇集（第3项）", owner: "党政办×全员", title: "办公 OA", icon: "government-line", children: [
       { path: "oa/doc", title: "公文管理" }, { path: "oa/flow", title: "流程与审批中心" },
-      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/kb", title: "校内知识库" },
+      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/rooms", title: "会议室管理" }, { path: "oa/kb", title: "校内知识库" },
       { path: "oa/builder", title: "自定义模块中心" }] },
     { key: "stat", domain: "一、工作台与数据汇集（第3项）", owner: "信息中心×校级", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
       { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学生专题分析" }, { path: "stat/intern", title: "实习专题分析" }, { path: "stat/svc", title: "报修服务专题" }] },
@@ -59,7 +59,7 @@
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
     { key: "oa", domain: "一、工作台与数据汇集", owner: "党政办×全员", title: "办公 OA", icon: "government-line", children: [
       { path: "oa/doc", title: "公文管理" }, { path: "oa/flow", title: "流程与审批中心" },
-      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/kb", title: "校内知识库" },
+      { path: "oa/meeting", title: "会议与日程管理" }, { path: "oa/rooms", title: "会议室管理" }, { path: "oa/kb", title: "校内知识库" },
       { path: "oa/builder", title: "自定义模块中心" }] },
     { key: "stat", domain: "一、工作台与数据汇集", owner: "校级统筹", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
       { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" },
@@ -212,6 +212,9 @@
     },
     canCreateGroup() {
       return !curPersona || curPersona.key !== "ent_coop";
+    },
+    canManageRooms() {
+      return !curPersona || ["all", "office", "it", "zw"].includes(curPersona.key);
     },
     allowedClasses() {
       if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);
@@ -383,6 +386,7 @@
     if (path === "wb/alerts") { const n = DOMAIN.ALERTS.filter(a => a.status === "todo").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "oa/doc" && DOMAIN.OA) { const n = DOMAIN.OA.DOCS.filter(d => d.status === "待签批").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "oa/flow" && DOMAIN.OA) { const n = DOMAIN.OA.FLOWS.filter(f => f.status === "待审批").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "oa/rooms" && DOMAIN.OA) { const n = DOMAIN.OA.MEETINGS.filter(m => m.approval === "待审批").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "xg/leave") { const n = DOMAIN.LEAVES.filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending")).length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "intern/risk") { const n = DOMAIN.RISKS.filter(r => r.status === "todo" && r.level === "high").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "intern/post") { const n = DOMAIN.JOBS.filter(j => j.status.startsWith("待")).length; return n ? `<span class="badge">${n}</span>` : ""; }

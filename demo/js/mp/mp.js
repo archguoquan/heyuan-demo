@@ -1698,23 +1698,75 @@
           </div>
         </div>`).join("") : empty("暂无待签批公文", "checkbox-circle-line"));
       } else if (tab === "meet") {
-        body = sec("校内会议通知", oa.MEETINGS.map(m => `<div class="mp-card">
-          <div class="row between"><b>${esc(m.title)}</b>${tag(m.status, m.status === "已结束" ? "ok" : "brand")}</div>
+        body = sec("校内会议通知", oa.MEETINGS.filter(m => m.approval !== "已驳回" && m.status !== "已取消").map(m => `<div class="mp-card">
+          <div class="row between"><b>${esc(m.title)}</b>${tag(m.status, m.status === "已结束" ? "ok" : m.status === "待审批" ? "warn" : "brand")}</div>
           <div class="muted mt4" style="font-size:12px;">${esc(m.date)} ${esc(m.slot)} · ${esc(m.room)}</div>
           <div class="row between mt8">
             <span class="muted" style="font-size:12px;">回执 ${m.confirmed}/${m.attendees} 人</span>
-            ${m.status === "已结束" ? tag("已结束", "") : m.myConfirmed ? tag("已确认参会", "ok") : `<button class="mp-btn primary sm" data-act="meetOk" data-v="${esc(m.id)}">确认参会</button>`}
+            ${m.status === "已结束" || m.status === "待审批" ? tag(m.status, m.status === "待审批" ? "warn" : "") : m.myConfirmed ? tag("已确认参会", "ok") : `<button class="mp-btn primary sm" data-act="meetOk" data-v="${esc(m.id)}">确认参会</button>`}
           </div>
         </div>`).join(""));
+      } else if (tab === "rooms") {
+        const rooms = oa.ROOMS || [];
+        const rmTone = { "可用": "ok", "维护中": "warn", "已停用": "danger" };
+        body = sec(`校内会议室（可用 ${rooms.filter(r => r.status === "可用").length}/${rooms.length} 间）`, rooms.map(r => {
+          const booked = (oa.MEETINGS || []).filter(m => m.room === r.name && !["已结束", "已驳回", "已取消"].includes(m.status));
+          return `<div class="mp-card">
+            <div class="row between"><b>${esc(r.name)}</b><div class="row" style="gap:4px;">${tag(r.status, rmTone[r.status] || "")}${tag(r.cap + "人", "brand")}</div></div>
+            <div class="muted mt4" style="font-size:12px;">${esc(r.building || "")} ${esc(r.floor || "")} · ${esc(r.type || "会议室")} · ${r.needApproval ? "需审批" : "免审即约"}</div>
+            <div class="muted mt4" style="font-size:11.5px;">设备：${esc(r.equip)}</div>
+            ${r.status !== "可用" ? `<div class="muted mt4" style="font-size:11.5px;color:var(--warn);">维护说明：${esc(r.note || "暂不可预约")}</div>` : ""}
+            <div class="row between mt8">
+              <span class="muted" style="font-size:11.5px;">近期预约 ${booked.length} 场 · 管理员 ${esc(r.manager || "党政办")}</span>
+              ${r.status === "可用" ? `<button class="mp-btn primary sm" data-act="bookRoom" data-v="${esc(r.name)}">预约</button>` : tag(r.status, rmTone[r.status] || "")}
+            </div>
+          </div>`;
+        }).join(""));
       } else {
         body = sec("自定义应用（动态加载自 PC 端）", mpCustoms.length
           ? cells(mpCustoms.map(m => ({ icon: m.icon || "apps-2-line", t: esc(m.name), s: esc((m.kind === "flow" ? "审批流程" : "数据台账") + " · " + (m.fields || []).length + " 字段 · " + (m.records || []).length + " 条记录"), go: "t-custom", p: { id: m.id } })))
           : empty("暂无发布到小程序的自定义模块，可在 PC 端「办公 OA → 自定义模块中心」开启", "apps-2-line"));
       }
-      return `<div class="mp-pad">${seg([["todo", "待办审批", (todoFlows.length + todoDocs.length) || ""], ["meet", "会议通知"], ["apps", "自定义应用", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
+      return `<div class="mp-pad">${seg([["todo", "待办", (todoFlows.length + todoDocs.length) || ""], ["meet", "会议"], ["rooms", "会议室"], ["apps", "自定义", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
     },
     acts: {
       tab(el) { cur().params.k = el.dataset.v; refresh(); },
+      bookRoom(el) {
+        const roomName = el.dataset.v;
+        const oa = D.OA;
+        if (!oa || !oa.createRoomBooking) return;
+        const slots = oa.ROOM_SLOTS || ["09:00-10:30", "10:30-12:00", "14:30-16:30", "16:30-18:00"];
+        const d0 = DATA.fmtDate(DATA.TODAY), d1 = DATA.fmtDate(DATA.daysAgo(-1)), d2 = DATA.fmtDate(DATA.daysAgo(-2));
+        sheet({
+          title: `预约会议室 · ${roomName}`,
+          body: `<div class="mp-form">
+            ${field("会议主题", `<input class="mp-input" name="rtitle" placeholder="如：智能制造专业部教研例会">`, true)}
+            ${field("使用日期", chips("rdate", [d0, d1, d2], d0), true)}
+            ${field("预约时段", chips("rslot", slots, slots[0]), true)}
+            ${field("预计人数", `<input class="mp-input num" name="rnum" value="18" inputmode="numeric">`, true)}
+          </div>
+          <button type="button" class="mp-btn primary block mt16" data-ok>提交预约</button>`,
+          mount(m, ctx) {
+            m.querySelector("[data-ok]").onclick = () => {
+              const title = val(m, "rtitle");
+              if (!title) return toast("请输入会议主题", "warn");
+              const date = chipVal(m, "rdate") || d0;
+              const slot = chipVal(m, "rslot") || slots[0];
+              const attendees = Math.max(2, +val(m, "rnum") || 15);
+              let res;
+              selfEmit = true;
+              try {
+                res = oa.createRoomBooking({ title, room: roomName, date, slot, host: HT.name, applicant: HT.name, dept: HT.dept, attendees }, "小程序");
+              } finally { selfEmit = false; }
+              if (!res.ok) return toast(res.reason, "warn");
+              ctx.close();
+              sync("out", res.needApproval ? "提交会议室预约审批" : "预约校内会议室", `${roomName} · ${date} ${slot} · ${title}`, [pcT("办公 OA / 会议室管理", "oa/rooms")]);
+              toast(res.needApproval ? "预约已提交，待党政办审批" : "会议室预约成功");
+              refresh();
+            };
+          }
+        });
+      },
       flowOk(el) {
         const f = D.OA && D.OA.FLOWS.find(x => x.id === el.dataset.v); if (!f) return;
         f.status = "已通过"; f.node = "已完成"; f.logs.unshift({ time: now(), text: `${HT.name}（小程序）审批通过`, tone: "ok" });
@@ -2907,7 +2959,7 @@
     "app:update": p => p.app && [`录用进度更新`, `${p.app.name} · ${p.app.jobTitle} · ${p.app.status}`],
     "agreement:sign": p => { const a = p.agreement || (p.no && D.AGREEMENTS.find(x => x.no === p.no)); return a ? [`三方协议更新`, `${a.name} · ${a.status}`] : [`三方协议更新`, `协议状态已同步`]; },
     "cms:update": p => { const t = (p.notice && p.notice.title) || (p.article && p.article.title) || (D.NOTICES[0] && D.NOTICES[0].title); return t ? [`门户通知同步`, t] : null; },
-    "oa:update": p => [`OA 协同更新`, (p.doc && p.doc.title) || (p.flow && p.flow.title) || (p.meeting && p.meeting.title) || "状态已同步"],
+    "oa:update": p => [`OA 协同更新`, (p.doc && p.doc.title) || (p.flow && p.flow.title) || (p.meeting && p.meeting.title) || (p.room && `会议室 ${p.room.name}（${p.room.status}）`) || "会议室/日程状态已同步"],
     "im:msg": p => p.thread && p.msg ? [`校企即时消息`, `${p.thread.title} · ${p.msg.text.slice(0, 22)}`] : null,
     "im:group": p => p.thread ? [`校企通讯群组更新`, `${p.thread.title}（${p.thread.memberCount || 2} 人）`] : null,
     "custom:modules": () => [`自定义模块热加载`, `前端应用列表已实时更新`],
