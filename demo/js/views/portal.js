@@ -1040,7 +1040,7 @@
           <div class="pt-bar-cms">
             ${isStdPortal ? "" : `<button class="btn sm" data-cms-go="cms/layout">${icon("layout-grid-line")}装修此页</button>`}
             <button class="btn sm" data-cms-go="cms/articles">${icon("article-line")}发布文章</button>
-            ${isStdPortal ? `<button class="btn sm" data-cms-go="cms/channels">${icon("shield-check-line")}运维巡检</button>` : `<button class="btn sm" data-cms-go="cms/media">${icon("tv-2-line")}大屏总控</button>`}
+            ${isStdPortal ? `<button class="btn sm" data-cms-go="cms/ops">${icon("shield-check-line")}安全与5年运维</button>` : `<button class="btn sm" data-cms-go="cms/media">${icon("tv-2-line")}大屏总控</button>`}
           </div>
           <span class="grow"></span>
           <div class="btn-group">

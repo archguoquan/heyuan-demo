@@ -1250,6 +1250,37 @@
             columns: [{ title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.cls)}</span>` }, { title: "实习单位", render: r => esc(r.company) }, { title: "类型", render: r => tag(r._leave.type, "brand") }, { title: "天数", align: "right", render: r => `<span class="num">${r._leave.days}</span>` }, { title: "事由", render: r => `<span class="muted">${esc(r._leave.reason)}</span>` }, { title: "企业导师", render: r => esc(r.mentor) }, { title: "状态", render: r => tag(r._leave.st, r._leave.st === "待审批" ? "accent" : "ok") }, { title: "操作", cls: "c-ops", render: r => r._leave.st === "待审批" ? ops([{ op: "ok", text: "同意" }, { op: "no", text: "驳回", danger: true }]) : `<span class="muted">—</span>` }],
             onOp: (op, r) => { r._leave.st = op === "ok" ? "已批准" : "已驳回"; STORE.log(ME, op === "ok" ? "批准实习请假" : "驳回实习请假", `${r.name} ${r._leave.type}`); toast(op === "ok" ? "已批准，同步通知企业导师" : "已驳回", "ok"); ctx.refresh(); }
           });
+        } },
+        { key: "att", label: "月度考勤统计", render: bd => {
+          const rows = I.slice(0, 60).map((i, k) => {
+            const should = 22;
+            const miss = i.checkin >= 98 ? 0 : i.checkin >= 93 ? 1 : 2;
+            const late = k % 5 === 0 ? 1 : 0;
+            const leaveD = i.status === "请假" ? 2 : (k % 9 === 0 ? 1 : 0);
+            const actual = Math.max(16, should - miss - leaveD);
+            const rate = +DATA.pct(actual, should);
+            return { ...i, should, actual, late, miss, leaveD, rate };
+          });
+          table(bd, {
+            rowKey: "id", pageSize: 10, data: rows,
+            toolbarLeft: `<span class="muted" style="font-size:12px;">2026 年 11–12 月岗位实习月度考勤汇总（按电子围栏定位打卡 + 请假单自动核算）</span>`,
+            filters: [
+              { key: "q", placeholder: "学生 / 班级 / 企业", match: (r, v) => (r.name + r.cls + r.company).includes(v) },
+              { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }
+            ],
+            columns: [
+              { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.no)}</span>` },
+              { title: "班级", render: r => esc(r.cls) },
+              { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:170px;display:inline-block;">${esc(r.company)}</span>` },
+              { title: "应出勤", align: "right", render: r => `<span class="num">${r.should} 天</span>` },
+              { title: "实出勤", align: "right", render: r => `<span class="num" style="color:var(--ok);font-weight:600;">${r.actual} 天</span>` },
+              { title: "迟到", align: "right", render: r => r.late ? `<span class="num" style="color:var(--accent)">${r.late} 次</span>` : `<span class="muted">0</span>` },
+              { title: "缺卡", align: "right", render: r => r.miss ? `<span class="num" style="color:var(--danger)">${r.miss} 次</span>` : `<span class="muted">0</span>` },
+              { title: "请假", align: "right", render: r => r.leaveD ? `<span class="num">${r.leaveD} 天</span>` : `<span class="muted">0</span>` },
+              { title: "月考勤率", width: 140, render: r => UI.progress(r.rate, r.rate >= 95 ? "ok" : "warn") }
+            ],
+            onRowClick: r => openIntern(r)
+          });
         } }
       ]);
       UI.on(el, "click", "[data-rule]", () => {
@@ -1917,6 +1948,11 @@
           STORE.log(ME, "发起实习在线测评", v.name);
           toast("在线测评已发布至学生移动端", "ok"); t.reload(); renderKpi();
         } }] });
+      });
+      bindStore(el, ["intern:exam"], () => {
+        const cur = INTERN_EXAMS[1];
+        if (cur) { cur.done = Math.min(cur.total, cur.done + 1); cur.passed = Math.min(cur.done, cur.passed + 1); }
+        t.reload(); renderKpi();
       });
     }
   });

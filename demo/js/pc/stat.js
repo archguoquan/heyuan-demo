@@ -346,16 +346,33 @@
     { id: "SYS-PORTAL", name: "智慧门户网站系统", mode: "栏目资讯与访问态势汇集", protocol: "共享数据中台视图", freq: "实时同步", tables: 6, todayRows: 312, totalRows: 96400, quality: 99.9, status: "运行正常", lastSync: "2026-12-04 16:29", owner: "党政办公室", fields: ["新闻公示与三审状态", "专业介绍与招生专栏", "站点安全访问日志", "服务通道访问热度"] }
   ];
 
+  const HUB_CATALOG = [
+    { id: "DM01", domain: "学生主数据域", tables: 6, fields: 94, src: "学籍档案 + 新生报名系统", rows: "5,312 人 / 118 班", std: "国标 JY/T 1001", quality: 99.9 },
+    { id: "DM02", domain: "教职工与组织域", tables: 4, fields: 62, src: "办公 OA 系统（每日同步）", rows: "386 人 / 15 科室系部", std: "国标 JY/T 1002", quality: 99.8 },
+    { id: "DM03", domain: "教学课程与成绩域", tables: 5, fields: 78, src: "课程/课表/成绩/教学评价", rows: "38 门课程 / 3,296 课时", std: "中职教学标准", quality: 99.6 },
+    { id: "DM04", domain: "实习就业专题域", tables: 6, fields: 86, src: "实习平台（打卡/周记/测评/考评）", rows: "1,842 在岗 / 126 企业", std: "教育部实习管理规定", quality: 99.5 },
+    { id: "DM05", domain: "一卡通与通行域", tables: 4, fields: 44, src: "校园一卡通系统（只读视图）", rows: "426.8 万条消费/通行", std: "校本主数据编码", quality: 99.8 },
+    { id: "DM06", domain: "后勤报修服务域", tables: 3, fields: 36, src: "校园报修系统（实时推送）", rows: "2.86 万单工单与评价", std: "后勤 SLA 指标", quality: 99.4 },
+    { id: "DM07", domain: "财务预算与收费域", tables: 4, fields: 52, src: "财务收费 / 预算 / 总账", rows: "7 批收费 / 8 部门预算", std: "政府会计制度", quality: 99.7 }
+  ];
+  const HUB_LOGS = [
+    { id: "ETL120401", time: "2026-12-04 16:28", sys: "校园报修系统", mode: "实时 Webhook", rows: 14, cost: "0.4s", err: 0, status: "成功" },
+    { id: "ETL120402", time: "2026-12-04 16:25", sys: "校园一卡通系统", mode: "5分钟增量 ETL", rows: 1246, cost: "1.8s", err: 0, status: "成功" },
+    { id: "ETL120403", time: "2026-12-04 16:15", sys: "办公 OA 系统", mode: "15分钟增量 API", rows: 28, cost: "0.9s", err: 0, status: "成功" },
+    { id: "ETL120404", time: "2026-12-04 12:00", sys: "新生报名系统", mode: "每日定时汇集", rows: 185, cost: "2.3s", err: 2, status: "告警（已清洗）" },
+    { id: "ETL120405", time: "2026-12-04 08:00", sys: "智慧门户网站系统", mode: "共享视图刷新", rows: 312, cost: "0.6s", err: 0, status: "成功" }
+  ];
+
   PC.page("stat/hub", {
     render(el) {
       el.innerHTML = `
         ${PC.header({
           title: "数据中台与系统集成汇集",
-          desc: "对接需求书第 3 项：构建统一智慧校园数据中台，完成报修、办公 OA、一卡通、新生报名、门户网站等 5 大既有子系统的数据梳理、标准治理与运行数据汇集",
+          desc: "对接需求书第 3 项：数据中台设计、运行数据汇集及报修、办公 OA、一卡通、新生报名、门户网站 5 大既有子系统数据梳理与实时同步监控",
           actions: `<button class="btn" data-go-ck>${icon("tv-2-line")}进入数据可视分析</button><button class="btn primary" data-sync-all>${icon("refresh-line")}全量汇集校验</button>`
         })}
         <div data-kpi></div>
-        <div class="card" data-tbl></div>`;
+        <div class="card" data-tabs></div>`;
       const renderKpi = () => {
         const totToday = HUB_SYSTEMS.reduce((s, x) => s + x.todayRows, 0);
         const totAll = HUB_SYSTEMS.reduce((s, x) => s + x.totalRows, 0);
@@ -363,51 +380,98 @@
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "已集成既有子系统", value: HUB_SYSTEMS.length, unit: "个", icon: "links-line", foot: "报修 / OA / 一卡通 / 报名 / 门户" },
           { label: "今日汇集运行数据", value: fmt(totToday), unit: "条", icon: "database-2-line", foot: `累计汇聚 ${(totAll / 10000).toFixed(1)} 万条` },
-          { label: "数据标准校验通过率", value: avgQ, unit: "%", icon: "shield-check-line", foot: "统一学号/工号主数据口径" },
-          { label: "接口在线率", value: "100", unit: "%", icon: "heart-pulse-line", foot: "5 / 5 子系统心跳正常" }
+          { label: "中台标准主题域", value: HUB_CATALOG.length, unit: "大域", icon: "stack-line", foot: `32 张标准表 · 一致率 ${avgQ}%` },
+          { label: "接口实时在线率", value: "100", unit: "%", icon: "heart-pulse-line", foot: "5 / 5 子系统心跳正常" }
         ], 4);
       };
       renderKpi();
-      const t = table(el.querySelector("[data-tbl]"), {
-        rowKey: "id", pageSize: 10, data: HUB_SYSTEMS, pager: false,
-        toolbarLeft: `<b>校园既有子系统数据汇集清单</b><span class="muted" style="font-size:12px;margin-left:8px;">统一接入数据中台，为专题分析与领导驾驶舱供数</span>`,
-        columns: [
-          { title: "接入编号", width: 108, render: r => `<span class="num">${r.id}</span>` },
-          { title: "子系统名称", render: r => `<b>${esc(r.name)}</b>` },
-          { title: "集成与汇集模式", render: r => esc(r.mode) },
-          { title: "对接方式", render: r => `<span class="muted">${esc(r.protocol)}</span>` },
-          { title: "同步策略", render: r => `<span class="muted">${esc(r.freq)}</span>` },
-          { title: "今日汇集量", align: "right", render: r => `<span class="num">${fmt(r.todayRows)}</span>` },
-          { title: "数据质量", width: 140, render: r => UI.progress(r.quality, "ok") },
-          { title: "最近同步", render: r => `<span class="num muted">${r.lastSync.slice(5)}</span>` },
-          { title: "状态", render: r => tag(r.status, "ok") },
-          { title: "操作", cls: "c-ops", render: () => ops([{ op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
-        ],
-        onRowClick: r => openHubSys(r),
-        onOp: (op, r) => {
-          if (op === "sync") {
-            r.lastSync = nowStr();
-            r.todayRows += 12;
-            STORE.log(OP, "子系统数据汇集同步", `${r.name} 新增 12 条`);
-            toast(`${r.name} 增量汇集完成，主数据校验一致`, "ok");
-            t.reload(); renderKpi();
-          } else openHubSys(r);
+      let t = null, lt = null;
+      UI.tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "sys", label: "5 大既有子系统汇集", badge: String(HUB_SYSTEMS.length),
+          render(box) {
+            t = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => HUB_SYSTEMS, pager: false,
+              toolbarLeft: `<b>校园既有子系统数据汇集清单</b><span class="muted" style="font-size:12px;margin-left:8px;">统一接入数据中台，为专题分析与领导驾驶舱供数</span>`,
+              columns: [
+                { title: "接入编号", width: 108, render: r => `<span class="num">${r.id}</span>` },
+                { title: "子系统名称", render: r => `<b>${esc(r.name)}</b>` },
+                { title: "集成与汇集模式", render: r => esc(r.mode) },
+                { title: "对接方式", render: r => `<span class="muted">${esc(r.protocol)}</span>` },
+                { title: "同步策略", render: r => `<span class="muted">${esc(r.freq)}</span>` },
+                { title: "今日汇集量", align: "right", render: r => `<span class="num">${fmt(r.todayRows)}</span>` },
+                { title: "数据质量", width: 140, render: r => UI.progress(r.quality, "ok") },
+                { title: "最近同步", render: r => `<span class="num muted">${r.lastSync.slice(5)}</span>` },
+                { title: "状态", render: r => tag(r.status, "ok") },
+                { title: "操作", cls: "c-ops", render: () => ops([{ op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
+              ],
+              onRowClick: r => openHubSys(r),
+              onOp: (op, r) => {
+                if (op === "sync") {
+                  r.lastSync = nowStr();
+                  r.todayRows += 12;
+                  HUB_LOGS.unshift({ id: "ETL" + String(Date.now()).slice(-6), time: nowStr(), sys: r.name, mode: "手工触发增量", rows: 12, cost: "0.5s", err: 0, status: "成功" });
+                  STORE.log(OP, "子系统数据汇集同步", `${r.name} 新增 12 条`);
+                  toast(`${r.name} 增量汇集完成，主数据校验一致`, "ok");
+                  t.reload(); lt && lt.reload(); renderKpi();
+                } else openHubSys(r);
+              }
+            });
+          }
+        },
+        {
+          key: "cat", label: "数据中台主数据目录", badge: String(HUB_CATALOG.length),
+          render(box) {
+            table(box, {
+              rowKey: "id", pageSize: 10, data: HUB_CATALOG, pager: false,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">按统一学号、工号、部门编码主数据标准设计 7 大数据域，消除跨系统孤岛</span>`,
+              columns: [
+                { title: "域编码", width: 76, render: r => `<span class="num">${r.id}</span>` },
+                { title: "中台数据域", render: r => `<b>${esc(r.domain)}</b>` },
+                { title: "标准表 / 字段", render: r => `<span class="num">${r.tables} 表 / ${r.fields} 字段</span>` },
+                { title: "主要来源系统", render: r => esc(r.src) },
+                { title: "当前资产规模", render: r => `<span class="num">${esc(r.rows)}</span>` },
+                { title: "遵循标准", render: r => tag(r.std, "brand") },
+                { title: "质量评分", width: 130, render: r => UI.progress(r.quality, "ok") }
+              ]
+            });
+          }
+        },
+        {
+          key: "logs", label: "运行汇集同步日志",
+          render(box) {
+            lt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => HUB_LOGS, pager: false,
+              filters: [{ key: "sys", label: "子系统", type: "select", options: HUB_SYSTEMS.map(x => x.name), width: 160 }],
+              columns: [
+                { title: "批次号", width: 108, render: r => `<span class="num">${r.id}</span>` },
+                { title: "同步时间", width: 140, render: r => `<span class="num">${r.time}</span>` },
+                { title: "来源子系统", render: r => `<b>${esc(r.sys)}</b>` },
+                { title: "汇集模式", render: r => `<span class="muted">${esc(r.mode)}</span>` },
+                { title: "写入条数", align: "right", render: r => `<span class="num">${fmt(r.rows)}</span>` },
+                { title: "耗时", align: "right", render: r => `<span class="num muted">${r.cost}</span>` },
+                { title: "异常清洗", align: "right", render: r => r.err ? tag(r.err + " 条已清洗", "warn") : `<span class="muted">0</span>` },
+                { title: "状态", render: r => tag(r.status, r.status === "成功" ? "ok" : "warn") }
+              ]
+            });
+          }
         }
-      });
+      ]);
       function openHubSys(r) {
         drawer({
           title: `数据汇集配置 · ${esc(r.name)}`, width: 660,
           body: `${desc([["系统编号", r.id], ["归口科室", esc(r.owner)], ["集成模式", esc(r.mode), true], ["通信协议", esc(r.protocol)], ["同步频率", esc(r.freq)], ["梳理数据表", r.tables + " 张标准表"], ["累计汇集量", fmt(r.totalRows) + " 条"], ["数据质量评分", r.quality + "%"], ["最近成功同步", r.lastSync]])}
             <div class="card mt12"><div class="card-hd"><h3>已梳理并汇集的核心数据主题</h3></div><div class="card-bd"><div class="row wrap" style="gap:8px;">${r.fields.map(f => tag(f, "brand")).join("")}</div><div class="muted mt12" style="font-size:12px;">通过统一身份主数据（学号 / 工号 / 部门编码）清洗映射后写入校园数据中台，支撑多专题可视分析与上级数据上报。</div></div></div>`,
-          footer: [{ text: "关闭" }, { text: "立即测试汇集", type: "primary", onClick: () => { r.lastSync = nowStr(); r.todayRows += 8; STORE.log(OP, "测试数据汇集", r.name); toast(`${r.name} 连通性与字段校验通过`, "ok"); t.reload(); renderKpi(); } }]
+          footer: [{ text: "关闭" }, { text: "立即测试汇集", type: "primary", onClick: () => { r.lastSync = nowStr(); r.todayRows += 8; HUB_LOGS.unshift({ id: "ETL" + String(Date.now()).slice(-6), time: nowStr(), sys: r.name, mode: "单系统连通测试", rows: 8, cost: "0.4s", err: 0, status: "成功" }); STORE.log(OP, "测试数据汇集", r.name); toast(`${r.name} 连通性与字段校验通过`, "ok"); t && t.reload(); lt && lt.reload(); renderKpi(); } }]
         });
       }
       UI.on(el, "click", "[data-go-ck]", () => App.go("cockpit"));
       UI.on(el, "click", "[data-sync-all]", () => {
         HUB_SYSTEMS.forEach(s => { s.lastSync = nowStr(); s.todayRows += 15; });
+        HUB_LOGS.unshift({ id: "ETL" + String(Date.now()).slice(-6), time: nowStr(), sys: "全校 5 大子系统", mode: "全量汇集校验", rows: 75, cost: "2.1s", err: 0, status: "成功" });
         STORE.log(OP, "数据中台全量汇集校验", "5 大既有子系统全部校验通过");
         toast("5 大校园子系统全量汇集校验完成，数据一致性 99.5%", "ok");
-        t.reload(); renderKpi();
+        t && t.reload(); lt && lt.reload(); renderKpi();
       });
     }
   });

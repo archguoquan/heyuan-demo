@@ -677,4 +677,248 @@
       ${desc([["对账日期", r.date], ["结果", tag(r.status, r.status === "平账" ? "ok" : r.status === "有差异" ? "danger" : "")], ["商户笔数 / 金额", `${r.mchN} / ${yuan(r.mchAmt)}`], ["系统笔数 / 金额", `${r.sysN} / ${yuan(r.sysAmt)}`], ["手续费", yuan(r.fee)], ["对账方式", "T+1 自动下载商户对账单"]])}
       <div class="card mt12"><div class="card-hd"><h3>差异明细</h3></div><div class="card-bd ${items.length ? "flush" : ""}">${items.length ? `<table class="tbl"><thead><tr><th>商户流水号</th><th>金额</th><th>差异类型</th><th>建议处理</th></tr></thead><tbody>${items.map(x => `<tr><td class="num">${x.no}</td><td class="num">${x.amt.toFixed(2)}</td><td>${tag(x.kind, "danger")}</td><td class="muted">按流水号补单，订单置为已缴</td></tr>`).join("")}</tbody></table>` : UI.empty("无差异，逐笔核对一致")}</div></div>` });
   }
+
+  // ---------- 部门预算与报销审批（学校财务全流程 · 需求第 4 项） ----------
+  const BUDGETS = [
+    { id: "YS2026-01", year: "2026", dept: "智能制造专业部", cat: "实训设备与耗材", total: 2800000, used: 2345000, frozen: 185000, owner: "陈*国" },
+    { id: "YS2026-02", year: "2026", dept: "电子信息专业部", cat: "实训室运维与教材", total: 1650000, used: 1320000, frozen: 92000, owner: "黄*涛" },
+    { id: "YS2026-03", year: "2026", dept: "交通旅游专业部", cat: "汽修新能源实训经费", total: 1920000, used: 1618000, frozen: 110000, owner: "邓*勇" },
+    { id: "YS2026-04", year: "2026", dept: "商务管理专业部", cat: "电商直播与教学经费", total: 980000, used: 794000, frozen: 42000, owner: "罗*芬" },
+    { id: "YS2026-05", year: "2026", dept: "艺术教育专业部", cat: "幼保与实训场地经费", total: 860000, used: 712000, frozen: 36000, owner: "曾*丽" },
+    { id: "YS2026-06", year: "2026", dept: "总务科", cat: "校园维修改造与水电", total: 3400000, used: 2890000, frozen: 215000, owner: "张*华" },
+    { id: "YS2026-07", year: "2026", dept: "教务科 / 学生科", cat: "教研德育与竞赛补助", total: 1450000, used: 1186000, frozen: 68000, owner: "吴*平" },
+    { id: "YS2026-08", year: "2026", dept: "信息中心", cat: "智慧校园与安全运维", total: 1800000, used: 1412000, frozen: 140000, owner: "陈*工" }
+  ];
+  const CLAIMS = [
+    { id: "BX2026120401", date: "2026-12-04", dept: "智能制造专业部", applicant: "陈*国", type: "实训耗材采购", title: "12 月五轴数控铝材与刀具采购付款", amount: 46800, invoice: "数电票已验真", step: "待财务复核", status: "审批中" },
+    { id: "BX2026120302", date: "2026-12-03", dept: "总务科", applicant: "张*华", type: "设施维修结算", title: "宿舍区 3-4 栋热水管道抢修结算款", amount: 18450, invoice: "数电票已验真", step: "待校领导审批", status: "审批中" },
+    { id: "BX2026120103", date: "2026-12-01", dept: "教务科 / 学生科", applicant: "周*敏", type: "差旅与培训费", title: "省中职技能竞赛领队及裁判培训差旅报销", amount: 6420, invoice: "电子行程单已核", step: "财务已付款", status: "已付款" },
+    { id: "BX2026112804", date: "2026-11-28", dept: "信息中心", applicant: "陈*工", type: "软件与安全运维", title: "128 台办公电脑软件正版化中期验收费", amount: 89600, invoice: "专票已验真", step: "财务已付款", status: "已付款" },
+    { id: "BX2026112505", date: "2026-11-25", dept: "商务管理专业部", applicant: "罗*芬", type: "教学活动经费", title: "助农直播实训专场器材与场地布展费", amount: 12300, invoice: "数电票已验真", step: "财务已付款", status: "已付款" }
+  ];
+
+  PC.page("fee/budget", {
+    render(el) {
+      const f = { dept: "", status: "", q: "" };
+      el.innerHTML = `
+        ${PC.header({ title: "部门预算与报销审批", desc: "覆盖学校年度部门预算编制、执行预警与「申请 → 科室审核 → 财务复核 → 校领导审批 → 付款」财务内控全流程", actions: `<button class="btn primary" data-new-bx>${icon("add-line")}发起经费报销</button>` })}
+        <div class="fe-top-filter">
+          <div class="fe-filter-row">
+            <span class="ff"><span>部门 / 专业部</span><select class="select" data-b-dept style="width:180px;"><option value="">全校全部部门</option>${BUDGETS.map(b => `<option>${esc(b.dept)}</option>`).join("")}</select></span>
+            <span class="ff"><span>报销状态</span><select class="select" data-b-st style="width:120px;"><option value="">全部状态</option><option>审批中</option><option>已付款</option><option>已驳回</option></select></span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-b-q placeholder="预算/报销事由或单号" style="width:200px;"></span></span>
+            <button class="btn sm" data-b-reset>${icon("refresh-line")}重置</button>
+          </div>
+        </div>
+        <div data-kpi></div>
+        <div class="card" data-tabs></div>`;
+
+      const filteredBudgets = () => BUDGETS.filter(b => (!f.dept || b.dept === f.dept) && (!f.q || (b.dept + b.cat).includes(f.q)));
+      const filteredClaims = () => CLAIMS.filter(c => (!f.dept || c.dept === f.dept) && (!f.status || c.status === f.status) && (!f.q || (c.id + c.title + c.dept + c.applicant).includes(f.q)));
+
+      const renderKpi = () => {
+        const bs = filteredBudgets(), cs = filteredClaims();
+        const tot = bs.reduce((s, b) => s + b.total, 0);
+        const used = bs.reduce((s, b) => s + b.used, 0);
+        const frz = bs.reduce((s, b) => s + b.frozen, 0);
+        const todoN = cs.filter(c => c.status === "审批中").length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "年度预算总额", value: wan(tot), icon: "bill-line", foot: `${bs.length} 个预算归口部门` },
+          { label: "已执行支出", value: wan(used), icon: "money-cny-circle-line", foot: `执行率 ${tot ? DATA.pct(used, tot) : "0.0"}%` },
+          { label: "在途冻结额度", value: wan(frz), icon: "lock-line", foot: `剩余可用 ${wan(Math.max(0, tot - used - frz))}` },
+          { label: "待审报销单", value: todoN, unit: "笔", icon: "survey-line", tone: todoN ? "warn" : "", foot: `审批中金额 ${wan(cs.filter(c => c.status === "审批中").reduce((s, c) => s + c.amount, 0))}` }
+        ], 4);
+      };
+      renderKpi();
+
+      let bt = null, ct = null;
+      const reloadAll = () => { renderKpi(); bt && bt.reload(); ct && ct.reload(); };
+      tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "claims", label: "经费报销与付款审批", badge: String(CLAIMS.filter(c => c.status === "审批中").length || ""),
+          render(box) {
+            ct = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: filteredClaims,
+              columns: [
+                { title: "报销单号", width: 122, render: r => `<span class="num">${r.id}</span>` },
+                { title: "申请日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+                { title: "申请部门 / 经办", render: r => `<b>${esc(r.dept)}</b> <span class="muted">${esc(r.applicant)}</span>` },
+                { title: "费用类别", render: r => tag(r.type, "brand") },
+                { title: "报销事由", render: r => esc(r.title) },
+                { title: "金额", align: "right", render: r => `<span class="num" style="font-weight:600;">${yuan(r.amount)}</span>` },
+                { title: "发票核验", render: r => tag(r.invoice, "ok") },
+                { title: "当前环节", render: r => tag(r.step, r.status === "已付款" ? "ok" : r.status === "已驳回" ? "danger" : "accent") },
+                { title: "操作", cls: "c-ops", render: r => r.status === "审批中" ? ops([{ op: "pass", text: "复核付款" }, { op: "rej", text: "退回", danger: true }]) : ops([{ op: "view", text: "详情" }]) }
+              ],
+              onOp: (op, r) => {
+                if (op === "pass") {
+                  r.status = "已付款"; r.step = "财务已付款";
+                  const b = BUDGETS.find(x => x.dept === r.dept); if (b) { b.used += r.amount; b.frozen = Math.max(0, b.frozen - r.amount); }
+                  const pz = { id: "PZ202612-" + pad(VOUCHERS.length + 1), date: fmtDate(DATA.TODAY), kind: "支出", subject: r.type, dept: r.dept, summary: r.title, amount: r.amount, source: "报销付款自动生单", by: OP };
+                  VOUCHERS.unshift(pz);
+                  STORE.emit("fee:voucher", { voucher: pz });
+                  STORE.log(OP, "审批报销并付款入账", `${r.id} ${yuan(r.amount)}`);
+                  toast(`报销单 ${r.id} 已付款并自动生成财务记账凭证`, "ok");
+                  reloadAll();
+                } else if (op === "rej") {
+                  r.status = "已驳回"; r.step = "已退回补票";
+                  STORE.log(OP, "退回报销单", r.id);
+                  toast(`已退回报销单 ${r.id}`, "warn");
+                  reloadAll();
+                } else {
+                  drawer({ title: `报销单详情 · ${r.id}`, width: 640, body: desc([["报销单号", r.id], ["申请日期", r.date], ["申请部门", esc(r.dept)], ["经办人", esc(r.applicant)], ["费用类别", esc(r.type)], ["报销金额", yuan(r.amount)], ["发票核验", esc(r.invoice)], ["审批进度", esc(r.step)], ["事由说明", esc(r.title), true]]), footer: [{ text: "关闭" }] });
+                }
+              }
+            });
+          }
+        },
+        {
+          key: "budgets", label: "年度部门预算执行台账",
+          render(box) {
+            bt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: filteredBudgets, pager: false,
+              columns: [
+                { title: "预算编码", width: 100, render: r => `<span class="num">${r.id}</span>` },
+                { title: "部门 / 专业部", render: r => `<b>${esc(r.dept)}</b>` },
+                { title: "主要支出方向", render: r => esc(r.cat) },
+                { title: "年度预算", align: "right", render: r => `<span class="num">${wan(r.total)}</span>` },
+                { title: "已执行", align: "right", render: r => `<span class="num">${wan(r.used)}</span>` },
+                { title: "剩余可用", align: "right", render: r => `<span class="num" style="color:var(--ok)">${wan(Math.max(0, r.total - r.used - r.frozen))}</span>` },
+                { title: "执行进度", width: 160, render: r => { const pct = +DATA.pct(r.used, r.total); return UI.progress(pct, pct > 90 ? "warn" : "ok"); } },
+                { title: "负责人", render: r => esc(r.owner) }
+              ]
+            });
+          }
+        }
+      ]);
+
+      UI.on(el, "change", "[data-b-dept]", (e, s) => { f.dept = s.value; reloadAll(); });
+      UI.on(el, "change", "[data-b-st]", (e, s) => { f.status = s.value; reloadAll(); });
+      UI.on(el, "input", "[data-b-q]", (e, i) => { f.q = i.value.trim(); reloadAll(); });
+      UI.on(el, "click", "[data-b-reset]", () => {
+        Object.assign(f, { dept: "", status: "", q: "" });
+        el.querySelector("[data-b-dept]").value = "";
+        el.querySelector("[data-b-st]").value = "";
+        el.querySelector("[data-b-q]").value = "";
+        reloadAll();
+      });
+      UI.on(el, "click", "[data-new-bx]", () => {
+        const fs = [
+          { key: "dept", label: "申请部门", type: "select", required: true, options: BUDGETS.map(b => b.dept) },
+          { key: "type", label: "费用类别", type: "select", required: true, options: ["实训耗材采购", "设施维修结算", "差旅与培训费", "办公用品采购", "学生活动经费"] },
+          { key: "amount", label: "报销金额（元）", type: "number", required: true, value: 3800 },
+          { key: "title", label: "报销事由", required: true, full: true, placeholder: "例：12 月教学实训耗材采购报销" }
+        ];
+        drawer({ title: "发起经费报销单", width: 580, body: form(fs), footer: [{ text: "取消" }, { text: "提交财务复核", type: "primary", onClick: d => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const id = "BX" + fmtDate(DATA.TODAY).replace(/-/g, "") + pad(CLAIMS.length + 1);
+          CLAIMS.unshift({ id, date: fmtDate(DATA.TODAY), dept: v.dept, applicant: (PC.persona && PC.persona().user) || OP, type: v.type, title: v.title, amount: +v.amount, invoice: "数电票已验真", step: "待财务复核", status: "审批中" });
+          const b = BUDGETS.find(x => x.dept === v.dept); if (b) b.frozen += +v.amount;
+          STORE.log(OP, "发起经费报销", `${id} ${yuan(v.amount)}`);
+          toast("报销单已提交，并自动冻结对应部门预算额度", "ok");
+          reloadAll();
+        } }] });
+      });
+    }
+  });
+
+  // ---------- 财务收支总账与报表（学校财务全流程 · 需求第 4 项） ----------
+  const VOUCHERS = [
+    { id: "PZ202612-01", date: "2026-12-04", kind: "收入", subject: "学生代收代缴汇总", dept: "财务室", summary: "12 月 4 日学生线上缴费 T+1 清算入账", amount: 40470, source: "收费对账自动生单", by: OP },
+    { id: "PZ202612-02", date: "2026-12-02", kind: "收入", subject: "财政生均公用经费拨款", dept: "财务室", summary: "河源市财政局第四季度中职免学费补助与公用经费", amount: 3850000, source: "国库集中支付回单", by: OP },
+    { id: "PZ202612-03", date: "2026-12-01", kind: "支出", subject: "教职工薪酬与绩效津贴", dept: "财务室", summary: "2026 年 11 月全校 386 名教职工工资及课时津贴发放", amount: 2680000, source: "银行代发回单", by: OP },
+    { id: "PZ202611-18", date: "2026-11-28", kind: "支出", subject: "软件与安全运维", dept: "信息中心", summary: "128 台办公电脑软件正版化中期验收费", amount: 89600, source: "报销付款自动生单", by: OP },
+    { id: "PZ202611-12", date: "2026-11-20", kind: "支出", subject: "实训设备与耗材", dept: "智能制造专业部", summary: "五轴数控实训基地秋季耗材结算款", amount: 164200, source: "合同付款单", by: OP },
+    { id: "PZ202610-08", date: "2026-10-10", kind: "收入", subject: "学生住宿与教材代收", dept: "财务室", summary: "2026 秋季住宿费、教材费与保险费集中入账", amount: 5280000, source: "收费对账自动生单", by: OP },
+    { id: "PZ202609-15", date: "2026-09-25", kind: "支出", subject: "校园维修改造与水电", dept: "总务科", summary: "教学楼与宿舍秋季维修改造及水电结算", amount: 642000, source: "合同付款单", by: OP }
+  ];
+
+  PC.page("fee/ledger", {
+    render(el) {
+      const todayStr = fmtDate(DATA.TODAY);
+      const q = { start: "2026-09-01", end: todayStr, kind: "", text: "" };
+      el.innerHTML = `
+        ${PC.header({ title: "财务收支总账与报表", desc: "统一汇集财政拨款、学生收费入账、部门报销付款与薪酬发放记账凭证，实时核算学校收支结余并导出标准财务报表", actions: `<button class="btn" data-exp-rep>${icon("download-2-line")}导出财务月报</button><button class="btn primary" data-add-pz>${icon("add-line")}录入记账凭证</button>` })}
+        <div class="fe-top-filter">
+          <div class="fe-filter-row">
+            <span class="ff">${icon("calendar-check-line")}<span>记账日期</span>
+              <input class="input" type="date" data-l-start value="${q.start}" style="width:136px;">
+              <span class="muted">至</span>
+              <input class="input" type="date" data-l-end value="${q.end}" style="width:136px;">
+            </span>
+            <span class="ff"><span>收支方向</span><select class="select" data-l-kind style="width:110px;"><option value="">全部</option><option>收入</option><option>支出</option></select></span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-l-q placeholder="凭证号 / 科目 / 摘要" style="width:200px;"></span></span>
+            <button class="btn sm" data-l-reset>${icon("refresh-line")}重置</button>
+          </div>
+        </div>
+        <div data-kpi></div>
+        <div class="card" data-tbl></div>`;
+
+      const list = () => VOUCHERS.filter(v => {
+        if (q.start && v.date < q.start) return false;
+        if (q.end && v.date > q.end) return false;
+        if (q.kind && v.kind !== q.kind) return false;
+        if (q.text && !(v.id + v.subject + v.summary + v.dept).includes(q.text)) return false;
+        return true;
+      });
+      const renderKpi = () => {
+        const L = list();
+        const inc = L.filter(x => x.kind === "收入").reduce((s, x) => s + x.amount, 0);
+        const exp = L.filter(x => x.kind === "支出").reduce((s, x) => s + x.amount, 0);
+        const bal = inc - exp;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "区间凭证总数", value: L.length, unit: "张", icon: "file-list-3-line", foot: "含收费对账与报销自动生单" },
+          { label: "期间总收入", value: wan(inc), icon: "money-cny-circle-line", foot: "财政拨款 + 学生收费入账" },
+          { label: "期间总支出", value: wan(exp), icon: "bill-line", foot: "薪酬 + 预算报销 + 运维支出" },
+          { label: "当前收支结余", value: (bal >= 0 ? "+" : "-") + wan(Math.abs(bal)), icon: "pie-chart-2-line", tone: bal >= 0 ? "" : "danger", foot: "实时汇总记账口径" }
+        ], 4);
+      };
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: list,
+        columns: [
+          { title: "凭证字号", width: 118, render: r => `<span class="num">${r.id}</span>` },
+          { title: "记账日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+          { title: "方向", width: 72, render: r => tag(r.kind, r.kind === "收入" ? "ok" : "accent") },
+          { title: "会计科目", render: r => `<b>${esc(r.subject)}</b>` },
+          { title: "归口部门", render: r => esc(r.dept) },
+          { title: "摘要", render: r => esc(r.summary) },
+          { title: "金额", align: "right", render: r => `<span class="num" style="font-weight:600;color:${r.kind === "收入" ? "var(--ok)" : "var(--fg)"}">${r.kind === "收入" ? "+" : "-"}${yuan(r.amount)}</span>` },
+          { title: "生单来源", render: r => `<span class="muted">${esc(r.source)}</span>` }
+        ]
+      });
+      const upd = () => { renderKpi(); t.reload(); };
+      const offV = STORE.on("fee:voucher", () => { if (!el.isConnected) { offV(); return; } upd(); });
+      UI.on(el, "change", "[data-l-start]", (e, i) => { q.start = i.value; upd(); });
+      UI.on(el, "change", "[data-l-end]", (e, i) => { q.end = i.value; upd(); });
+      UI.on(el, "change", "[data-l-kind]", (e, s) => { q.kind = s.value; upd(); });
+      UI.on(el, "input", "[data-l-q]", (e, i) => { q.text = i.value.trim(); upd(); });
+      UI.on(el, "click", "[data-l-reset]", () => {
+        Object.assign(q, { start: "2026-09-01", end: todayStr, kind: "", text: "" });
+        el.querySelector("[data-l-start]").value = q.start;
+        el.querySelector("[data-l-end]").value = q.end;
+        el.querySelector("[data-l-kind]").value = "";
+        el.querySelector("[data-l-q]").value = "";
+        upd();
+      });
+      UI.on(el, "click", "[data-exp-rep]", () => { STORE.log(OP, "导出学校财务收支月报", `${q.start} 至 ${q.end}`); toast("已导出《学校财务收支总账与月度报表.xlsx》", "ok"); });
+      UI.on(el, "click", "[data-add-pz]", () => {
+        const fs = [
+          { key: "date", label: "记账日期", type: "date", required: true, value: todayStr },
+          { key: "kind", label: "收支方向", type: "radio", options: ["收入", "支出"], value: "支出" },
+          { key: "subject", label: "会计科目", required: true, placeholder: "例：办公经费 / 专项补助收入" },
+          { key: "dept", label: "归口部门", type: "select", options: ["财务室"].concat(BUDGETS.map(b => b.dept)) },
+          { key: "amount", label: "金额（元）", type: "number", required: true, value: 10000 },
+          { key: "summary", label: "凭证摘要", required: true, full: true }
+        ];
+        drawer({ title: "录入财务记账凭证", width: 580, body: form(fs), footer: [{ text: "取消" }, { text: "记账入册", type: "primary", onClick: d => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const id = "PZ202612-" + pad(VOUCHERS.length + 1);
+          VOUCHERS.unshift({ id, date: v.date, kind: v.kind, subject: v.subject, dept: v.dept, summary: v.summary, amount: +v.amount, source: "财务手工制单", by: OP });
+          STORE.log(OP, "录入财务记账凭证", `${id} ${v.kind} ${yuan(v.amount)}`);
+          toast("记账凭证已入账", "ok"); upd();
+        } }] });
+      });
+    }
+  });
 })();

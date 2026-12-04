@@ -742,7 +742,7 @@
       if (!STD && !S.examPassed) todos.push(["实训室安全准入", "预约实训室前需通过考试", "s-exam", "shield-check-line"]);
       const coreSvc = STD ? [
         ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通查询", "bank-card-line", "s-card"], ["在线报修", "tools-line", "s-repair"],
-        ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""], ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"], ["教学评价", "star-line", "s-eval"]
+        ["德育日常", "medal-line", "s-dorm"], ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""], ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"]
       ] : [
         ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通", "bank-card-line", "s-card"], ["报修", "tools-line", "s-repair"],
         ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern", offers.length || ""], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
@@ -758,7 +758,7 @@
           return `<div class="mp-today-i ${s}"><span class="num">${b[1]}</span><b class="ellipsis">${esc(c.n)}</b><small>${esc(c.r)}</small>${s === "now" ? tag("上课中", "brand") : s === "done" ? `<em>已结束</em>` : ""}</div>`;
         }).join("")}</div>`, `<span class="mp-sec-ex">${DATA.fmtDate(DATA.TODAY).slice(5)} 周五 · 第 ${SC.week} 周</span>`, "card")}
         ${sec("常用服务", grid(coreSvc), "", "card")}
-        ${STD ? "" : sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["实习测评", "checkbox-multiple-line", "s-intern-exam"], ["校企通讯", "chat-3-line", "s-intern-im"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
+        ${STD ? sec("学习成长", grid([["教学评价", "star-line", "s-eval"], ["电子简历", "file-text-line", "s-resume"]]), "", "card") : sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["实习测评", "checkbox-multiple-line", "s-intern-exam"], ["校企通讯", "chat-3-line", "s-intern-im"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2], p: x[4] }))) : empty("暂无待办", "checkbox-circle-line"), todos.length ? `<span class="mp-sec-ex">${todos.length} 项</span>` : "", "card")}
         <div class="mp-gap"></div>`;
     },
@@ -979,10 +979,11 @@
 
   // ---------- 宿舍德育 ----------
   page("s-dorm", {
-    title: "宿舍德育", deps: /^moral:/,
+    title: "德育日常", deps: /^moral:/,
     render(p) {
-      const k = p.k || "dorm";
-      const head = `<div class="mp-sticky">${seg([["dorm", "宿舍"], ["moral", "德育"]], k, "k")}</div>`;
+      const STD = isStd();
+      const k = STD ? "moral" : (p.k || "dorm");
+      const head = STD ? "" : `<div class="mp-sticky">${seg([["dorm", "宿舍"], ["moral", "德育"]], k, "k")}</div>`;
       if (k === "dorm") {
         const mates = CLS_STU.filter(s => s.dorm === "5栋402");
         const ins = S.inspects["5栋402"];
@@ -1073,7 +1074,7 @@
         const score = Math.round((ok / INTERN_QS.length) * 100);
         S.internExamDone = true; S.internExamScore = score;
         audit("完成实习在线测评", `得分 ${score} 分`);
-        sync("out", "提交实习在线测评", `${STU.name} · 成绩 ${score} 分（${score >= 80 ? "合格" : "待补测"}）`, [pcT("实习就业 / 在线测评", "intern/exam")]);
+        emit("intern:exam", { no: STU.no, score }, "提交实习在线测评", `${STU.name} · 成绩 ${score} 分（${score >= 80 ? "合格" : "待补测"}）`, [pcT("实习就业 / 在线测评", "intern/exam")]);
         toast(`测评已提交，得分 ${score} 分`); refresh();
       }
     }
@@ -2000,7 +2001,7 @@
         <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
         <div class="mp-card mp-overview"><div class="mp-sec-hd"><h4>带教概况</h4><span class="mp-sec-ex">本企业在岗实习生 ${COMPANY.interns} 人</span></div>
           ${stats([[M_INTERNS.length, "我带教"], [`${onTime}/${M_INTERNS.length}`, "今日到岗"], [diaryTodo().length, "待评周记", diaryTodo().length ? "accent" : ""]])}</div>
-        ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
+        ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["校企通讯", "chat-3-line", "s-intern-im"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), "", "card")}
         <div class="mp-gap"></div>`;
     },

@@ -6501,7 +6501,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       if (!STD && !S.examPassed) todos.push(["实训室安全准入", "预约实训室前需通过考试", "s-exam", "shield-check-line"]);
       const coreSvc = STD ? [
         ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通查询", "bank-card-line", "s-card"], ["在线报修", "tools-line", "s-repair"],
-        ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""], ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"], ["教学评价", "star-line", "s-eval"]
+        ["德育日常", "medal-line", "s-dorm"], ["实习管理", "briefcase-4-line", "s-intern", offers.length || ""], ["实习测评", "survey-line", "s-intern-exam", S.internExamDone ? "" : 1], ["校企通讯", "chat-3-line", "s-intern-im"]
       ] : [
         ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通", "bank-card-line", "s-card"], ["报修", "tools-line", "s-repair"],
         ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern", offers.length || ""], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
@@ -6517,7 +6517,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           return `<div class="mp-today-i ${s}"><span class="num">${b[1]}</span><b class="ellipsis">${esc(c.n)}</b><small>${esc(c.r)}</small>${s === "now" ? tag("上课中", "brand") : s === "done" ? `<em>已结束</em>` : ""}</div>`;
         }).join("")}</div>`, `<span class="mp-sec-ex">${DATA.fmtDate(DATA.TODAY).slice(5)} 周五 · 第 ${SC.week} 周</span>`, "card")}
         ${sec("常用服务", grid(coreSvc), "", "card")}
-        ${STD ? "" : sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["实习测评", "checkbox-multiple-line", "s-intern-exam"], ["校企通讯", "chat-3-line", "s-intern-im"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
+        ${STD ? sec("学习成长", grid([["教学评价", "star-line", "s-eval"], ["电子简历", "file-text-line", "s-resume"]]), "", "card") : sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["实习测评", "checkbox-multiple-line", "s-intern-exam"], ["校企通讯", "chat-3-line", "s-intern-im"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2], p: x[4] }))) : empty("暂无待办", "checkbox-circle-line"), todos.length ? `<span class="mp-sec-ex">${todos.length} 项</span>` : "", "card")}
         <div class="mp-gap"></div>`;
     },
@@ -6738,10 +6738,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   // ---------- 宿舍德育 ----------
   page("s-dorm", {
-    title: "宿舍德育", deps: /^moral:/,
+    title: "德育日常", deps: /^moral:/,
     render(p) {
-      const k = p.k || "dorm";
-      const head = `<div class="mp-sticky">${seg([["dorm", "宿舍"], ["moral", "德育"]], k, "k")}</div>`;
+      const STD = isStd();
+      const k = STD ? "moral" : (p.k || "dorm");
+      const head = STD ? "" : `<div class="mp-sticky">${seg([["dorm", "宿舍"], ["moral", "德育"]], k, "k")}</div>`;
       if (k === "dorm") {
         const mates = CLS_STU.filter(s => s.dorm === "5栋402");
         const ins = S.inspects["5栋402"];
@@ -6832,7 +6833,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const score = Math.round((ok / INTERN_QS.length) * 100);
         S.internExamDone = true; S.internExamScore = score;
         audit("完成实习在线测评", `得分 ${score} 分`);
-        sync("out", "提交实习在线测评", `${STU.name} · 成绩 ${score} 分（${score >= 80 ? "合格" : "待补测"}）`, [pcT("实习就业 / 在线测评", "intern/exam")]);
+        emit("intern:exam", { no: STU.no, score }, "提交实习在线测评", `${STU.name} · 成绩 ${score} 分（${score >= 80 ? "合格" : "待补测"}）`, [pcT("实习就业 / 在线测评", "intern/exam")]);
         toast(`测评已提交，得分 ${score} 分`); refresh();
       }
     }
@@ -7759,7 +7760,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
         <div class="mp-card mp-overview"><div class="mp-sec-hd"><h4>带教概况</h4><span class="mp-sec-ex">本企业在岗实习生 ${COMPANY.interns} 人</span></div>
           ${stats([[M_INTERNS.length, "我带教"], [`${onTime}/${M_INTERNS.length}`, "今日到岗"], [diaryTodo().length, "待评周记", diaryTodo().length ? "accent" : ""]])}</div>
-        ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
+        ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["校企通讯", "chat-3-line", "s-intern-im"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), "", "card")}
         <div class="mp-gap"></div>`;
     },
@@ -8296,38 +8297,41 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   // ---------- 菜单树：区分「标准版（对照需求书 7 项 · 不超纲）」与「完整版（含拓展规划）」 ----------
   const MENU_STD = [
-    { key: "wb", domain: "一、工作台与数据汇集", owner: "全员", title: "工作台", icon: "dashboard-3-line", children: [
+    { key: "wb", domain: "一、工作台与数据汇集（第3项）", owner: "全员", title: "工作台", icon: "dashboard-3-line", children: [
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
-    { key: "stat", domain: "一、工作台与数据汇集", owner: "信息中心×校级", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
-      { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学生专题分析" }, { path: "stat/intern", title: "实习专题分析" }] },
+    { key: "stat", domain: "一、工作台与数据汇集（第3项）", owner: "信息中心×校级", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
+      { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学生专题分析" }, { path: "stat/intern", title: "实习专题分析" }, { path: "stat/svc", title: "报修服务专题" }] },
 
-    { key: "stu", domain: "二、学生综合管理（需求第1项）", owner: "学生科×系部", title: "学生与班级", icon: "user-3-line", children: [
+    { key: "stu", domain: "二、学生综合管理（第1项）", owner: "学生科×系部", title: "学生与班级", icon: "user-3-line", children: [
       { path: "stu/list", title: "学籍档案" }, { path: "stu/class", title: "班级管理" }, { path: "stu/change", title: "学籍异动" },
       { path: "stu/parent", title: "家长绑定" }] },
-    { key: "xg", domain: "二、学生综合管理（需求第1项）", owner: "学生科×系部", title: "日常管理", icon: "medal-line", children: [
+    { key: "xg", domain: "二、学生综合管理（第1项）", owner: "学生科×系部", title: "日常管理", icon: "medal-line", children: [
       { path: "xg/leave", title: "请假审批" }, { path: "xg/leave-stat", title: "请假统计" },
-      { path: "xg/moral", title: "德育量化" }, { path: "xg/reward", title: "奖惩处分" }] },
-    { key: "edu", domain: "二、学生综合管理（需求第1项）", owner: "教务科×系部", title: "教学与师资", icon: "book-open-line", children: [
+      { path: "xg/moral", title: "德育量化" }, { path: "xg/moral-stat", title: "德育统计" }, { path: "xg/reward", title: "奖惩处分" }] },
+    { key: "edu", domain: "二、学生综合管理（第1项）", owner: "教务科×系部", title: "教学与师资", icon: "book-open-line", children: [
       { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" }] },
 
-    { key: "intern", domain: "三、学生实习信息化（需求第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
+    { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
-      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "签到定位与日志考勤" }, { path: "intern/comm", title: "通知与即时通讯" },
+      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "签到·日志·考勤" }, { path: "intern/comm", title: "通知与即时通讯" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业跟踪" },
       { path: "intern/report", title: "毕业生质量报告" }] },
 
-    { key: "fee", domain: "四、财务与后勤报修（第3/4项）", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
-      { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
-    { key: "svc", domain: "四、财务与后勤报修（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
+    { key: "fee", domain: "四、财务全流程与集成服务（第3/4项）", owner: "财务科", title: "财务管理系统", icon: "wallet-3-line", children: [
+      { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" },
+      { path: "fee/recon", title: "对账催缴" }, { path: "fee/budget", title: "部门预算与报销" }, { path: "fee/ledger", title: "收支总账与报表" }] },
+    { key: "svc", domain: "四、财务全流程与集成服务（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
+    { key: "enroll", domain: "四、财务全流程与集成服务（第3/4项）", owner: "招就科", title: "新生报名汇集", icon: "graduation-cap-line", children: [
+      { path: "enroll/apply", title: "报名数据汇集" }, { path: "enroll/admit", title: "录取与报到建档" }] },
 
-    { key: "cms", domain: "五、门户运维与等保安全（第5/6/7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
+    { key: "cms", domain: "五、门户5年运维与等保安全（第5/6/7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
       { path: "cms/articles", title: "新闻与公示发布" }, { path: "cms/nav", title: "栏目与导航维护" },
-      { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "通道与运维安全" }] },
-    { key: "sys", domain: "五、门户运维与等保安全（第5/6/7项）", owner: "信息中心", title: "系统与等保安全", icon: "settings-3-line", children: [
+      { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "通道与站点配置" }, { path: "cms/ops", title: "安全与5年运维" }] },
+    { key: "sys", domain: "五、门户5年运维与等保安全（第5/6/7项）", owner: "信息中心", title: "系统·等保与正版化", icon: "settings-3-line", children: [
       { path: "sys/org", title: "组织架构" }, { path: "sys/user", title: "用户管理" }, { path: "sys/role", title: "角色权限" }, { path: "sys/scope", title: "数据权限" },
-      { path: "sys/term", title: "学年学期" }, { path: "sys/dict", title: "数据字典" }, { path: "sys/audit", title: "三员·等保与正版化" }] }
+      { path: "sys/term", title: "学年学期" }, { path: "sys/dict", title: "数据字典" }, { path: "sys/audit", title: "三员·等保与128台正版化" }] }
   ];
 
   const MENU_FULL = [
@@ -8370,11 +8374,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "cms", domain: "五、门户融媒与后勤财务", owner: "党政办×各系", title: "门户与融媒", icon: "article-line", children: [
       { path: "cms/layout", title: "首页装修与皮肤", ext: true }, { path: "cms/nav", title: "栏目与导航树" }, { path: "cms/articles", title: "新闻与公示" },
       { path: "cms/review", title: "三审三校", ext: true }, { path: "cms/topics", title: "专题专栏建站", ext: true }, { path: "cms/media", title: "宣传片与大屏总控", ext: true },
-      { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "快速通道与站点" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库", ext: true }] },
+      { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "快速通道与站点" }, { path: "cms/ops", title: "安全与5年运维" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库", ext: true }] },
     { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤报修", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
-    { key: "fee", domain: "五、门户融媒与后勤财务", owner: "财务科", title: "财务收费管理", icon: "wallet-3-line", children: [
-      { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
+    { key: "fee", domain: "五、门户融媒与后勤财务", owner: "财务科", title: "财务管理系统", icon: "wallet-3-line", children: [
+      { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" },
+      { path: "fee/recon", title: "对账催缴" }, { path: "fee/budget", title: "部门预算与报销" }, { path: "fee/ledger", title: "收支总账与报表" }] },
 
     { key: "sys", domain: "六、组织权限与安全底座", owner: "信息中心", title: "系统管理", icon: "settings-3-line", children: [
       { path: "sys/org", title: "组织架构" }, { path: "sys/user", title: "用户管理" }, { path: "sys/role", title: "角色权限" }, { path: "sys/scope", title: "数据权限" },
@@ -8388,7 +8393,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
-    { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习）", user: "谢*军", role: "招就科 · 管理员", menus: STD ? ["wb", "stu", "intern", "stat"] : ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
+    { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习 / 新生汇集）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
       { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),
@@ -13091,6 +13096,37 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             columns: [{ title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.cls)}</span>` }, { title: "实习单位", render: r => esc(r.company) }, { title: "类型", render: r => tag(r._leave.type, "brand") }, { title: "天数", align: "right", render: r => `<span class="num">${r._leave.days}</span>` }, { title: "事由", render: r => `<span class="muted">${esc(r._leave.reason)}</span>` }, { title: "企业导师", render: r => esc(r.mentor) }, { title: "状态", render: r => tag(r._leave.st, r._leave.st === "待审批" ? "accent" : "ok") }, { title: "操作", cls: "c-ops", render: r => r._leave.st === "待审批" ? ops([{ op: "ok", text: "同意" }, { op: "no", text: "驳回", danger: true }]) : `<span class="muted">—</span>` }],
             onOp: (op, r) => { r._leave.st = op === "ok" ? "已批准" : "已驳回"; STORE.log(ME, op === "ok" ? "批准实习请假" : "驳回实习请假", `${r.name} ${r._leave.type}`); toast(op === "ok" ? "已批准，同步通知企业导师" : "已驳回", "ok"); ctx.refresh(); }
           });
+        } },
+        { key: "att", label: "月度考勤统计", render: bd => {
+          const rows = I.slice(0, 60).map((i, k) => {
+            const should = 22;
+            const miss = i.checkin >= 98 ? 0 : i.checkin >= 93 ? 1 : 2;
+            const late = k % 5 === 0 ? 1 : 0;
+            const leaveD = i.status === "请假" ? 2 : (k % 9 === 0 ? 1 : 0);
+            const actual = Math.max(16, should - miss - leaveD);
+            const rate = +DATA.pct(actual, should);
+            return { ...i, should, actual, late, miss, leaveD, rate };
+          });
+          table(bd, {
+            rowKey: "id", pageSize: 10, data: rows,
+            toolbarLeft: `<span class="muted" style="font-size:12px;">2026 年 11–12 月岗位实习月度考勤汇总（按电子围栏定位打卡 + 请假单自动核算）</span>`,
+            filters: [
+              { key: "q", placeholder: "学生 / 班级 / 企业", match: (r, v) => (r.name + r.cls + r.company).includes(v) },
+              { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }
+            ],
+            columns: [
+              { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.no)}</span>` },
+              { title: "班级", render: r => esc(r.cls) },
+              { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:170px;display:inline-block;">${esc(r.company)}</span>` },
+              { title: "应出勤", align: "right", render: r => `<span class="num">${r.should} 天</span>` },
+              { title: "实出勤", align: "right", render: r => `<span class="num" style="color:var(--ok);font-weight:600;">${r.actual} 天</span>` },
+              { title: "迟到", align: "right", render: r => r.late ? `<span class="num" style="color:var(--accent)">${r.late} 次</span>` : `<span class="muted">0</span>` },
+              { title: "缺卡", align: "right", render: r => r.miss ? `<span class="num" style="color:var(--danger)">${r.miss} 次</span>` : `<span class="muted">0</span>` },
+              { title: "请假", align: "right", render: r => r.leaveD ? `<span class="num">${r.leaveD} 天</span>` : `<span class="muted">0</span>` },
+              { title: "月考勤率", width: 140, render: r => UI.progress(r.rate, r.rate >= 95 ? "ok" : "warn") }
+            ],
+            onRowClick: r => openIntern(r)
+          });
         } }
       ]);
       UI.on(el, "click", "[data-rule]", () => {
@@ -13758,6 +13794,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           STORE.log(ME, "发起实习在线测评", v.name);
           toast("在线测评已发布至学生移动端", "ok"); t.reload(); renderKpi();
         } }] });
+      });
+      bindStore(el, ["intern:exam"], () => {
+        const cur = INTERN_EXAMS[1];
+        if (cur) { cur.done = Math.min(cur.total, cur.done + 1); cur.passed = Math.min(cur.done, cur.passed + 1); }
+        t.reload(); renderKpi();
       });
     }
   });
@@ -16000,6 +16041,250 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       ${desc([["对账日期", r.date], ["结果", tag(r.status, r.status === "平账" ? "ok" : r.status === "有差异" ? "danger" : "")], ["商户笔数 / 金额", `${r.mchN} / ${yuan(r.mchAmt)}`], ["系统笔数 / 金额", `${r.sysN} / ${yuan(r.sysAmt)}`], ["手续费", yuan(r.fee)], ["对账方式", "T+1 自动下载商户对账单"]])}
       <div class="card mt12"><div class="card-hd"><h3>差异明细</h3></div><div class="card-bd ${items.length ? "flush" : ""}">${items.length ? `<table class="tbl"><thead><tr><th>商户流水号</th><th>金额</th><th>差异类型</th><th>建议处理</th></tr></thead><tbody>${items.map(x => `<tr><td class="num">${x.no}</td><td class="num">${x.amt.toFixed(2)}</td><td>${tag(x.kind, "danger")}</td><td class="muted">按流水号补单，订单置为已缴</td></tr>`).join("")}</tbody></table>` : UI.empty("无差异，逐笔核对一致")}</div></div>` });
   }
+
+  // ---------- 部门预算与报销审批（学校财务全流程 · 需求第 4 项） ----------
+  const BUDGETS = [
+    { id: "YS2026-01", year: "2026", dept: "智能制造专业部", cat: "实训设备与耗材", total: 2800000, used: 2345000, frozen: 185000, owner: "陈*国" },
+    { id: "YS2026-02", year: "2026", dept: "电子信息专业部", cat: "实训室运维与教材", total: 1650000, used: 1320000, frozen: 92000, owner: "黄*涛" },
+    { id: "YS2026-03", year: "2026", dept: "交通旅游专业部", cat: "汽修新能源实训经费", total: 1920000, used: 1618000, frozen: 110000, owner: "邓*勇" },
+    { id: "YS2026-04", year: "2026", dept: "商务管理专业部", cat: "电商直播与教学经费", total: 980000, used: 794000, frozen: 42000, owner: "罗*芬" },
+    { id: "YS2026-05", year: "2026", dept: "艺术教育专业部", cat: "幼保与实训场地经费", total: 860000, used: 712000, frozen: 36000, owner: "曾*丽" },
+    { id: "YS2026-06", year: "2026", dept: "总务科", cat: "校园维修改造与水电", total: 3400000, used: 2890000, frozen: 215000, owner: "张*华" },
+    { id: "YS2026-07", year: "2026", dept: "教务科 / 学生科", cat: "教研德育与竞赛补助", total: 1450000, used: 1186000, frozen: 68000, owner: "吴*平" },
+    { id: "YS2026-08", year: "2026", dept: "信息中心", cat: "智慧校园与安全运维", total: 1800000, used: 1412000, frozen: 140000, owner: "陈*工" }
+  ];
+  const CLAIMS = [
+    { id: "BX2026120401", date: "2026-12-04", dept: "智能制造专业部", applicant: "陈*国", type: "实训耗材采购", title: "12 月五轴数控铝材与刀具采购付款", amount: 46800, invoice: "数电票已验真", step: "待财务复核", status: "审批中" },
+    { id: "BX2026120302", date: "2026-12-03", dept: "总务科", applicant: "张*华", type: "设施维修结算", title: "宿舍区 3-4 栋热水管道抢修结算款", amount: 18450, invoice: "数电票已验真", step: "待校领导审批", status: "审批中" },
+    { id: "BX2026120103", date: "2026-12-01", dept: "教务科 / 学生科", applicant: "周*敏", type: "差旅与培训费", title: "省中职技能竞赛领队及裁判培训差旅报销", amount: 6420, invoice: "电子行程单已核", step: "财务已付款", status: "已付款" },
+    { id: "BX2026112804", date: "2026-11-28", dept: "信息中心", applicant: "陈*工", type: "软件与安全运维", title: "128 台办公电脑软件正版化中期验收费", amount: 89600, invoice: "专票已验真", step: "财务已付款", status: "已付款" },
+    { id: "BX2026112505", date: "2026-11-25", dept: "商务管理专业部", applicant: "罗*芬", type: "教学活动经费", title: "助农直播实训专场器材与场地布展费", amount: 12300, invoice: "数电票已验真", step: "财务已付款", status: "已付款" }
+  ];
+
+  PC.page("fee/budget", {
+    render(el) {
+      const f = { dept: "", status: "", q: "" };
+      el.innerHTML = `
+        ${PC.header({ title: "部门预算与报销审批", desc: "覆盖学校年度部门预算编制、执行预警与「申请 → 科室审核 → 财务复核 → 校领导审批 → 付款」财务内控全流程", actions: `<button class="btn primary" data-new-bx>${icon("add-line")}发起经费报销</button>` })}
+        <div class="fe-top-filter">
+          <div class="fe-filter-row">
+            <span class="ff"><span>部门 / 专业部</span><select class="select" data-b-dept style="width:180px;"><option value="">全校全部部门</option>${BUDGETS.map(b => `<option>${esc(b.dept)}</option>`).join("")}</select></span>
+            <span class="ff"><span>报销状态</span><select class="select" data-b-st style="width:120px;"><option value="">全部状态</option><option>审批中</option><option>已付款</option><option>已驳回</option></select></span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-b-q placeholder="预算/报销事由或单号" style="width:200px;"></span></span>
+            <button class="btn sm" data-b-reset>${icon("refresh-line")}重置</button>
+          </div>
+        </div>
+        <div data-kpi></div>
+        <div class="card" data-tabs></div>`;
+
+      const filteredBudgets = () => BUDGETS.filter(b => (!f.dept || b.dept === f.dept) && (!f.q || (b.dept + b.cat).includes(f.q)));
+      const filteredClaims = () => CLAIMS.filter(c => (!f.dept || c.dept === f.dept) && (!f.status || c.status === f.status) && (!f.q || (c.id + c.title + c.dept + c.applicant).includes(f.q)));
+
+      const renderKpi = () => {
+        const bs = filteredBudgets(), cs = filteredClaims();
+        const tot = bs.reduce((s, b) => s + b.total, 0);
+        const used = bs.reduce((s, b) => s + b.used, 0);
+        const frz = bs.reduce((s, b) => s + b.frozen, 0);
+        const todoN = cs.filter(c => c.status === "审批中").length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "年度预算总额", value: wan(tot), icon: "bill-line", foot: `${bs.length} 个预算归口部门` },
+          { label: "已执行支出", value: wan(used), icon: "money-cny-circle-line", foot: `执行率 ${tot ? DATA.pct(used, tot) : "0.0"}%` },
+          { label: "在途冻结额度", value: wan(frz), icon: "lock-line", foot: `剩余可用 ${wan(Math.max(0, tot - used - frz))}` },
+          { label: "待审报销单", value: todoN, unit: "笔", icon: "survey-line", tone: todoN ? "warn" : "", foot: `审批中金额 ${wan(cs.filter(c => c.status === "审批中").reduce((s, c) => s + c.amount, 0))}` }
+        ], 4);
+      };
+      renderKpi();
+
+      let bt = null, ct = null;
+      const reloadAll = () => { renderKpi(); bt && bt.reload(); ct && ct.reload(); };
+      tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "claims", label: "经费报销与付款审批", badge: String(CLAIMS.filter(c => c.status === "审批中").length || ""),
+          render(box) {
+            ct = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: filteredClaims,
+              columns: [
+                { title: "报销单号", width: 122, render: r => `<span class="num">${r.id}</span>` },
+                { title: "申请日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+                { title: "申请部门 / 经办", render: r => `<b>${esc(r.dept)}</b> <span class="muted">${esc(r.applicant)}</span>` },
+                { title: "费用类别", render: r => tag(r.type, "brand") },
+                { title: "报销事由", render: r => esc(r.title) },
+                { title: "金额", align: "right", render: r => `<span class="num" style="font-weight:600;">${yuan(r.amount)}</span>` },
+                { title: "发票核验", render: r => tag(r.invoice, "ok") },
+                { title: "当前环节", render: r => tag(r.step, r.status === "已付款" ? "ok" : r.status === "已驳回" ? "danger" : "accent") },
+                { title: "操作", cls: "c-ops", render: r => r.status === "审批中" ? ops([{ op: "pass", text: "复核付款" }, { op: "rej", text: "退回", danger: true }]) : ops([{ op: "view", text: "详情" }]) }
+              ],
+              onOp: (op, r) => {
+                if (op === "pass") {
+                  r.status = "已付款"; r.step = "财务已付款";
+                  const b = BUDGETS.find(x => x.dept === r.dept); if (b) { b.used += r.amount; b.frozen = Math.max(0, b.frozen - r.amount); }
+                  const pz = { id: "PZ202612-" + pad(VOUCHERS.length + 1), date: fmtDate(DATA.TODAY), kind: "支出", subject: r.type, dept: r.dept, summary: r.title, amount: r.amount, source: "报销付款自动生单", by: OP };
+                  VOUCHERS.unshift(pz);
+                  STORE.emit("fee:voucher", { voucher: pz });
+                  STORE.log(OP, "审批报销并付款入账", `${r.id} ${yuan(r.amount)}`);
+                  toast(`报销单 ${r.id} 已付款并自动生成财务记账凭证`, "ok");
+                  reloadAll();
+                } else if (op === "rej") {
+                  r.status = "已驳回"; r.step = "已退回补票";
+                  STORE.log(OP, "退回报销单", r.id);
+                  toast(`已退回报销单 ${r.id}`, "warn");
+                  reloadAll();
+                } else {
+                  drawer({ title: `报销单详情 · ${r.id}`, width: 640, body: desc([["报销单号", r.id], ["申请日期", r.date], ["申请部门", esc(r.dept)], ["经办人", esc(r.applicant)], ["费用类别", esc(r.type)], ["报销金额", yuan(r.amount)], ["发票核验", esc(r.invoice)], ["审批进度", esc(r.step)], ["事由说明", esc(r.title), true]]), footer: [{ text: "关闭" }] });
+                }
+              }
+            });
+          }
+        },
+        {
+          key: "budgets", label: "年度部门预算执行台账",
+          render(box) {
+            bt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: filteredBudgets, pager: false,
+              columns: [
+                { title: "预算编码", width: 100, render: r => `<span class="num">${r.id}</span>` },
+                { title: "部门 / 专业部", render: r => `<b>${esc(r.dept)}</b>` },
+                { title: "主要支出方向", render: r => esc(r.cat) },
+                { title: "年度预算", align: "right", render: r => `<span class="num">${wan(r.total)}</span>` },
+                { title: "已执行", align: "right", render: r => `<span class="num">${wan(r.used)}</span>` },
+                { title: "剩余可用", align: "right", render: r => `<span class="num" style="color:var(--ok)">${wan(Math.max(0, r.total - r.used - r.frozen))}</span>` },
+                { title: "执行进度", width: 160, render: r => { const pct = +DATA.pct(r.used, r.total); return UI.progress(pct, pct > 90 ? "warn" : "ok"); } },
+                { title: "负责人", render: r => esc(r.owner) }
+              ]
+            });
+          }
+        }
+      ]);
+
+      UI.on(el, "change", "[data-b-dept]", (e, s) => { f.dept = s.value; reloadAll(); });
+      UI.on(el, "change", "[data-b-st]", (e, s) => { f.status = s.value; reloadAll(); });
+      UI.on(el, "input", "[data-b-q]", (e, i) => { f.q = i.value.trim(); reloadAll(); });
+      UI.on(el, "click", "[data-b-reset]", () => {
+        Object.assign(f, { dept: "", status: "", q: "" });
+        el.querySelector("[data-b-dept]").value = "";
+        el.querySelector("[data-b-st]").value = "";
+        el.querySelector("[data-b-q]").value = "";
+        reloadAll();
+      });
+      UI.on(el, "click", "[data-new-bx]", () => {
+        const fs = [
+          { key: "dept", label: "申请部门", type: "select", required: true, options: BUDGETS.map(b => b.dept) },
+          { key: "type", label: "费用类别", type: "select", required: true, options: ["实训耗材采购", "设施维修结算", "差旅与培训费", "办公用品采购", "学生活动经费"] },
+          { key: "amount", label: "报销金额（元）", type: "number", required: true, value: 3800 },
+          { key: "title", label: "报销事由", required: true, full: true, placeholder: "例：12 月教学实训耗材采购报销" }
+        ];
+        drawer({ title: "发起经费报销单", width: 580, body: form(fs), footer: [{ text: "取消" }, { text: "提交财务复核", type: "primary", onClick: d => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const id = "BX" + fmtDate(DATA.TODAY).replace(/-/g, "") + pad(CLAIMS.length + 1);
+          CLAIMS.unshift({ id, date: fmtDate(DATA.TODAY), dept: v.dept, applicant: (PC.persona && PC.persona().user) || OP, type: v.type, title: v.title, amount: +v.amount, invoice: "数电票已验真", step: "待财务复核", status: "审批中" });
+          const b = BUDGETS.find(x => x.dept === v.dept); if (b) b.frozen += +v.amount;
+          STORE.log(OP, "发起经费报销", `${id} ${yuan(v.amount)}`);
+          toast("报销单已提交，并自动冻结对应部门预算额度", "ok");
+          reloadAll();
+        } }] });
+      });
+    }
+  });
+
+  // ---------- 财务收支总账与报表（学校财务全流程 · 需求第 4 项） ----------
+  const VOUCHERS = [
+    { id: "PZ202612-01", date: "2026-12-04", kind: "收入", subject: "学生代收代缴汇总", dept: "财务室", summary: "12 月 4 日学生线上缴费 T+1 清算入账", amount: 40470, source: "收费对账自动生单", by: OP },
+    { id: "PZ202612-02", date: "2026-12-02", kind: "收入", subject: "财政生均公用经费拨款", dept: "财务室", summary: "河源市财政局第四季度中职免学费补助与公用经费", amount: 3850000, source: "国库集中支付回单", by: OP },
+    { id: "PZ202612-03", date: "2026-12-01", kind: "支出", subject: "教职工薪酬与绩效津贴", dept: "财务室", summary: "2026 年 11 月全校 386 名教职工工资及课时津贴发放", amount: 2680000, source: "银行代发回单", by: OP },
+    { id: "PZ202611-18", date: "2026-11-28", kind: "支出", subject: "软件与安全运维", dept: "信息中心", summary: "128 台办公电脑软件正版化中期验收费", amount: 89600, source: "报销付款自动生单", by: OP },
+    { id: "PZ202611-12", date: "2026-11-20", kind: "支出", subject: "实训设备与耗材", dept: "智能制造专业部", summary: "五轴数控实训基地秋季耗材结算款", amount: 164200, source: "合同付款单", by: OP },
+    { id: "PZ202610-08", date: "2026-10-10", kind: "收入", subject: "学生住宿与教材代收", dept: "财务室", summary: "2026 秋季住宿费、教材费与保险费集中入账", amount: 5280000, source: "收费对账自动生单", by: OP },
+    { id: "PZ202609-15", date: "2026-09-25", kind: "支出", subject: "校园维修改造与水电", dept: "总务科", summary: "教学楼与宿舍秋季维修改造及水电结算", amount: 642000, source: "合同付款单", by: OP }
+  ];
+
+  PC.page("fee/ledger", {
+    render(el) {
+      const todayStr = fmtDate(DATA.TODAY);
+      const q = { start: "2026-09-01", end: todayStr, kind: "", text: "" };
+      el.innerHTML = `
+        ${PC.header({ title: "财务收支总账与报表", desc: "统一汇集财政拨款、学生收费入账、部门报销付款与薪酬发放记账凭证，实时核算学校收支结余并导出标准财务报表", actions: `<button class="btn" data-exp-rep>${icon("download-2-line")}导出财务月报</button><button class="btn primary" data-add-pz>${icon("add-line")}录入记账凭证</button>` })}
+        <div class="fe-top-filter">
+          <div class="fe-filter-row">
+            <span class="ff">${icon("calendar-check-line")}<span>记账日期</span>
+              <input class="input" type="date" data-l-start value="${q.start}" style="width:136px;">
+              <span class="muted">至</span>
+              <input class="input" type="date" data-l-end value="${q.end}" style="width:136px;">
+            </span>
+            <span class="ff"><span>收支方向</span><select class="select" data-l-kind style="width:110px;"><option value="">全部</option><option>收入</option><option>支出</option></select></span>
+            <span class="ff"><span class="input-search">${icon("search-line")}<input class="input" data-l-q placeholder="凭证号 / 科目 / 摘要" style="width:200px;"></span></span>
+            <button class="btn sm" data-l-reset>${icon("refresh-line")}重置</button>
+          </div>
+        </div>
+        <div data-kpi></div>
+        <div class="card" data-tbl></div>`;
+
+      const list = () => VOUCHERS.filter(v => {
+        if (q.start && v.date < q.start) return false;
+        if (q.end && v.date > q.end) return false;
+        if (q.kind && v.kind !== q.kind) return false;
+        if (q.text && !(v.id + v.subject + v.summary + v.dept).includes(q.text)) return false;
+        return true;
+      });
+      const renderKpi = () => {
+        const L = list();
+        const inc = L.filter(x => x.kind === "收入").reduce((s, x) => s + x.amount, 0);
+        const exp = L.filter(x => x.kind === "支出").reduce((s, x) => s + x.amount, 0);
+        const bal = inc - exp;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "区间凭证总数", value: L.length, unit: "张", icon: "file-list-3-line", foot: "含收费对账与报销自动生单" },
+          { label: "期间总收入", value: wan(inc), icon: "money-cny-circle-line", foot: "财政拨款 + 学生收费入账" },
+          { label: "期间总支出", value: wan(exp), icon: "bill-line", foot: "薪酬 + 预算报销 + 运维支出" },
+          { label: "当前收支结余", value: (bal >= 0 ? "+" : "-") + wan(Math.abs(bal)), icon: "pie-chart-2-line", tone: bal >= 0 ? "" : "danger", foot: "实时汇总记账口径" }
+        ], 4);
+      };
+      renderKpi();
+      const t = table(el.querySelector("[data-tbl]"), {
+        rowKey: "id", pageSize: 10, dataFn: list,
+        columns: [
+          { title: "凭证字号", width: 118, render: r => `<span class="num">${r.id}</span>` },
+          { title: "记账日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+          { title: "方向", width: 72, render: r => tag(r.kind, r.kind === "收入" ? "ok" : "accent") },
+          { title: "会计科目", render: r => `<b>${esc(r.subject)}</b>` },
+          { title: "归口部门", render: r => esc(r.dept) },
+          { title: "摘要", render: r => esc(r.summary) },
+          { title: "金额", align: "right", render: r => `<span class="num" style="font-weight:600;color:${r.kind === "收入" ? "var(--ok)" : "var(--fg)"}">${r.kind === "收入" ? "+" : "-"}${yuan(r.amount)}</span>` },
+          { title: "生单来源", render: r => `<span class="muted">${esc(r.source)}</span>` }
+        ]
+      });
+      const upd = () => { renderKpi(); t.reload(); };
+      const offV = STORE.on("fee:voucher", () => { if (!el.isConnected) { offV(); return; } upd(); });
+      UI.on(el, "change", "[data-l-start]", (e, i) => { q.start = i.value; upd(); });
+      UI.on(el, "change", "[data-l-end]", (e, i) => { q.end = i.value; upd(); });
+      UI.on(el, "change", "[data-l-kind]", (e, s) => { q.kind = s.value; upd(); });
+      UI.on(el, "input", "[data-l-q]", (e, i) => { q.text = i.value.trim(); upd(); });
+      UI.on(el, "click", "[data-l-reset]", () => {
+        Object.assign(q, { start: "2026-09-01", end: todayStr, kind: "", text: "" });
+        el.querySelector("[data-l-start]").value = q.start;
+        el.querySelector("[data-l-end]").value = q.end;
+        el.querySelector("[data-l-kind]").value = "";
+        el.querySelector("[data-l-q]").value = "";
+        upd();
+      });
+      UI.on(el, "click", "[data-exp-rep]", () => { STORE.log(OP, "导出学校财务收支月报", `${q.start} 至 ${q.end}`); toast("已导出《学校财务收支总账与月度报表.xlsx》", "ok"); });
+      UI.on(el, "click", "[data-add-pz]", () => {
+        const fs = [
+          { key: "date", label: "记账日期", type: "date", required: true, value: todayStr },
+          { key: "kind", label: "收支方向", type: "radio", options: ["收入", "支出"], value: "支出" },
+          { key: "subject", label: "会计科目", required: true, placeholder: "例：办公经费 / 专项补助收入" },
+          { key: "dept", label: "归口部门", type: "select", options: ["财务室"].concat(BUDGETS.map(b => b.dept)) },
+          { key: "amount", label: "金额（元）", type: "number", required: true, value: 10000 },
+          { key: "summary", label: "凭证摘要", required: true, full: true }
+        ];
+        drawer({ title: "录入财务记账凭证", width: 580, body: form(fs), footer: [{ text: "取消" }, { text: "记账入册", type: "primary", onClick: d => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const id = "PZ202612-" + pad(VOUCHERS.length + 1);
+          VOUCHERS.unshift({ id, date: v.date, kind: v.kind, subject: v.subject, dept: v.dept, summary: v.summary, amount: +v.amount, source: "财务手工制单", by: OP });
+          STORE.log(OP, "录入财务记账凭证", `${id} ${v.kind} ${yuan(v.amount)}`);
+          toast("记账凭证已入账", "ok"); upd();
+        } }] });
+      });
+    }
+  });
 })();
 
 </script>
@@ -19495,6 +19780,118 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       on(el, "click", "[data-go-ai]", () => App.go("portal", "ai"));
     }
   });
+
+  // =========================================================
+  // 10. 门户性能安全与 5 年运维台账（cms/ops · 对照需求书第 6 项）
+  // =========================================================
+  const OPS_VULNS = [
+    { id: "LD2026-01", date: "2026-12-02", type: "安全防护软件更新", title: "WAF 防护规则库升级至 v2026.12，拦截恶意爬虫与 SQL 注入探测", level: "中危预防", status: "已完成", timeCost: "15 分钟" },
+    { id: "LD2026-02", date: "2026-11-26", type: "安全漏洞修复", title: "富文本附件预览接口 Content-Security-Policy 响应头加固", level: "中危", status: "已复测关闭", timeCost: "2 小时" },
+    { id: "LD2026-03", date: "2026-11-14", type: "性能优化", title: "官网首页图片 WebP 压缩与静态资源 Gzip/强缓存优化（首屏降至 186ms）", level: "性能调优", status: "已验证生效", timeCost: "4 小时" },
+    { id: "LD2026-04", date: "2026-10-28", type: "安全防护测评", title: "月度渗透扫描与全站 HTTPS / TLS 1.3 证书链安全核查", level: "常规巡检", status: "0 高危通过", timeCost: "1 小时" }
+  ];
+  const OPS_SERVICE = [
+    { id: "YW2026-12", date: "2026-12-03", kind: "平台应用技术指导", target: "党政办与 5 大专业部信息员（18 人）", desc: "门户新闻发布、专栏排版与公示附件脱敏规范实操培训", sla: "现场+线上", status: "已归档" },
+    { id: "YW2026-11", date: "2026-11-20", kind: "日常维护支撑", target: "www.hylgxx.net 主站与招生专栏", desc: "2026 秋季技能竞赛专题页面结构优化与手机端自适应巡检", sla: "2 小时响应", status: "已验收" },
+    { id: "YW2026-10", date: "2026-10-15", kind: "系统日常技术维护", target: "数据库与附件存储节点", desc: "门户数据库慢查询索引优化与异地备份恢复演练", sla: "零中断", status: "已验收" }
+  ];
+
+  PC.page("cms/ops", {
+    render(el) {
+      el.innerHTML = `
+        ${PC.header({
+          title: "门户安全与 5 年运维",
+          desc: "对照需求书第 6 项（5 年期）：全面记录页面设计优化、性能优化、安全防护测评、安全漏洞修复、防护软件更新及日常技术指导支撑",
+          actions: `<button class="btn" data-go-portal>${icon("global-line")}查看官网运行</button><button class="btn" data-new-srv>${icon("add-line")}登记运维服务</button><button class="btn primary" data-scan>${icon("shield-check-line")}立即安全与性能巡检</button>`
+        })}
+        <div data-kpi></div>
+        <div class="card" data-tabs></div>`;
+
+      const renderKpi = () => {
+        $("[data-kpi]", el).innerHTML = kpis([
+          { label: "5 年运维服务周期", value: "2026–2031", icon: "calendar-check-line", foot: "合同期 5 年 · 7×24h 监测" },
+          { label: "官网可用率 / 响应", value: "99.98%", icon: "heart-pulse-line", foot: "首屏平均耗时 186 ms" },
+          { label: "安全漏洞修复闭环", value: "100%", icon: "shield-check-line", foot: `累计防护更新与修复 ${OPS_VULNS.length} 次` },
+          { label: "应用技术指导服务", value: OPS_SERVICE.length, unit: "次", icon: "book-open-line", foot: "覆盖党政办及各专业部信息员" }
+        ], 4);
+      };
+      renderKpi();
+
+      let vt = null, st = null;
+      tabs($("[data-tabs]", el), [
+        {
+          key: "sec", label: "安全防护与漏洞修复", badge: String(OPS_VULNS.length),
+          render(box) {
+            vt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => OPS_VULNS, pager: false,
+              columns: [
+                { title: "编号", width: 96, render: r => `<span class="num">${r.id}</span>` },
+                { title: "日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+                { title: "维护类别", width: 130, render: r => tag(r.type, r.type.includes("漏洞") ? "accent" : "brand") },
+                { title: "整改与防护内容", render: r => `<b>${esc(r.title)}</b>` },
+                { title: "级别", width: 92, render: r => tag(r.level, r.level === "中危" ? "warn" : "") },
+                { title: "处置耗时", width: 88, render: r => `<span class="muted">${esc(r.timeCost)}</span>` },
+                { title: "结果", width: 100, render: r => tag(r.status, "ok") }
+              ]
+            });
+          }
+        },
+        {
+          key: "perf", label: "性能优化与健康监测",
+          render(box) {
+            box.innerHTML = `<div class="card-bd">
+              ${desc([
+                ["页面设计优化", "响应式桌面/移动双端适配、无障碍大字号阅读与清晰信息层级（按河源理工官网重构）", true],
+                ["首屏加载耗时", "<b class='num' style='color:var(--ok)'>186 ms</b>（优化前 1,120 ms，压缩静态资源与图片延迟加载）"],
+                ["并发承压能力", "<b class='num'>3,000 QPS</b>（招生放榜与报到高峰期压测通过）"],
+                ["安全防护软件", "WAF 防火墙规则自动更新 + 防篡改文件指纹校验 + HTTPS 全站强制加密"],
+                ["备份与容灾", "每日定时增量备份 + 每周全量异地冷备，RPO ≤ 1 小时"],
+                ["服务 SLA 承诺", "5 年运维期内：严重故障 15 分钟响应、2 小时内修复，季度出具安全运维月报", true]
+              ])}
+            </div>`;
+          }
+        },
+        {
+          key: "srv", label: "日常维护与技术指导", badge: String(OPS_SERVICE.length),
+          render(box) {
+            st = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => OPS_SERVICE, pager: false,
+              columns: [
+                { title: "工单号", width: 96, render: r => `<span class="num">${r.id}</span>` },
+                { title: "日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+                { title: "服务类别", width: 136, render: r => tag(r.kind, "brand") },
+                { title: "服务对象", render: r => esc(r.target) },
+                { title: "维护与指导内容", render: r => `<b>${esc(r.desc)}</b>` },
+                { title: "响应时效", width: 96, render: r => `<span class="muted">${esc(r.sla)}</span>` },
+                { title: "状态", width: 86, render: r => tag(r.status, "ok") }
+              ]
+            });
+          }
+        }
+      ]);
+
+      on(el, "click", "[data-go-portal]", () => App.go("portal"));
+      on(el, "click", "[data-scan]", () => {
+        OPS_VULNS.unshift({ id: "LD2026-" + String(OPS_VULNS.length + 1).padStart(2, "0"), date: DATA.fmtDate(DATA.TODAY), type: "安全防护测评", title: "即时全站安全扫描 + 首屏响应监测（182ms，0 高中危漏洞）", level: "常规巡检", status: "0 高危通过", timeCost: "2 分钟" });
+        STORE.log(actorName(), "执行官网安全与性能巡检", "www.hylgxx.net 0 高危漏洞");
+        toast("安全防护与性能巡检完成：0 漏洞，响应 182ms", "ok");
+        vt && vt.reload(); renderKpi();
+      });
+      on(el, "click", "[data-new-srv]", () => {
+        const f = [
+          { key: "kind", label: "服务类型", type: "select", required: true, options: ["平台应用技术指导", "日常维护支撑", "系统日常技术维护"] },
+          { key: "target", label: "服务对象", required: true, placeholder: "例：党政办公室 / 招就科" },
+          { key: "desc", label: "运维与指导内容", type: "textarea", required: true, full: true }
+        ];
+        drawer({ title: "登记 5 年运维服务记录", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存归档", type: "primary", onClick: d => {
+          const v = readForm(d.body, f); if (!v) return false;
+          OPS_SERVICE.unshift({ id: "YW2026-" + String(OPS_SERVICE.length + 15), date: DATA.fmtDate(DATA.TODAY), kind: v.kind, target: v.target, desc: v.desc, sla: "即时响应", status: "已归档" });
+          STORE.log(actorName(), "登记门户运维服务", `${v.kind} · ${v.target}`);
+          toast("运维服务记录已归档", "ok"); st && st.reload(); renderKpi();
+        } }] });
+      });
+    }
+  });
 })();
 
 </script>
@@ -19848,16 +20245,33 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { id: "SYS-PORTAL", name: "智慧门户网站系统", mode: "栏目资讯与访问态势汇集", protocol: "共享数据中台视图", freq: "实时同步", tables: 6, todayRows: 312, totalRows: 96400, quality: 99.9, status: "运行正常", lastSync: "2026-12-04 16:29", owner: "党政办公室", fields: ["新闻公示与三审状态", "专业介绍与招生专栏", "站点安全访问日志", "服务通道访问热度"] }
   ];
 
+  const HUB_CATALOG = [
+    { id: "DM01", domain: "学生主数据域", tables: 6, fields: 94, src: "学籍档案 + 新生报名系统", rows: "5,312 人 / 118 班", std: "国标 JY/T 1001", quality: 99.9 },
+    { id: "DM02", domain: "教职工与组织域", tables: 4, fields: 62, src: "办公 OA 系统（每日同步）", rows: "386 人 / 15 科室系部", std: "国标 JY/T 1002", quality: 99.8 },
+    { id: "DM03", domain: "教学课程与成绩域", tables: 5, fields: 78, src: "课程/课表/成绩/教学评价", rows: "38 门课程 / 3,296 课时", std: "中职教学标准", quality: 99.6 },
+    { id: "DM04", domain: "实习就业专题域", tables: 6, fields: 86, src: "实习平台（打卡/周记/测评/考评）", rows: "1,842 在岗 / 126 企业", std: "教育部实习管理规定", quality: 99.5 },
+    { id: "DM05", domain: "一卡通与通行域", tables: 4, fields: 44, src: "校园一卡通系统（只读视图）", rows: "426.8 万条消费/通行", std: "校本主数据编码", quality: 99.8 },
+    { id: "DM06", domain: "后勤报修服务域", tables: 3, fields: 36, src: "校园报修系统（实时推送）", rows: "2.86 万单工单与评价", std: "后勤 SLA 指标", quality: 99.4 },
+    { id: "DM07", domain: "财务预算与收费域", tables: 4, fields: 52, src: "财务收费 / 预算 / 总账", rows: "7 批收费 / 8 部门预算", std: "政府会计制度", quality: 99.7 }
+  ];
+  const HUB_LOGS = [
+    { id: "ETL120401", time: "2026-12-04 16:28", sys: "校园报修系统", mode: "实时 Webhook", rows: 14, cost: "0.4s", err: 0, status: "成功" },
+    { id: "ETL120402", time: "2026-12-04 16:25", sys: "校园一卡通系统", mode: "5分钟增量 ETL", rows: 1246, cost: "1.8s", err: 0, status: "成功" },
+    { id: "ETL120403", time: "2026-12-04 16:15", sys: "办公 OA 系统", mode: "15分钟增量 API", rows: 28, cost: "0.9s", err: 0, status: "成功" },
+    { id: "ETL120404", time: "2026-12-04 12:00", sys: "新生报名系统", mode: "每日定时汇集", rows: 185, cost: "2.3s", err: 2, status: "告警（已清洗）" },
+    { id: "ETL120405", time: "2026-12-04 08:00", sys: "智慧门户网站系统", mode: "共享视图刷新", rows: 312, cost: "0.6s", err: 0, status: "成功" }
+  ];
+
   PC.page("stat/hub", {
     render(el) {
       el.innerHTML = `
         ${PC.header({
           title: "数据中台与系统集成汇集",
-          desc: "对接需求书第 3 项：构建统一智慧校园数据中台，完成报修、办公 OA、一卡通、新生报名、门户网站等 5 大既有子系统的数据梳理、标准治理与运行数据汇集",
+          desc: "对接需求书第 3 项：数据中台设计、运行数据汇集及报修、办公 OA、一卡通、新生报名、门户网站 5 大既有子系统数据梳理与实时同步监控",
           actions: `<button class="btn" data-go-ck>${icon("tv-2-line")}进入数据可视分析</button><button class="btn primary" data-sync-all>${icon("refresh-line")}全量汇集校验</button>`
         })}
         <div data-kpi></div>
-        <div class="card" data-tbl></div>`;
+        <div class="card" data-tabs></div>`;
       const renderKpi = () => {
         const totToday = HUB_SYSTEMS.reduce((s, x) => s + x.todayRows, 0);
         const totAll = HUB_SYSTEMS.reduce((s, x) => s + x.totalRows, 0);
@@ -19865,51 +20279,98 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "已集成既有子系统", value: HUB_SYSTEMS.length, unit: "个", icon: "links-line", foot: "报修 / OA / 一卡通 / 报名 / 门户" },
           { label: "今日汇集运行数据", value: fmt(totToday), unit: "条", icon: "database-2-line", foot: `累计汇聚 ${(totAll / 10000).toFixed(1)} 万条` },
-          { label: "数据标准校验通过率", value: avgQ, unit: "%", icon: "shield-check-line", foot: "统一学号/工号主数据口径" },
-          { label: "接口在线率", value: "100", unit: "%", icon: "heart-pulse-line", foot: "5 / 5 子系统心跳正常" }
+          { label: "中台标准主题域", value: HUB_CATALOG.length, unit: "大域", icon: "stack-line", foot: `32 张标准表 · 一致率 ${avgQ}%` },
+          { label: "接口实时在线率", value: "100", unit: "%", icon: "heart-pulse-line", foot: "5 / 5 子系统心跳正常" }
         ], 4);
       };
       renderKpi();
-      const t = table(el.querySelector("[data-tbl]"), {
-        rowKey: "id", pageSize: 10, data: HUB_SYSTEMS, pager: false,
-        toolbarLeft: `<b>校园既有子系统数据汇集清单</b><span class="muted" style="font-size:12px;margin-left:8px;">统一接入数据中台，为专题分析与领导驾驶舱供数</span>`,
-        columns: [
-          { title: "接入编号", width: 108, render: r => `<span class="num">${r.id}</span>` },
-          { title: "子系统名称", render: r => `<b>${esc(r.name)}</b>` },
-          { title: "集成与汇集模式", render: r => esc(r.mode) },
-          { title: "对接方式", render: r => `<span class="muted">${esc(r.protocol)}</span>` },
-          { title: "同步策略", render: r => `<span class="muted">${esc(r.freq)}</span>` },
-          { title: "今日汇集量", align: "right", render: r => `<span class="num">${fmt(r.todayRows)}</span>` },
-          { title: "数据质量", width: 140, render: r => UI.progress(r.quality, "ok") },
-          { title: "最近同步", render: r => `<span class="num muted">${r.lastSync.slice(5)}</span>` },
-          { title: "状态", render: r => tag(r.status, "ok") },
-          { title: "操作", cls: "c-ops", render: () => ops([{ op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
-        ],
-        onRowClick: r => openHubSys(r),
-        onOp: (op, r) => {
-          if (op === "sync") {
-            r.lastSync = nowStr();
-            r.todayRows += 12;
-            STORE.log(OP, "子系统数据汇集同步", `${r.name} 新增 12 条`);
-            toast(`${r.name} 增量汇集完成，主数据校验一致`, "ok");
-            t.reload(); renderKpi();
-          } else openHubSys(r);
+      let t = null, lt = null;
+      UI.tabs(el.querySelector("[data-tabs]"), [
+        {
+          key: "sys", label: "5 大既有子系统汇集", badge: String(HUB_SYSTEMS.length),
+          render(box) {
+            t = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => HUB_SYSTEMS, pager: false,
+              toolbarLeft: `<b>校园既有子系统数据汇集清单</b><span class="muted" style="font-size:12px;margin-left:8px;">统一接入数据中台，为专题分析与领导驾驶舱供数</span>`,
+              columns: [
+                { title: "接入编号", width: 108, render: r => `<span class="num">${r.id}</span>` },
+                { title: "子系统名称", render: r => `<b>${esc(r.name)}</b>` },
+                { title: "集成与汇集模式", render: r => esc(r.mode) },
+                { title: "对接方式", render: r => `<span class="muted">${esc(r.protocol)}</span>` },
+                { title: "同步策略", render: r => `<span class="muted">${esc(r.freq)}</span>` },
+                { title: "今日汇集量", align: "right", render: r => `<span class="num">${fmt(r.todayRows)}</span>` },
+                { title: "数据质量", width: 140, render: r => UI.progress(r.quality, "ok") },
+                { title: "最近同步", render: r => `<span class="num muted">${r.lastSync.slice(5)}</span>` },
+                { title: "状态", render: r => tag(r.status, "ok") },
+                { title: "操作", cls: "c-ops", render: () => ops([{ op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
+              ],
+              onRowClick: r => openHubSys(r),
+              onOp: (op, r) => {
+                if (op === "sync") {
+                  r.lastSync = nowStr();
+                  r.todayRows += 12;
+                  HUB_LOGS.unshift({ id: "ETL" + String(Date.now()).slice(-6), time: nowStr(), sys: r.name, mode: "手工触发增量", rows: 12, cost: "0.5s", err: 0, status: "成功" });
+                  STORE.log(OP, "子系统数据汇集同步", `${r.name} 新增 12 条`);
+                  toast(`${r.name} 增量汇集完成，主数据校验一致`, "ok");
+                  t.reload(); lt && lt.reload(); renderKpi();
+                } else openHubSys(r);
+              }
+            });
+          }
+        },
+        {
+          key: "cat", label: "数据中台主数据目录", badge: String(HUB_CATALOG.length),
+          render(box) {
+            table(box, {
+              rowKey: "id", pageSize: 10, data: HUB_CATALOG, pager: false,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">按统一学号、工号、部门编码主数据标准设计 7 大数据域，消除跨系统孤岛</span>`,
+              columns: [
+                { title: "域编码", width: 76, render: r => `<span class="num">${r.id}</span>` },
+                { title: "中台数据域", render: r => `<b>${esc(r.domain)}</b>` },
+                { title: "标准表 / 字段", render: r => `<span class="num">${r.tables} 表 / ${r.fields} 字段</span>` },
+                { title: "主要来源系统", render: r => esc(r.src) },
+                { title: "当前资产规模", render: r => `<span class="num">${esc(r.rows)}</span>` },
+                { title: "遵循标准", render: r => tag(r.std, "brand") },
+                { title: "质量评分", width: 130, render: r => UI.progress(r.quality, "ok") }
+              ]
+            });
+          }
+        },
+        {
+          key: "logs", label: "运行汇集同步日志",
+          render(box) {
+            lt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => HUB_LOGS, pager: false,
+              filters: [{ key: "sys", label: "子系统", type: "select", options: HUB_SYSTEMS.map(x => x.name), width: 160 }],
+              columns: [
+                { title: "批次号", width: 108, render: r => `<span class="num">${r.id}</span>` },
+                { title: "同步时间", width: 140, render: r => `<span class="num">${r.time}</span>` },
+                { title: "来源子系统", render: r => `<b>${esc(r.sys)}</b>` },
+                { title: "汇集模式", render: r => `<span class="muted">${esc(r.mode)}</span>` },
+                { title: "写入条数", align: "right", render: r => `<span class="num">${fmt(r.rows)}</span>` },
+                { title: "耗时", align: "right", render: r => `<span class="num muted">${r.cost}</span>` },
+                { title: "异常清洗", align: "right", render: r => r.err ? tag(r.err + " 条已清洗", "warn") : `<span class="muted">0</span>` },
+                { title: "状态", render: r => tag(r.status, r.status === "成功" ? "ok" : "warn") }
+              ]
+            });
+          }
         }
-      });
+      ]);
       function openHubSys(r) {
         drawer({
           title: `数据汇集配置 · ${esc(r.name)}`, width: 660,
           body: `${desc([["系统编号", r.id], ["归口科室", esc(r.owner)], ["集成模式", esc(r.mode), true], ["通信协议", esc(r.protocol)], ["同步频率", esc(r.freq)], ["梳理数据表", r.tables + " 张标准表"], ["累计汇集量", fmt(r.totalRows) + " 条"], ["数据质量评分", r.quality + "%"], ["最近成功同步", r.lastSync]])}
             <div class="card mt12"><div class="card-hd"><h3>已梳理并汇集的核心数据主题</h3></div><div class="card-bd"><div class="row wrap" style="gap:8px;">${r.fields.map(f => tag(f, "brand")).join("")}</div><div class="muted mt12" style="font-size:12px;">通过统一身份主数据（学号 / 工号 / 部门编码）清洗映射后写入校园数据中台，支撑多专题可视分析与上级数据上报。</div></div></div>`,
-          footer: [{ text: "关闭" }, { text: "立即测试汇集", type: "primary", onClick: () => { r.lastSync = nowStr(); r.todayRows += 8; STORE.log(OP, "测试数据汇集", r.name); toast(`${r.name} 连通性与字段校验通过`, "ok"); t.reload(); renderKpi(); } }]
+          footer: [{ text: "关闭" }, { text: "立即测试汇集", type: "primary", onClick: () => { r.lastSync = nowStr(); r.todayRows += 8; HUB_LOGS.unshift({ id: "ETL" + String(Date.now()).slice(-6), time: nowStr(), sys: r.name, mode: "单系统连通测试", rows: 8, cost: "0.4s", err: 0, status: "成功" }); STORE.log(OP, "测试数据汇集", r.name); toast(`${r.name} 连通性与字段校验通过`, "ok"); t && t.reload(); lt && lt.reload(); renderKpi(); } }]
         });
       }
       UI.on(el, "click", "[data-go-ck]", () => App.go("cockpit"));
       UI.on(el, "click", "[data-sync-all]", () => {
         HUB_SYSTEMS.forEach(s => { s.lastSync = nowStr(); s.todayRows += 15; });
+        HUB_LOGS.unshift({ id: "ETL" + String(Date.now()).slice(-6), time: nowStr(), sys: "全校 5 大子系统", mode: "全量汇集校验", rows: 75, cost: "2.1s", err: 0, status: "成功" });
         STORE.log(OP, "数据中台全量汇集校验", "5 大既有子系统全部校验通过");
         toast("5 大校园子系统全量汇集校验完成，数据一致性 99.5%", "ok");
-        t.reload(); renderKpi();
+        t && t.reload(); lt && lt.reload(); renderKpi();
       });
     }
   });
@@ -21350,23 +21811,38 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           key: "djbh", label: "等保二级测评整改",
           render(box) {
             const ITEMS = [
-              { id: "DJ01", phase: "定级备案", name: "智慧校园平台等保二级定级报告与公安备案", owner: "信息中心", status: "已完成", note: "备案证明已归档，定级 S2A2G2" },
-              { id: "DJ02", phase: "主机与数据库加固", name: "Linux 主机基线加固、数据库审计与最小权限配置", owner: "信息中心 / 实施团队", status: "已完成", note: "禁用 root 远程登录，开启连接加密" },
-              { id: "DJ03", phase: "数据安全保护", name: "师生敏感字段 SM4 加密存储 + 定时异地容灾备份", owner: "安全保密员", status: "已完成", note: "每日增量 + 每周全量加密备份" },
-              { id: "DJ04", phase: "安全监测与应急", name: "WAF 防护、日志集中留存 ≥180 天与应急演练预案", owner: "信息中心", status: "进行中", note: "已完成预案编制，计划本月演练" },
-              { id: "DJ05", phase: "初测与漏洞整改", name: "第三方等保机构初测 + 系统/中间件/应用漏洞闭环整改", owner: "测评机构 / 实施团队", status: "待复测", note: "初测发现 3 项中低危配置项，已全部整改待复测" }
+              { id: "DJ01", phase: "防护体系建设", name: "智慧校园平台网络安全防护体系建设（边界隔离、WAF、访问控制）", owner: "信息中心 / 实施团队", status: "已完成", note: "完成安全域划分与边界策略上线" },
+              { id: "DJ02", phase: "主机安全加固", name: "应用与数据库服务器 Linux 主机基线加固与最小权限配置", owner: "信息中心 / 实施团队", status: "已完成", note: "禁用 root 远程登录，SSH 密钥认证" },
+              { id: "DJ03", phase: "数据安全保护", name: "师生敏感信息 SM4 加密存储、传输 TLS1.3 及定时异地备份", owner: "安全保密员", status: "已完成", note: "每日增量 + 每周全量加密容灾备份" },
+              { id: "DJ04", phase: "监测与应急响应", name: "安全监测告警、日志审计留存 ≥180 天与应急响应预案演练", owner: "安全审计员 / 信息中心", status: "已完成", note: "已接入集中日志平台并通过演练" },
+              { id: "DJ05", phase: "定级备案", name: "网络安全等级保护二级定级报告专家评审与公安机关备案", owner: "信息中心", status: "已完成", note: "定级 S2A2G2，备案证明已归档" },
+              { id: "DJ06", phase: "安全管理制度", name: "完善网络安全管理制度、机房运维规范与三员分立岗位职责", owner: "党政办 / 信息中心", status: "已完成", note: "制度汇编 12 项已发文执行" },
+              { id: "DJ07", phase: "初测漏洞整改", name: "系统、数据库、中间件、应用四层安全漏洞初测发现与闭环整改", owner: "实施团队 / 厂商", status: "已整改待复测", note: "初测 4 项中低危（中间件版本/数据库口令/CSP 头/会话超时）全部修复" },
+              { id: "DJ08", phase: "等保二级复测", name: "第三方测评机构等保二级复测与正式测评报告出具", owner: "第三方等保测评机构", status: "待复测", note: "预约本月完成复测并出具合格报告" }
             ];
-            table(box, {
+            const dt = table(box, {
               rowKey: "id", pageSize: 10, data: ITEMS, pager: false,
-              toolbarLeft: `<span class="muted" style="font-size:12px;">对应需求书第 7 项：网络安全等级保护二级定级备案、加固、初测复测与漏洞整改闭环</span>`,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">对照需求书第 7 项全条款：防护体系、主机加固、数据保护、监测应急、定级备案、制度完善、四层漏洞整改与初复测</span>`,
+              toolbar: `<button class="btn sm" data-dj-exp>${icon("download-2-line")}导出等保合规材料包</button>`,
               columns: [
-                { title: "编号", width: 70, render: r => `<span class="num">${r.id}</span>` },
-                { title: "阶段", width: 130, render: r => tag(r.phase, "brand") },
-                { title: "建设与整改项", render: r => `<b>${esc(r.name)}</b>` },
-                { title: "责任方", width: 140, render: r => esc(r.owner) },
-                { title: "状态", width: 92, render: r => tag(r.status, r.status === "已完成" ? "ok" : r.status === "待复测" ? "accent" : "warn") },
-                { title: "进展说明", render: r => `<span class="muted">${esc(r.note)}</span>` }
-              ]
+                { title: "编号", width: 68, render: r => `<span class="num">${r.id}</span>` },
+                { title: "建设条款", width: 120, render: r => tag(r.phase, "brand") },
+                { title: "建设与整改内容", render: r => `<b>${esc(r.name)}</b>` },
+                { title: "责任方", width: 145, render: r => esc(r.owner) },
+                { title: "状态", width: 108, render: r => tag(r.status, r.status === "已完成" || r.status === "复测通过" ? "ok" : r.status === "已整改待复测" ? "accent" : "warn") },
+                { title: "进展说明", render: r => `<span class="muted">${esc(r.note)}</span>` },
+                { title: "操作", cls: "c-ops", render: r => r.status !== "已完成" && r.status !== "复测通过" ? ops([{ op: "ok", text: "标记通过" }]) : `<span class="muted">—</span>` }
+              ],
+              onOp: (op, r) => {
+                r.status = "复测通过";
+                STORE.log("安全保密员(张*安)", "确认等保二级复测项通过", `${r.id} ${r.phase}`);
+                toast(`${r.id} ${r.phase} 已标记复测通过`, "ok");
+                dt.reload();
+              }
+            });
+            UI.on(box, "click", "[data-dj-exp]", () => {
+              STORE.log("信息中心(陈*工)", "导出等保二级合规材料包", "定级备案 + 四层漏洞整改 + 制度汇编");
+              toast("已导出《河源理工学校等保二级建设与整改材料包.zip》", "ok");
             });
           }
         },
@@ -21382,7 +21858,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             ];
             table(box, {
               rowKey: "id", pageSize: 10, data: LIC, pager: false,
-              toolbarLeft: `<span class="muted" style="font-size:12px;">对应需求书第 5 项：全校 <b>128 台</b>办公电脑办公软件正版化授权台账（激活率 100%）</span>`,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">对照需求书第 5 项：全校 <b>128 台</b>办公电脑办公软件正版化授权台账（激活率 100%）</span>`,
+              toolbar: `<button class="btn sm" data-lic-chk>${icon("shield-check-line")}核验 128 台激活</button><button class="btn sm primary" data-lic-exp>${icon("download-2-line")}导出正版化验收清册</button>`,
               columns: [
                 { title: "批次", width: 70, render: r => `<span class="num">${r.id}</span>` },
                 { title: "使用科室 / 专业部", render: r => `<b>${esc(r.dept)}</b>` },
@@ -21392,6 +21869,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
                 { title: "授权有效期", render: r => `<span class="num muted">${r.expire}</span>` },
                 { title: "核验状态", render: r => tag(r.status, "ok") }
               ]
+            });
+            UI.on(box, "click", "[data-lic-chk]", () => {
+              STORE.log("信息中心(陈*工)", "核验 128 台办公软件正版激活", "128 / 128 台全部合规激活");
+              toast("已在线核验全部 128 台办公电脑授权，100% 正版激活无异常", "ok");
+            });
+            UI.on(box, "click", "[data-lic-exp]", () => {
+              STORE.log("信息中心(陈*工)", "导出软件正版化验收清册", "128 台办公电脑授权清单");
+              toast("已导出《128台办公电脑软件正版化验收清册.xlsx》", "ok");
             });
           }
         }
@@ -24884,7 +25369,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           <div class="pt-bar-cms">
             ${isStdPortal ? "" : `<button class="btn sm" data-cms-go="cms/layout">${icon("layout-grid-line")}装修此页</button>`}
             <button class="btn sm" data-cms-go="cms/articles">${icon("article-line")}发布文章</button>
-            ${isStdPortal ? `<button class="btn sm" data-cms-go="cms/channels">${icon("shield-check-line")}运维巡检</button>` : `<button class="btn sm" data-cms-go="cms/media">${icon("tv-2-line")}大屏总控</button>`}
+            ${isStdPortal ? `<button class="btn sm" data-cms-go="cms/ops">${icon("shield-check-line")}安全与5年运维</button>` : `<button class="btn sm" data-cms-go="cms/media">${icon("tv-2-line")}大屏总控</button>`}
           </div>
           <span class="grow"></span>
           <div class="btn-group">
@@ -25283,13 +25768,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   // 建设范围（严格对照《建设函附件》7 项 + 双版本/预算边界记录）
   // =========================================================
   const STD_ITEMS = [
-    ["1", "学生综合管理子系统", "学生管理、成绩管理、日常管理（请假/德育/奖惩）、课程管理、课表管理、班级管理、教师管理、教学评价（8 大模块全齐）", ["pc:stu/list", "pc:edu/course", "pc:edu/teacher", "pc:edu/timetable", "pc:edu/score", "pc:xg/leave"]],
-    ["2", "学生实习信息化管理平台", "移动小程序 + PC 统一后台：通知公告、即时通讯、签到定位、日志管理、在线测评、考勤管理、实习考评、校企互动、就业跟踪、毕业生质量报告", ["pc:intern/post", "pc:intern/agreement", "pc:intern/process", "pc:intern/comm", "pc:intern/exam", "pc:intern/report"]],
-    ["3", "校园系统集成数据汇集", "数据中台设计、运行数据汇集、数据可视分析及子专题建设；集成和优化报修系统（全校师生报修、总务派单、维修工接单完工评价）、办公 OA、一卡通、新生报名、门户网站数据汇集", ["pc:stat/hub", "pc:svc/repair", "mp:worker", "cockpit"]],
-    ["4", "财务管理系统", "学校收费项目、批次导入（筛选置于统计上方 + 按日/周/月统计趋势与汇总表）、缴费明细、对账催缴，并预留与学校财务核算全流程对接", ["pc:fee/batch", "pc:fee/detail", "pc:fee/recon"]],
-    ["5", "软件正版化建设", "128 台办公电脑办公软件正版化采购、分发激活与资产台账核验", ["pc:sys/audit"]],
-    ["6", "智慧门户网站升级与运维（5年）", "门户页面设计优化、响应式适配、性能优化与安全防护、漏洞修复、新闻栏目日常维护支撑", ["portal", "pc:cms/articles", "pc:cms/channels"]],
-    ["7", "网络安全等级保护测评及建设", "网络安全防护体系、主机加固、数据保护、监测与应急响应、等保二级定级备案、初测/复测及系统/数据库/中间件/应用漏洞整改", ["pc:sys/audit", "security"]]
+    ["1", "学生综合管理子系统", "学生管理、成绩管理、日常管理（请假/德育量化/奖惩）、课程管理、课表管理、班级管理、教师管理、教学评价（8 大模块全齐）", ["pc:stu/list", "pc:edu/course", "pc:edu/teacher", "pc:edu/timetable", "pc:edu/score", "pc:xg/leave"]],
+    ["2", "学生实习信息化管理平台", "移动小程序 + PC 统一后台：通知公告、即时通讯（含师生与企业导师）、签到定位、日志管理、在线测评、月度考勤管理、实习考评、校企互动、就业跟踪、毕业生质量报告", ["pc:intern/post", "pc:intern/agreement", "pc:intern/process", "pc:intern/comm", "pc:intern/exam", "pc:intern/report"]],
+    ["3", "校园系统集成数据汇集", "数据中台 7 大主数据域 + 运行汇集同步监控；集成优化报修系统（师生报修/总务派单/维修工完工）、办公 OA、一卡通、新生报名汇集、门户网站 5 大子系统及专题可视分析", ["pc:stat/hub", "pc:svc/repair", "pc:enroll/apply", "mp:worker", "cockpit"]],
+    ["4", "财务管理系统", "学校财务全流程管理：收费项目、批次导入（筛选置顶 + 按日/周/月统计）、缴费明细、对账催缴、部门预算与经费报销审批、收支总账与财务报表", ["pc:fee/batch", "pc:fee/budget", "pc:fee/ledger", "pc:fee/recon"]],
+    ["5", "软件正版化建设", "全校 128 台办公电脑办公软件正版化授权分发、在线激活核验与资产验收清册导出", ["pc:sys/audit"]],
+    ["6", "智慧门户网站升级与运维（5年）", "门户页面设计优化、性能优化、安全防护测评与漏洞修复、安全防护软件更新、5 年日常维护支撑与平台应用技术指导服务", ["portal", "pc:cms/articles", "pc:cms/ops"]],
+    ["7", "网络安全等级保护测评及建设", "安全防护体系建设、主机加固、数据保护、监测应急、定级备案、安全管理制度完善、系统/数据库/中间件/应用四层漏洞整改与等保二级初复测", ["pc:sys/audit", "security"]]
   ];
   const OVER_SCOPE = [
     ["企业外部协同账号运维", "取消独立企业 Web 端；日常企业/岗位/协议由校方在统一 PC 后台代维护。若后续企业确需派专人维护，仅在统一后台按企业数据范围赋权开通，明确记录为【不在本期预算范围内】", "预算外选配", ["pc:sys/role", "pc:intern/post"]],

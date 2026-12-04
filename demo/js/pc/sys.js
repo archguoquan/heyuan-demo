@@ -1319,23 +1319,38 @@
           key: "djbh", label: "等保二级测评整改",
           render(box) {
             const ITEMS = [
-              { id: "DJ01", phase: "定级备案", name: "智慧校园平台等保二级定级报告与公安备案", owner: "信息中心", status: "已完成", note: "备案证明已归档，定级 S2A2G2" },
-              { id: "DJ02", phase: "主机与数据库加固", name: "Linux 主机基线加固、数据库审计与最小权限配置", owner: "信息中心 / 实施团队", status: "已完成", note: "禁用 root 远程登录，开启连接加密" },
-              { id: "DJ03", phase: "数据安全保护", name: "师生敏感字段 SM4 加密存储 + 定时异地容灾备份", owner: "安全保密员", status: "已完成", note: "每日增量 + 每周全量加密备份" },
-              { id: "DJ04", phase: "安全监测与应急", name: "WAF 防护、日志集中留存 ≥180 天与应急演练预案", owner: "信息中心", status: "进行中", note: "已完成预案编制，计划本月演练" },
-              { id: "DJ05", phase: "初测与漏洞整改", name: "第三方等保机构初测 + 系统/中间件/应用漏洞闭环整改", owner: "测评机构 / 实施团队", status: "待复测", note: "初测发现 3 项中低危配置项，已全部整改待复测" }
+              { id: "DJ01", phase: "防护体系建设", name: "智慧校园平台网络安全防护体系建设（边界隔离、WAF、访问控制）", owner: "信息中心 / 实施团队", status: "已完成", note: "完成安全域划分与边界策略上线" },
+              { id: "DJ02", phase: "主机安全加固", name: "应用与数据库服务器 Linux 主机基线加固与最小权限配置", owner: "信息中心 / 实施团队", status: "已完成", note: "禁用 root 远程登录，SSH 密钥认证" },
+              { id: "DJ03", phase: "数据安全保护", name: "师生敏感信息 SM4 加密存储、传输 TLS1.3 及定时异地备份", owner: "安全保密员", status: "已完成", note: "每日增量 + 每周全量加密容灾备份" },
+              { id: "DJ04", phase: "监测与应急响应", name: "安全监测告警、日志审计留存 ≥180 天与应急响应预案演练", owner: "安全审计员 / 信息中心", status: "已完成", note: "已接入集中日志平台并通过演练" },
+              { id: "DJ05", phase: "定级备案", name: "网络安全等级保护二级定级报告专家评审与公安机关备案", owner: "信息中心", status: "已完成", note: "定级 S2A2G2，备案证明已归档" },
+              { id: "DJ06", phase: "安全管理制度", name: "完善网络安全管理制度、机房运维规范与三员分立岗位职责", owner: "党政办 / 信息中心", status: "已完成", note: "制度汇编 12 项已发文执行" },
+              { id: "DJ07", phase: "初测漏洞整改", name: "系统、数据库、中间件、应用四层安全漏洞初测发现与闭环整改", owner: "实施团队 / 厂商", status: "已整改待复测", note: "初测 4 项中低危（中间件版本/数据库口令/CSP 头/会话超时）全部修复" },
+              { id: "DJ08", phase: "等保二级复测", name: "第三方测评机构等保二级复测与正式测评报告出具", owner: "第三方等保测评机构", status: "待复测", note: "预约本月完成复测并出具合格报告" }
             ];
-            table(box, {
+            const dt = table(box, {
               rowKey: "id", pageSize: 10, data: ITEMS, pager: false,
-              toolbarLeft: `<span class="muted" style="font-size:12px;">对应需求书第 7 项：网络安全等级保护二级定级备案、加固、初测复测与漏洞整改闭环</span>`,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">对照需求书第 7 项全条款：防护体系、主机加固、数据保护、监测应急、定级备案、制度完善、四层漏洞整改与初复测</span>`,
+              toolbar: `<button class="btn sm" data-dj-exp>${icon("download-2-line")}导出等保合规材料包</button>`,
               columns: [
-                { title: "编号", width: 70, render: r => `<span class="num">${r.id}</span>` },
-                { title: "阶段", width: 130, render: r => tag(r.phase, "brand") },
-                { title: "建设与整改项", render: r => `<b>${esc(r.name)}</b>` },
-                { title: "责任方", width: 140, render: r => esc(r.owner) },
-                { title: "状态", width: 92, render: r => tag(r.status, r.status === "已完成" ? "ok" : r.status === "待复测" ? "accent" : "warn") },
-                { title: "进展说明", render: r => `<span class="muted">${esc(r.note)}</span>` }
-              ]
+                { title: "编号", width: 68, render: r => `<span class="num">${r.id}</span>` },
+                { title: "建设条款", width: 120, render: r => tag(r.phase, "brand") },
+                { title: "建设与整改内容", render: r => `<b>${esc(r.name)}</b>` },
+                { title: "责任方", width: 145, render: r => esc(r.owner) },
+                { title: "状态", width: 108, render: r => tag(r.status, r.status === "已完成" || r.status === "复测通过" ? "ok" : r.status === "已整改待复测" ? "accent" : "warn") },
+                { title: "进展说明", render: r => `<span class="muted">${esc(r.note)}</span>` },
+                { title: "操作", cls: "c-ops", render: r => r.status !== "已完成" && r.status !== "复测通过" ? ops([{ op: "ok", text: "标记通过" }]) : `<span class="muted">—</span>` }
+              ],
+              onOp: (op, r) => {
+                r.status = "复测通过";
+                STORE.log("安全保密员(张*安)", "确认等保二级复测项通过", `${r.id} ${r.phase}`);
+                toast(`${r.id} ${r.phase} 已标记复测通过`, "ok");
+                dt.reload();
+              }
+            });
+            UI.on(box, "click", "[data-dj-exp]", () => {
+              STORE.log("信息中心(陈*工)", "导出等保二级合规材料包", "定级备案 + 四层漏洞整改 + 制度汇编");
+              toast("已导出《河源理工学校等保二级建设与整改材料包.zip》", "ok");
             });
           }
         },
@@ -1351,7 +1366,8 @@
             ];
             table(box, {
               rowKey: "id", pageSize: 10, data: LIC, pager: false,
-              toolbarLeft: `<span class="muted" style="font-size:12px;">对应需求书第 5 项：全校 <b>128 台</b>办公电脑办公软件正版化授权台账（激活率 100%）</span>`,
+              toolbarLeft: `<span class="muted" style="font-size:12px;">对照需求书第 5 项：全校 <b>128 台</b>办公电脑办公软件正版化授权台账（激活率 100%）</span>`,
+              toolbar: `<button class="btn sm" data-lic-chk>${icon("shield-check-line")}核验 128 台激活</button><button class="btn sm primary" data-lic-exp>${icon("download-2-line")}导出正版化验收清册</button>`,
               columns: [
                 { title: "批次", width: 70, render: r => `<span class="num">${r.id}</span>` },
                 { title: "使用科室 / 专业部", render: r => `<b>${esc(r.dept)}</b>` },
@@ -1361,6 +1377,14 @@
                 { title: "授权有效期", render: r => `<span class="num muted">${r.expire}</span>` },
                 { title: "核验状态", render: r => tag(r.status, "ok") }
               ]
+            });
+            UI.on(box, "click", "[data-lic-chk]", () => {
+              STORE.log("信息中心(陈*工)", "核验 128 台办公软件正版激活", "128 / 128 台全部合规激活");
+              toast("已在线核验全部 128 台办公电脑授权，100% 正版激活无异常", "ok");
+            });
+            UI.on(box, "click", "[data-lic-exp]", () => {
+              STORE.log("信息中心(陈*工)", "导出软件正版化验收清册", "128 台办公电脑授权清单");
+              toast("已导出《128台办公电脑软件正版化验收清册.xlsx》", "ok");
             });
           }
         }

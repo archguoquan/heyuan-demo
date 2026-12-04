@@ -3488,4 +3488,116 @@
       on(el, "click", "[data-go-ai]", () => App.go("portal", "ai"));
     }
   });
+
+  // =========================================================
+  // 10. 门户性能安全与 5 年运维台账（cms/ops · 对照需求书第 6 项）
+  // =========================================================
+  const OPS_VULNS = [
+    { id: "LD2026-01", date: "2026-12-02", type: "安全防护软件更新", title: "WAF 防护规则库升级至 v2026.12，拦截恶意爬虫与 SQL 注入探测", level: "中危预防", status: "已完成", timeCost: "15 分钟" },
+    { id: "LD2026-02", date: "2026-11-26", type: "安全漏洞修复", title: "富文本附件预览接口 Content-Security-Policy 响应头加固", level: "中危", status: "已复测关闭", timeCost: "2 小时" },
+    { id: "LD2026-03", date: "2026-11-14", type: "性能优化", title: "官网首页图片 WebP 压缩与静态资源 Gzip/强缓存优化（首屏降至 186ms）", level: "性能调优", status: "已验证生效", timeCost: "4 小时" },
+    { id: "LD2026-04", date: "2026-10-28", type: "安全防护测评", title: "月度渗透扫描与全站 HTTPS / TLS 1.3 证书链安全核查", level: "常规巡检", status: "0 高危通过", timeCost: "1 小时" }
+  ];
+  const OPS_SERVICE = [
+    { id: "YW2026-12", date: "2026-12-03", kind: "平台应用技术指导", target: "党政办与 5 大专业部信息员（18 人）", desc: "门户新闻发布、专栏排版与公示附件脱敏规范实操培训", sla: "现场+线上", status: "已归档" },
+    { id: "YW2026-11", date: "2026-11-20", kind: "日常维护支撑", target: "www.hylgxx.net 主站与招生专栏", desc: "2026 秋季技能竞赛专题页面结构优化与手机端自适应巡检", sla: "2 小时响应", status: "已验收" },
+    { id: "YW2026-10", date: "2026-10-15", kind: "系统日常技术维护", target: "数据库与附件存储节点", desc: "门户数据库慢查询索引优化与异地备份恢复演练", sla: "零中断", status: "已验收" }
+  ];
+
+  PC.page("cms/ops", {
+    render(el) {
+      el.innerHTML = `
+        ${PC.header({
+          title: "门户安全与 5 年运维",
+          desc: "对照需求书第 6 项（5 年期）：全面记录页面设计优化、性能优化、安全防护测评、安全漏洞修复、防护软件更新及日常技术指导支撑",
+          actions: `<button class="btn" data-go-portal>${icon("global-line")}查看官网运行</button><button class="btn" data-new-srv>${icon("add-line")}登记运维服务</button><button class="btn primary" data-scan>${icon("shield-check-line")}立即安全与性能巡检</button>`
+        })}
+        <div data-kpi></div>
+        <div class="card" data-tabs></div>`;
+
+      const renderKpi = () => {
+        $("[data-kpi]", el).innerHTML = kpis([
+          { label: "5 年运维服务周期", value: "2026–2031", icon: "calendar-check-line", foot: "合同期 5 年 · 7×24h 监测" },
+          { label: "官网可用率 / 响应", value: "99.98%", icon: "heart-pulse-line", foot: "首屏平均耗时 186 ms" },
+          { label: "安全漏洞修复闭环", value: "100%", icon: "shield-check-line", foot: `累计防护更新与修复 ${OPS_VULNS.length} 次` },
+          { label: "应用技术指导服务", value: OPS_SERVICE.length, unit: "次", icon: "book-open-line", foot: "覆盖党政办及各专业部信息员" }
+        ], 4);
+      };
+      renderKpi();
+
+      let vt = null, st = null;
+      tabs($("[data-tabs]", el), [
+        {
+          key: "sec", label: "安全防护与漏洞修复", badge: String(OPS_VULNS.length),
+          render(box) {
+            vt = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => OPS_VULNS, pager: false,
+              columns: [
+                { title: "编号", width: 96, render: r => `<span class="num">${r.id}</span>` },
+                { title: "日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+                { title: "维护类别", width: 130, render: r => tag(r.type, r.type.includes("漏洞") ? "accent" : "brand") },
+                { title: "整改与防护内容", render: r => `<b>${esc(r.title)}</b>` },
+                { title: "级别", width: 92, render: r => tag(r.level, r.level === "中危" ? "warn" : "") },
+                { title: "处置耗时", width: 88, render: r => `<span class="muted">${esc(r.timeCost)}</span>` },
+                { title: "结果", width: 100, render: r => tag(r.status, "ok") }
+              ]
+            });
+          }
+        },
+        {
+          key: "perf", label: "性能优化与健康监测",
+          render(box) {
+            box.innerHTML = `<div class="card-bd">
+              ${desc([
+                ["页面设计优化", "响应式桌面/移动双端适配、无障碍大字号阅读与清晰信息层级（按河源理工官网重构）", true],
+                ["首屏加载耗时", "<b class='num' style='color:var(--ok)'>186 ms</b>（优化前 1,120 ms，压缩静态资源与图片延迟加载）"],
+                ["并发承压能力", "<b class='num'>3,000 QPS</b>（招生放榜与报到高峰期压测通过）"],
+                ["安全防护软件", "WAF 防火墙规则自动更新 + 防篡改文件指纹校验 + HTTPS 全站强制加密"],
+                ["备份与容灾", "每日定时增量备份 + 每周全量异地冷备，RPO ≤ 1 小时"],
+                ["服务 SLA 承诺", "5 年运维期内：严重故障 15 分钟响应、2 小时内修复，季度出具安全运维月报", true]
+              ])}
+            </div>`;
+          }
+        },
+        {
+          key: "srv", label: "日常维护与技术指导", badge: String(OPS_SERVICE.length),
+          render(box) {
+            st = table(box, {
+              rowKey: "id", pageSize: 10, dataFn: () => OPS_SERVICE, pager: false,
+              columns: [
+                { title: "工单号", width: 96, render: r => `<span class="num">${r.id}</span>` },
+                { title: "日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
+                { title: "服务类别", width: 136, render: r => tag(r.kind, "brand") },
+                { title: "服务对象", render: r => esc(r.target) },
+                { title: "维护与指导内容", render: r => `<b>${esc(r.desc)}</b>` },
+                { title: "响应时效", width: 96, render: r => `<span class="muted">${esc(r.sla)}</span>` },
+                { title: "状态", width: 86, render: r => tag(r.status, "ok") }
+              ]
+            });
+          }
+        }
+      ]);
+
+      on(el, "click", "[data-go-portal]", () => App.go("portal"));
+      on(el, "click", "[data-scan]", () => {
+        OPS_VULNS.unshift({ id: "LD2026-" + String(OPS_VULNS.length + 1).padStart(2, "0"), date: DATA.fmtDate(DATA.TODAY), type: "安全防护测评", title: "即时全站安全扫描 + 首屏响应监测（182ms，0 高中危漏洞）", level: "常规巡检", status: "0 高危通过", timeCost: "2 分钟" });
+        STORE.log(actorName(), "执行官网安全与性能巡检", "www.hylgxx.net 0 高危漏洞");
+        toast("安全防护与性能巡检完成：0 漏洞，响应 182ms", "ok");
+        vt && vt.reload(); renderKpi();
+      });
+      on(el, "click", "[data-new-srv]", () => {
+        const f = [
+          { key: "kind", label: "服务类型", type: "select", required: true, options: ["平台应用技术指导", "日常维护支撑", "系统日常技术维护"] },
+          { key: "target", label: "服务对象", required: true, placeholder: "例：党政办公室 / 招就科" },
+          { key: "desc", label: "运维与指导内容", type: "textarea", required: true, full: true }
+        ];
+        drawer({ title: "登记 5 年运维服务记录", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存归档", type: "primary", onClick: d => {
+          const v = readForm(d.body, f); if (!v) return false;
+          OPS_SERVICE.unshift({ id: "YW2026-" + String(OPS_SERVICE.length + 15), date: DATA.fmtDate(DATA.TODAY), kind: v.kind, target: v.target, desc: v.desc, sla: "即时响应", status: "已归档" });
+          STORE.log(actorName(), "登记门户运维服务", `${v.kind} · ${v.target}`);
+          toast("运维服务记录已归档", "ok"); st && st.reload(); renderKpi();
+        } }] });
+      });
+    }
+  });
 })();
