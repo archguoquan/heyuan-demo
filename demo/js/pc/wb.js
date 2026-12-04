@@ -21,20 +21,45 @@
       const n = PC.scopeNum;
       const curUser = (PC.persona && PC.persona().user) || PERSONS.officer.name;
       const curRole = (PC.persona && PC.persona().role) || PERSONS.officer.dept;
+      const isStd = !!(window.App && App.isStandard && App.isStandard());
+      const canMixIntern = !(PC.perm && (PC.perm.isTeacher() || PC.perm.current().level === "company"));
+      const quickItems = (isStd ? [
+        ["file-excel-2-line", "实习安排导入(混合企业)", "__imp_mixed__"],
+        ["contract-line", "三方协议与在岗", "intern/agreement"],
+        ["building-line", "合作企业库", "intern/company"],
+        ["file-list-3-line", "假条审批", "xg/leave"],
+        ["medal-line", "德育量化", "xg/moral"],
+        ["user-3-line", "学籍档案", "stu/list"],
+        ["calendar-schedule-line", "课表管理", "edu/timetable"],
+        ["flow-chart", "OA 审批中心", "oa/flow"],
+        ["tools-line", "报修工单", "svc/repair"]
+      ] : [
+        ["file-excel-2-line", "实习安排导入(混合企业)", "__imp_mixed__"],
+        ["contract-line", "三方协议与在岗", "intern/agreement"],
+        ["file-list-3-line", "假条审批", "xg/leave"],
+        ["medal-line", "德育量化", "xg/moral"],
+        ["trophy-line", "文明班评比", "xg/civil"],
+        ["briefcase-4-line", "实习风险", "intern/risk"],
+        ["user-3-line", "学籍档案", "stu/list"],
+        ["calendar-schedule-line", "实训排期", "lab/booking"],
+        ["tools-line", "报修工单", "svc/repair"]
+      ]).filter(x => canMixIntern || x[2] !== "__imp_mixed__");
       el.innerHTML = `
-        ${PC.header({ title: `下午好，${curUser}`, desc: `${curRole} · ${SCHOOL.term} · 第 ${SCHOOL.week} 周 · 当前数据视角：${ctx.scope.label}`, actions: `<button class="btn" data-go="stat/xg">${icon("bar-chart-box-line")}学工专题报表</button><button class="btn primary" data-go="xg/moral" data-new>${icon("add-line")}录入德育记录</button>` })}
+        ${PC.header({ title: `下午好，${curUser}`, desc: `${curRole} · ${SCHOOL.term} · 第 ${SCHOOL.week} 周 · 当前数据视角：${ctx.scope.label}`, actions: `${canMixIntern ? `<button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业实习导入</button>` : ""}<button class="btn" data-go="stat/xg">${icon("bar-chart-box-line")}学工专题报表</button><button class="btn primary" data-go="xg/moral" data-new>${icon("add-line")}录入德育记录</button>` })}
         ${kpis([
           { label: "在校生", value: fmt(n(SCHOOL.students)), unit: "人", icon: "user-3-line", foot: `住校 ${fmt(n(SCHOOL.boarders))} 人` },
           { label: "今日到校率", value: SCHOOL.attendanceRate, unit: "%", icon: "door-open-line", foot: "智威闸机实时同步" },
           { label: "待处理预警", value: todoAlerts.length, unit: "条", icon: "alarm-warning-line", tone: todoAlerts.some(a => a.level === "high") ? "danger" : "", foot: `其中高危 ${todoAlerts.filter(a => a.level === "high").length} 条` },
           { label: "待审批假条", value: pendLeaves.length, unit: "条", icon: "file-list-3-line", tone: pendLeaves.length ? "warn" : "", foot: "含超 3 天需学生科审批" },
-          { label: "在岗实习", value: fmt(n(SCHOOL.internsOnDuty)), unit: "人", icon: "briefcase-4-line", foot: `AI 待处置风险 ${risks.length} 条` },
+          { label: "在岗实习", value: fmt(n(SCHOOL.internsOnDuty)), unit: "人", icon: "briefcase-4-line", foot: `在线三方协议 ${DOMAIN.AGREEMENTS.length} 份 · AI 风险 ${risks.length} 条` },
           { label: "本周德育均分", value: ctx.scope.level === "class" ? "95.1" : "94.2", unit: "分", icon: "medal-line", foot: "文明班 12 维量化" }
         ], 6)}
         <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);">
           <div class="card"><div class="card-hd"><h3>我的待办</h3><div class="row"><button class="btn text" data-go="wb/alerts">全部预警 ${icon("arrow-right-s-line")}</button></div></div><div class="card-bd flush" data-todo></div></div>
           <div class="card"><div class="card-hd"><h3>常用功能</h3></div><div class="card-bd"><div class="grid g3" style="gap:8px;">
-            ${[["file-list-3-line", "假条审批", "xg/leave"], ["medal-line", "德育量化", "xg/moral"], ["trophy-line", "文明班评比", "xg/civil"], ["heart-pulse-line", "心理关注", "xg/psy-focus"], ["briefcase-4-line", "实习风险", "intern/risk"], ["user-3-line", "学籍档案", "stu/list"], ["hotel-bed-line", "宿舍房态", "dorm/rooms"], ["calendar-schedule-line", "实训排期", "lab/booking"], ["tools-line", "报修工单", "svc/repair"]].map(([ic, t, p]) => `<button class="quick" data-go="${p}">${icon(ic)}<span>${t}</span></button>`).join("")}
+            ${quickItems.map(([ic, t, p]) => p === "__imp_mixed__"
+              ? `<button class="quick" data-imp-mixed>${icon(ic)}<span>${t}</span></button>`
+              : `<button class="quick" data-go="${p}">${icon(ic)}<span>${t}</span></button>`).join("")}
           </div></div></div>
         </div>
         <div class="grid g2">
@@ -48,6 +73,10 @@
       el.querySelector("[data-todo]").innerHTML = todos.length ? todos.map((x, i) => `<div class="todo-row"><span class="todo-ico ${x.tone}">${icon(x.ic)}</span><div class="grow"><div class="ellipsis">${esc(x.t)}</div><div class="muted" style="font-size:12px;">${esc(x.s)}</div></div><button class="btn sm" data-t="${i}">${x.act}</button></div>`).join("") : UI.empty("暂无待办");
       UI.on(el, "click", "[data-t]", (e, b) => todos[+b.dataset.t].fn());
       UI.on(el, "click", "[data-go]", (e, b) => PC.go(b.dataset.go, b.hasAttribute("data-new") ? { action: "new" } : undefined));
+      UI.on(el, "click", "[data-imp-mixed]", () => {
+        if (!PC.openInternImport) { toast("实习模块尚未加载", "warn"); return; }
+        PC.openInternImport({ mode: "mixed", onDone: () => ctx.refresh() });
+      });
     }
   });
 

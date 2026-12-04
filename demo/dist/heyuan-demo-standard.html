@@ -9825,20 +9825,45 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const n = PC.scopeNum;
       const curUser = (PC.persona && PC.persona().user) || PERSONS.officer.name;
       const curRole = (PC.persona && PC.persona().role) || PERSONS.officer.dept;
+      const isStd = !!(window.App && App.isStandard && App.isStandard());
+      const canMixIntern = !(PC.perm && (PC.perm.isTeacher() || PC.perm.current().level === "company"));
+      const quickItems = (isStd ? [
+        ["file-excel-2-line", "实习安排导入(混合企业)", "__imp_mixed__"],
+        ["contract-line", "三方协议与在岗", "intern/agreement"],
+        ["building-line", "合作企业库", "intern/company"],
+        ["file-list-3-line", "假条审批", "xg/leave"],
+        ["medal-line", "德育量化", "xg/moral"],
+        ["user-3-line", "学籍档案", "stu/list"],
+        ["calendar-schedule-line", "课表管理", "edu/timetable"],
+        ["flow-chart", "OA 审批中心", "oa/flow"],
+        ["tools-line", "报修工单", "svc/repair"]
+      ] : [
+        ["file-excel-2-line", "实习安排导入(混合企业)", "__imp_mixed__"],
+        ["contract-line", "三方协议与在岗", "intern/agreement"],
+        ["file-list-3-line", "假条审批", "xg/leave"],
+        ["medal-line", "德育量化", "xg/moral"],
+        ["trophy-line", "文明班评比", "xg/civil"],
+        ["briefcase-4-line", "实习风险", "intern/risk"],
+        ["user-3-line", "学籍档案", "stu/list"],
+        ["calendar-schedule-line", "实训排期", "lab/booking"],
+        ["tools-line", "报修工单", "svc/repair"]
+      ]).filter(x => canMixIntern || x[2] !== "__imp_mixed__");
       el.innerHTML = `
-        ${PC.header({ title: `下午好，${curUser}`, desc: `${curRole} · ${SCHOOL.term} · 第 ${SCHOOL.week} 周 · 当前数据视角：${ctx.scope.label}`, actions: `<button class="btn" data-go="stat/xg">${icon("bar-chart-box-line")}学工专题报表</button><button class="btn primary" data-go="xg/moral" data-new>${icon("add-line")}录入德育记录</button>` })}
+        ${PC.header({ title: `下午好，${curUser}`, desc: `${curRole} · ${SCHOOL.term} · 第 ${SCHOOL.week} 周 · 当前数据视角：${ctx.scope.label}`, actions: `${canMixIntern ? `<button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业实习导入</button>` : ""}<button class="btn" data-go="stat/xg">${icon("bar-chart-box-line")}学工专题报表</button><button class="btn primary" data-go="xg/moral" data-new>${icon("add-line")}录入德育记录</button>` })}
         ${kpis([
           { label: "在校生", value: fmt(n(SCHOOL.students)), unit: "人", icon: "user-3-line", foot: `住校 ${fmt(n(SCHOOL.boarders))} 人` },
           { label: "今日到校率", value: SCHOOL.attendanceRate, unit: "%", icon: "door-open-line", foot: "智威闸机实时同步" },
           { label: "待处理预警", value: todoAlerts.length, unit: "条", icon: "alarm-warning-line", tone: todoAlerts.some(a => a.level === "high") ? "danger" : "", foot: `其中高危 ${todoAlerts.filter(a => a.level === "high").length} 条` },
           { label: "待审批假条", value: pendLeaves.length, unit: "条", icon: "file-list-3-line", tone: pendLeaves.length ? "warn" : "", foot: "含超 3 天需学生科审批" },
-          { label: "在岗实习", value: fmt(n(SCHOOL.internsOnDuty)), unit: "人", icon: "briefcase-4-line", foot: `AI 待处置风险 ${risks.length} 条` },
+          { label: "在岗实习", value: fmt(n(SCHOOL.internsOnDuty)), unit: "人", icon: "briefcase-4-line", foot: `在线三方协议 ${DOMAIN.AGREEMENTS.length} 份 · AI 风险 ${risks.length} 条` },
           { label: "本周德育均分", value: ctx.scope.level === "class" ? "95.1" : "94.2", unit: "分", icon: "medal-line", foot: "文明班 12 维量化" }
         ], 6)}
         <div class="grid" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr);">
           <div class="card"><div class="card-hd"><h3>我的待办</h3><div class="row"><button class="btn text" data-go="wb/alerts">全部预警 ${icon("arrow-right-s-line")}</button></div></div><div class="card-bd flush" data-todo></div></div>
           <div class="card"><div class="card-hd"><h3>常用功能</h3></div><div class="card-bd"><div class="grid g3" style="gap:8px;">
-            ${[["file-list-3-line", "假条审批", "xg/leave"], ["medal-line", "德育量化", "xg/moral"], ["trophy-line", "文明班评比", "xg/civil"], ["heart-pulse-line", "心理关注", "xg/psy-focus"], ["briefcase-4-line", "实习风险", "intern/risk"], ["user-3-line", "学籍档案", "stu/list"], ["hotel-bed-line", "宿舍房态", "dorm/rooms"], ["calendar-schedule-line", "实训排期", "lab/booking"], ["tools-line", "报修工单", "svc/repair"]].map(([ic, t, p]) => `<button class="quick" data-go="${p}">${icon(ic)}<span>${t}</span></button>`).join("")}
+            ${quickItems.map(([ic, t, p]) => p === "__imp_mixed__"
+              ? `<button class="quick" data-imp-mixed>${icon(ic)}<span>${t}</span></button>`
+              : `<button class="quick" data-go="${p}">${icon(ic)}<span>${t}</span></button>`).join("")}
           </div></div></div>
         </div>
         <div class="grid g2">
@@ -9852,6 +9877,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       el.querySelector("[data-todo]").innerHTML = todos.length ? todos.map((x, i) => `<div class="todo-row"><span class="todo-ico ${x.tone}">${icon(x.ic)}</span><div class="grow"><div class="ellipsis">${esc(x.t)}</div><div class="muted" style="font-size:12px;">${esc(x.s)}</div></div><button class="btn sm" data-t="${i}">${x.act}</button></div>`).join("") : UI.empty("暂无待办");
       UI.on(el, "click", "[data-t]", (e, b) => todos[+b.dataset.t].fn());
       UI.on(el, "click", "[data-go]", (e, b) => PC.go(b.dataset.go, b.hasAttribute("data-new") ? { action: "new" } : undefined));
+      UI.on(el, "click", "[data-imp-mixed]", () => {
+        if (!PC.openInternImport) { toast("实习模块尚未加载", "warn"); return; }
+        PC.openInternImport({ mode: "mixed", onDone: () => ctx.refresh() });
+      });
     }
   });
 
@@ -14950,6 +14979,239 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const entBanner = () => entCo()
     ? `<div class="budget-note">${icon("error-warning-line")}<span>当前为「<b>企业协同账号</b> · ${esc(entCo())}」数据权限视角（仅展示本企业岗位、简历、协议与在岗学生）。<b>预算记录：</b>企业外部账号按需赋权协同维护不在本期预算范围内，日常由学校招就科 / 系部在统一 PC 管理端代维护。</span></div>`
     : "";
+
+  // =========================================================
+  // 统一实习学生安排 Excel 批量导入引擎（支持单企业批量导入 + 混合企业批量导入）
+  // 暴露为 PC.openInternImport({ mode: "single" | "mixed", companyId, onDone })
+  // =========================================================
+  function openInternPlacementImport(opts = {}) {
+    const mode = opts.mode === "single" ? "single" : "mixed";
+    const coLocked = entCo();
+    if (mode === "mixed" && coLocked) {
+      STORE.log(ME, "拦截越权批量导入", `混合企业学生安排（企业协同账号 ${coLocked} 禁止跨企业导入）`, "已拦截");
+      toast("越权拦截：企业协同账号仅允许使用「单企业批量导入」为本企业导入学生，禁止混合多企业导入", "danger");
+      return;
+    }
+    const activeCompanies = COMPANIES.filter(c => c.rating !== "D" && (!coLocked || c.name === coLocked));
+    const fixedCo = opts.companyId ? companyById(opts.companyId) : (coLocked ? companyByName(coLocked) : null);
+    if (fixedCo && fixedCo.rating === "D") {
+      toast(`企业「${fixedCo.name}」当前评级为 D 级（已暂停合作），禁止导入安排实习生`, "danger");
+      return;
+    }
+    const initCo = fixedCo || activeCompanies[0] || COMPANIES[0];
+    const allowedStus = PC.perm.allowedStudents();
+    const stuPool = (allowedStus.length ? allowedStus : DATA.STUDENTS).slice(0, 12);
+    const outStu = DATA.STUDENTS.find(s => PC.perm.allowStudent(s));
+
+    const commitPlacement = (validRows, targetCo, fileName, badCount) => {
+      const byCompany = {};
+      validRows.forEach((r, idx) => {
+        const c = mode === "single" ? targetCo : companyByName(r.company);
+        if (!c) return;
+        const stu = DATA.STUDENTS.find(s => s.no === r.no);
+        const clsName = r.cls || (stu ? stu.cls : (G24[0] ? G24[0].name : "24数控1班"));
+        const cl = CLASSES.find(x => x.name === clsName) || {};
+        const deptName = (stu && stu.dept) || cl.dept || c.depts[0] || DEPT_NAMES[0];
+        const postName = r.post || (IND_POST[c.industry] || ["岗位实习生"])[0];
+        const mentorName = r.mentor || (c.mentors && c.mentors[0]) || "企业导师";
+        const teacherName = r.teacher || TEACHER_OF[clsName] || cl.headTeacher || "指导教师";
+        const sal = +(r.salary) || 3200;
+        const startDt = r.start || "2026-12-14";
+        const insStr = r.insurance && !/^待/.test(r.insurance) ? `${c.policy || "PZAB2026441600"}（${r.insurance}）` : "";
+        const displayName = stu ? stu.name : maskName(r.name);
+        const ag = {
+          id: "XY" + String(20261210 + DOMAIN.AGREEMENTS.length + idx),
+          no: r.no, name: displayName, cls: clsName, dept: deptName,
+          company: c.name, jobTitle: postName, mentor: mentorName,
+          start: startDt, end: "2027-06-30",
+          studentSigned: true, parentSigned: true, companySigned: true, schoolFiled: !!insStr,
+          insurance: insStr, status: insStr ? "已生效" : "待招就科备案", createdAt: nowStr()
+        };
+        DOMAIN.AGREEMENTS.unshift(ag);
+        const existing = INTERNS.find(i => i.no === r.no);
+        if (existing) {
+          const oldCo = companyById(existing.companyId);
+          if (oldCo && oldCo.id !== c.id) { oldCo.interns = Math.max(0, oldCo.interns - 1); c.interns++; }
+          Object.assign(existing, { companyId: c.id, company: c.name, post: postName, mentor: mentorName, teacher: teacherName, salary: sal, start: startDt, agree: ag.status, status: "在岗" });
+        } else {
+          c.interns++;
+          INTERNS.unshift({
+            id: STORE.seq("SX27"), no: r.no, name: displayName, gender: (stu && stu.gender) || "男",
+            cls: clsName, dept: deptName, major: (stu && stu.major) || cl.major || "对口专业",
+            companyId: c.id, company: c.name, post: postName, mentor: mentorName, teacher: teacherName,
+            start: startDt, salary: sal, checkin: 100, journal: true, journals: 0,
+            ent: null, sch: null, evalStatus: "待企业评", phone: (stu && stu.phone) || "138****0000",
+            agreeNo: ag.id, agree: ag.status, status: "在岗", lastVisit: TODAY
+          });
+        }
+        byCompany[c.name] = (byCompany[c.name] || 0) + 1;
+      });
+      Object.entries(byCompany).forEach(([cname, cnt]) => {
+        const c = companyByName(cname);
+        if (c) c.logs.unshift({ time: nowStr(), text: `${ME} 通过 Excel（${mode === "single" ? "单企业批量导入" : "混合企业批量导入"}）安排 ${cnt} 名实习生到岗` });
+      });
+      const summary = Object.entries(byCompany).map(([k, v]) => `${k.replace(/有限公司|股份/g, "")} ${v} 人`).join("、");
+      STORE.log(ME, mode === "single" ? "单企业批量导入实习生" : "混合企业批量导入实习生", `${validRows.length} 人（${summary} · ${fileName}）`, "成功", "学生信息按权限范围校验");
+      STORE.emit("agreement:sign", { batch: true, mode, count: validRows.length });
+      opts.onDone && opts.onDone({ count: validRows.length, byCompany });
+      return `已批量安排 ${validRows.length} 名学生至 ${Object.keys(byCompany).length} 家企业（${summary}）${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+    };
+
+    if (mode === "single") {
+      const cols = [
+        { key: "no", label: "学号", required: true, width: 120, note: "须为当前权限范围内在校生学号", example: stuPool[0] ? stuPool[0].no : "2024010315" },
+        { key: "name", label: "学生姓名", required: true, width: 85, note: "用于人工核对", example: stuPool[0] ? stuPool[0].name : "林*宇", aliases: ["姓名"] },
+        { key: "cls", label: "班级", required: true, width: 110, note: "须与学籍班级一致", example: stuPool[0] ? stuPool[0].cls : "24数控1班" },
+        { key: "post", label: "实习岗位", width: 135, note: "留空则自动带入目标企业默认岗位", example: (IND_POST[initCo.industry] || ["岗位实习生"])[0], aliases: ["岗位", "岗位名称"] },
+        { key: "mentor", label: "企业导师", width: 95, note: "留空则自动带入企业主导师", example: initCo.mentors[0] || "张主管" },
+        { key: "teacher", label: "校内指导教师", width: 100, note: "留空则自动带入班级指导教师", example: "钟*文" },
+        { key: "salary", label: "月报酬(元)", width: 90, note: "正整数，默认 3200", example: "3600", aliases: ["月薪", "实习报酬"] },
+        { key: "start", label: "到岗日期", width: 105, note: "YYYY-MM-DD", example: "2026-12-14", aliases: ["开始日期"] },
+        { key: "insurance", label: "实习责任险", width: 90, note: "已投保 / 待投保", example: "已投保" }
+      ];
+      UI.excelImport({
+        title: fixedCo ? `单企业批量导入实习生 · ${fixedCo.name}` : "单企业批量导入实习学生安排",
+        fileName: `${(fixedCo || initCo).name.slice(0, 10)}_实习学生批量导入模板`,
+        scopeSubject: "单企业实习学生安排",
+        desc: "选定 1 家合作企业后批量导入整批到岗学生名单，无需在表格每行重复填写企业名称；自动校验学生学籍权限范围并生成三方协议与在岗记录。",
+        extraTop: ex => {
+          const curId = (ex && ex.companyId) || initCo.id;
+          const curC = companyById(curId) || initCo;
+          const postOpts = IND_POST[curC.industry] || ["岗位实习生"];
+          return `<div style="padding:10px 12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--line-2);display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <span style="font-size:12.5px;font-weight:600;color:var(--fg-2);">${icon("building-line")} 目标实习企业：</span>
+            ${fixedCo
+              ? `<span class="tag brand">${esc(fixedCo.name)}</span><input type="hidden" data-imp-co value="${esc(fixedCo.id)}">`
+              : `<select class="select" data-imp-co data-single-only="1" style="width:280px;">${activeCompanies.map(c => `<option value="${esc(c.id)}" ${c.id === curId ? "selected" : ""}>${esc(c.name)}（${c.rating}级 · ${esc(c.industry)}）</option>`).join("")}</select>`}
+            <span class="muted" style="font-size:12px;">默认岗位：<b>${esc(postOpts[0])}</b> · 责任险：${curC.policy === "待投保" ? tag("待投保", "warn") : tag("已投保", "ok")}</span>
+          </div>`;
+        },
+        readExtra: el => {
+          const inp = el.querySelector("[data-imp-co]");
+          return { companyId: inp ? inp.value : initCo.id };
+        },
+        columns: cols,
+        templateSamples: stuPool.slice(0, 3).map((s, i) => ({
+          no: s.no, name: s.name, cls: s.cls,
+          post: (IND_POST[initCo.industry] || ["岗位实习生"])[i % (IND_POST[initCo.industry] || ["岗位实习生"]).length],
+          mentor: initCo.mentors[0] || "企业导师", teacher: TEACHER_OF[s.cls] || "钟*文",
+          salary: String(3400 + i * 200), start: "2026-12-14", insurance: "已投保"
+        })),
+        demoFileName: `${initCo.name.slice(0, 10)}_2026秋实习生批量安排表.xlsx`,
+        demoRows: ex => {
+          const c = companyById((ex && ex.companyId) || initCo.id) || initCo;
+          const ps = IND_POST[c.industry] || ["岗位实习生"];
+          const rows = stuPool.slice(0, 4).map((s, i) => ({
+            no: s.no, name: s.name, cls: s.cls, post: ps[i % ps.length],
+            mentor: c.mentors[i % c.mentors.length] || "企业导师",
+            teacher: TEACHER_OF[s.cls] || "钟*文",
+            salary: String(3400 + i * 150), start: "2026-12-14", insurance: "已投保"
+          }));
+          if (outStu) {
+            rows.push({ no: outStu.no, name: outStu.name, cls: outStu.cls, post: ps[0], mentor: c.mentors[0] || "企业导师", teacher: "跨范围测试", salary: "3200", start: "2026-12-14", insurance: "已投保" });
+          } else {
+            rows.push({ no: "2099999999", name: "异常学号行", cls: stuPool[0] ? stuPool[0].cls : "24数控1班", post: ps[0], mentor: c.mentors[0] || "", teacher: "", salary: "800", start: "2026-12-14", insurance: "已投保" });
+          }
+          return rows;
+        },
+        validate(r, { seen }) {
+          const errs = [];
+          if (r.no) {
+            if (seen.has(r.no)) errs.push("表内学号重复");
+            else seen.add(r.no);
+            const se = PC.perm.allowStudent(r.no);
+            if (se) errs.push(se);
+          }
+          if (r.cls) {
+            const ce = PC.perm.allowClass(r.cls);
+            if (ce) errs.push(ce);
+          }
+          if (r.salary && (isNaN(+r.salary) || +r.salary < 1500)) errs.push("月报酬须为不低于 1500 的数字");
+          return errs;
+        },
+        onTemplateDownload: fn => STORE.log(ME, "下载单企业实习生导入模板", fn),
+        onCommit(validRows, { fileName, badCount, extra }) {
+          const c = companyById((extra && extra.companyId) || initCo.id) || initCo;
+          return commitPlacement(validRows, c, fileName, badCount);
+        }
+      });
+      return;
+    }
+
+    // 混合企业批量导入（工作台 / 招就科 / 专业部 / 班主任通用）
+    const mixCos = activeCompanies.slice(0, 4);
+    const cols = [
+      { key: "no", label: "学号", required: true, width: 118, note: "须为当前权限范围内在校生学号", example: stuPool[0] ? stuPool[0].no : "2024010315" },
+      { key: "name", label: "学生姓名", required: true, width: 82, note: "用于人工核对", example: stuPool[0] ? stuPool[0].name : "林*宇", aliases: ["姓名"] },
+      { key: "cls", label: "班级", required: true, width: 105, note: "须与学籍班级一致", example: stuPool[0] ? stuPool[0].cls : "24数控1班" },
+      { key: "company", label: "实习企业名称", required: true, width: 185, note: "须为企业库内已准入合作企业全称（支持多企业混合填报）", example: mixCos[0] ? mixCos[0].name : "", aliases: ["实习单位", "企业名称", "企业"] },
+      { key: "post", label: "实习岗位", required: true, width: 130, note: "具体实习岗位名称", example: mixCos[0] ? (IND_POST[mixCos[0].industry] || ["岗位实习生"])[0] : "加工中心操作员", aliases: ["岗位", "岗位名称"] },
+      { key: "mentor", label: "企业导师", width: 90, note: "留空则取企业主导师", example: mixCos[0] ? mixCos[0].mentors[0] : "张主管" },
+      { key: "teacher", label: "校内指导教师", width: 96, note: "留空则自动带入班级指导教师", example: "钟*文" },
+      { key: "salary", label: "月报酬(元)", width: 85, note: "不低于 1500", example: "3600", aliases: ["月薪", "实习报酬"] },
+      { key: "start", label: "到岗日期", width: 100, note: "YYYY-MM-DD", example: "2026-12-14", aliases: ["开始日期"] },
+      { key: "insurance", label: "实习责任险", width: 85, note: "已投保 / 待投保", example: "已投保" }
+    ];
+    UI.excelImport({
+      title: "混合企业实习学生安排 · Excel 批量导入",
+      fileName: "混合企业_实习学生安排导入模板",
+      scopeSubject: "混合企业实习学生安排",
+      desc: "支持在一张 Excel 表内将整班或整专业部学生一次性分配至多家不同合作企业；系统自动校验企业准入资质（拦截 D 级与未入库企业）、学生学籍范围权限，并同步生成三方协议与各企业在岗台账。",
+      columns: cols,
+      templateSamples: stuPool.slice(0, 3).map((s, i) => {
+        const c = mixCos[i % mixCos.length] || initCo;
+        return {
+          no: s.no, name: s.name, cls: s.cls, company: c.name,
+          post: (IND_POST[c.industry] || ["岗位实习生"])[0],
+          mentor: c.mentors[0] || "企业导师", teacher: TEACHER_OF[s.cls] || "钟*文",
+          salary: String(3300 + i * 200), start: "2026-12-14", insurance: "已投保"
+        };
+      }),
+      demoFileName: "2026秋_混合企业顶岗实习安排汇总表.xlsx",
+      demoRows: () => {
+        const rows = stuPool.slice(0, 5).map((s, i) => {
+          const c = mixCos[i % Math.min(3, mixCos.length)] || initCo;
+          return {
+            no: s.no, name: s.name, cls: s.cls, company: c.name,
+            post: (IND_POST[c.industry] || ["岗位实习生"])[0],
+            mentor: c.mentors[0] || "企业导师", teacher: TEACHER_OF[s.cls] || "钟*文",
+            salary: String(3300 + i * 150), start: "2026-12-14", insurance: "已投保"
+          };
+        });
+        if (outStu) {
+          rows.push({ no: outStu.no, name: outStu.name, cls: outStu.cls, company: mixCos[0].name, post: "岗位实习生", mentor: "张主管", teacher: "", salary: "3200", start: "2026-12-14", insurance: "已投保" });
+        } else {
+          rows.push({ no: stuPool[5] ? stuPool[5].no : "2024010999", name: stuPool[5] ? stuPool[5].name : "校验行", cls: stuPool[5] ? stuPool[5].cls : "24数控1班", company: "未准入测试企业有限公司", post: "操作员", mentor: "", teacher: "", salary: "3000", start: "2026-12-14", insurance: "待投保" });
+        }
+        return rows;
+      },
+      validate(r, { seen }) {
+        const errs = [];
+        if (r.no) {
+          if (seen.has(r.no)) errs.push("表内学号重复");
+          else seen.add(r.no);
+          const se = PC.perm.allowStudent(r.no);
+          if (se) errs.push(se);
+        }
+        if (r.cls) {
+          const ce = PC.perm.allowClass(r.cls);
+          if (ce) errs.push(ce);
+        }
+        if (r.company) {
+          const c = companyByName(r.company);
+          if (!c) errs.push(`企业「${r.company}」尚未录入合作企业库`);
+          else if (c.rating === "D") errs.push(`企业「${r.company}」为 D 级暂停合作单位，禁止安排实习生`);
+        }
+        if (r.salary && (isNaN(+r.salary) || +r.salary < 1500)) errs.push("月报酬须为不低于 1500 的数字");
+        return errs;
+      },
+      onTemplateDownload: fn => STORE.log(ME, "下载混合企业实习安排导入模板", fn),
+      onCommit(validRows, { fileName, badCount }) {
+        return commitPlacement(validRows, null, fileName, badCount);
+      }
+    });
+  }
+  PC.openInternImport = openInternPlacementImport;
   const scopedInterns = () => {
     const base = PC.scopeFilter(INTERNS);
     return entCo() ? base.filter(i => i.company === entCo()) : base;
@@ -15055,7 +15317,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const agreeOk = I.filter(i => i.agree === "已生效").length;
       const byDept = DEPT_NAMES.map(d => ({ d, n: I.filter(i => i.dept === d).length })).filter(x => x.n);
       el.innerHTML = `
-        ${PC.header({ title: "实习批次", desc: `按届别组织岗位分配、协议签订、在岗管理、考评与去向登记 · 当前视角：${esc(ctx.scope.label)}`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出名单</button><button class="btn primary" data-new>${icon("add-line")}新建批次</button>` })}
+        ${PC.header({ title: "实习批次", desc: `按届别组织岗位分配、协议签订、在岗管理、考评与去向登记 · 当前视角：${esc(ctx.scope.label)}`, actions: `<button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业批量导入安排</button><button class="btn" data-exp>${icon("download-2-line")}导出名单</button><button class="btn primary" data-new>${icon("add-line")}新建批次</button>` })}
         ${kpis([
           { label: "在岗实习", value: fmt(I.length), unit: "人", icon: "briefcase-4-line", foot: `${esc(cur.name)}` },
           { label: "合作企业", value: fmt(comps), unit: "家", icon: "building-line", foot: `A 级 ${scopedCompanies().filter(c => c.rating === "A").length} 家` },
@@ -15143,6 +15405,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           } }]
         });
       });
+      UI.on(el, "click", "[data-imp-mixed]", () => openInternPlacementImport({ mode: "mixed", onDone: () => ctx.refresh() }));
     }
   });
 
@@ -15216,7 +15479,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { label: "资质临期", value: list().filter(expSoon).length, unit: "家", icon: "file-shield-2-line", tone: list().some(expSoon) ? "warn" : "", foot: "60 日内到期" },
         { label: "存在风险", value: list().filter(c => riskOf(c)).length, unit: "家", icon: "alarm-warning-line", tone: list().some(c => riskOf(c)) ? "danger" : "", foot: "AI 风险未结案" }
       ], 5);
-      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；评级结果用于岗位分配优先级", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
+      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；支持对单家合作企业批量导入实习学生或混合企业批量安排", actions: `<button class="btn" data-imp-single>${icon("user-add-line")}单企业导入实习生</button><button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入企业</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
@@ -15241,11 +15504,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { title: "实习责任险", render: r => r.policy === "待投保" ? tag("待投保", "warn") : tag("已投保", "ok") },
           { title: "风险", width: 70, render: r => riskOf(r) ? tag(riskOf(r) + " 起", "danger") : `<span class="muted">—</span>` },
           { title: "合作起始", render: r => `<span class="num">${r.since}</span>` },
-          { title: "操作", cls: "c-ops", render: r => ops([{ op: "detail", text: "详情" }, { op: "rate", text: "评级" }]) }
+          { title: "操作", cls: "c-ops", render: r => ops([{ op: "impStu", text: "导入学生" }, { op: "detail", text: "详情" }, { op: "rate", text: "评级" }]) }
         ],
         onRowClick: r => PC.go("intern/company-detail", { id: r.id }),
-        onOp: (op, r) => op === "rate" ? rateCompany(r, () => { t.reload(); renderKpi(); }) : PC.go("intern/company-detail", { id: r.id })
+        onOp: (op, r) => op === "impStu" ? openInternPlacementImport({ mode: "single", companyId: r.id, onDone: () => { t.reload(); renderKpi(); } }) : op === "rate" ? rateCompany(r, () => { t.reload(); renderKpi(); }) : PC.go("intern/company-detail", { id: r.id })
       });
+      UI.on(el, "click", "[data-imp-single]", () => openInternPlacementImport({ mode: "single", onDone: () => { t.reload(); renderKpi(); } }));
       UI.on(el, "click", "[data-new]", () => {
         if (PC.perm.current().level === "company") { toast("越权拦截：企业协同账号仅允许维护本企业资料，无权新增其他企业", "danger"); return; }
         newCompany(c => { t.reload(); renderKpi(); });
@@ -15344,7 +15608,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           <div class="avatar-lg">${icon("building-line")}</div>
           <div class="grow"><h2>${esc(c.name)} ${tag(...RATING[c.rating])} ${tag(c.industry, "brand")}${c.licExpire <= "2027-02-04" ? " " + tag("资质临期", "warn") : ""}</h2>
             <div class="meta"><span>统一社会信用代码 <span class="num">${c.credit}</span></span><span>${esc(c.area)}</span><span>合作始于 ${c.since} 年</span><span>联系人 ${esc(c.contact)} ${esc(c.phone)}</span></div></div>
-          <div class="row"><button class="btn" data-visit>${icon("route-line")}巡访登记</button><button class="btn" data-rate>${icon("award-line")}评级</button><button class="btn primary" data-assign>${icon("user-add-line")}安排实习生</button></div>
+          <div class="row"><button class="btn" data-imp-stu>${icon("file-excel-2-line")}单企业批量导入学生</button><button class="btn" data-visit>${icon("route-line")}巡访登记</button><button class="btn" data-rate>${icon("award-line")}评级</button><button class="btn primary" data-assign>${icon("user-add-line")}安排实习生</button></div>
         </div></div>
         ${kpis([
           { label: "在岗学生", value: allI.length, unit: "人", icon: "team-line", foot: ctx.scope.level !== "school" ? `当前视角 ${I.length} 人` : `企业导师 ${c.mentors.length} 名` },
@@ -15427,18 +15691,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ];
         drawer({ title: `巡访登记 · ${esc(c.name)}`, width: 560, body: form(f).replace('class="form"', 'class="form" style="grid-template-columns:1fr"'), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; c.visits.unshift({ time: v.time.replace("T", " "), text: `${esc(v.who)} ${v.way}（访谈 ${v.cnt} 人）：${esc(v.content)}`, tone: "ok" }); STORE.log(ME, "登记企业巡访", c.name); toast("巡访记录已保存", "ok"); ctx.refresh(); } }] });
       });
+      UI.on(el, "click", "[data-imp-stu]", () => openInternPlacementImport({ mode: "single", companyId: c.id, onDone: () => ctx.refresh() }));
       UI.on(el, "click", "[data-assign]", () => {
         if (c.rating === "D") { toast("D 级企业已暂停合作，不能安排实习生", "warn"); return; }
-        const pool = INTERNS.filter(i => c.depts.includes(i.dept) && i.companyId !== c.id).slice(0, 40);
-        const f = [{ key: "stu", label: "学生（换岗 / 待岗）", type: "select", required: true, placeholder: "请选择", options: pool.map(i => ({ value: i.id, label: `${i.name} · ${i.cls} · 现 ${i.company.slice(0, 8)}` })) }, { key: "post", label: "岗位", type: "select", options: IND_POST[c.industry] || ["实习员"] }, { key: "mentor", label: "企业导师", type: "select", options: c.mentors }, { key: "date", label: "到岗日期", type: "date", value: "2026-12-07" }];
-        modal({ title: "安排实习生（换岗）", width: 720, body: form(f) + `<div class="muted mt12" style="font-size:12px;">保存后将生成三方协议变更，待学生、监护人、企业三方确认后生效。</div>`, footer: [{ text: "取消" }, { text: "确认安排", type: "primary", onClick: m => {
+        const pool = INTERNS.filter(i => c.depts.includes(i.dept) && i.companyId !== c.id).slice(0, 60);
+        const f = [{ key: "stu", label: "选择学生（可搜索/多选批量安排）", type: "select", multiple: true, full: true, required: true, placeholder: "搜索姓名 / 班级 / 原企业，支持多选", options: pool.map(i => ({ value: i.id, label: `${i.name} · ${i.cls} · 现 ${i.company.slice(0, 10)}` })) }, { key: "post", label: "岗位", type: "select", options: IND_POST[c.industry] || ["实习员"] }, { key: "mentor", label: "企业导师", type: "select", options: c.mentors }, { key: "date", label: "到岗日期", type: "date", value: "2026-12-07" }];
+        modal({ title: `安排实习生 · ${c.name}`, width: 720, body: form(f) + `<div class="muted mt12" style="font-size:12px;">保存后将生成三方协议变更，待学生、监护人、企业三方确认后生效。</div>`, footer: [{ text: "取消" }, { text: "确认安排", type: "primary", onClick: m => {
           const v = readForm(m.body, f); if (!v) return false;
-          const s = INTERNS.find(i => i.id === v.stu); const from = companyById(s.companyId);
-          from.interns--; c.interns++;
-          Object.assign(s, { companyId: c.id, company: c.name, post: v.post, mentor: v.mentor, agree: "变更待审", status: "换岗审批中", start: v.date });
-          c.logs.unshift({ time: nowStr(), text: `${ME} 安排 ${esc(s.name)}（${esc(s.cls)}）由 ${esc(from.name)} 换岗至本企业 ${esc(v.post)}` });
-          STORE.log(ME, "安排实习换岗", `${s.name} ${from.name}→${c.name}`);
-          toast(`已安排 ${s.name} 换岗，三方协议变更待确认`, "ok"); ctx.refresh();
+          const ids = Array.isArray(v.stu) ? v.stu : [v.stu];
+          const picked = ids.map(id => INTERNS.find(i => i.id === id)).filter(Boolean);
+          picked.forEach(s => {
+            const from = companyById(s.companyId);
+            if (from) from.interns = Math.max(0, from.interns - 1);
+            c.interns++;
+            Object.assign(s, { companyId: c.id, company: c.name, post: v.post, mentor: v.mentor, agree: "变更待审", status: "换岗审批中", start: v.date });
+            c.logs.unshift({ time: nowStr(), text: `${ME} 安排 ${esc(s.name)}（${esc(s.cls)}）由 ${esc(from ? from.name : "原企业")} 换岗至本企业 ${esc(v.post)}` });
+          });
+          STORE.log(ME, "安排实习换岗", `${picked.map(x => x.name).join("、")} → ${c.name}`);
+          toast(`已安排 ${picked.length} 名学生到岗，三方协议变更待确认`, "ok"); ctx.refresh();
         } }] });
       });
     }
@@ -15530,7 +15800,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { label: "待两级审核", value: L.filter(isPending).length, unit: "个", icon: "survey-line", tone: L.some(isPending) ? "warn" : "", foot: `初审 ${waitDept} · 终审 ${waitOff}${waitOld ? ` · 存量 ${waitOld}` : ""}` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "岗位与简历录用", desc: "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审", actions: `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}
+      el.innerHTML = `${PC.header({ title: "岗位与简历录用", desc: "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审", actions: `<button class="btn" data-imp-single>${icon("file-excel-2-line")}单企业导入实习生</button><button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}
         ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tabs></div>`;
@@ -15697,6 +15967,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           footer
         });
       }
+      UI.on(el, "click", "[data-imp-single]", () => openInternPlacementImport({ mode: "single", onDone: () => { t && t.reload(); renderKpi(); } }));
       UI.on(el, "click", "[data-ent-perm]", openEntBudgetModal);
       UI.on(el, "click", "[data-new]", () => {
         const f = [
@@ -15867,7 +16138,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { label: "退岗重派待处理", value: waitReassign, unit: "单", icon: "swap-line", tone: waitReassign ? "danger" : "", foot: `累计申请 ${reqList().length} 单` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "学生确认 → 家长监护人签字 → 校方代录企业盖章/责任险（或企业协同账号维护）→ 招就科备案生效", actions: `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
+      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "支持单企业或混合企业 Excel 批量导入学生实习安排，自动生成三方协议与在岗台账；完整覆盖学生确认 → 家长签字 → 企业盖章/责任险 → 招就科备案生效", actions: `<button class="btn" data-imp-single>${icon("building-line")}单企业批量导入</button><button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业批量导入</button><button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
         ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tbl></div>
@@ -15933,22 +16204,32 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           }
         }
       });
+      UI.on(el, "click", "[data-imp-single]", () => openInternPlacementImport({ mode: "single", onDone: reloadAll }));
+      UI.on(el, "click", "[data-imp-mixed]", () => openInternPlacementImport({ mode: "mixed", onDone: reloadAll }));
       UI.on(el, "click", "[data-ent-perm]", openEntBudgetModal);
       UI.on(el, "click", "[data-new]", () => {
+        const stuOpts = PC.perm.allowedStudents().map(s => ({ value: s.no, label: `${s.name} · ${s.no} · ${s.cls}` }));
         const f = [
-          { key: "name", label: "学生姓名", required: true }, { key: "no", label: "学号", required: true },
-          { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name), required: true }, { key: "company", label: "实习单位", type: "select", required: true, placeholder: "请选择", options: COMPANIES.filter(c => c.rating !== "D").map(c => ({ value: c.id, label: c.name })) },
-          { key: "post", label: "实习岗位", required: true }, { key: "salary", label: "月报酬（元）", type: "number", required: true, value: 3200 },
-          { key: "start", label: "开始日期", type: "date", required: true, value: "2026-12-14" }, { key: "end", label: "结束日期", type: "date", value: "2027-06-30" }
+          { key: "students", label: "选择学生（支持搜索/多选批量建协议）", type: "select", multiple: true, full: true, required: true, options: stuOpts, placeholder: "搜索姓名 / 学号 / 班级，可多选学生" },
+          { key: "company", label: "实习单位", type: "select", required: true, placeholder: "搜索选择合作企业", options: COMPANIES.filter(c => c.rating !== "D" && (!entCo() || c.name === entCo())).map(c => ({ value: c.id, label: c.name })) },
+          { key: "post", label: "实习岗位", required: true, placeholder: "例：加工中心操作员" },
+          { key: "salary", label: "月报酬（元）", type: "number", required: true, value: 3200 },
+          { key: "start", label: "开始日期", type: "date", required: true, value: "2026-12-14" },
+          { key: "end", label: "结束日期", type: "date", value: "2027-06-30" }
         ];
-        drawer({ title: "新建三方协议", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "发起签署", type: "primary", onClick: dd => {
+        drawer({ title: "新建三方协议（支持多选学生）", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "发起签署", type: "primary", onClick: dd => {
           const v = readForm(dd.body, f); if (!v) return false;
-          const c = companyById(v.company); const cl = G24.find(x => x.name === v.cls);
-          const ag = { id: "XY" + String(20261204 + DOMAIN.AGREEMENTS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl.dept, company: c.name, jobTitle: v.post, mentor: c.mentors[0], start: v.start, end: v.end || "2027-06-30", studentSigned: true, parentSigned: true, companySigned: false, schoolFiled: false, insurance: "", status: "待企业盖章", createdAt: nowStr() };
-          DOMAIN.AGREEMENTS.unshift(ag);
-          STORE.log(ME, "发起三方协议签署", `${ag.name} · ${c.name}`);
-          STORE.emit("agreement:sign", { agreement: ag, actor: "school" });
-          toast("已生成三方协议，可点击「处理」代录企业盖章与责任险", "ok"); reloadAll();
+          const c = companyById(v.company);
+          const nos = Array.isArray(v.students) ? v.students : [v.students];
+          nos.forEach((no, idx) => {
+            const stu = DATA.STUDENTS.find(s => s.no === no);
+            if (!stu) return;
+            const ag = { id: "XY" + String(20261204 + DOMAIN.AGREEMENTS.length + idx), no: stu.no, name: stu.name, cls: stu.cls, dept: stu.dept, company: c.name, jobTitle: v.post, mentor: c.mentors[0], start: v.start, end: v.end || "2027-06-30", studentSigned: true, parentSigned: true, companySigned: false, schoolFiled: false, insurance: "", status: "待企业盖章", createdAt: nowStr() };
+            DOMAIN.AGREEMENTS.unshift(ag);
+          });
+          STORE.log(ME, "发起三方协议签署", `${nos.length} 名学生 · ${c.name}`);
+          STORE.emit("agreement:sign", { batch: true, count: nos.length, actor: "school" });
+          toast(`已为 ${nos.length} 名学生生成三方协议，可点击「处理」代录企业盖章与责任险`, "ok"); reloadAll();
         } }] });
       });
       bindStore(el, ["agreement:sign", "reassign:add", "reassign:update", "risk:update"], reloadAll);
