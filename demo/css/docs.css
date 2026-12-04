@@ -53,9 +53,13 @@ body.shot .dc-side { top: 24px; }
 .dc-layer.base .dc-layer-l { background: var(--brand); }
 .dc-layer.legacy .dc-layer-l { background: #5A6576; }
 .dc-layer-c { padding: 12px; display: grid; gap: 8px; background: var(--surface-2); }
-.dc-g4 { grid-template-columns: repeat(4, 1fr); }
-.dc-g6 { grid-template-columns: repeat(6, 1fr); }
-.dc-g7 { grid-template-columns: repeat(7, 1fr); }
+.dc-g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dc-g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.dc-g6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.dc-g7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dc-g5 .dc-node { padding: 8px 6px; min-width: 0; }
+.dc-g5 .dc-node b { font-size: 13px; }
+.dc-g5 .dc-node span { font-size: 11px; white-space: normal; line-height: 1.3; }
 .dc-layer.base .dc-layer-c { background: var(--brand-50); }
 .dc-chips { display: flex; flex-wrap: wrap; align-content: center; }
 .dc-node { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 8px 6px; border: 1px solid var(--line); background: var(--surface); border-radius: 3px; text-align: center; transition: border-color .15s, box-shadow .15s; }

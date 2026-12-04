@@ -19,8 +19,10 @@
       const pendLeaves = PC.scopeFilter(DOMAIN.LEAVES).filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending"));
       const risks = PC.scopeFilter(DOMAIN.RISKS).filter(r => r.status === "todo");
       const n = PC.scopeNum;
+      const curUser = (PC.persona && PC.persona().user) || PERSONS.officer.name;
+      const curRole = (PC.persona && PC.persona().role) || PERSONS.officer.dept;
       el.innerHTML = `
-        ${PC.header({ title: `下午好，${PERSONS.officer.name}`, desc: `${SCHOOL.term} · 第 ${SCHOOL.week} 周 · 当前数据视角：${ctx.scope.label}`, actions: `<button class="btn" data-go="stat/xg">${icon("bar-chart-box-line")}学工专题报表</button><button class="btn primary" data-go="xg/moral" data-new>${icon("add-line")}录入德育记录</button>` })}
+        ${PC.header({ title: `下午好，${curUser}`, desc: `${curRole} · ${SCHOOL.term} · 第 ${SCHOOL.week} 周 · 当前数据视角：${ctx.scope.label}`, actions: `<button class="btn" data-go="stat/xg">${icon("bar-chart-box-line")}学工专题报表</button><button class="btn primary" data-go="xg/moral" data-new>${icon("add-line")}录入德育记录</button>` })}
         ${kpis([
           { label: "在校生", value: fmt(n(SCHOOL.students)), unit: "人", icon: "user-3-line", foot: `住校 ${fmt(n(SCHOOL.boarders))} 人` },
           { label: "今日到校率", value: SCHOOL.attendanceRate, unit: "%", icon: "door-open-line", foot: "智威闸机实时同步" },

@@ -3,22 +3,25 @@
    手机内部遵循微信小程序视觉：白底卡片、8px 圆角、浅藏青宫格图标
    ========================================================= */
 .mp-stage { display: grid; grid-template-columns: 272px 391px 332px; justify-content: center; align-items: start; gap: 28px; padding: 16px 24px; min-height: calc(100vh - var(--topnav-h)); }
-.mp-side { height: 776px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.mp-panel { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-pc); box-shadow: var(--shadow-1); padding: 12px 14px; }
+.mp-side { height: 776px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mp-side.l { overflow-y: auto; scrollbar-width: none; }
+.mp-side.l::-webkit-scrollbar { display: none; }
+.mp-panel { background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-pc); box-shadow: var(--shadow-1); padding: 11px 14px; }
 .mp-panel.dim { opacity: .6; }
-.mp-panel-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+.mp-panel-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 12px; }
 .mp-panel-hd h3 { margin: 0; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .mp-panel-hd h3::before { content: ""; width: 3px; height: 14px; background: var(--brand); border-radius: 1px; }
-.mp-roles { display: flex; flex-direction: column; gap: 6px; }
-.mp-role { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line-2); border-radius: var(--r-pc); background: var(--surface); text-align: left; }
+.mp-roles { display: flex; flex-direction: column; gap: 5px; }
+.mp-role { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: var(--r-pc); background: var(--surface); text-align: left; }
 .mp-role:hover { border-color: var(--brand-200); }
-.mp-role b { display: block; font-size: 14px; font-weight: 600; }
-.mp-role small { display: block; font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mp-role-ic { width: 32px; height: 32px; border-radius: var(--r-pc); background: var(--brand-50); color: var(--brand); display: grid; place-items: center; font-size: 18px; flex: none; }
+.mp-role b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.mp-role small { display: block; font-size: 11.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-role-ic { width: 30px; height: 30px; border-radius: var(--r-pc); background: var(--brand-50); color: var(--brand); display: grid; place-items: center; font-size: 17px; flex: none; }
 .mp-role.on { border-color: var(--brand); background: var(--brand-50); }
 .mp-role.on .mp-role-ic { background: var(--brand); color: #fff; }
 .mp-role-ok { color: var(--brand); font-size: 16px; }
-.mp-post { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line-2); }
+.mp-side-tip { margin: 0; font-size: 12px; color: var(--fg-2); line-height: 1.6; }
+.mp-post { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line-2); }
 .mp-post b { display: block; font-size: 13.5px; font-weight: 500; }
 .mp-post small { display: block; font-size: 12px; color: var(--fg-3); }
 .mp-post .switch[disabled] { opacity: .5; cursor: not-allowed; }
@@ -235,7 +238,7 @@
 .mp-seg > button.on { color: var(--brand); font-weight: 600; }
 .mp-seg > button.on::after { content: ""; position: absolute; bottom: 0; left: 50%; width: 20px; margin-left: -10px; height: 3px; border-radius: 2px; background: var(--brand); }
 .mp-seg.block { background: var(--muted-50); border-radius: var(--r-mp); padding: 3px; }
-.mp-seg.block > button { height: 34px; border-radius: 6px; }
+.mp-seg.block > button { height: 34px; border-radius: 6px; font-size: 12.5px; padding: 0 2px; }
 .mp-seg.block > button.on { background: var(--surface); box-shadow: var(--shadow-1); }
 .mp-seg.block > button.on::after, .mp-seg.sm > button.on::after { display: none; }
 .mp-seg.sm { gap: 8px; flex-wrap: wrap; }
@@ -626,5 +629,45 @@ select.mp-input { appearance: none; background: var(--surface) url("data:image/s
 .mp-cal-lg i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
 .mp-cal-lg i.ok { background: var(--brand-200); } .mp-cal-lg i.leave { background: var(--accent); } .mp-cal-lg i.late { background: var(--warn); }
 
-/* 企业端 */
+/* 企业端 & 岗位双选 & 协议签字 & 维修工端 */
 .mp-overview .mp-sec-hd { margin-bottom: 12px; }
+.mp-ent-jump { margin: 10px 12px 0; width: calc(100% - 24px); display: flex; align-items: center; gap: 10px; padding: 11px 12px; border: 1px solid var(--brand-100); border-radius: var(--r-mp); background: var(--brand-50); text-align: left; }
+.mp-ent-ic { width: 36px; height: 36px; border-radius: 8px; background: var(--brand); color: #fff; display: grid; place-items: center; font-size: 18px; flex: none; }
+.mp-ent-jump b { display: block; font-size: 13.5px; font-weight: 600; color: var(--brand-deep); }
+.mp-ent-jump small { display: block; font-size: 11.5px; color: var(--fg-2); line-height: 1.45; margin-top: 2px; }
+.mp-ent-arr { color: var(--brand); font-size: 18px; flex: none; }
+.mp-inline-link { border: 0; background: none; padding: 0 2px; color: var(--brand) !important; font-weight: 500; text-decoration: underline; }
+
+/* 岗位双选 */
+.mp-job .row { gap: 8px; align-items: flex-start; }
+.mp-job-t { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.mp-job-pay { font-size: 13.5px; font-weight: 600; color: var(--accent-600); white-space: nowrap; }
+.mp-job-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.mp-job-ft { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line-2); }
+.mp-job-ft .mp-li-s { margin-top: 0; }
+.mp-job-hint { margin-top: 8px; padding: 7px 10px; border-radius: 6px; background: var(--brand-50); color: var(--brand-deep); font-size: 12px; display: flex; align-items: flex-start; gap: 6px; line-height: 1.5; }
+.mp-job-hint.ok { background: var(--ok-50); color: var(--ok); }
+.mp-job-hint .ico { font-size: 15px; flex: none; margin-top: 1px; }
+.mp-cv-mini { padding: 10px 12px; border-radius: var(--r-mp); background: var(--surface-2); border: 1px solid var(--line-2); }
+.mp-cv-mini b { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; color: var(--brand); }
+.mp-ag-dots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line-2); }
+.mp-ag-dots span { text-align: center; font-size: 11px; padding: 3px 2px; border-radius: 4px; background: var(--muted-50); color: var(--fg-3); }
+.mp-ag-dots span.on { background: var(--brand-50); color: var(--brand); font-weight: 500; }
+
+/* 家长三方协议签字 */
+.mp-doc-hd > .row { margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line-2); }
+.mp-doc-hd > .row > b { font-size: 16px; font-weight: 600; }
+.mp-pending-i.agree { box-shadow: inset 3px 0 0 var(--brand); }
+.mp-pending-i.agree .mp-pending-hd .ico { color: var(--brand); }
+.mp-clauses p { margin: 0 0 8px; font-size: 13px; color: var(--fg-2); line-height: 1.65; }
+.mp-clauses p:last-child { margin-bottom: 0; }
+.mp-sign-pad { margin-top: 10px; padding: 14px; border-radius: var(--r-mp); border: 1px dashed var(--brand-200); background: var(--brand-50); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mp-sign-pad span { font-size: 11.5px; color: var(--fg-3); }
+.mp-sign-pad b { font-size: 22px; font-weight: 600; letter-spacing: 6px; color: var(--brand-deep); padding: 4px 0; }
+.mp-sign-pad small { font-size: 11px; color: var(--brand); }
+
+/* 维修工端 */
+.mp-wrk-seg { padding: 2px 6px !important; }
+.mp-scan.done { border-color: var(--ok); background: var(--ok-50); }
+.mp-scan.done > .ico { background: var(--ok); color: #fff; }
+.mp-scan.done b { color: var(--ok); }

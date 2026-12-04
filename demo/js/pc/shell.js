@@ -8,46 +8,73 @@
   "use strict";
   const { $, $$, icon, emblem, on, esc } = UI;
 
-  // ---------- 菜单树（ext: 扩展模块） ----------
+  // ---------- 菜单树（按「职能科室 × 专业系部」6 大治理域分组，ext: 扩展模块） ----------
   const MENU = [
-    { key: "wb", title: "工作台", icon: "dashboard-3-line", children: [
+    { key: "wb", domain: "一、工作台与决策", owner: "全员", title: "工作台", icon: "dashboard-3-line", children: [
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
-    { key: "stu", title: "学生管理", icon: "user-3-line", children: [
+    { key: "stat", domain: "一、工作台与决策", owner: "校级统筹", title: "统计分析", icon: "bar-chart-box-line", children: [
+      { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" }, { path: "stat/lab", title: "实训专题" },
+      { path: "stat/svc", title: "后勤专题" }, { path: "stat/report", title: "职教数据上报" }] },
+
+    { key: "stu", domain: "二、学生与学工德育", owner: "学生科×系部", title: "学生管理", icon: "user-3-line", children: [
       { path: "stu/list", title: "学籍档案" }, { path: "stu/class", title: "班级管理" }, { path: "stu/change", title: "学籍异动" },
       { path: "stu/parent", title: "家长绑定" }, { path: "stu/report", title: "学业报告单" }] },
-    { key: "xg", title: "学工德育", icon: "medal-line", children: [
+    { key: "xg", domain: "二、学生与学工德育", owner: "学生科×系部", title: "学工德育", icon: "medal-line", children: [
       { title: "电子假条", children: [{ path: "xg/leave", title: "审批台账" }, { path: "xg/leave-stat", title: "假条统计" }, { path: "xg/leave-rule", title: "请假规则" }] },
       { title: "德育量化", children: [{ path: "xg/moral", title: "加分扣分" }, { path: "xg/moral-rule", title: "量化规则" }, { path: "xg/moral-stat", title: "学期统计" }] },
       { title: "文明班评比", children: [{ path: "xg/civil", title: "评比排名" }, { path: "xg/civil-cycle", title: "评比周期" }] },
       { path: "xg/reward", title: "奖惩处分" },
       { title: "心理健康", children: [{ path: "xg/psy-batch", title: "普测批次" }, { path: "xg/psy-focus", title: "关注名单" }, { path: "xg/psy-record", title: "干预记录" }] },
       { path: "xg/hazard", title: "安全隐患随手拍" }, { path: "xg/ht-eval", title: "班主任考核" }] },
-    { key: "dorm", title: "宿舍管理", icon: "hotel-bed-line", children: [
+    { key: "dorm", domain: "二、学生与学工德育", owner: "学生科×宿管", title: "宿舍管理", icon: "hotel-bed-line", children: [
       { path: "dorm/rooms", title: "楼栋房间" }, { path: "dorm/beds", title: "床位调整" }, { path: "dorm/check", title: "查寝评分" },
       { path: "dorm/return", title: "归寝考勤" }, { path: "dorm/best", title: "优秀宿舍" }] },
-    { key: "edu", title: "教学教务", icon: "book-open-line", children: [
+
+    { key: "edu", domain: "三、教学教务与实训", owner: "教务科×系部", title: "教学教务", icon: "book-open-line", children: [
       { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" }, { path: "edu/eval", title: "教学评价" },
       { path: "edu/cert", title: "1+X 证书" }, { path: "edu/contest", title: "技能竞赛" }] },
-    { key: "intern", title: "实习就业", icon: "briefcase-4-line", children: [
+    { key: "lab", domain: "三、教学教务与实训", owner: "实训中心×系部", title: "实训管理", icon: "settings-5-line", children: [
+      { path: "lab/rooms", title: "实训室档案" }, { path: "lab/booking", title: "预约排期" }, { path: "lab/access", title: "安全准入" },
+      { path: "lab/device", title: "设备台账" }, { path: "lab/stock", title: "耗材仓库", ext: true }] },
+
+    { key: "intern", domain: "四、校企与招生就业", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "企业库" }, { path: "intern/post", title: "岗位库" },
       { path: "intern/agreement", title: "三方协议" }, { path: "intern/process", title: "过程管理" }, { path: "intern/risk", title: "AI 风险队列" },
       { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业去向" }, { path: "intern/report", title: "质量报告" }] },
-    { key: "lab", title: "实训管理", icon: "settings-5-line", children: [
-      { path: "lab/rooms", title: "实训室档案" }, { path: "lab/booking", title: "预约排期" }, { path: "lab/access", title: "安全准入" },
-      { path: "lab/device", title: "设备台账" }, { path: "lab/stock", title: "耗材仓库", ext: true }] },
-    { key: "svc", title: "后勤服务", icon: "tools-line", children: [
-      { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
-    { key: "enroll", title: "招生管理", icon: "graduation-cap-line", ext: true, children: [
+    { key: "enroll", domain: "四、校企与招生就业", owner: "招就科", title: "招生管理", icon: "graduation-cap-line", ext: true, children: [
       { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名审核" }, { path: "enroll/schools", title: "生源学校" }, { path: "enroll/admit", title: "录取通知" }] },
-    { key: "fee", title: "收费管理", icon: "wallet-3-line", ext: true, children: [
+
+    { key: "cms", domain: "五、门户融媒与后勤财务", owner: "党政办×各系", title: "门户与融媒", icon: "article-line", children: [
+      { path: "cms/articles", title: "新闻与通知" }, { path: "cms/review", title: "三审三校" }, { path: "cms/banners", title: "焦点图与栏目" },
+      { path: "cms/depts", title: "专业部展示页" }, { path: "cms/guides", title: "办事指南" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库" }] },
+    { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤服务", icon: "tools-line", children: [
+      { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
+    { key: "fee", domain: "五、门户融媒与后勤财务", owner: "财务科", title: "收费管理", icon: "wallet-3-line", ext: true, children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入" }, { path: "fee/detail", title: "缴费明细" }, { path: "fee/recon", title: "对账催缴" }] },
-    { key: "stat", title: "统计分析", icon: "bar-chart-box-line", children: [
-      { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" }, { path: "stat/lab", title: "实训专题" },
-      { path: "stat/svc", title: "后勤专题" }, { path: "stat/report", title: "职教数据上报" }] },
-    { key: "sys", title: "系统管理", icon: "settings-3-line", children: [
+
+    { key: "sys", domain: "六、组织权限与安全底座", owner: "信息中心", title: "系统管理", icon: "settings-3-line", children: [
       { path: "sys/org", title: "组织架构" }, { path: "sys/user", title: "用户管理" }, { path: "sys/role", title: "角色权限" }, { path: "sys/scope", title: "数据权限" },
       { path: "sys/term", title: "学年学期" }, { path: "sys/dict", title: "数据字典" }, { path: "sys/flow", title: "流程配置" }, { path: "sys/msg", title: "消息模板" }, { path: "sys/audit", title: "三员与审计" }] }
   ];
+
+  // ---------- 科室 × 系部管理视角（切岗即自动裁切菜单 + 切换数据范围） ----------
+  const PERSONAS = [
+    { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
+    { key: "xg", label: "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
+    { key: "edu", label: "教务科（课表 / 成绩 / 考证）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/score" },
+    { key: "zjc", label: "招生就业科（校企 / 岗位 / 实习）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
+    { key: "lab", label: "实训中心（排期 / 准入 / 设备）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" },
+    { key: "zw", label: "总务科 / 后勤（报修 / 随手拍）", user: "张*华", role: "总务科 · 管理员", menus: ["wb", "svc", "dorm", "stat"], scope: ["school", "", ""], home: "svc/repair" },
+    { key: "office", label: "党政办 / 宣传（门户 CMS）", user: "刘*明", role: "党政办公室 · 宣传", menus: ["wb", "cms", "stat"], scope: ["school", "", ""], home: "cms/review" },
+    { key: "fin", label: "财务科（代收代缴〔扩展〕）", user: "李*梅", role: "财务室 · 管理员", menus: ["wb", "fee", "stu"], scope: ["school", "", ""], home: "fee/batch" },
+    { key: "it", label: "信息中心（系统 / 三员审计）", user: "陈*工", role: "信息中心 · 系统员", menus: ["wb", "sys", "cms", "stat"], scope: ["school", "", ""], home: "sys/org" },
+    { key: "dept_zz", label: "智能制造系 / 专业部主任", user: "陈*国", role: "智能制造专业部 · 主任", menus: ["wb", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "智能制造专业部", ""], home: "wb/home" },
+    { key: "dept_jt", label: "交通旅游(汽修)系 / 专业部主任", user: "邓*勇", role: "交通旅游专业部 · 主任", menus: ["wb", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "交通旅游专业部", ""], home: "wb/home" },
+    { key: "dept_sw", label: "商务(工商)管理系 / 专业部主任", user: "罗*芬", role: "商务管理专业部 · 主任", menus: ["wb", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "商务管理专业部", ""], home: "wb/home" },
+    { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: ["wb", "stu", "xg", "dorm", "intern"], scope: ["class", "", "24数控1班"], home: "wb/home" }
+  ];
+  let curPersona = PERSONAS[0];
+  let showAllMenus = false;
 
   // 路径索引（含面包屑）
   const INDEX = {};
@@ -96,9 +123,10 @@
           <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} OA</b><small>协同办公平台</small></div></div>
           <nav class="oa-nav">${["首页", "公文", "流程中心", "会议", "知识库"].map(x => `<button data-oa="${x}">${x}</button>`).join("")}<button class="on">智慧校园</button></nav>
           <div class="oa-right">
+            <div class="oa-persona" title="切换科室 / 专业系部管理视角">${icon("shield-user-line")}<select data-persona>${PERSONAS.map(p => `<option value="${p.key}" ${p.key === curPersona.key ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></div>
             <span class="input-search oa-search">${icon("search-line")}<input class="input" placeholder="搜索学生 / 功能"></span>
             <button class="icon-btn oa-ico" data-bell title="消息">${icon("notification-3-line")}<span class="badge">5</span></button>
-            <div class="oa-user"><span class="avatar">周</span><div><b>${esc(DATA.PERSONS.officer.name)}</b><small>${esc(DATA.PERSONS.officer.dept)} · 管理员</small></div>${icon("arrow-down-s-line")}</div>
+            <div class="oa-user" data-oa-user><span class="avatar">${esc(curPersona.user[0])}</span><div><b>${esc(curPersona.user)}</b><small>${esc(curPersona.role)}</small></div></div>
           </div>
         </header>
         <div class="pc-main">
@@ -113,22 +141,42 @@
     renderSide(); renderScope();
     on(el, "click", "[data-oa]", (e, b) => UI.toast(`已通过统一身份认证跳转至 OA「${b.dataset.oa}」（演示环境不展开）`, "info"));
     on(el, "click", "[data-bell]", () => go("wb/alerts"));
+    on(el, "change", "[data-persona]", (e, s) => setPersona(s.value, true));
     on($(".oa-search", el), "keydown", "input", (e, i) => { if (e.key === "Enter" && i.value.trim()) { go("stu/list", { q: i.value.trim() }); } });
     open("wb/home");
+  }
+
+  function setPersona(key, jump) {
+    const p = PERSONAS.find(x => x.key === key) || PERSONAS[0];
+    curPersona = p; showAllMenus = false;
+    const sel = root && $("[data-persona]", root); if (sel) sel.value = p.key;
+    const u = root && $("[data-oa-user]", root);
+    if (u) u.innerHTML = `<span class="avatar">${esc(p.user[0])}</span><div><b>${esc(p.user)}</b><small>${esc(p.role)}</small></div>`;
+    if (p.menus) { st.openGroups = new Set(p.menus.slice(0, 3)); }
+    setScope(p.scope[0], p.scope[1], p.scope[2]);
+    renderSide();
+    if (jump && p.home) open(p.home);
+    UI.toast(`已切换至「${p.label}」· 菜单与数据范围已按权限裁切`, "info");
   }
 
   function renderSide() {
     const act = st.active ? INDEX[st.active] || PAGES[st.active] : null;
     const actTop = act && act.top ? act.top.key : (act && act.parent && INDEX[act.parent] ? INDEX[act.parent].top.key : null);
     sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
-    sideEl.innerHTML = `<div class="side-scroll">${MENU.map(m => {
+    const visibleMenus = (!curPersona.menus || showAllMenus) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
+    let lastDom = "";
+    const bodyHtml = visibleMenus.map(m => {
       const open = st.openGroups.has(m.key);
-      return `<div class="m1 ${open ? "open" : ""} ${actTop === m.key ? "has-act" : ""}">
-        <button class="m1-btn" data-g="${m.key}" title="${esc(m.title)}">${icon(m.icon)}<span class="m-t">${esc(m.title)}</span>${m.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${icon("arrow-down-s-line", "m-arrow")}</button>
+      const domHd = m.domain !== lastDom ? `<div class="side-dom"><span>${esc(m.domain)}</span></div>` : "";
+      lastDom = m.domain;
+      return `${domHd}<div class="m1 ${open ? "open" : ""} ${actTop === m.key ? "has-act" : ""}">
+        <button class="m1-btn" data-g="${m.key}" title="${esc(m.title)}（${esc(m.owner)}）">${icon(m.icon)}<span class="m-t">${esc(m.title)}</span>${m.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${icon("arrow-down-s-line", "m-arrow")}</button>
         <div class="m1-children">${m.children.map(c => c.children
           ? `<div class="m2-group"><div class="m2-title">${esc(c.title)}</div>${c.children.map(cc => item(cc, 3)).join("")}</div>`
           : item(c, 2)).join("")}</div></div>`;
-    }).join("")}</div>
+    }).join("");
+    const toggleAll = curPersona.menus ? `<button class="side-all-btn" data-toggle-all>${icon(showAllMenus ? "filter-3-line" : "apps-2-line")}${showAllMenus ? "仅看本岗菜单" : "展开全部模块"}</button>` : "";
+    sideEl.innerHTML = `<div class="side-scroll">${bodyHtml}${toggleAll}</div>
     <button class="side-collapse" data-collapse>${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">收起菜单</span></button>`;
     function item(n, lv) {
       const isAct = st.active === n.path || (PAGES[st.active] && PAGES[st.active].parent === n.path);
@@ -139,6 +187,9 @@
     if (path === "wb/alerts") { const n = DOMAIN.ALERTS.filter(a => a.status === "todo").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "xg/leave") { const n = DOMAIN.LEAVES.filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending")).length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "intern/risk") { const n = DOMAIN.RISKS.filter(r => r.status === "todo" && r.level === "high").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "intern/post") { const n = DOMAIN.JOBS.filter(j => j.status.startsWith("待")).length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "intern/agreement") { const n = DOMAIN.AGREEMENTS.filter(a => a.status === "待招就科备案").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "cms/review") { const n = DOMAIN.PORTAL.articles.filter(a => a.status.startsWith("待")).length; return n ? `<span class="badge">${n}</span>` : ""; }
     return "";
   }
   function bindSide() {
@@ -150,6 +201,7 @@
     });
     on(root, "click", ".pc-side [data-p]", (e, b) => open(b.dataset.p));
     on(root, "click", ".pc-side [data-collapse]", () => { st.collapsed = !st.collapsed; renderSide(); });
+    on(root, "click", ".pc-side [data-toggle-all]", () => { showAllMenus = !showAllMenus; renderSide(); });
     on(root, "click", ".pc-tabs-list [data-t]", (e, b) => { if (e.target.closest("[data-close]")) return; open(b.dataset.t, undefined, true); });
     on(root, "click", ".pc-tabs-list [data-close]", (e, b) => { e.stopPropagation(); closeTab(b.dataset.close); });
     on(root, "click", "[data-crumb]", (e, b) => open(b.dataset.crumb));
@@ -238,7 +290,8 @@
   }
 
   const PC = {
-    MENU, INDEX, PAGES, scope, scopeFilter, scopeNum, header, go, open, setScope,
+    MENU, INDEX, PAGES, PERSONAS, scope, scopeFilter, scopeNum, header, go, open, setScope, setPersona,
+    persona: () => curPersona,
     page(path, def) { PAGES[path] = def; },
     refreshSide: () => root && renderSide(),
     refreshActive: () => st.active && renderPage(st.active)
@@ -247,7 +300,7 @@
 
   App.view("pc", {
     label: "PC 管理端", icon: "computer-line", group: "product",
-    mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk):/.test(ev)) renderSide(); }); },
+    mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk|job|agreement|cms|app):/.test(ev)) renderSide(); }); },
     show(el, sub) { if (sub && (INDEX[sub] || PAGES[sub])) open(sub); }
   });
 })();

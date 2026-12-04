@@ -332,10 +332,10 @@
       const flow = () => `<div class="flow">
         <div class="fn start"><div class="fn-t">学生申请</div><div class="fn-s">小程序</div></div><div class="farrow"></div>
         <div class="fn"><div class="fn-t">家长确认</div><div class="fn-s">微信 · 超 ${LEAVE_CFG.parentTimeout}h 提醒</div></div><div class="farrow"></div>
-        <div class="fn"><div class="fn-t">班主任审批</div><div class="fn-s">小程序 / PC</div></div><div class="farrow cond-label"><span class="fl">超 ${LEAVE_CFG.officeDays} 天</span></div>
-        <div class="fn cond"><div class="fn-t">学生科审批</div><div class="fn-s">${esc(ME)}</div></div><div class="farrow"></div>
-        <div class="fn"><div class="fn-t">门禁放行</div><div class="fn-s">智威闸机核验</div></div><div class="farrow"></div>
-        <div class="fn end"><div class="fn-t">销假</div><div class="fn-s">逾期 ${LEAVE_CFG.overdueHours}h 预警</div></div></div>`;
+        <div class="fn"><div class="fn-t">班主任审批</div><div class="fn-s">≤${LEAVE_CFG.officeDays}天直接放行</div></div><div class="farrow cond-label"><span class="fl">超 ${LEAVE_CFG.officeDays} 天</span></div>
+        <div class="fn cond"><div class="fn-t">专业部复审</div><div class="fn-s">系部学工副主任</div></div><div class="farrow cond-label"><span class="fl">超 5 天</span></div>
+        <div class="fn cond"><div class="fn-t">学生科终审</div><div class="fn-s">${esc(ME)}</div></div><div class="farrow"></div>
+        <div class="fn end"><div class="fn-t">门禁放行 / 销假</div><div class="fn-s">逾期 ${LEAVE_CFG.overdueHours}h 预警</div></div></div>`;
       el.innerHTML = `
         ${PC.header({ title: "请假规则", desc: "按请假类型配置时长上限、审批节点、附件与销假方式；流程节点与系统管理 · 流程配置保持一致", actions: `<button class="btn" data-param>${icon("equalizer-line")}全局参数</button><button class="btn primary" data-add>${icon("add-line")}新增类型</button>` })}
         ${card("审批流程", `<div data-flow>${flow()}</div><div class="xg-kv"><span>学生科审批阈值 <b data-v1>${LEAVE_CFG.officeDays}</b> 天</span><span>家长确认超时提醒 <b>${LEAVE_CFG.parentTimeout}</b> 小时</span><span>逾期预警 <b>${LEAVE_CFG.overdueHours}</b> 小时</span><span>晚归判定 <b>${LEAVE_CFG.nightReturn}</b></span></div>`, `<button class="btn text" data-go="sys/flow">流程配置 ${icon("arrow-right-s-line")}</button>`)}

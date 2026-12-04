@@ -28,7 +28,17 @@ body.shot .pc { height: 100vh; }
 
 /* 侧栏 */
 .pc-side { width: var(--pc-side-w); flex: none; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; transition: width .2s; }
-.pc-side .side-scroll { flex: 1; overflow-y: auto; padding: 8px 0; }
+.pc-side .side-scroll { flex: 1; overflow-y: auto; padding: 6px 0; }
+.pc-side .side-dom { padding: 10px 16px 4px; font-size: 11px; font-weight: 600; color: var(--fg-3); letter-spacing: .5px; display: flex; align-items: center; justify-content: space-between; }
+.pc-side .side-dom:first-child { padding-top: 6px; }
+.pc-side .side-dom small { font-weight: 400; color: var(--fg-4); }
+.pc-side .side-all-btn { margin: 6px 12px 4px; height: 28px; border: 1px dashed var(--line); border-radius: var(--r-pc); background: var(--surface-2); color: var(--fg-2); font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.pc-side .side-all-btn:hover { border-color: var(--brand-400); color: var(--brand); }
+.pc-side.collapsed .side-dom, .pc-side.collapsed .side-all-btn { display: none !important; }
+.oa-persona { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: var(--r-pc); padding: 2px 8px; }
+.oa-persona .ico { color: var(--brand-200); font-size: 15px; }
+.oa-persona select { background: transparent; border: 0; color: #fff; font-size: 13px; outline: none; cursor: pointer; max-width: 190px; }
+.oa-persona select option { color: var(--fg); background: #fff; }
 .pc-side .m1-btn { width: 100%; height: 40px; border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--fg); font-size: var(--fs-14); text-align: left; }
 .pc-side .m1-btn > .ico:first-child { font-size: 18px; color: var(--fg-2); }
 .pc-side .m1-btn:hover { background: var(--surface-2); }

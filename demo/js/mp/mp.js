@@ -1,5 +1,5 @@
 /* =========================================================
-   微信小程序视图：手机模拟器 + 四端（学生 / 教师 / 家长 / 企业导师）
+   微信小程序视图：手机模拟器 + 五端（学生 / 教师 / 家长 / 企业导师 / 维修工）
    左：角色与岗位切换；中：小程序（页面栈导航）；右：跨端联动日志 + 权限说明
    共享数据：DATA.PERSONS / DATA.SCHOOL / DOMAIN.*；写操作均 STORE.emit + STORE.log
    ========================================================= */
@@ -8,7 +8,11 @@
   const { esc, icon, emblem, on } = UI;
   const P = DATA.PERSONS, SC = DATA.SCHOOL, D = DOMAIN, pad = DATA.pad;
   const STU = P.student, HT = P.headTeacher, PAR = P.parent, MEN = P.mentor;
+  const WRK = { name: "张师傅", fullName: "张建国", no: "W2018012", dept: "总务科维修组", trade: "水电 / 综合维修", phone: "136****5108" };
   const COMPANY = D.COMPANIES.find(c => c.name === MEN.company) || D.COMPANIES[0];
+  const majorDept = m => { const d = DATA.DEPTS.find(x => x.majors.some(mm => mm.includes(m) || m.includes(mm.slice(0, 2)))); return d ? d.name : "智能制造专业部"; };
+  const inferArea = p => /实训|尚技楼/.test(p) ? "实训区" : /宿舍/.test(p) ? "宿舍区" : /行政楼/.test(p) ? "行政区" : /食堂/.test(p) ? "生活区" : "教学区";
+  const inferTrade = c => /空调/.test(c) ? "空调工" : /网络|多媒体/.test(c) ? "网络运维" : /实训/.test(c) ? "实训设备" : /电类|消防/.test(c) ? "电工" : /水具/.test(c) ? "水暖工" : /桌椅|门窗/.test(c) ? "木工" : "综合维修";
 
   // ---------- 演示时钟（从 DATA.TODAY 16:30 起走） ----------
   const T0 = Date.now();
@@ -99,18 +103,17 @@
     stack: [{ name: "login", params: {} }],
     card: { balance: 86.5, lost: false, no: "HY" + STU.no, flows: CARD_FLOWS },
     examPassed: false, psychDone: false, evalDone: {}, resumeSync: false,
-    bookings: [], hazards: [], myRepairs: [{ id: "BX2026111802", place: "学生宿舍 5栋402", cat: "水具类", desc: "卫生间水龙头漏水", status: "已完成", worker: "张*", time: "2026-11-18 19:20" }],
+    bookings: [], hazards: [], myRepairs: [{ id: "BX2026111802", place: "学生宿舍 5栋402", cat: "水具类", desc: "卫生间水龙头漏水", status: "已完成", worker: "张师傅", time: "2026-11-18 19:20" }],
+    tRepairs: [{ id: "BX2026112405", place: "崇德楼 305", cat: "多媒体设备", desc: "讲台 HDMI 接口接触不良", status: "已完成", worker: "张师傅", time: "2026-11-24 10:15", score: 5 }],
     clock: { inFence: true, inAt: "", outAt: "" },
     diaries: [{ week: "第 13 周", score: 91, time: "2026-11-29 20:10" }, { week: "第 12 周", score: 88, time: "2026-11-22 21:02" }, { week: "第 11 周", score: 93, time: "2026-11-15 19:48" }],
-    msgs: { student: [], teacher: [], parent: [], mentor: [] },
-    read: { student: new Set(["N03", "N04", "N05"]), teacher: new Set(["N03", "N04", "N05"]), parent: new Set(["N02", "N03", "N04", "N05"]), mentor: new Set(["N01", "N02", "N03", "N04"]) },
+    msgs: { student: [], teacher: [], parent: [], mentor: [], worker: [] },
+    read: { student: new Set(["N03", "N04", "N05"]), teacher: new Set(["N03", "N04", "N05"]), parent: new Set(["N02", "N03", "N04", "N05"]), mentor: new Set(["N01", "N02", "N03", "N04"]), worker: new Set(["N03", "N04", "N05"]) },
     bills: [{ id: "B1", name: "2027 年春季教材费", amt: 320, due: "2026-12-20", paid: false }, { id: "B2", name: "2026 年秋季住宿费", amt: 750, paid: true, at: "2026-09-01" }, { id: "B3", name: "学生平安保险（年度）", amt: 150, paid: true, at: "2026-09-03" }],
     adjusts: [{ id: "TK1", type: "调课", course: "数控车削编程 · 24数控2班", from: "12-02 周三 1-2节", to: "12-03 周四 3-4节", reason: "参加市技能竞赛裁判培训", status: "已通过" }],
     inspects: {}, psychLog: [], scoreSubmitted: false,
-    jobs: [{ id: "J1", name: "加工中心操作员", n: 6, major: "数控技术应用", pay: "2,800 元/月", place: "河源高新区", status: "招聘中", time: "2026-11-20" }, { id: "J2", name: "质检员", n: 3, major: "数控 / 机电", pay: "2,600 元/月", place: "河源高新区", status: "招聘中", time: "2026-11-26" }],
-    agreements: M_INTERNS.map((s, i) => ({ no: s.no, name: s.name, cls: s.cls, st: i === 4 || i === 9 ? "待企业盖章" : "已签署" })),
-    assess: {}, reviewed: {}, makeup: { "2024010509": "pending" }, labSel: null, labDate: null, labPeriod: null, ttWeek: SC.week, gradeTerm: "2025–2026 学年第二学期",
-    hz: { photo: false }, repairForm: null, chat: [], pFilter: "dept"
+    assess: {}, reviewed: {}, makeup: { "2024010509": "pending" }, labSel: null, labDate: null, labPeriod: null, tLabCls: HT.cls, ttWeek: SC.week, gradeTerm: "2025–2026 学年第二学期",
+    hz: { photo: false }, repairForm: null, tRepairForm: null, chat: [], pFilter: "dept", jobFilter: "all"
   };
   const LOG = [];
   let screen, bodyEl, navEl, tabEl, footEl, sideL, sideR;
@@ -125,7 +128,9 @@
     parent: { label: "家长", icon: "parent-line", who: PAR.name, sub: "绑定 " + STU.name, home: "p-home", phone: PAR.phone, acct: PAR.phone,
       tabs: [["p-home", "首页", "home-5-line"], ["msg", "消息", "message-3-line"], ["me", "我的", "user-3-line"]] },
     mentor: { label: "企业导师", icon: "briefcase-4-line", who: MEN.name, sub: "精密智造", home: "m-home", phone: MEN.phone, acct: MEN.phone,
-      tabs: [["m-home", "首页", "home-5-line"], ["msg", "消息", "message-3-line"], ["me", "我的", "user-3-line"]] }
+      tabs: [["m-home", "首页", "home-5-line"], ["msg", "消息", "message-3-line"], ["me", "我的", "user-3-line"]] },
+    worker: { label: "维修工", icon: "tools-line", who: WRK.name, sub: WRK.dept, home: "w-home", phone: WRK.phone, acct: WRK.no,
+      tabs: [["w-home", "工单", "tools-line"], ["msg", "消息", "message-3-line"], ["me", "我的", "user-3-line"]] }
   };
 
   // =========================================================
@@ -136,8 +141,15 @@
   const btn = (text, act, cls = "primary", extra = "") => `<button class="mp-btn ${cls}" data-act="${act}" ${extra}>${text}</button>`;
   const empty = (t, ic = "inbox-line") => `<div class="mp-empty">${icon(ic)}<p>${esc(t)}</p></div>`;
   const avatar = (name, cls = "") => `<span class="mp-ava ${cls}">${esc((name || "?").replace(/\*/g, "").slice(0, 1))}</span>`;
+  function ticker() {
+    const top = D.NOTICES[0];
+    return top ? `<button class="mp-ticker" ${A("notice", { id: top.id })}>${icon("notification-3-line")}<span class="ellipsis">${esc(top.title)}</span>${icon("arrow-right-s-line")}</button>` : "";
+  }
   function grid(items) {
-    return `<div class="mp-grid">${items.map(it => `<button class="mp-gi" ${A(it[2], it[4])}><span class="mp-gi-ic">${icon(it[1])}${it[3] ? `<i class="mp-badge">${it[3]}</i>` : ""}</span><span class="mp-gi-tx">${esc(it[0])}</span></button>`).join("")}</div>`;
+    return `<div class="mp-grid">${items.map(it => {
+      const attr = it[2] && it[2].startsWith("act:") ? `data-act="${esc(it[2].slice(4))}"` : A(it[2], it[4]);
+      return `<button class="mp-gi" ${attr}><span class="mp-gi-ic">${icon(it[1])}${it[3] ? `<i class="mp-badge">${it[3]}</i>` : ""}</span><span class="mp-gi-tx">${esc(it[0])}</span></button>`;
+    }).join("")}</div>`;
   }
   const sec = (title, body, extra = "", cls = "") => `<section class="mp-sec ${cls}">${title ? `<div class="mp-sec-hd"><h4>${esc(title)}</h4>${extra}</div>` : ""}${body}</section>`;
   function cells(list) {
@@ -219,6 +231,7 @@
   // =========================================================
   const pcT = (label, path) => ({ kind: "pc", label, path });
   const ckT = label => ({ kind: "ck", label });
+  const entT = label => ({ kind: "ent", label });
   const sysT = label => ({ kind: "sys", label });
   function sync(dir, title, desc, targets) {
     LOG.unshift({ time: hms(), dir, title, desc, targets: targets || [] });
@@ -231,10 +244,11 @@
     sync("out", title, desc, targets);
     renderChrome();
   }
-  const actor = () => ({ student: "学生 " + STU.name, teacher: "教师 " + HT.name, parent: "家长 " + PAR.name, mentor: "企业导师 " + MEN.name }[S.role] || "小程序用户");
+  const actor = () => ({ student: "学生 " + STU.name, teacher: "教师 " + HT.name, parent: "家长 " + PAR.name, mentor: "企业导师 " + MEN.name, worker: "维修工 " + WRK.name }[S.role] || "小程序用户");
   const audit = (action, target, masked = "") => STORE.log(actor() + "（小程序）", action, target, "成功", masked);
 
   function msg(role, kind, title, text, go, p) {
+    if (!S.msgs[role]) return;
     S.msgs[role].unshift({ id: "M" + seq(), kind, title, text, time: now(), go, p, read: false });
   }
   function unread(role) {
@@ -289,8 +303,51 @@
     if (r.cls === STU.cls && r.level !== "low" && r.status === "todo") msg("teacher", "alert", "实习预警", `${r.name} ${r.week}：${(r.hits || []).join("、") || "企业上报"}`, "t-risk-view", { id: r.id });
   }
   function repairWatch(payload) {
-    const o = payload && payload.order; if (!o || o.reporter !== STU.name) return;
-    if (o.status === "维修中") msg("student", "approve", "报修已派单", `${o.place} · ${o.desc}，维修人员 ${o.worker}。`, "s-repair");
+    const o = payload && payload.order; if (!o) return;
+    if (o.reporter === STU.name) {
+      if (o.status === "维修中") msg("student", "approve", "报修已接单", `${o.place} · ${o.desc}，维修人员 ${o.worker}。`, "s-repair");
+      if (o.status === "待评价") msg("student", "approve", "报修已完工", `${o.place} · ${o.desc} 已修好，请评价。`, "s-repair");
+    }
+    if (o.reporter === HT.name) {
+      if (o.status === "维修中") msg("teacher", "approve", "报修已接单", `${o.place} · ${o.desc}，维修人员 ${o.worker}。`, "t-new-repair");
+      if (o.status === "待评价") msg("teacher", "approve", "报修已完工", `${o.place} · ${o.desc} 已修好，请评价。`, "t-new-repair");
+    }
+    if (!selfEmit && (o.status === "待接单" || o.status === "待派单")) {
+      msg("worker", "approve", "新报修工单", `${o.place} · ${o.cat} · ${o.desc}`, "w-order", { id: o.id });
+    }
+  }
+  function cmsWatch(payload) {
+    const p = payload || {};
+    const art = p.article;
+    let notice = p.notice;
+    if (art && art.status === "已发布" && (!art.channels || art.channels.includes("微信小程序"))) {
+      const nid = art.noticeId || ("NCMS_" + art.id);
+      let hit = D.NOTICES.find(n => n.id === nid || n.title === art.title);
+      if (!hit) {
+        hit = { id: nid, title: art.title, from: art.from || "党政办公室", time: now(), top: true, body: art.body || art.sum || "" };
+        D.NOTICES.forEach(n => { n.top = false; });
+        D.NOTICES.unshift(hit);
+      } else if (art.body || art.sum) {
+        hit.body = art.body || art.sum;
+      }
+      notice = hit;
+    }
+    const latest = notice || D.NOTICES[0];
+    if (latest) {
+      if (latest.body && !NOTICE_BODY[latest.id]) NOTICE_BODY[latest.id] = Array.isArray(latest.body) ? latest.body : String(latest.body).split(/\n+/).filter(Boolean);
+      Object.keys(S.read).forEach(r => S.read[r].delete(latest.id));
+    }
+  }
+  function appWatch(payload) {
+    const a = payload && payload.app; if (!a || selfEmit) return;
+    if (a.no === STU.no && (a.status === "已录用" || a.status === "面试邀请")) {
+      msg("student", "approve", a.status === "已录用" ? "收到企业录用通知" : "收到企业面试邀请", `${a.company} · ${a.jobTitle}`, "s-jobs", { k: "mine" });
+    }
+  }
+  function agreeWatch(payload) {
+    const a = payload && payload.agreement; if (!a || selfEmit) return;
+    if (a.no === STU.no && a.status === "待家长确认") msg("parent", "approve", "三方协议待签字", `${a.name} 顶岗实习三方协议（${a.company}）待监护人确认。`, "p-agree", { id: a.id });
+    if (a.no === STU.no && (a.status === "待招就科备案" || a.status === "已生效")) msg("student", "approve", "三方协议进度更新", `${a.company} · ${a.status}`, "s-jobs", { k: "mine" });
   }
 
   // 初始消息
@@ -298,10 +355,13 @@
   msg("student", "alert", "一卡通余额提醒", `校园卡余额 ¥${money(S.card.balance)}，低于 100 元。`, "s-card");
   msg("teacher", "approve", "假条待审批", "陈*豪 周末留宿（12-05 18:00 起），家长已确认。", "leave-detail", { id: "QJ2026120402" });
   msg("teacher", "alert", "成绩录入提醒", "数控车削编程 · 24数控1班 期中成绩请于 12-08 前提交。", "t-score");
+  msg("parent", "approve", "三方协议待签字", `${STU.name} 顶岗实习三方协议（${MEN.company}）待监护人确认。`, "p-agree", { id: "XY20261201" });
   msg("parent", "alert", "孩子已出校", `${STU.name} 12-04 14:10 经南门闸机出校（事假）。`, "leave-detail", { id: "QJ2026120401" });
   msg("parent", "approve", "缴费通知", "2027 年春季教材费 ¥320.00，请于 12-20 前缴纳。", "p-fee");
   msg("mentor", "alert", "周记待评阅", "本周有实习生周记待评阅。", "m-diary");
-  msg("mentor", "approve", "三方协议待盖章", "2 份三方协议等待企业电子签章。", "m-agree");
+  msg("mentor", "approve", "三方协议待盖章", `${D.AGREEMENTS.filter(a => a.company === MEN.company && a.status === "待企业盖章").length || 1} 份三方协议等待企业电子签章。`, "m-agree");
+  msg("worker", "approve", "待接单报修提醒", "教学区与宿舍区有新报修工单待接单处理。", "w-home");
+  msg("worker", "alert", "实训工单临近超时", "实训中心 E204 示教器故障，请注意 3 小时响应时限。", "w-home");
   Object.values(S.msgs).forEach(list => list.forEach((m, i) => { if (i > 0) m.read = true; m.time = i ? "2026-12-03 18:20" : "2026-12-04 15:40"; }));
 
   // =========================================================
@@ -316,11 +376,12 @@
   function goTab(name) { S.stack = [{ name, params: {} }]; render(); }
   function refresh() { render(true); }
   function login(role) {
+    if (screen) screen.querySelectorAll(".mp-toast").forEach(t => t.remove());
     S.role = role; S.loginRole = role;
     S.stack = [{ name: ROLES[role].home, params: {} }];
     render(); renderSide();
   }
-  function logout() { S.role = null; S.stack = [{ name: "login", params: {} }]; render(); renderSide(); }
+  function logout() { if (screen) screen.querySelectorAll(".mp-toast").forEach(t => t.remove()); S.role = null; S.stack = [{ name: "login", params: {} }]; render(); renderSide(); }
 
   // =========================================================
   //  登录
@@ -370,7 +431,7 @@
         <div class="mp-sso-hd">${icon("shield-keyhole-line")}<div><b>统一身份认证</b><span>与学校 OA、PC 管理端使用同一账号</span></div></div>
         ${seg(Object.entries(ROLES).map(([k, v]) => [k, v.label]), S.loginRole, "pickRole", "block")}
         <div class="mp-form mt12">
-          ${field(S.loginRole === "student" ? "学号" : S.loginRole === "teacher" ? "工号" : "手机号", `<input class="mp-input" name="acct" value="${esc(r.acct)}">`, true)}
+          ${field(S.loginRole === "student" ? "学号" : (S.loginRole === "teacher" || S.loginRole === "worker") ? "工号" : "手机号", `<input class="mp-input" name="acct" value="${esc(r.acct)}">`, true)}
           ${field("密码", `<input class="mp-input" type="password" name="pwd" value="hy@2026">`, true)}
         </div>
         <button class="mp-btn primary lg block mt16" data-act="go">登录并绑定微信</button>
@@ -420,8 +481,16 @@
   });
 
   // =========================================================
-  //  消息中心 / 通知详情 / 个人中心（四端共用）
+  //  消息中心 / 通知详情 / 个人中心（五端共用）
   // =========================================================
+  const childAgrees = () => D.AGREEMENTS.filter(a => a.no === STU.no);
+  const pendingParentAgree = () => childAgrees().filter(a => a.status === "待家长确认" && !a.parentSigned);
+  const myApps = () => D.APPLICATIONS.filter(a => a.no === STU.no || a.cls === STU.cls).sort((a, b) => ((b.no === STU.no ? 1 : 0) - (a.no === STU.no ? 1 : 0)) || (b.appliedAt > a.appliedAt ? 1 : -1));
+  const workerTodo = () => D.REPAIRS.filter(o => o.status === "待接单" || o.status === "待派单").sort((a, b) => ((b.worker === WRK.name ? 1 : 0) - (a.worker === WRK.name ? 1 : 0)) || (b.time > a.time ? 1 : -1));
+  const workerDoing = () => D.REPAIRS.filter(o => o.status === "维修中").sort((a, b) => ((b.worker === WRK.name ? 1 : 0) - (a.worker === WRK.name ? 1 : 0)) || (b.time > a.time ? 1 : -1));
+  const workerDone = () => D.REPAIRS.filter(o => o.status === "待评价" || o.status === "已完成").sort((a, b) => ((b.worker === WRK.name ? 1 : 0) - (a.worker === WRK.name ? 1 : 0)) || (b.time > a.time ? 1 : -1));
+  const workerMonthDone = () => 42 + D.REPAIRS.filter(o => (o.status === "待评价" || o.status === "已完成") && o.worker === WRK.name).length;
+
   page("msg", {
     title: "消息", tab: true, deps: /./,
     render(p) {
@@ -434,7 +503,7 @@
       const ic = { notice: "notification-3-line", approve: "checkbox-multiple-line", alert: "alarm-warning-line" };
       const kname = { notice: "通知公告", approve: "审批结果", alert: "预警提醒" };
       return `<div class="mp-sticky">${seg([["all", "全部"], ["notice", "通知公告", cnt("notice")], ["approve", "审批结果", cnt("approve")], ["alert", "预警提醒", cnt("alert")]], k, "k")}</div>
-        <div class="mp-msgs">${list.length ? list.map(m => `<button class="mp-msg ${m.read ? "" : "unread"}" data-act="open" data-v="${m.id}">
+        <div class="mp-msgs">${list.length ? list.map(m => `<button class="mp-msg ${m.read ? "" : "unread"}" data-act="open" data-v="${esc(m.id)}">
           <span class="mp-msg-ic ${m.kind}">${icon(ic[m.kind])}</span>
           <span class="mp-msg-main"><span class="mp-msg-hd"><b>${esc(kname[m.kind])}</b><time class="num">${esc(short(m.time))}</time></span>
           <span class="mp-msg-t">${m.top ? tag("置顶", "accent") + " " : ""}${esc(m.title)}</span><span class="mp-msg-s">${esc(m.text)}</span></span></button>`).join("") : empty("暂无消息")}</div>
@@ -444,7 +513,7 @@
       k(el) { cur().params.k = el.dataset.v; refresh(); },
       open(el) {
         const id = el.dataset.v, r = S.role;
-        if (/^N\d/.test(id)) { S.read[r].add(id); renderChrome(); return go("notice", { id }); }
+        if (D.NOTICES.some(n => n.id === id)) { S.read[r].add(id); renderChrome(); return go("notice", { id }); }
         const m = S.msgs[r].find(x => x.id === id); if (!m) return;
         m.read = true; renderChrome();
         if (m.go && PAGES[m.go]) go(m.go, m.p); else refresh();
@@ -456,9 +525,11 @@
     title: "通知详情",
     render(p) {
       const n = D.NOTICES.find(x => x.id === p.id) || D.NOTICES[0];
-      const body = NOTICE_BODY[n.id] || ["详见附件。"];
+      const cmsArt = D.PORTAL && D.PORTAL.articles && D.PORTAL.articles.find(a => a.title === n.title);
+      const rawBody = NOTICE_BODY[n.id] || (n.body ? (Array.isArray(n.body) ? n.body : String(n.body).split(/\n+/)) : null) || (cmsArt && (cmsArt.body || cmsArt.sum) ? String(cmsArt.body || cmsArt.sum).split(/\n+/) : null) || ["详见通知正文及附件。"];
+      const body = rawBody.filter(Boolean);
       return `<article class="mp-article"><h3>${esc(n.title)}</h3><div class="mp-article-meta">${tag(n.from, "brand")}<time class="num">${esc(n.time)}</time></div>
-        ${body.map(t => `<p>${esc(t)}</p>`).join("")}<p class="mp-article-sign">${esc(n.from)}<br>${esc(n.time.slice(0, 10))}</p></article>
+        ${body.map(t => `<p>${esc(t)}</p>`).join("")}<p class="mp-article-sign">${esc(n.from)}<br>${esc((n.time || "").slice(0, 10))}</p></article>
         <div class="mp-pad"><div class="mp-read">${icon("eye-line")}已读 · 阅读回执已同步至发布部门</div></div>`;
     }
   });
@@ -466,14 +537,15 @@
     const r = S.role;
     if (r === "student") return [[money(S.card.balance), "一卡通余额"], [moralScore(), "德育分"], [myLeaves().length, "请假记录"], [S.bookings.length, "实训预约"]];
     if (r === "teacher") return [[14, "本周课时"], [pendingTeacher().length, "待审批假条", pendingTeacher().length ? "accent" : ""], [D.MORAL_RECORDS.filter(x => x.by === "班主任 " + HT.name).length, "德育录入"]];
-    if (r === "parent") return [[1, "绑定孩子"], [S.bills.filter(b => !b.paid).length, "待缴费用"], [pendingParent().length, "待确认假条"]];
+    if (r === "parent") return [[1, "绑定孩子"], [S.bills.filter(b => !b.paid).length, "待缴费用"], [pendingParent().length + pendingParentAgree().length, "待确认事项", (pendingParent().length + pendingParentAgree().length) ? "accent" : ""]];
+    if (r === "worker") return [[workerTodo().length, "待接单", workerTodo().length ? "accent" : ""], [workerDoing().length, "维修中"], [workerMonthDone(), "本月完工"]];
     return [[M_INTERNS.length, "带教人数"], [diaryTodo().length, "待评周记"], [Object.keys(S.assess).length, "本月已考评"]];
   }
   page("me", {
     title: "我的", tab: true,
     render() {
       const R = ROLES[S.role];
-      const info = { student: `${STU.dept} · ${STU.cls}<br>学号 ${STU.no}`, teacher: `${HT.dept} · 工号 ${HT.no}<br>${postLabels().join(" · ")}`, parent: `${PAR.rel} · ${PAR.phone}<br>已绑定：${STU.name}（${STU.cls}）`, mentor: `${MEN.company}<br>${MEN.phone}` }[S.role];
+      const info = { student: `${STU.dept} · ${STU.cls}<br>学号 ${STU.no}`, teacher: `${HT.dept} · 工号 ${HT.no}<br>${postLabels().join(" · ")}`, parent: `${PAR.rel} · ${PAR.phone}<br>已绑定：${STU.name}（${STU.cls}）`, mentor: `${MEN.company}<br>${MEN.phone}`, worker: `${WRK.dept} · 工号 ${WRK.no}<br>${WRK.trade}` }[S.role];
       return `<div class="mp-me-hd">${avatar(R.who, "lg")}<div><b>${esc(R.who)}</b><span>${info}</span></div></div>
         <div class="mp-card">${stats(meData())}</div>
         ${cells([
@@ -493,9 +565,10 @@
         student: [["姓名", STU.name], ["学号", STU.no], ["专业部", STU.dept], ["班级", STU.cls], ["宿舍", `${STU.dorm} ${STU.bed}`], ["手机号", STU.phone], ["班主任", HT.name], ["监护人", `${PAR.rel} ${PAR.fullName.slice(0, 1)}**`]],
         teacher: [["姓名", HT.name], ["工号", HT.no], ["部门", HT.dept], ["岗位", postLabels().join("、")], ["手机号", HT.phone]],
         parent: [["姓名", PAR.name], ["关系", PAR.rel], ["手机号", PAR.phone], ["绑定学生", `${STU.name} · ${STU.cls}`]],
-        mentor: [["姓名", MEN.name], ["单位", MEN.company], ["手机号", MEN.phone], ["带教人数", M_INTERNS.length + " 人"]]
+        mentor: [["姓名", MEN.name], ["单位", MEN.company], ["手机号", MEN.phone], ["带教人数", M_INTERNS.length + " 人"]],
+        worker: [["姓名", WRK.name], ["工号", WRK.no], ["班组", WRK.dept], ["负责工种", WRK.trade], ["手机号", WRK.phone]]
       }[S.role];
-      return `<div class="mp-card">${kv(rows.map(([k, v]) => [k, esc(v)]))}</div><div class="mp-note">${icon("information-line")}信息来自学校主数据（学籍 / 人事系统），如有错误请联系${S.role === "mentor" ? "学校指导老师" : "班主任或学生科"}更正。</div>`;
+      return `<div class="mp-card">${kv(rows.map(([k, v]) => [k, esc(v)]))}</div><div class="mp-note">${icon("information-line")}信息来自学校主数据（学籍 / 人事系统），如有错误请联系${S.role === "mentor" ? "学校指导老师" : S.role === "worker" ? "总务科" : "班主任或学生科"}更正。</div>`;
     }
   });
   page("me-account", {
@@ -510,7 +583,7 @@
   page("me-notify", {
     title: "消息设置",
     render() {
-      const items = { student: ["通知公告", "审批结果", "报修进度", "课程提醒"], teacher: ["通知公告", "假条审批", "实习预警", "调停课结果"], parent: ["通知公告", "假条确认", "出入校提醒", "缴费提醒"], mentor: ["通知公告", "周记提交", "考勤异常", "协议签署"] }[S.role];
+      const items = { student: ["通知公告", "审批结果", "报修进度", "课程提醒", "双选录用"], teacher: ["通知公告", "假条审批", "报修进度", "实习预警", "调停课结果"], parent: ["通知公告", "假条确认", "三方协议签字", "出入校提醒", "缴费提醒"], mentor: ["通知公告", "周记提交", "考勤异常", "协议签署"], worker: ["通知公告", "新派工单", "超时提醒", "完工评价"] }[S.role];
       S.notify = S.notify || {};
       return `<div class="mp-cells">${items.map(t => `<div class="mp-cell"><span class="mp-cell-main"><span class="mp-cell-t">${t}</span></span><button class="switch ${S.notify[t] === false ? "" : "on"}" data-act="sw" data-v="${t}"></button></div>`).join("")}</div>
         <div class="mp-note">${icon("information-line")}订阅消息通过微信服务通知推送。</div>`;
@@ -649,12 +722,13 @@
   const evalCourses = () => { const m = new Map(); STT.flat().forEach(c => { if (c && c.n !== "班会" && !m.has(c.n)) m.set(c.n, c); }); return [...m.values()].slice(0, 8); };
 
   page("s-home", {
-    title: "", brand: true, tab: true, fab: true, deps: /^(leave|repair|moral):/,
+    title: "", brand: true, tab: true, fab: true, deps: /^(leave|repair|moral|job|app|agreement|cms):/,
     render() {
-      const top = D.NOTICES.find(n => n.top) || D.NOTICES[0];
       const t = nowMin();
       const today = STT[4].map((c, i) => ({ c, b: BLOCKS[i] }));
       const todos = [];
+      const offers = myApps().filter(a => a.status === "已录用");
+      if (offers.length) todos.push(["录用通知待确认", `${offers[0].company} · ${offers[0].jobTitle}`, "s-jobs", "briefcase-4-line", { k: "mine" }]);
       if (!S.psychDone) todos.push(["心理健康普测", "12-10 截止 · 约 10 分钟", "s-psych", "mental-health-line"]);
       const ev = evalCourses().filter(c => !S.evalDone[c.n]).length;
       if (ev) todos.push(["教学评价", `本学期 ${ev} 门课程待评`, "s-eval", "survey-line"]);
@@ -664,17 +738,17 @@
           ${avatar(STU.name, "lg")}<div class="grow"><b>${esc(STU.name)}</b><span>${esc(STU.cls)} · ${esc(STU.no)}</span></div>
           <button class="mp-idbtn" data-act="idcode">${icon("qr-code-line")}<span>身份码</span></button>
         </div>
-        <button class="mp-ticker" ${A("notice", { id: top.id })}>${icon("notification-3-line")}<span class="ellipsis">${esc(top.title)}</span>${icon("arrow-right-s-line")}</button>
+        ${ticker()}
         ${sec("今日课表", `<div class="mp-today">${today.map(({ c, b }) => {
           const s = t > minutes(b[2]) ? "done" : t >= minutes(b[1]) ? "now" : "next";
           return `<div class="mp-today-i ${s}"><span class="num">${b[1]}</span><b class="ellipsis">${esc(c.n)}</b><small>${esc(c.r)}</small>${s === "now" ? tag("上课中", "brand") : s === "done" ? `<em>已结束</em>` : ""}</div>`;
         }).join("")}</div>`, `<span class="mp-sec-ex">${DATA.fmtDate(DATA.TODAY).slice(5)} 周五 · 第 ${SC.week} 周</span>`, "card")}
         ${sec("常用服务", grid([
           ["请假", "file-list-3-line", "s-leave"], ["课表成绩", "calendar-schedule-line", "s-timetable"], ["一卡通", "bank-card-line", "s-card"], ["报修", "tools-line", "s-repair"],
-          ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern"], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
+          ["宿舍德育", "hotel-bed-line", "s-dorm"], ["实习", "briefcase-4-line", "s-intern", offers.length || ""], ["实训预约", "settings-5-line", "s-lab"], ["随手拍", "camera-lens-line", "s-hazard"]
         ]), "", "card")}
         ${sec("学习成长", grid([["教学评价", "survey-line", "s-eval"], ["心理普测", "mental-health-line", "s-psych"], ["安全准入", "shield-check-line", "s-exam"], ["电子简历", "file-text-line", "s-resume"]]), "", "card")}
-        ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), todos.length ? `<span class="mp-sec-ex">${todos.length} 项</span>` : "", "card")}
+        ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2], p: x[4] }))) : empty("暂无待办", "checkbox-circle-line"), todos.length ? `<span class="mp-sec-ex">${todos.length} 项</span>` : "", "card")}
         <div class="mp-gap"></div>`;
     },
     acts: {
@@ -831,12 +905,35 @@
   }
 
   // ---------- 报修 ----------
+  function rateOrderSheet(o) {
+    let stars = 5;
+    sheet({
+      title: "报修评价 · " + o.id,
+      body: `<div class="mp-li-s">${esc(o.place)} · ${esc(o.desc)}</div>
+        <div class="mp-rate mt8"><span>满意度评分</span><div data-stars>${[1, 2, 3, 4, 5].map(i => `<button type="button" data-st="${i}" class="on">${icon("star-fill")}</button>`).join("")}</div></div>
+        <div class="mp-form"><textarea class="mp-input ta" name="cmt" placeholder="选填，如：响应迅速，已修好"></textarea></div>
+        <button class="mp-btn primary block mt12" data-ok>提交评价</button>`,
+      mount(m, ctx) {
+        const box = m.querySelector("[data-stars]");
+        const draw = () => { box.querySelectorAll("button").forEach(b => { const n = +b.dataset.st; b.classList.toggle("on", n <= stars); b.innerHTML = icon(n <= stars ? "star-fill" : "star-line"); }); };
+        box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; stars = +b.dataset.st; draw(); });
+        m.querySelector("[data-ok]").onclick = () => {
+          o.status = "已完成"; o.score = stars; o.comment = val(m, "cmt"); o.rateAt = now();
+          if (Array.isArray(o.logs)) o.logs.push({ time: now(), text: `报修人评价 ${stars} 星${o.comment ? "：" + o.comment : ""}`, tone: stars <= 3 ? "warn" : "ok" });
+          audit("报修满意度评价", `${o.id} ${stars} 星`);
+          ctx.close();
+          emit("repair:update", { order: o }, "报修满意度评价", `${o.id} · ${stars} 星${stars <= 3 ? "（触发总务科回访）" : ""}`, [pcT("后勤服务 / 报修工单", "svc/repair"), pcT("满意度统计", "svc/satisfaction")]);
+          toast("感谢评价"); refresh();
+        };
+      }
+    });
+  }
   page("s-repair", {
     title: "报修", deps: /^repair:/,
     render() {
       const f = S.repairForm || (S.repairForm = { place: "学生宿舍 5栋402", cat: "宿舍设施", desc: "", photo: false, scanned: "" });
       const mine = D.REPAIRS.filter(o => o.reporter === STU.name).concat(S.myRepairs);
-      const stTone = { 待派单: "warn", 维修中: "brand", 待评价: "accent", 已完成: "ok" };
+      const stTone = { 待派单: "warn", 待接单: "warn", 维修中: "brand", 待评价: "accent", 已完成: "ok" };
       return `<button class="mp-scan" data-act="scan">${icon("qr-scan-2-line")}<span><b>扫码报修</b><small>扫描教室、实训设备、宿舍上的报修二维码，自动带出位置</small></span></button>
         <div class="mp-form card mt12">
           ${f.scanned ? `<div class="mp-scanned">${icon("checkbox-circle-line")}已识别：${esc(f.scanned)}</div>` : ""}
@@ -846,7 +943,7 @@
           ${field("现场照片", `<div class="mp-photos"><button class="mp-photo ${f.photo ? "has" : ""}" data-act="photo">${f.photo ? `${icon("image-line")}<small>IMG_1204</small>` : icon("camera-line")}</button></div>`)}
           ${field("上门时间", chips("when", ["尽快", "今天 18:00 后", "明天上午"], "尽快"))}
         </div>
-        ${sec("我的报修", mine.length ? `<div class="mp-list">${mine.map(o => `<div class="mp-card mp-li"><div class="row between"><b>${esc(o.cat)}</b>${tag(o.status, stTone[o.status] || "")}</div><div class="mp-li-s">${esc(o.place)} · ${esc(o.desc)}</div><div class="mp-li-s num">${esc(o.id)} · ${esc(short(o.time))}${o.worker ? " · 维修：" + esc(o.worker) : ""}</div></div>`).join("")}</div>` : empty("暂无报修"))}`;
+        ${sec("我的报修", mine.length ? `<div class="mp-list">${mine.map(o => `<div class="mp-card mp-li"><div class="row between"><b>${esc(o.cat)}</b>${tag(o.status, stTone[o.status] || "")}</div><div class="mp-li-s">${esc(o.place)} · ${esc(o.desc)}</div><div class="mp-li-s num">${esc(o.id)} · ${esc(short(o.time))}${o.worker ? " · 维修：" + esc(o.worker) : ""}${o.score ? " · " + o.score + " 星" : ""}</div>${o.status === "待评价" ? `<div class="mp-li-op">${btn("满意度评价", "rate", "primary sm", `data-v="${esc(o.id)}"`)}</div>` : ""}</div>`).join("")}</div>` : empty("暂无报修"))}`;
     },
     foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交报修</button>`,
     acts: {
@@ -855,12 +952,14 @@
         setTimeout(() => { Object.assign(S.repairForm, { place: "实训中心 E204 · 工位 07", cat: "实训中心设备维护", scanned: "E204-07 工业机器人示教器" }); refresh(); toast("已识别设备"); }, 700);
       },
       photo(el, p, body) { keepRepair(body); S.repairForm.photo = true; refresh(); },
+      rate(el) { const o = D.REPAIRS.find(x => x.id === el.dataset.v); if (o) rateOrderSheet(o); },
       submit(el, p, body) {
         keepRepair(body); const f = S.repairForm;
         if (!f.place || !f.desc) return toast("请填写位置和问题描述", "warn");
-        const order = { id: "BX" + (2026120500 + seq()), place: f.place, cat: f.cat, desc: f.desc, reporter: STU.name, worker: "", status: "待派单", time: now(), overtime: false, score: null, source: "小程序扫码", when: chipVal(body, "when") };
+        const order = { id: "BX" + (2026120500 + seq()), place: f.place, cat: f.cat, desc: f.desc, reporter: STU.name, phone: STU.phone, worker: "", status: "待派单", time: now(), overtime: false, score: null, source: "小程序扫码", area: inferArea(f.place), trade: inferTrade(f.cat), limit: /实训/.test(f.cat) ? 3 : 12, priority: /实训|消防/.test(f.cat) ? "紧急" : "普通", when: chipVal(body, "when"), logs: [{ time: now(), text: `${STU.name} 通过小程序提交报修：${f.desc}` }] };
         D.REPAIRS.unshift(order); audit("提交报修工单", order.id);
-        emit("repair:update", { order }, "新报修工单", `${order.id} · ${order.place} · ${order.desc}`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效")]);
+        msg("worker", "approve", "新报修工单待接单", `${order.place} · ${order.cat} · ${order.desc}`, "w-order", { id: order.id });
+        emit("repair:update", { order }, "新报修工单", `${order.id} · ${order.place} · ${order.desc}`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效"), sysT("维修工端 · 待接单")]);
         S.repairForm = null; toast("已提交"); refresh(); bodyEl.scrollTop = 9999;
       }
     }
@@ -890,14 +989,22 @@
     acts: { k(el) { cur().params.k = el.dataset.v; refresh(); } }
   });
 
-  // ---------- 实习 ----------
+  // ---------- 实习 & 岗位双选 ----------
+  const agreeTone = s => s === "已生效" ? "ok" : s === "待家长确认" ? "accent" : s === "待企业盖章" ? "warn" : "brand";
   page("s-intern", {
-    title: "实习", deps: /^risk:/,
+    title: "实习", deps: /^(risk|job|app|agreement):/,
     render() {
       const fx = myDiary();
       const c = S.clock;
+      const onlineCnt = D.JOBS.filter(j => j.status === "已上架").length;
+      const offers = myApps().filter(a => a.status === "已录用");
+      const myAg = childAgrees()[0];
       return `<div class="mp-card mp-intern-hd"><div class="row between"><b>${esc(MEN.company)}</b>${tag("在岗", "ok")}</div>
           ${kv([["岗位", "加工中心操作员（跟岗）"], ["企业导师", `${esc(MEN.name)} · ${esc(MEN.phone)}`], ["指导老师", esc(HT.name)], ["实习期", "2026-09-01 至 2027-06-30"]])}</div>
+        ${sec("求职与协议", cells([
+          { icon: "briefcase-4-line", t: "岗位双选", s: `${onlineCnt} 个校企上架岗位 · 一键投递 1+X 电子简历`, r: offers.length ? tag(`${offers.length} 个录用待确认`, "accent") : tag("去双选", "brand"), go: "s-jobs" },
+          myAg ? { icon: "contract-line", t: "我的三方协议", s: `${esc(myAg.company)} · ${esc(myAg.jobTitle)}`, r: tag(myAg.status, agreeTone(myAg.status)), go: "s-jobs", p: { k: "mine" } } : null
+        ].filter(Boolean)), "", "card")}
         ${sec("定位打卡", `<div class="mp-map ${c.inFence ? "in" : "out"}"><div class="mp-fence"><span>电子围栏 · 半径 300 m</span></div><div class="mp-road r1"></div><div class="mp-road r2"></div><span class="mp-pin">${icon("map-pin-user-line")}</span><span class="mp-co">${icon("building-line")}精密智造 2 号厂房</span></div>
           <div class="mp-clock-loc">${seg([["1", "厂区内"], ["0", "宿舍（校外）"]], c.inFence ? "1" : "0", "loc", "sm")}<span>${c.inFence ? `${icon("checkbox-circle-line")}已进入考勤范围` : `${icon("error-warning-line")}距考勤点 3.2 km`}</span></div>
           <div class="mp-clock"><button class="mp-clock-btn ${c.inFence ? "" : "off"} ${c.inAt && c.outAt ? "done" : ""}" data-act="clock"><b>${c.inAt ? (c.outAt ? "已完成" : "下班打卡") : "上班打卡"}</b><span class="num">${hm()}</span></button>
@@ -918,6 +1025,117 @@
         audit("实习定位打卡", `${kind} ${t}`, "坐标仅保留围栏判定结果");
         emit("intern:clock", { no: STU.no, kind, time: now(), company: MEN.company }, `实习${kind}打卡`, `${STU.name} · ${MEN.company} · 围栏内`, [pcT("实习就业 / 过程管理", "intern/process")]);
         toast(kind + "打卡成功"); refresh();
+      }
+    }
+  });
+  page("s-jobs", {
+    title: "岗位双选", deps: /^(job|app|agreement):/,
+    render(p) {
+      const k = p.k || "hall";
+      const apps = myApps();
+      const offerCnt = apps.filter(a => a.status === "已录用").length;
+      const head = `<div class="mp-sticky">${seg([["hall", "校企岗位大厅"], ["mine", "我的投递与录用", offerCnt || ""]], k, "k")}</div>`;
+      if (k === "hall") {
+        let jobs = D.JOBS.filter(j => j.status === "已上架").slice();
+        if (S.jobFilter === "dept") jobs = jobs.filter(j => j.dept === STU.dept);
+        jobs.sort((a, b) => (b.dept === STU.dept ? 1 : 0) - (a.dept === STU.dept ? 1 : 0));
+        return head + `<div class="mp-pad0">${seg([["all", "全部上架（本专业部优先）"], ["dept", "仅看本专业部"]], S.jobFilter, "jf", "sm")}</div>
+          ${jobs.length ? `<div class="mp-list">${jobs.map(j => {
+            const mine = D.APPLICATIONS.find(a => a.jobId === j.id && a.no === STU.no);
+            const match = j.dept === STU.dept;
+            return `<div class="mp-card mp-job">
+              <div class="row between"><b class="mp-job-t">${esc(j.title)}</b><span class="mp-job-pay num">${esc(j.pay)}</span></div>
+              <div class="mp-job-tags">${match ? tag("本专业部优先", "brand") : tag(j.dept.replace("专业部", ""), "")}${tag(j.major)}${tag("招 " + j.count + " 人")}</div>
+              <div class="mp-li-s">${icon("building-line")} ${esc(j.company)} · ${esc(j.place)}</div>
+              <div class="mp-li-s">${esc(j.desc)}</div>
+              <div class="mp-job-ft"><span class="mp-li-s num">已投 ${j.applied || 0} 人 · 招就科已备案</span>
+                ${mine ? tag("已投递 · " + mine.status, "ok") : `<button class="mp-btn primary sm" data-act="openJob" data-v="${esc(j.id)}">${icon("send-plane-line")}投递简历</button>`}
+              </div>
+            </div>`;
+          }).join("")}</div>` : empty("暂无上架岗位")}
+          <div class="mp-note">${icon("information-line")}所有岗位均经专业部对口初审、招就科终审上架；投递时自动附带 1+X 职业技能证书与在校表现。</div>`;
+      }
+      const appTone = { 已投递: "brand", 面试邀请: "warn", 已录用: "accent", 学生已确认: "ok", 已婉拒: "" };
+      const clsAgrees = D.AGREEMENTS.filter(a => a.no === STU.no || a.cls === STU.cls);
+      return head + `<div class="mp-card">${stats([[apps.length, "投递记录"], [apps.filter(a => a.status === "面试邀请").length, "面试邀请"], [offerCnt, "待确认录用", offerCnt ? "accent" : ""]])}</div>
+        ${sec("投递与录用进度", apps.length ? `<div class="mp-list">${apps.map(a => `<div class="mp-card mp-li">
+          <div class="row between"><b>${esc(a.jobTitle)}</b>${tag(a.status, appTone[a.status] || "")}</div>
+          <div class="mp-li-s">${esc(a.company)} · ${a.no === STU.no ? tag("本人", "brand") : tag(a.name + " · 本班", "")} <span class="num">${esc(short(a.appliedAt))}</span></div>
+          ${a.certs ? `<div class="mp-li-s">1+X 证书：${esc(a.certs)}</div>` : ""}
+          ${a.interviewTime ? `<div class="mp-job-hint">${icon("calendar-event-line")}<span>面试安排：${esc(a.interviewTime)}</span></div>` : ""}
+          ${a.offerNote ? `<div class="mp-job-hint ok">${icon("award-line")}<span>录用说明：${esc(a.offerNote)}</span></div>` : ""}
+          ${a.status === "已录用" ? `<div class="mp-li-op">${btn("确认录用并生成三方协议", "acceptOffer", "primary sm", `data-v="${esc(a.id)}"`)}</div>` : ""}
+        </div>`).join("")}</div>` : empty("暂无投递记录，前往岗位大厅一键投递"))}
+        ${sec("三方协议进度", clsAgrees.length ? `<div class="mp-list">${clsAgrees.map(ag => `<div class="mp-card mp-li">
+          <div class="row between"><b>${esc(ag.name)} · ${esc(ag.jobTitle)}</b>${tag(ag.status, agreeTone(ag.status))}</div>
+          <div class="mp-li-s">${esc(ag.company)} · <span class="num">${esc(ag.start)} 至 ${esc(ag.end)}</span></div>
+          <div class="mp-ag-dots">
+            <span class="${ag.studentSigned ? "on" : ""}">学生确认</span>
+            <span class="${ag.parentSigned ? "on" : ""}">家长签字</span>
+            <span class="${ag.companySigned ? "on" : ""}">企业盖章</span>
+            <span class="${ag.schoolFiled ? "on" : ""}">招就科备案</span>
+          </div>
+        </div>`).join("")}</div>` : empty("暂无三方协议"))}
+        <div class="mp-gap"></div>`;
+    },
+    acts: {
+      k(el) { cur().params.k = el.dataset.v; refresh(); },
+      jf(el) { S.jobFilter = el.dataset.v; refresh(); },
+      openJob(el) {
+        const j = D.JOBS.find(x => x.id === el.dataset.v); if (!j) return;
+        sheet({
+          title: "岗位详情与投递",
+          body: `<div class="mp-job-sheet">
+            <div class="row between"><b>${esc(j.title)}</b><span class="mp-job-pay num">${esc(j.pay)}</span></div>
+            ${kv([["招聘企业", esc(j.company)], ["对口专业部", esc(j.dept)], ["专业要求", esc(j.major)], ["招聘人数", j.count + " 人"], ["工作地点", esc(j.place)], ["审核备案", esc(j.officeCheck || "已备案上架")]])}
+            <div class="mp-li-s mt8">${esc(j.desc)}</div>
+            <div class="mp-cv-mini mt12">
+              <div class="row between"><b>${icon("award-line")} 附带 1+X 电子简历</b>${tag("自动脱敏手机号", "brand")}</div>
+              <div class="mp-li-s">${esc(STU.name)} · ${esc(STU.cls)} · 德育分 ${moralScore()} · 学业均分 81.6</div>
+              <div class="mp-li-s">证书：数控车铣加工（中级）、低压电工作业 · 市赛二等奖</div>
+            </div>
+            <div class="mp-form mt8">${field("求职自荐（选填）", `<textarea class="mp-input ta" name="note">熟悉五轴数控加工与车间安全规范，已通过校内实训室安全准入考核。</textarea>`)}</div>
+            <button class="mp-btn primary lg block mt12" data-apply>${icon("send-plane-line")}投递 1+X 电子简历</button>
+          </div>`,
+          mount(m, ctx) {
+            m.querySelector("[data-apply]").onclick = () => {
+              if (D.APPLICATIONS.some(a => a.jobId === j.id && a.no === STU.no)) { ctx.close(); return toast("已投递该岗位", "warn"); }
+              const app = {
+                id: "TD202612" + pad(10 + seq()), jobId: j.id, jobTitle: j.title, company: j.company,
+                no: STU.no, name: STU.name, cls: STU.cls, dept: STU.dept,
+                certs: "数控车铣加工（中级）· 低压电工作业 · 市赛二等奖", moral: moralScore(), gpa: 81.6,
+                status: "已投递", appliedAt: now(), note: val(m, "note")
+              };
+              D.APPLICATIONS.unshift(app); j.applied = (j.applied || 0) + 1;
+              audit("投递 1+X 电子简历", `${j.company} ${j.title}`, "隐藏详细联系方式");
+              ctx.close();
+              emit("app:add", { app, job: j }, "投递 1+X 电子简历", `${STU.name} → ${j.company} · ${j.title}`, [entT("简历筛选"), pcT("实习就业 / 岗位库", "intern/post")]);
+              toast("已投递电子简历"); cur().params.k = "mine"; refresh();
+            };
+          }
+        });
+      },
+      acceptOffer(el) {
+        const a = D.APPLICATIONS.find(x => x.id === el.dataset.v); if (!a || a.status !== "已录用") return;
+        dialog({
+          title: "确认录用并生成三方协议",
+          text: `确认接受「${esc(a.company)}」的 ${esc(a.jobTitle)} 录用通知？确认后将自动生成「待家长确认」三方协议，推送家长监护人签字并同步企业与学校。`,
+          okText: "确认录用",
+          onOk() {
+            a.status = "学生已确认";
+            const ag = {
+              id: "XY202612" + pad(10 + seq()), no: a.no, name: a.name, cls: a.cls, dept: a.dept || STU.dept,
+              company: a.company, jobTitle: a.jobTitle, mentor: a.company === MEN.company ? MEN.name : "企业带教导师",
+              start: "2026-12-15", end: "2027-06-30", studentSigned: true, parentSigned: false, companySigned: false, schoolFiled: false,
+              insurance: "", status: "待家长确认", createdAt: now()
+            };
+            D.AGREEMENTS.unshift(ag);
+            if (a.no === STU.no) msg("parent", "approve", "三方协议待签字", `${ag.name} 已确认 ${ag.company} 录用，请监护人签字确认。`, "p-agree", { id: ag.id });
+            audit("确认录用并生成三方协议", `${ag.id} ${ag.company}`);
+            emit("agreement:sign", { agreement: ag, app: a, no: ag.no, company: ag.company, by: "student" }, "确认录用生成三方协议", `${ag.name} · ${ag.company} → 待家长确认`, [entT("三方协议"), pcT("实习就业 / 三方协议", "intern/agreement"), sysT("家长端 · 监护人签字")]);
+            toast("已生成三方协议"); refresh();
+          }
+        });
       }
     }
   });
@@ -970,15 +1188,24 @@
   page("s-lab", {
     title: "实训预约", deps: /^lab:/,
     render() {
-      const labs = S.pFilter === "dept" ? D.LABS.filter(l => l.dept === STU.dept) : D.LABS;
+      const isT = S.role === "teacher";
+      const dept = isT ? HT.dept : STU.dept;
+      const labs = S.pFilter === "dept" ? D.LABS.filter(l => l.dept === dept) : D.LABS;
       const lab = D.LABS.find(l => l.id === S.labSel);
       const date = S.labDate || LAB_DATES[0];
-      return `${S.examPassed ? `<div class="mp-banner ok">${icon("shield-check-line")}<span>已通过实训室安全准入考试</span></div>` : `<div class="mp-banner warn">${icon("error-warning-line")}<span>预约前需通过实训室安全准入考试</span><button class="mp-btn sm primary" ${A("s-exam")}>去考试</button></div>`}
+      return `${isT ? `<div class="mp-banner ok">${icon("shield-check-line")}<span>教师教学实训预约 · 已具备安全准入资质</span></div>`
+        : S.examPassed ? `<div class="mp-banner ok">${icon("shield-check-line")}<span>已通过实训室安全准入考试</span></div>`
+        : `<div class="mp-banner warn">${icon("error-warning-line")}<span>预约前需通过实训室安全准入考试</span><button class="mp-btn sm primary" ${A("s-exam")}>去考试</button></div>`}
+        ${isT ? sec("授课班级", chips("tcls", ["24数控1班", "24数控2班", "25数控1班"], S.tLabCls), "", "card") : ""}
         ${sec("选择实训室", `<div class="mp-pad0">${seg([["dept", "本专业部"], ["all", "全部"]], S.pFilter, "pf", "sm")}</div><div class="mp-labs">${labs.map(l => `<button class="mp-lab ${l.id === S.labSel ? "on" : ""}" data-act="lab" data-v="${l.id}"><b>${esc(l.name)}</b><small>${esc(l.building)} ${esc(l.code)} · ${l.seats} 座</small>${tag("风险" + l.risk, l.risk === "高" ? "accent" : "")}</button>`).join("")}</div>`, "", "card")}
         ${lab ? sec("选择时段", `<div class="mp-dates">${LAB_DATES.map(d => `<button class="${d === date ? "on" : ""}" data-act="date" data-v="${d}"><small>周${WD(d)}</small><b class="num">${d.slice(8)}</b></button>`).join("")}</div>
           <div class="mp-periods">${PERIODS.map((pp, i) => { const mine = S.bookings.find(b => b.labId === lab.id && b.date === date && b.period === pp); const occ = occupied(lab, date, i); const on = S.labPeriod === pp;
             return `<button class="${mine ? "mine" : occ ? "occ" : ""} ${on ? "on" : ""}" data-act="period" data-v="${pp}" ${occ || mine ? "disabled" : ""}><b>${pp}</b><small>${mine ? "已预约" : occ ? "已占用" : BLOCKS[i][1] + "–" + BLOCKS[i][2]}</small></button>`; }).join("")}</div>`, `<span class="mp-sec-ex">第 15 周</span>`, "card") : ""}
         ${sec("我的预约", S.bookings.length ? cells(S.bookings.map(b => ({ icon: "calendar-check-line", t: esc(b.lab), s: `<span class="num">${b.date.slice(5)}</span> 周${WD(b.date)} ${b.period} · ${esc(b.cls)}`, r: tag("待确认", "warn") }))) : empty("暂无预约"), "", "card")}`;
+    },
+    after(body) {
+      const w = body.querySelector('.mp-chips[data-name="tcls"]');
+      if (w) w.addEventListener("chip", e => { S.tLabCls = e.detail; });
     },
     foot: () => `<button class="mp-btn primary lg block" data-act="book">提交预约</button>`,
     acts: {
@@ -987,14 +1214,16 @@
       date(el) { S.labDate = el.dataset.v; S.labPeriod = null; refresh(); },
       period(el) { S.labPeriod = el.dataset.v; refresh(); },
       book() {
-        if (!S.examPassed) return dialog({ title: "需要安全准入", text: "你尚未通过实训室安全准入考试，通过后才能预约。", okText: "去考试", onOk: () => go("s-exam") });
+        const isT = S.role === "teacher";
+        if (!isT && !S.examPassed) return dialog({ title: "需要安全准入", text: "你尚未通过实训室安全准入考试，通过后才能预约。", okText: "去考试", onOk: () => go("s-exam") });
         const lab = D.LABS.find(l => l.id === S.labSel);
         if (!lab) return toast("请选择实训室", "warn");
         if (!S.labPeriod) return toast("请选择时段", "warn");
         const date = S.labDate || LAB_DATES[0];
-        const booking = { id: "YY" + (202612000 + seq()), lab: lab.name, labId: lab.id, code: lab.code, date, period: S.labPeriod, cls: STU.cls, by: STU.name, status: "待确认", time: now() };
+        const cls = isT ? S.tLabCls : STU.cls, by = isT ? HT.name : STU.name;
+        const booking = { id: "YY" + (202612000 + seq()), lab: lab.name, labId: lab.id, code: lab.code, date, period: S.labPeriod, cls, by, status: "待确认", time: now() };
         S.bookings.unshift(booking); S.labPeriod = null; audit("提交实训室预约", `${lab.code} ${date} ${booking.period}`);
-        emit("lab:book", { booking }, "实训室预约", `${lab.code} ${lab.name} · ${date.slice(5)} ${booking.period} · ${STU.cls}`, [pcT("实训管理 / 预约排期", "lab/booking"), ckT("实训 · 预约量")]);
+        emit("lab:book", { booking }, "实训室预约", `${lab.code} ${lab.name} · ${date.slice(5)} ${booking.period} · ${cls}`, [pcT("实训管理 / 预约排期", "lab/booking"), ckT("实训 · 预约量")]);
         toast("预约已提交"); refresh();
       }
     }
@@ -1060,7 +1289,8 @@
         keepHz(body); const h = S.hz;
         if (!h.photo) return toast("请先拍摄现场照片", "warn");
         if (!h.desc) return toast("请填写情况描述", "warn");
-        const item = { id: "SSP" + (20261204000 + seq()), place: `${h.place} ${h.floor}`, desc: h.desc, type: h.type, reporter: STU.name, time: now(), status: "待处理" };
+        const reporter = S.role === "teacher" ? HT.name : S.role === "worker" ? WRK.name : STU.name;
+        const item = { id: "SSP" + (20261204000 + seq()), place: `${h.place} ${h.floor}`, desc: h.desc, type: h.type, reporter, time: now(), status: "待处理" };
         S.hazards.unshift(item); audit("上报安全隐患", item.id);
         emit("hazard:add", { item }, "安全隐患上报", `${item.place} · ${item.type} · ${item.desc}`, [pcT("学工德育 / 安全隐患随手拍", "xg/hazard"), ckT("校园安全 · 隐患点位")]);
         S.hz = { photo: false }; toast("已上报"); refresh();
@@ -1129,9 +1359,11 @@
 
   // ---------- 1+X 电子简历 ----------
   page("s-resume", {
-    title: "电子简历",
+    title: "电子简历", deps: /^(job|app):/,
     render() {
+      const onlineCnt = D.JOBS.filter(j => j.status === "已上架").length;
       return `<div class="mp-card mp-cv-hd">${avatar(STU.name, "lg")}<div class="grow"><b>${esc(STU.fullName.slice(0, 1))}*${esc(STU.fullName.slice(2))}</b><span>数控技术应用 · ${esc(STU.cls)}<br>2027 届 · ${esc(STU.phone)}</span></div></div>
+        ${cells([{ icon: "briefcase-4-line", t: "岗位双选", s: `${onlineCnt} 个校企上架岗位 · 一键投递本简历`, r: tag("去投递", "brand"), go: "s-jobs" }])}
         ${sec("职业技能证书", cells([
           { icon: "award-line", t: "数控车铣加工（中级）", s: "1+X 职业技能等级证书 · 2026-06", r: tag("已取得", "ok") },
           { icon: "award-line", t: "多工序数控机床操作（初级）", s: "1+X 职业技能等级证书 · 2026-12 考核", r: tag("考核中", "warn") },
@@ -1142,7 +1374,7 @@
         ${sec("在校表现", `<div class="mp-card">${stats([[moralScore(), "德育分"], ["81.6", "学业均分"], ["4", "获奖次数"]])}</div>`)}
         <div class="mp-cells"><div class="mp-cell"><span class="mp-cell-main"><span class="mp-cell-t">同步至就业平台</span><span class="mp-cell-s">供双选会企业查看（隐藏联系方式）</span></span><button class="switch ${S.resumeSync ? "on" : ""}" data-act="sync"></button></div></div>`;
     },
-    foot: () => `<button class="mp-btn primary lg block" data-act="pdf">${icon("download-2-line")}生成 PDF 简历</button>`,
+    foot: () => `<div class="mp-foot2"><button class="mp-btn ghost" data-act="pdf">${icon("download-2-line")}导出 PDF</button><button class="mp-btn primary" ${A("s-jobs")}>${icon("briefcase-4-line")}岗位双选</button></div>`,
     acts: {
       sync() { S.resumeSync = !S.resumeSync; audit(S.resumeSync ? "简历同步就业平台" : "简历取消同步", STU.no); if (S.resumeSync) emit("resume:sync", { no: STU.no }, "电子简历同步", `${STU.name} · 证书 2 项 · 竞赛 2 项`, [pcT("实习就业 / 就业去向", "intern/destination")]); refresh(); },
       pdf() { toast("已生成，可在微信中转发"); }
@@ -1155,24 +1387,83 @@
   const postLabels = () => ["专任教师", S.posts.head ? "班主任 · " + HT.cls : "", S.posts.fin ? "财务审核" : "", S.posts.log ? "后勤管理" : ""].filter(Boolean);
   const classRisks = () => D.RISKS.filter(r => r.cls === STU.cls);
   page("t-home", {
-    title: "", brand: true, tab: true, deps: /^(leave|risk|repair):/,
+    title: "", brand: true, tab: true, deps: /^(leave|risk|repair|cms):/,
     render() {
       const pl = pendingTeacher().length, rk = classRisks().filter(r => r.status === "todo" && r.level !== "low").length;
       const rp = D.REPAIRS.filter(o => o.status === "待派单").length;
+      const myRpWait = D.REPAIRS.filter(o => o.reporter === HT.name && o.status === "待评价").length;
       const todos = [];
       if (S.posts.head && pl) todos.push(["假条待审批", `${pl} 条 · ${HT.cls}`, "t-leave", "file-list-3-line"]);
       if (S.posts.head && rk) todos.push(["实习预警待处置", `${rk} 条`, "t-risk", "alarm-warning-line"]);
       if (!S.scoreSubmitted) todos.push(["期中成绩待提交", "数控车削编程 · 12-08 截止", "t-score", "edit-box-line"]);
       if (S.posts.log && rp) todos.push(["报修待派单", `${rp} 单`, "t-repair", "tools-line"]);
+      if (myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">${avatar(HT.name, "lg")}<div class="grow"><b>${esc(HT.name)}</b><span>${esc(HT.dept)} · ${esc(HT.no)}</span><div class="mp-posts">${postLabels().map(t => tag(t, "brand")).join("")}</div></div></div>
+        ${ticker()}
+        ${sec("校园通用", grid([["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "act:oa"]]), `<span class="mp-sec-ex">全员教职工</span>`, "card")}
         ${sec("教学", grid([["我的课表", "calendar-schedule-line", "t-timetable"], ["成绩录入", "edit-box-line", "t-score"], ["调停课", "swap-line", "t-adjust"], ["评教结果", "bar-chart-box-line", "t-evalres"]]), "", "card")}
         ${S.posts.head ? sec("班主任", grid([["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["归寝考勤", "moon-line", "t-dorm"], ["查寝打分", "hotel-bed-line", "t-inspect"], ["德育录入", "medal-line", "t-moral"], ["心理关注", "heart-pulse-line", "t-psych"], ["实习预警", "alarm-warning-line", "t-risk", rk || ""]]), `<span class="mp-sec-ex">${esc(HT.cls)}</span>`, "card") : ""}
         ${S.posts.fin || S.posts.log ? sec("岗位权限", grid([S.posts.fin ? ["收缴统计", "wallet-3-line", "t-fee"] : null, S.posts.log ? ["报修派单", "tools-line", "t-repair", rp || ""] : null].filter(Boolean)), `<span class="mp-sec-ex">按授权显示</span>`, "card") : ""}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), "", "card")}
         <div class="mp-gap"></div>`;
+    },
+    acts: {
+      oa() {
+        audit("免密进入学校 OA", HT.no);
+        sync("out", "免密进入 OA 办公", `${HT.name} · 统一身份认证单点登录`, [sysT("学校 OA 协同平台")]);
+        toast("已通过统一身份认证免密进入 OA");
+      }
     }
   });
+  page("t-new-repair", {
+    title: "在线报修", deps: /^repair:/,
+    render() {
+      const f = S.tRepairForm || (S.tRepairForm = { place: "崇德楼 305", cat: "多媒体设备", desc: "", photo: false, scanned: "", when: "教学紧急" });
+      const mine = D.REPAIRS.filter(o => o.reporter === HT.name).concat(S.tRepairs);
+      const stTone = { 待派单: "warn", 待接单: "warn", 维修中: "brand", 待评价: "accent", 已完成: "ok" };
+      return `<button class="mp-scan" data-act="scan">${icon("qr-scan-2-line")}<span><b>扫码报修</b><small>扫描教室多媒体、办公 IT 或实训室设备二维码，自动识别位置</small></span></button>
+        <div class="mp-form card mt12">
+          ${f.scanned ? `<div class="mp-scanned">${icon("checkbox-circle-line")}已识别：${esc(f.scanned)}</div>` : ""}
+          ${field("报修位置", `<input class="mp-input" name="place" value="${esc(f.place)}"><div class="mp-quick">${["崇德楼 305", "实训中心 E101", "行政楼 201", "尚技楼 G303"].map(t => `<button type="button" data-act="qplace" data-v="${t}">${t}</button>`).join("")}</div>`, true)}
+          ${field("报修类别", sel("cat", D.REPAIR_CATS, f.cat), true)}
+          ${field("故障描述", `<textarea class="mp-input ta" name="desc" placeholder="如：投影仪开机无信号，影响下节实训课">${esc(f.desc)}</textarea><div class="mp-quick">${["投影仪无信号", "实训机床报警", "办公网络断线", "空调不制冷"].map(t => `<button type="button" data-act="qdesc" data-v="${t}">${t}</button>`).join("")}</div>`, true)}
+          ${field("现场照片", `<div class="mp-photos"><button class="mp-photo ${f.photo ? "has" : ""}" data-act="photo">${f.photo ? `${icon("image-line")}<small>IMG_1508</small>` : icon("camera-line")}</button></div>`)}
+          ${field("紧急程度", chips("when", ["教学紧急", "尽快", "今天下班前"], f.when || "教学紧急"))}
+        </div>
+        ${sec("我的报修", mine.length ? `<div class="mp-list">${mine.map(o => `<div class="mp-card mp-li"><div class="row between"><b>${esc(o.cat)}</b>${tag(o.status, stTone[o.status] || "")}</div><div class="mp-li-s">${esc(o.place)} · ${esc(o.desc)}</div><div class="mp-li-s num">${esc(o.id)} · ${esc(short(o.time))}${o.worker ? " · 维修：" + esc(o.worker) : ""}${o.score ? " · " + o.score + " 星" : ""}</div>${o.status === "待评价" ? `<div class="mp-li-op">${btn("满意度评价", "rate", "primary sm", `data-v="${esc(o.id)}"`)}</div>` : ""}</div>`).join("")}</div>` : empty("暂无报修"))}`;
+    },
+    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交报修</button>`,
+    acts: {
+      qplace(el, p, body) { keepTRepair(body); S.tRepairForm.place = el.dataset.v; refresh(); },
+      qdesc(el, p, body) { keepTRepair(body); S.tRepairForm.desc = el.dataset.v; refresh(); },
+      scan(el, p, body) {
+        keepTRepair(body); toast("识别中", "loading");
+        setTimeout(() => { Object.assign(S.tRepairForm, { place: "崇德楼 305", cat: "多媒体设备", scanned: "CD305-MM01 希沃智慧黑板" }); refresh(); toast("已识别教室设备"); }, 600);
+      },
+      photo(el, p, body) { keepTRepair(body); S.tRepairForm.photo = true; refresh(); },
+      rate(el) { const o = D.REPAIRS.find(x => x.id === el.dataset.v); if (o) rateOrderSheet(o); },
+      submit(el, p, body) {
+        keepTRepair(body); const f = S.tRepairForm;
+        if (!f.place || !f.desc) return toast("请填写位置和故障描述", "warn");
+        const when = chipVal(body, "when") || "尽快";
+        const order = {
+          id: "BX" + (2026120600 + seq()), place: f.place, cat: f.cat, desc: f.desc,
+          reporter: HT.name, phone: HT.phone, worker: "", status: "待派单", time: now(),
+          overtime: false, score: null, source: "教师小程序报修", when,
+          area: inferArea(f.place), trade: inferTrade(f.cat),
+          limit: when === "教学紧急" || /实训|多媒体/.test(f.cat) ? 3 : 8,
+          priority: when === "教学紧急" ? "紧急" : "普通",
+          logs: [{ time: now(), text: `${HT.name}（教师）通过小程序提交报修：${f.desc}` }]
+        };
+        D.REPAIRS.unshift(order); audit("教师在线报修", order.id);
+        msg("worker", "approve", "新报修工单待接单", `${order.place} · ${order.cat} · ${order.desc}`, "w-order", { id: order.id });
+        emit("repair:update", { order }, "教师提交在线报修", `${order.id} · ${order.place} · ${order.desc}`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效"), sysT("维修工端 · 待接单")]);
+        S.tRepairForm = null; toast("报修已提交"); refresh(); bodyEl.scrollTop = 9999;
+      }
+    }
+  });
+  function keepTRepair(body) { if (S.tRepairForm) Object.assign(S.tRepairForm, { place: val(body, "place"), cat: val(body, "cat"), desc: val(body, "desc"), when: chipVal(body, "when") || S.tRepairForm.when }); }
   page("t-timetable", {
     title: "我的课表",
     render: () => `<div class="mp-weeksw"><button data-act="wk" data-v="-1">${icon("arrow-left-s-line")}</button><b>第 ${S.ttWeek} 周</b>${S.ttWeek === SC.week ? tag("本周", "brand") : ""}<button data-act="wk" data-v="1">${icon("arrow-right-s-line")}</button></div>
@@ -1400,14 +1691,14 @@
     foot: () => `<button class="mp-btn primary lg block" data-act="remind">向未缴家长发送提醒</button>`,
     acts: { remind() { const n = Math.round(SC.students * 0.288); dialog({ title: "发送缴费提醒", text: `将向 ${DATA.fmt(n)} 名未缴学生家长推送教材费提醒。`, okText: "发送", onOk() { audit("发送缴费提醒", "教材费", `${n} 人`); emit("fee:remind", { item: "教材费", count: n }, "缴费提醒推送", `教材费 · ${DATA.fmt(n)} 人`, [pcT("收费管理 / 对账催缴", "fee/recon")]); toast("已发送"); } }); } }
   });
-  const WORKERS = ["张* · 水电", "李* · 空调", "何* · 网络", "邓* · 实训设备", "叶* · 木工门窗"];
+  const WORKERS = ["张师傅 · 水电综合", "李* · 空调", "何* · 网络", "邓* · 实训设备", "叶* · 木工门窗"];
   page("t-repair", {
     title: "报修派单", deps: /^repair:/,
     render(p) {
       const k = p.k || "待派单";
-      const list = D.REPAIRS.filter(o => o.status === k).slice(0, 15);
-      return `<div class="mp-sticky">${seg([["待派单", "待派单", D.REPAIRS.filter(o => o.status === "待派单").length], ["维修中", "维修中"], ["已完成", "已完成"]], k, "k")}</div>
-        ${list.length ? `<div class="mp-list">${list.map(o => `<div class="mp-card mp-li"><div class="row between"><b>${esc(o.cat)}</b>${o.overtime ? tag("临近超时", "accent") : tag(o.status, o.status === "待派单" ? "warn" : o.status === "维修中" ? "brand" : "ok")}</div>
+      const list = D.REPAIRS.filter(o => k === "维修中" ? (o.status === "维修中" || o.status === "待接单") : o.status === k).slice(0, 15);
+      return `<div class="mp-sticky">${seg([["待派单", "待派单", D.REPAIRS.filter(o => o.status === "待派单").length], ["维修中", "处理中"], ["已完成", "已完成"]], k, "k")}</div>
+        ${list.length ? `<div class="mp-list">${list.map(o => `<div class="mp-card mp-li"><div class="row between"><b>${esc(o.cat)}</b>${o.overtime ? tag("临近超时", "accent") : tag(o.status, o.status === "待派单" || o.status === "待接单" ? "warn" : o.status === "维修中" ? "brand" : "ok")}</div>
           <div class="mp-li-s">${esc(o.place)} · ${esc(o.desc)}</div><div class="mp-li-s num">${esc(o.id)} · ${esc(o.reporter)} · ${esc(short(o.time))}${o.worker ? " · " + esc(o.worker) : ""}</div>
           ${o.status === "待派单" ? `<div class="mp-li-op">${btn("派单", "assign", "primary sm", `data-v="${o.id}"`)}</div>` : ""}</div>`).join("")}</div>` : empty("暂无工单")}`;
     },
@@ -1416,8 +1707,9 @@
       assign(el) {
         const o = D.REPAIRS.find(x => x.id === el.dataset.v);
         sheet({ title: "派单 · " + o.id, body: `<div class="mp-li-s">${esc(o.place)} · ${esc(o.desc)}</div><div class="mp-form mt12">${field("维修人员", chips("w", WORKERS, /空调/.test(o.cat) ? WORKERS[1] : /网络|多媒体/.test(o.cat) ? WORKERS[2] : /实训/.test(o.cat) ? WORKERS[3] : WORKERS[0]))}${field("时限", chips("lim", ["2 小时", "4 小时", "24 小时"], "4 小时"))}</div><button class="mp-btn primary block mt16" data-ok>确认派单</button>`,
-          mount(m, ctx) { m.querySelector("[data-ok]").onclick = () => { o.status = "维修中"; o.worker = chipVal(m, "w").split(" · ")[0]; o.limit = chipVal(m, "lim"); audit("报修派单", o.id, "维修人员 " + o.worker); ctx.close();
-            emit("repair:update", { order: o }, "报修派单", `${o.id} → ${o.worker}（${o.limit}）`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效")]); toast("已派单"); refresh(); }; } });
+          mount(m, ctx) { m.querySelector("[data-ok]").onclick = () => { o.status = "待接单"; o.worker = chipVal(m, "w").split(" · ")[0]; o.dispatchAt = now(); o.limit = parseInt(chipVal(m, "lim"), 10) || 4; if (Array.isArray(o.logs)) o.logs.push({ time: now(), text: `后勤派单给 ${o.worker}，时限 ${o.limit} 小时` }); audit("报修派单", o.id, "维修人员 " + o.worker); ctx.close();
+            msg("worker", "approve", "收到派单通知", `${o.place} · ${o.desc}，请及时接单。`, "w-order", { id: o.id });
+            emit("repair:update", { order: o }, "报修派单", `${o.id} → ${o.worker}（待接单）`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效"), sysT("维修工端 · 待接单")]); toast("已派单给 " + o.worker); refresh(); }; } });
       }
     }
   });
@@ -1439,24 +1731,100 @@
   //  家长端
   // =========================================================
   page("p-home", {
-    title: "", brand: true, tab: true, deps: /^leave:/,
+    title: "", brand: true, tab: true, deps: /^(leave|agreement|cms):/,
     render() {
       const pend = pendingParent();
+      const pendAg = pendingParentAgree();
       const out = myLeaves().find(l => l.gate === "out");
       return `<div class="mp-hero"></div>
         <div class="mp-idcard child">${avatar(STU.name, "lg")}<div class="grow"><b>${esc(STU.name)}</b><span>${esc(STU.cls)} · 班主任 ${esc(HT.name)}</span>
           <div class="mp-child-io"><span>${icon("login-box-line")}今日入校 <b class="num">07:12</b></span><span>${out ? `${icon("logout-box-r-line")}请假离校 <b class="num">${esc((out.gateAt || "").slice(11))}</b>` : `${icon("map-pin-2-line")}在校`}</span></div></div>
           <button class="mp-idbtn" data-act="child">${icon("swap-line")}<span>切换</span></button></div>
-        ${pend.length ? `<div class="mp-pending">${pend.map(l => `<div class="mp-pending-i"><div class="mp-pending-hd">${icon("file-list-3-line")}<b>待确认假条</b>${tag("待确认", "accent")}</div>
-          <div class="mp-pending-bd"><b>${esc(l.type)} · ${l.days} 天</b><span class="num">${esc(short(l.start))} 至 ${esc(short(l.end))}</span><span>${esc(l.reason)}</span></div>
-          <div class="mp-pending-ft"><button class="mp-btn ghost" ${A("leave-detail", { id: l.id })}>查看详情</button><button class="mp-btn primary" data-act="ok" data-v="${l.id}">确认请假</button></div></div>`).join("")}</div>` : ""}
-        ${sec("家校服务", grid([["考勤", "calendar-check-line", "p-attend"], ["德育", "medal-line", "p-moral"], ["成绩", "bar-chart-box-line", "p-score"], ["缴费", "wallet-3-line", "p-fee", S.bills.filter(b => !b.paid).length || ""], ["充值", "bank-card-line", "p-recharge"], ["假条", "file-list-3-line", "p-leaves"], ["联系老师", "phone-line", "p-contact"]]), "", "card")}
-        ${sec("最近动态", cells(S.msgs.parent.slice(0, 3).map(m => ({ icon: m.kind === "alert" ? "alarm-warning-line" : "checkbox-multiple-line", t: esc(m.title), s: esc(m.text), r: `<span class="num">${esc(short(m.time).slice(6))}</span>`, arrow: false }))), "", "card")}
+        ${ticker()}
+        ${(pend.length || pendAg.length) ? `<div class="mp-pending">
+          ${pendAg.map(ag => `<div class="mp-pending-i agree"><div class="mp-pending-hd">${icon("contract-line")}<b>待签字 · 实习三方协议</b>${tag("待家长确认", "accent")}</div>
+            <div class="mp-pending-bd"><b>${esc(ag.jobTitle)}</b><span>${esc(ag.company)}</span><span class="num">实习期：${esc(ag.start)} 至 ${esc(ag.end)}</span></div>
+            <div class="mp-pending-ft"><button class="mp-btn ghost" ${A("p-agree", { id: ag.id })}>查看条款</button><button class="mp-btn primary" ${A("p-agree", { id: ag.id })}>去签字确认</button></div></div>`).join("")}
+          ${pend.map(l => `<div class="mp-pending-i"><div class="mp-pending-hd">${icon("file-list-3-line")}<b>待确认假条</b>${tag("待确认", "accent")}</div>
+            <div class="mp-pending-bd"><b>${esc(l.type)} · ${l.days} 天</b><span class="num">${esc(short(l.start))} 至 ${esc(short(l.end))}</span><span>${esc(l.reason)}</span></div>
+            <div class="mp-pending-ft"><button class="mp-btn ghost" ${A("leave-detail", { id: l.id })}>查看详情</button><button class="mp-btn primary" data-act="ok" data-v="${l.id}">确认请假</button></div></div>`).join("")}
+        </div>` : ""}
+        ${sec("家校服务", grid([
+          ["考勤", "calendar-check-line", "p-attend"], ["德育", "medal-line", "p-moral"], ["成绩", "bar-chart-box-line", "p-score"], ["缴费", "wallet-3-line", "p-fee", S.bills.filter(b => !b.paid).length || ""],
+          ["充值", "bank-card-line", "p-recharge"], ["假条", "file-list-3-line", "p-leaves"], ["三方协议", "contract-line", "p-agree", pendAg.length || ""], ["联系老师", "phone-line", "p-contact"]
+        ]), "", "card")}
+        ${sec("最近动态", cells(S.msgs.parent.slice(0, 3).map(m => ({ icon: m.kind === "alert" ? "alarm-warning-line" : "checkbox-multiple-line", t: esc(m.title), s: esc(m.text), r: `<span class="num">${esc(short(m.time).slice(6))}</span>`, go: m.go && PAGES[m.go] ? m.go : null, p: m.p, arrow: !!(m.go && PAGES[m.go]) }))), "", "card")}
         <div class="mp-gap"></div>`;
     },
     acts: {
       child() { sheet({ title: "切换孩子", body: cells([{ ava: STU.name, t: esc(STU.name), s: esc(STU.cls), r: tag("当前", "brand") }, { icon: "user-add-line", t: "绑定其他孩子", s: "需孩子学号与身份证后 6 位", act: "bind" }]), mount(m, ctx) { on(m, "click", "[data-act=bind]", () => { ctx.close(); dialog({ title: "绑定孩子", text: "请联系班主任获取绑定码，或在孩子的小程序「我的 · 家长绑定」中发起邀请。", noCancel: true, okText: "知道了" }); }); } }); },
       ok(el) { PAGES["leave-detail"].acts.pOk(el, { id: el.dataset.v }); }
+    }
+  });
+  page("p-agree", {
+    title: "三方协议", deps: /^agreement:/,
+    render(p) {
+      const list = childAgrees();
+      if (!list.length) return empty("暂无孩子的三方实习协议", "contract-line");
+      const ag = (p.id && list.find(x => x.id === p.id)) || list.find(x => x.status === "待家长确认") || list[0];
+      p.id = ag.id;
+      const steps = [
+        { label: "学生本人确认", meta: ag.studentSigned ? `${esc(ag.name)} 已确认 · ${esc(short(ag.createdAt))}` : "待学生确认", state: ag.studentSigned ? "done" : "cur" },
+        { label: "监护人签字确认", meta: ag.parentSigned ? `${esc(PAR.name)}（${esc(PAR.rel)}）已微信签字${ag.parentSignedAt ? " · " + esc(short(ag.parentSignedAt)) : ""}` : "等待监护人阅读安全条款并签字", state: ag.parentSigned ? "done" : ag.studentSigned ? "cur" : "" },
+        { label: "企业电子盖章与责任险", meta: ag.companySigned ? `${esc(ag.company)} 已盖章${ag.insurance ? " · " + esc(ag.insurance) : ""}` : "待企业 Web 端盖章并上传责任险保单", state: ag.companySigned ? "done" : ag.parentSigned ? "cur" : "" },
+        { label: "招就科备案生效", meta: ag.schoolFiled ? "已归档进实习批次，正式生效" : "企业盖章后提交学校备案", state: ag.schoolFiled ? "done" : ag.companySigned ? "cur" : "" }
+      ];
+      return `${list.length > 1 ? `<div class="mp-pad0">${seg(list.map(x => [x.id, `${x.id.slice(-4)} · ${x.status}`]), ag.id, "pick", "sm")}</div>` : ""}
+        <div class="mp-card mp-doc-hd">
+          <div class="row between"><b>顶岗实习三方协议</b>${tag(ag.status, agreeTone(ag.status))}</div>
+          ${kv([
+            ["协议编号", `<span class="num">${esc(ag.id)}</span>`],
+            ["实习学生", `${esc(ag.name)} · ${esc(ag.cls)}`],
+            ["实习单位", esc(ag.company)],
+            ["实习岗位", esc(ag.jobTitle)],
+            ["企业导师", esc(ag.mentor || "待企业分配")],
+            ["实习期限", `<span class="num">${esc(ag.start)} 至 ${esc(ag.end)}</span>`],
+            ["实习责任险", ag.insurance ? tag("已投保", "ok") + " " + esc(ag.insurance) : "待企业盖章时上传保单"]
+          ])}
+        </div>
+        ${sec("安全与权益条款", `<div class="mp-card mp-clauses">
+          <p>1. 严格执行每日不超过 8 小时工作制，不安排未成年学生加班、夜班及高危作业。</p>
+          <p>2. 实习单位须提供岗前安全培训、必要劳动防护用品，并依法投保学生实习责任险。</p>
+          <p>3. 实习补贴按月足额发放，学生可通过小程序打卡与周记向学校指导教师实时反馈在岗情况。</p>
+          <p>4. 遇安全隐患、岗位不符或违约情形，监护人与学校可随时启动解除协议及退岗重派流程。</p>
+        </div>`)}
+        ${sec("四方签署进度", `<div class="mp-card">${vsteps(steps)}</div>`)}
+        ${ag.parentSigned ? `<div class="mp-note">${icon("shield-check-line")}监护人 ${esc(PAR.name)}（${esc(PAR.rel)}）已完成微信实名签字，协议已实时流转至企业端与学校招就科。</div>` : `<div class="mp-note warn">${icon("information-line")}中职在岗实习须经法定监护人知情同意，请核对单位、岗位与期限后签字确认。</div>`}`;
+    },
+    foot(p) {
+      const ag = childAgrees().find(x => x.id === p.id) || childAgrees()[0];
+      return ag && !ag.parentSigned && ag.status === "待家长确认" ? `<button class="mp-btn primary lg block" data-act="sign">${icon("shield-check-line")}微信监护人签字确认</button>` : "";
+    },
+    acts: {
+      pick(el, p) { p.id = el.dataset.v; refresh(); },
+      sign(el, p) {
+        const ag = childAgrees().find(x => x.id === p.id) || childAgrees()[0]; if (!ag) return;
+        sheet({
+          title: "微信监护人实名签字",
+          body: `<div class="mp-sign-box">
+            ${kv([["监护人", `${esc(PAR.name)}（${esc(PAR.rel)}）`], ["实名手机号", `<span class="num">${esc(PAR.phone)}</span>`], ["学生", `${esc(ag.name)} · ${esc(ag.cls)}`], ["实习单位", esc(ag.company)], ["实习岗位", esc(ag.jobTitle)]])}
+            <div class="mp-sign-pad"><span>电子签章预览</span><b>${esc(PAR.fullName)}</b><small class="num">微信实名核验 · ${DATA.fmtDate(DATA.TODAY)}</small></div>
+            <p class="mp-sheet-tip">本人作为未成年学生法定监护人，已知晓上述实习岗位、期限与安全条款，同意学生赴该企业参加顶岗实习。</p>
+            <button class="mp-btn primary lg block mt12" data-ok>${icon("check-line")}确认签字并提交企业盖章</button>
+          </div>`,
+          mount(m, ctx) {
+            m.querySelector("[data-ok]").onclick = () => {
+              ag.parentSigned = true; ag.parentSignedAt = now(); ag.status = "待企业盖章";
+              audit("家长监护人签字三方协议", `${ag.id} ${ag.name}`);
+              msg("student", "approve", "家长已签三方协议", `${ag.company} · ${ag.jobTitle}，已流转至企业盖章。`, "s-jobs", { k: "mine" });
+              msg("mentor", "approve", "三方协议待企业盖章", `${ag.name}（${ag.cls}）家长已签字，请盖章并上传责任险。`, "m-agree");
+              ctx.close();
+              emit("agreement:sign", { agreement: ag, no: ag.no, company: ag.company, by: "parent" }, "监护人签字三方协议", `${ag.id} · ${ag.name} → 待企业盖章`, [entT("三方协议盖章"), pcT("实习就业 / 三方协议", "intern/agreement")]);
+              toast("监护人已签字"); refresh();
+            };
+          }
+        });
+      }
     }
   });
   page("p-leaves", {
@@ -1540,20 +1908,26 @@
   };
   const diaryTodo = () => M_INTERNS.filter(s => diaryOf(s) && !S.reviewed[s.no]);
   page("m-home", {
-    title: "", brand: true, tab: true, deps: /^risk:/,
+    title: "", brand: true, tab: true, deps: /^(risk|job|agreement|cms):/,
     render() {
       const onTime = M_INTERNS.filter(s => s.st !== "none").length;
       const todos = [];
       if (diaryTodo().length) todos.push(["周记待评阅", `${diaryTodo().length} 篇`, "m-diary", "draft-line"]);
-      const sign = S.agreements.filter(a => a.st !== "已签署").length; if (sign) todos.push(["三方协议待盖章", `${sign} 份`, "m-agree", "contract-line"]);
+      const sign = D.AGREEMENTS.filter(a => a.company === MEN.company && a.status === "待企业盖章").length;
+      if (sign) todos.push(["三方协议待盖章", `${sign} 份`, "m-agree", "contract-line"]);
       const as = M_INTERNS.length - Object.keys(S.assess).length; if (as) todos.push(["12 月考评", `${as} 人待评 · 12-31 截止`, "m-assess", "star-line"]);
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">${avatar(MEN.name, "lg")}<div class="grow"><b>${esc(MEN.name)}</b><span>${esc(MEN.company)}</span><div class="mp-posts">${tag("企业导师", "brand")}${tag("合作等级 " + COMPANY.rating, "")}</div></div></div>
+        ${ticker()}
+        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>前往企业 Web 端</b><small>岗位批量管理、筛选简历与上传实习责任险请前往企业 Web 端</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
         <div class="mp-card mp-overview"><div class="mp-sec-hd"><h4>带教概况</h4><span class="mp-sec-ex">本企业在岗实习生 ${COMPANY.interns} 人</span></div>
           ${stats([[M_INTERNS.length, "我带教"], [`${onTime}/${M_INTERNS.length}`, "今日到岗"], [diaryTodo().length, "待评周记", diaryTodo().length ? "accent" : ""]])}</div>
-        ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree"], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
+        ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), "", "card")}
         <div class="mp-gap"></div>`;
+    },
+    acts: {
+      goEnt() { if (window.App) App.go("ent"); }
     }
   });
   page("m-list", {
@@ -1645,47 +2019,71 @@
     }
   });
   page("m-post", {
-    title: "岗位发布",
-    render: () => `${S.jobs.map(j => `<div class="mp-card mp-li"><div class="row between"><b>${esc(j.name)}</b>${tag(j.status, j.status === "待学校审核" ? "warn" : "ok")}</div><div class="mp-li-s">招 ${j.n} 人 · ${esc(j.major)} · ${esc(j.pay)}</div><div class="mp-li-s">${esc(j.place)} · 发布于 ${esc(j.time)}</div></div>`).join("")}
-      <div class="mp-note">${icon("information-line")}岗位经学校招生与就业指导科审核后，在学生端「实习」中展示。</div>`,
-    foot: () => `<button class="mp-btn primary lg block" ${A("m-post-new")}>${icon("add-line")}发布新岗位</button>`
+    title: "岗位发布", deps: /^job:/,
+    render() {
+      const jobs = D.JOBS.filter(j => j.company === MEN.company);
+      const stTone = s => s === "已上架" ? "ok" : s === "待系部初审" ? "warn" : s === "待招就科终审" ? "brand" : "danger";
+      return `<div class="mp-card">${stats([[jobs.length, "本企岗位"], [jobs.filter(j => j.status === "已上架").length, "已上架"], [jobs.filter(j => j.status.startsWith("待")).length, "审核中", jobs.some(j => j.status.startsWith("待")) ? "accent" : ""]])}</div>
+        <div class="mp-list">${jobs.map(j => `<div class="mp-card mp-li">
+          <div class="row between"><b>${esc(j.title)}</b>${tag(j.status, stTone(j.status))}</div>
+          <div class="mp-li-s">招 ${j.count} 人 · 已投 ${j.applied || 0} · 录用 ${j.hired || 0} · ${esc(j.pay)}</div>
+          <div class="mp-li-s">${esc(j.dept)} · ${esc(j.major)} · ${esc(j.place)}</div>
+          <div class="mp-li-s num">初审：${esc(j.deptCheck || "待审")} · 终审：${esc(j.officeCheck || "待审")}</div>
+        </div>`).join("")}</div>
+        <div class="mp-note">${icon("information-line")}岗位经对口专业部初审、招就科终审上架后，自动展示在学生端「岗位双选」；批量筛选简历请前往<button class="mp-inline-link" data-act="goEnt">企业 Web 端</button>。</div>`;
+    },
+    foot: () => `<button class="mp-btn primary lg block" ${A("m-post-new")}>${icon("add-line")}发布新岗位</button>`,
+    acts: { goEnt() { if (window.App) App.go("ent"); } }
   });
   page("m-post-new", {
     title: "发布岗位",
     render: () => `<div class="mp-form card">
-      ${field("岗位名称", `<input class="mp-input" name="name" value="数控编程助理">`, true)}
+      ${field("岗位名称", `<input class="mp-input" name="name" value="数控编程工艺助理">`, true)}
       ${field("招聘人数", `<input class="mp-input num" name="n" value="4" inputmode="numeric">`, true)}
-      ${field("专业要求", chips("major", ["数控技术应用", "工业机器人", "机电技术应用", "模具制造"], "数控技术应用"), true)}
-      ${field("实习补贴", `<input class="mp-input" name="pay" value="2,800 元/月">`, true)}
+      ${field("专业要求", chips("major", ["数控技术应用", "工业机器人技术应用", "机电技术应用", "模具制造技术"], "数控技术应用"), true)}
+      ${field("实习补贴", `<input class="mp-input" name="pay" value="3,500–4,200 元/月">`, true)}
       ${field("工作地点", `<input class="mp-input" name="place" value="河源高新区 2 号厂房">`, true)}
-      ${field("岗位说明", `<textarea class="mp-input ta" name="desc">协助工艺工程师完成零件编程与仿真，8 小时白班，提供食宿与劳动防护用品。</textarea>`)}
-    </div>`,
-    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交学校审核</button>`,
+      ${field("岗位说明", `<textarea class="mp-input ta" name="desc">协助工艺工程师完成零件编程与仿真，8 小时白班，提供食宿与实习责任险。</textarea>`)}
+    </div><div class="mp-note">${icon("information-line")}提交后将进入「待系部初审」，经专业部核验对口并由招就科上架后开放学生投递。</div>`,
+    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交系部初审</button>`,
     acts: {
       submit(el, p, body) {
         if (!val(body, "name") || !(+val(body, "n") > 0)) return toast("请填写岗位名称和人数", "warn");
-        const job = { id: "J" + (10 + seq()), name: val(body, "name"), n: +val(body, "n"), major: chipVal(body, "major"), pay: val(body, "pay"), place: val(body, "place"), status: "待学校审核", time: DATA.fmtDate(DATA.TODAY), company: MEN.company };
-        S.jobs.unshift(job); audit("发布实习岗位", job.name);
-        emit("job:add", { job }, "企业发布岗位", `${MEN.company} · ${job.name} ${job.n} 人`, [pcT("实习就业 / 岗位库", "intern/post")]);
-        toast("已提交审核"); back();
+        const major = chipVal(body, "major");
+        const job = {
+          id: "GW2026" + pad(10 + seq()), company: MEN.company, title: val(body, "name"),
+          dept: majorDept(major), major, count: +val(body, "n"), applied: 0, hired: 0,
+          pay: val(body, "pay"), place: val(body, "place"), desc: val(body, "desc"),
+          status: "待系部初审", deptCheck: "待审", officeCheck: "待审", createdAt: DATA.fmtDate(DATA.TODAY)
+        };
+        D.JOBS.unshift(job); audit("发布实习岗位", `${job.id} ${job.title}`);
+        emit("job:add", { job }, "企业发布岗位", `${MEN.company} · ${job.title} ${job.count} 人（待系部初审）`, [pcT("实习就业 / 岗位库", "intern/post"), entT("岗位管理")]);
+        toast("已提交系部初审"); back();
       }
     }
   });
   page("m-agree", {
-    title: "三方协议",
+    title: "三方协议", deps: /^agreement:/,
     render() {
-      const todo = S.agreements.filter(a => a.st !== "已签署");
-      return `<div class="mp-card">${stats([[S.agreements.length, "协议总数"], [S.agreements.length - todo.length, "已签署"], [todo.length, "待企业盖章", todo.length ? "accent" : ""]])}</div>
-        ${cells(S.agreements.map(a => ({ icon: "contract-line", t: esc(a.name), s: `${esc(a.cls)} · 学校 / 学生 / 企业`, r: a.st === "已签署" ? tag("已签署", "ok") : tag("待盖章", "accent"), act: a.st === "已签署" ? "view" : "sign", v: a.no })))}`;
+      const list = D.AGREEMENTS.filter(a => a.company === MEN.company);
+      const waitEnt = list.filter(a => a.status === "待企业盖章");
+      return `<div class="mp-card">${stats([[list.length, "协议总数"], [list.filter(a => a.status === "已生效").length, "已生效"], [waitEnt.length, "待企业盖章", waitEnt.length ? "accent" : ""]])}</div>
+        ${list.length ? cells(list.map(a => ({ icon: "contract-line", t: `${esc(a.name)} · ${esc(a.jobTitle)}`, s: `${esc(a.cls)} · <span class="num">${esc(a.start)} 至 ${esc(a.end)}</span>`, r: tag(a.status, agreeTone(a.status)), act: a.status === "待企业盖章" ? "sign" : "view", v: a.id }))) : empty("暂无三方协议")}
+        <div class="mp-note">${icon("information-line")}批量协议盖章与上传学生实习责任险保单请前往<button class="mp-inline-link" data-act="goEnt">企业 Web 端</button>。</div>`;
     },
     acts: {
-      view(el) { const a = S.agreements.find(x => x.no === el.dataset.v); sheet({ title: "三方协议", body: kv([["学生", esc(a.name)], ["班级", esc(a.cls)], ["实习单位", esc(MEN.company)], ["实习期", "2026-09-01 至 2027-06-30"], ["签署状态", "学校、学生（监护人）、企业已签署"], ["存证编号", `<span class="num">CA${a.no}</span>`]]) }); },
+      goEnt() { if (window.App) App.go("ent"); },
+      view(el) {
+        const a = D.AGREEMENTS.find(x => x.id === el.dataset.v); if (!a) return;
+        sheet({ title: "三方协议 · " + a.id, body: kv([["学生", `${esc(a.name)} · ${esc(a.cls)}`], ["实习单位", esc(a.company)], ["实习岗位", esc(a.jobTitle)], ["实习期", `<span class="num">${esc(a.start)} 至 ${esc(a.end)}</span>`], ["签署进度", `${a.studentSigned ? "学生已签" : "待学生"} / ${a.parentSigned ? "家长已签" : "待家长"} / ${a.companySigned ? "企业已章" : "待企业"} / ${a.schoolFiled ? "招就科已备" : "待备案"}`], ["责任险保单", esc(a.insurance || "待上传")], ["当前状态", tag(a.status, agreeTone(a.status))]]) });
+      },
       sign(el) {
-        const a = S.agreements.find(x => x.no === el.dataset.v);
-        dialog({ title: "企业电子签章", text: `对 ${esc(a.name)} 的三方协议加盖「${esc(MEN.company)}」电子印章。学校与学生（监护人）已签署。`, okText: "确认盖章", onOk() {
-          a.st = "已签署"; audit("企业电子签章", "三方协议 " + a.name);
-          emit("agreement:sign", { no: a.no, company: MEN.company }, "三方协议签章", `${a.name} · ${MEN.company} 已盖章`, [pcT("实习就业 / 三方协议", "intern/agreement")]);
-          toast("已盖章"); refresh();
+        const a = D.AGREEMENTS.find(x => x.id === el.dataset.v); if (!a) return;
+        dialog({ title: "企业电子签章", text: `对 ${esc(a.name)}（${esc(a.jobTitle)}）的三方协议加盖「${esc(MEN.company)}」电子印章，并附带本批次团体实习责任险保单。盖章后将提交学校招就科备案。`, okText: "确认盖章", onOk() {
+          a.companySigned = true; a.insurance = a.insurance || `人保实习责任险_${a.id.slice(-4)}.pdf`; a.status = "待招就科备案";
+          audit("企业电子签章", `${a.id} ${a.name}`);
+          emit("agreement:sign", { agreement: a, no: a.no, company: a.company, by: "company" }, "企业电子签章", `${a.id} · ${a.name} → 待招就科备案`, [pcT("实习就业 / 三方协议", "intern/agreement"), entT("三方协议")]);
+          toast("已盖章，提交招就科备案"); refresh();
         } });
       }
     }
@@ -1711,6 +2109,133 @@
       }
     }
   });
+
+  // =========================================================
+  //  后勤维修工端（张师傅 · 总务科维修组）
+  // =========================================================
+  const MAT_PRESETS = ["LED灯管 ×2", "水龙头阀芯 ×1", "空气开关 32A ×1", "HDMI线 ×1", "门锁锁芯 ×1", "无需耗材"];
+  const RES_PRESETS = ["已更换配件并通电测试正常", "已紧固线路接口并复检正常", "已疏通清洁并交现场验收"];
+  page("w-home", {
+    title: "", brand: true, tab: true, deps: /^(repair|cms):/,
+    render(p) {
+      const k = p.k || "todo";
+      const todo = workerTodo(), doing = workerDoing(), done = workerDone();
+      const list = (k === "todo" ? todo : k === "doing" ? doing : done).slice(0, 14);
+      const stTone = { 待派单: "warn", 待接单: "accent", 维修中: "brand", 待评价: "warn", 已完成: "ok" };
+      return `<div class="mp-hero"></div>
+        <div class="mp-idcard">${avatar(WRK.name, "lg")}<div class="grow"><b>${esc(WRK.name)}</b><span>${esc(WRK.dept)} · 工号 ${esc(WRK.no)}</span><div class="mp-posts">${tag(WRK.trade, "brand")}${tag("在岗值班", "ok")}</div></div></div>
+        ${ticker()}
+        <div class="mp-card">${stats([[todo.length, "待接单", todo.length ? "accent" : ""], [doing.length, "维修中"], [workerMonthDone(), "本月完工"]])}</div>
+        <div class="mp-sec card mp-wrk-seg">${seg([["todo", "待接单", todo.length || ""], ["doing", "维修中", doing.length || ""], ["done", "已完工"]], k, "k")}</div>
+        ${list.length ? `<div class="mp-list">${list.map(o => `<div class="mp-card mp-li">
+          <div class="row between"><b>${esc(o.cat)}</b><span class="row">${o.overtime ? tag("临近超时", "danger") : ""}${o.priority === "紧急" ? tag("紧急", "accent") : ""}${tag(o.status, stTone[o.status] || "")}</span></div>
+          <div class="mp-li-s">${icon("map-pin-2-line")} ${esc(o.place)} · ${esc(o.desc)}</div>
+          <div class="mp-li-s num">${esc(o.id)} · 报修：${esc(o.reporter)} · ${esc(short(o.time))}${o.worker ? " · " + esc(o.worker) : ""}</div>
+          ${o.result ? `<div class="mp-li-s">处理：${esc(o.result)}${o.parts ? " · 耗材：" + esc(o.parts) : ""}</div>` : ""}
+          <div class="mp-li-op">
+            ${k === "todo" ? `${btn("查看详情", "detail", "ghost sm", `data-v="${esc(o.id)}"`)}${btn("立即接单", "accept", "primary sm", `data-v="${esc(o.id)}"`)}`
+              : k === "doing" ? `${btn("现场处置 / 扫码完工", "detail", "primary sm", `data-v="${esc(o.id)}"`)}`
+              : `${btn("查看记录", "detail", "ghost sm", `data-v="${esc(o.id)}"`)}`}
+          </div>
+        </div>`).join("")}</div>` : empty(k === "todo" ? "暂无待接单工单" : k === "doing" ? "当前无维修中工单" : "暂无完工记录", "tools-line")}
+        <div class="mp-gap"></div>`;
+    },
+    acts: {
+      k(el) { cur().params.k = el.dataset.v; refresh(); },
+      detail(el) { go("w-order", { id: el.dataset.v }); },
+      accept(el) {
+        const o = D.REPAIRS.find(x => x.id === el.dataset.v); if (!o) return;
+        o.status = "维修中"; o.worker = WRK.name; o.acceptAt = now();
+        if (Array.isArray(o.logs)) o.logs.push({ time: now(), text: `${WRK.name} 已接单（维修工小程序），正在前往现场` });
+        audit("维修工接单", `${o.id} ${o.place}`);
+        emit("repair:update", { order: o }, "维修工接单", `${o.id} · ${WRK.name} 接单前往 ${o.place}`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效")]);
+        toast("已接单，进入维修中"); cur().params.k = "doing"; refresh();
+      }
+    }
+  });
+  page("w-order", {
+    title: "工单详情", deps: /^repair:/,
+    render(p) {
+      const o = D.REPAIRS.find(x => x.id === p.id);
+      if (!o) return empty("工单不存在");
+      const stTone = { 待派单: "warn", 待接单: "accent", 维修中: "brand", 待评价: "warn", 已完成: "ok" };
+      const flow = ["报修", "派单", "接单", "完工", "评价"];
+      const idx = { 待派单: 0, 待接单: 1, 维修中: 2, 待评价: 3, 已完成: 4 }[o.status] ?? 0;
+      const stepList = flow.map((lb, i) => ({
+        label: lb,
+        meta: [short(o.time), o.dispatchAt ? short(o.dispatchAt) : "", o.acceptAt ? short(o.acceptAt) : "", o.doneAt ? short(o.doneAt) : "", o.rateAt ? short(o.rateAt) : ""][i] || "",
+        state: i < idx || (idx === 4 && i === 4) ? "done" : i === idx ? "cur" : ""
+      }));
+      const isDoing = o.status === "维修中";
+      const isWait = o.status === "待接单" || o.status === "待派单";
+      return `<div class="mp-card mp-doc-hd">
+          <div class="row between"><b>${esc(o.cat)}</b><span class="row">${o.overtime ? tag("临近超时", "danger") : ""}${tag(o.status, stTone[o.status] || "")}</span></div>
+          ${kv([
+            ["工单编号", `<span class="num">${esc(o.id)}</span>`],
+            ["报修位置", esc(o.place)],
+            ["故障描述", esc(o.desc)],
+            ["报修人", `${esc(o.reporter)}${o.phone ? " · " + esc(o.phone) : ""}`],
+            ["报修时间", `<span class="num">${esc(o.time)}</span>`],
+            ["责任维修工", esc(o.worker || "待接单")],
+            ["处理时限", `${o.limit || 4} 小时`]
+          ])}
+        </div>
+        ${isDoing ? `<button class="mp-scan ${p.scanned ? "done" : ""}" data-act="scan">${icon(p.scanned ? "checkbox-circle-line" : "qr-scan-2-line")}<span><b>${p.scanned ? "已完成现场二维码核验" : "扫码核验维修点位"}</b><small>${p.scanned ? `已核验：${esc(o.place)} · 可执行完工核销` : "到达现场后扫描设备或房间二维码，用于完工核销留痕"}</small></span></button>
+          <div class="mp-form card mt12">
+            ${field("拍照留痕（维修前后）", `<button class="mp-shot ${p.photo ? "has" : ""}" data-act="photo">${p.photo ? `<span class="mp-shot-img">${icon("landscape-line")}</span><span class="mp-shot-wm num">${DATA.fmtDate(DATA.TODAY)} ${p.photoAt || hm()} · ${esc(o.place)}</span>` : `${icon("camera-line")}<span>现场拍照留痕</span><small>自动添加时间与点位水印，同步总务科台账</small>`}</button>`, true)}
+            ${field("登记耗材领用", `${chips("mats", MAT_PRESETS, p.mats || [], true)}<input class="mp-input mt8" name="parts" value="${esc(p.parts || "")}" placeholder="其他耗材或数量（选填）">`)}
+            ${field("处理结果说明", `<textarea class="mp-input ta" name="result" placeholder="填写故障排查与修复情况">${esc(p.result || "")}</textarea><div class="mp-quick">${RES_PRESETS.map(t => `<button type="button" data-act="qres" data-v="${t}">${t}</button>`).join("")}</div>`, true)}
+          </div>` : ""}
+        ${!isDoing && !isWait ? sec("完工记录", `<div class="mp-card">${kv([["处理结果", esc(o.result || "已修复")], ["领用耗材", esc(o.parts || "无")], ["完工时间", `<span class="num">${esc(o.doneAt || "—")}</span>`], ["报修评价", o.score ? `${o.score} 星${o.comment ? " · " + esc(o.comment) : ""}` : "等待报修人评价"]])}</div>`) : ""}
+        ${sec("工单进度", `<div class="mp-card">${vsteps(stepList)}</div>`)}`;
+    },
+    foot(p) {
+      const o = D.REPAIRS.find(x => x.id === p.id); if (!o) return "";
+      if (o.status === "待派单" || o.status === "待接单") return `<button class="mp-btn primary lg block" data-act="accept">${icon("checkbox-circle-line")}立即接单</button>`;
+      if (o.status === "维修中") return `<button class="mp-btn primary lg block" data-act="finish">${icon("qr-scan-2-line")}扫码完工核销</button>`;
+      return "";
+    },
+    acts: {
+      accept(el, p) {
+        const o = D.REPAIRS.find(x => x.id === p.id); if (!o) return;
+        o.status = "维修中"; o.worker = WRK.name; o.acceptAt = now();
+        if (Array.isArray(o.logs)) o.logs.push({ time: now(), text: `${WRK.name} 已接单（维修工小程序），正在前往现场` });
+        audit("维修工接单", `${o.id} ${o.place}`);
+        emit("repair:update", { order: o }, "维修工接单", `${o.id} · ${WRK.name} 接单前往 ${o.place}`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效")]);
+        toast("已接单"); refresh();
+      },
+      photo(el, p, body) { keepWOrder(body, p); p.photo = true; p.photoAt = hm(); refresh(); },
+      qres(el, p, body) { keepWOrder(body, p); p.result = el.dataset.v; refresh(); },
+      scan(el, p, body) {
+        keepWOrder(body, p); toast("核验点位二维码中", "loading");
+        setTimeout(() => { p.scanned = true; refresh(); toast("点位核验通过"); }, 450);
+      },
+      finish(el, p, body) {
+        keepWOrder(body, p);
+        const o = D.REPAIRS.find(x => x.id === p.id); if (!o) return;
+        if (!p.photo) return toast("请先完成维修现场拍照留痕", "warn");
+        const result = p.result || "已修复并现场复检正常";
+        const mats = (p.mats || []).filter(x => x !== "无需耗材");
+        const parts = mats.concat(p.parts ? [p.parts] : []).join("、");
+        const doneFn = () => {
+          o.status = "待评价"; o.worker = WRK.name; o.doneAt = now(); o.result = result; o.parts = parts; o.photoDone = true;
+          if (Array.isArray(o.logs)) o.logs.push({ time: now(), text: `${WRK.name} 扫码完工核销：${result}${parts ? "；领用耗材：" + parts : ""}`, tone: "ok" });
+          audit("维修扫码完工核销", `${o.id} ${o.place}`, parts ? "耗材：" + parts : "");
+          emit("repair:update", { order: o }, "维修扫码完工核销", `${o.id} · ${o.place} → 待评价${parts ? "（" + parts + "）" : ""}`, [pcT("后勤服务 / 报修工单", "svc/repair"), ckT("后勤 · 工单时效")]);
+          toast("已完工核销"); refresh();
+        };
+        if (!p.scanned) {
+          dialog({ title: "扫码完工核销", text: `确认核验「${esc(o.place)}」点位二维码并登记完工？${parts ? "领用耗材：" + esc(parts) + "。" : ""}完工后状态将变为「待评价」并同步总务科台账。`, okText: "确认核销", onOk() { p.scanned = true; doneFn(); } });
+        } else doneFn();
+      }
+    }
+  });
+  function keepWOrder(body, p) {
+    if (!body) return;
+    p.mats = chipVal(body, "mats") || p.mats || [];
+    p.parts = val(body, "parts");
+    p.result = val(body, "result");
+  }
 
   // =========================================================
   //  渲染：导航栏 / 页面 / 底部标签栏 / 底部操作栏
@@ -1764,12 +2289,17 @@
       return ["学生提交", "家长确认", "班主任审批", "门禁放行"].map((t, i) => `<span class="${done[i] ? "done" : err[i] ? "err" : ""}"><i>${done[i] ? icon("check-line") : i + 1}</i>${t}</span>`).join("");
     })() : "";
     const passed = l && !l.cancelled && l.teacher === "approved" && (l.office === "none" || l.office === "approved");
+    const midPanel = active === "mentor"
+      ? `<div class="mp-panel mp-side-ent"><div class="mp-panel-hd"><h3>企业端分工</h3><span class="muted">Web + 小程序</span></div>
+          <p class="mp-side-tip">岗位批量管理、筛选简历与上传实习责任险请前往企业 Web 端；小程序用于带教导师日常考勤、周记评阅与考评。</p>
+          <button class="btn primary sm block mt8" data-ent>${icon("computer-line")}前往企业 Web 端</button></div>`
+      : `<div class="mp-panel ${S.role === "teacher" ? "" : "dim"}"><div class="mp-panel-hd"><h3>教师岗位叠加</h3><span class="muted">${S.role === "teacher" ? "实时生效" : "切到教师端后可用"}</span></div>
+          ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ["log", "后勤管理", "报修派单"]].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;
     sideL.innerHTML = `
       <div class="mp-panel"><div class="mp-panel-hd"><h3>演示角色</h3><span class="muted">${S.role ? "已登录" : "未登录"}</span></div>
         <div class="mp-roles">${Object.entries(ROLES).map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
         <button class="btn sm block mt8" data-logout ${S.role ? "" : "disabled"}>${icon("logout-box-r-line")}退出到登录页</button></div>
-      <div class="mp-panel ${S.role === "teacher" ? "" : "dim"}"><div class="mp-panel-hd"><h3>教师岗位叠加</h3><span class="muted">${S.role === "teacher" ? "实时生效" : "切到教师端后可用"}</span></div>
-        ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ["log", "后勤管理", "报修派单"]].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>
+      ${midPanel}
       ${l ? `<div class="mp-panel"><div class="mp-panel-hd"><h3>电子假条进度</h3><span class="num muted">${esc(l.id)}</span></div>
         <div class="mp-flow-steps">${lsteps}</div><div class="mp-flow-st">${tag(leaveState(l)[0], leaveState(l)[1])}<span class="muted">${esc(l.type)} · ${esc(short(l.start))}</span></div>
         ${passed && l.gate !== "back" ? `<div class="mp-gate"><span class="muted">门禁模拟</span><button class="btn sm" data-gate="out" ${l.gate === "out" ? "disabled" : ""}>闸机出校</button><button class="btn sm" data-gate="back" ${l.gate !== "out" ? "disabled" : ""}>返校刷闸</button></div>` : ""}</div>` : ""}`;
@@ -1777,16 +2307,17 @@
   }
   function perms() {
     const r = S.role || S.loginRole;
-    if (r === "student") return { scope: "仅本人数据", allow: ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
+    if (r === "student") return { scope: "仅本人数据", allow: ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
     if (r === "teacher") {
-      const allow = ["我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
+      const allow = ["在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
       (S.posts.head ? allow : deny).push("假条审批", "归寝考勤", "查寝打分", "德育录入", "心理关注", "实习预警");
       (S.posts.fin ? allow : deny).push("收缴统计");
       (S.posts.log ? allow : deny).push("报修派单");
       deny.push("心理测评原始分");
-      return { scope: S.posts.head ? `本班 ${HT.cls}（${CLS_STU.length} 人）+ 任教课程` : "任教课程", allow, deny };
+      return { scope: S.posts.head ? `本班 ${HT.cls}（${CLS_STU.length} 人）+ 任教课程` : "任教课程 + 全员校园通用", allow, deny };
     }
-    if (r === "parent") return { scope: `绑定子女：${STU.name}`, allow: ["假条确认", "考勤", "德育", "成绩", "缴费", "校园卡充值", "联系班主任"], deny: ["其他学生数据", "修改学籍信息", "心理测评数据"] };
+    if (r === "parent") return { scope: `绑定子女：${STU.name}`, allow: ["假条确认", "三方协议签字", "考勤", "德育", "成绩", "缴费", "校园卡充值", "联系班主任"], deny: ["其他学生数据", "修改学籍信息", "心理测评数据"] };
+    if (r === "worker") return { scope: `${WRK.dept}（待接单与本人工单）`, allow: ["工单接单", "现场拍照留痕", "耗材领用登记", "扫码完工核销", "通知公告"], deny: ["学生学籍成绩", "假条审批", "财务收费", "三方协议"] };
     return { scope: `本企业带教实习生（${M_INTERNS.length} 人）`, allow: ["在岗名单", "考勤", "周记评阅", "考评打分", "岗位发布", "三方协议", "异常上报"], deny: ["学生成绩与学籍", "心理测评数据", "其他企业数据"] };
   }
   function renderPerm() {
@@ -1802,26 +2333,36 @@
     if (!sideR) return;
     const el = sideR.querySelector(".mp-logs");
     el.innerHTML = LOG.length ? LOG.map(x => `<div class="mp-log ${x.dir}">
-        <div class="mp-log-hd"><span class="mp-log-dir">${x.dir === "out" ? "小程序 → 后台" : "PC → 小程序"}</span><b>${esc(x.title)}</b><time class="num">${x.time}</time></div>
+        <div class="mp-log-hd"><span class="mp-log-dir">${x.dir === "out" ? "小程序 → 后台" : "后台 → 小程序"}</span><b>${esc(x.title)}</b><time class="num">${x.time}</time></div>
         <div class="mp-log-d">${esc(x.desc)}</div>
-        ${x.targets.length ? `<div class="mp-log-tg">${x.targets.map(t => t.kind === "pc" ? `<button data-pc="${t.path}">${icon("computer-line")}PC · ${esc(t.label)}</button>` : t.kind === "ck" ? `<button data-ck>${icon("tv-2-line")}驾驶舱 · ${esc(t.label)}</button>` : `<span>${icon("link-m")}${esc(t.label)}</span>`).join("")}</div>` : ""}
-      </div>`).join("") : `<div class="mp-logs-empty">${icon("exchange-line")}<p>在小程序中提交的操作会实时同步到 PC 管理端和领导驾驶舱，记录显示在这里。</p></div>`;
+        ${x.targets.length ? `<div class="mp-log-tg">${x.targets.map(t => t.kind === "pc" ? `<button data-pc="${t.path}">${icon("computer-line")}PC · ${esc(t.label)}</button>` : t.kind === "ck" ? `<button data-ck>${icon("tv-2-line")}驾驶舱 · ${esc(t.label)}</button>` : t.kind === "ent" ? `<button data-ent>${icon("building-line")}企业 Web · ${esc(t.label)}</button>` : `<span>${icon("link-m")}${esc(t.label)}</span>`).join("")}</div>` : ""}
+      </div>`).join("") : `<div class="mp-logs-empty">${icon("exchange-line")}<p>在小程序中提交的操作会实时同步到 PC 管理端、企业 Web 端和领导驾驶舱，记录显示在这里。</p></div>`;
     const cnt = sideR.querySelector("[data-cnt]"); if (cnt) cnt.textContent = LOG.length ? `${LOG.length} 条` : "";
   }
 
   // =========================================================
-  //  外部事件（PC / 驾驶舱 → 小程序）
+  //  外部事件（PC / 企业 Web / 驾驶舱 → 小程序）
   // =========================================================
   STORE.on("leave:update", leaveWatch);
   STORE.on("risk:update", riskWatch);
   STORE.on("repair:update", repairWatch);
+  STORE.on("cms:update", cmsWatch);
+  STORE.on("app:add", appWatch);
+  STORE.on("app:update", appWatch);
+  STORE.on("agreement:sign", agreeWatch);
   const EXT = {
     "leave:update": p => p.leave && [`假条状态更新`, `${p.leave.id} · ${p.leave.name} · ${leaveState(p.leave)[0]}`],
     "risk:update": p => p.risk && [`实习风险处置`, `${p.risk.name} · ${p.risk.status === "closed" ? "已结案" : p.risk.status === "doing" ? "跟进中" : "待处置"}`],
     "repair:update": p => p.order && [`报修工单更新`, `${p.order.id} · ${p.order.status}`],
     "moral:add": p => p.record && [`德育记录新增`, `${p.record.name} · ${p.record.item} ${p.record.points}`],
     "alert:update": p => p.alert && [`预警状态更新`, `${p.alert.title}`],
-    "hazard:add": p => p.item && [`隐患上报`, `${p.item.place} · ${p.item.desc}`]
+    "hazard:add": p => p.item && [`隐患上报`, `${p.item.place} · ${p.item.desc}`],
+    "job:add": p => p.job && [`企业岗位更新`, `${p.job.title} · ${p.job.status}`],
+    "job:update": p => p.job && [`岗位审核更新`, `${p.job.title} · ${p.job.status}`],
+    "app:add": p => p.app && [`求职投递更新`, `${p.app.name} · ${p.app.jobTitle} · ${p.app.status}`],
+    "app:update": p => p.app && [`录用进度更新`, `${p.app.name} · ${p.app.jobTitle} · ${p.app.status}`],
+    "agreement:sign": p => { const a = p.agreement || (p.no && D.AGREEMENTS.find(x => x.no === p.no)); return a ? [`三方协议更新`, `${a.name} · ${a.status}`] : [`三方协议更新`, `协议状态已同步`]; },
+    "cms:update": p => { const t = (p.notice && p.notice.title) || (p.article && p.article.title) || (D.NOTICES[0] && D.NOTICES[0].title); return t ? [`门户通知同步`, t] : null; }
   };
   STORE.on("*", (evt, p) => {
     if (selfEmit || !screen) return;
@@ -1871,6 +2412,7 @@
     // 左右栏
     on(sideL, "click", "[data-role]", (e, b) => { const r = b.dataset.role; if (S.role === r) { S.stack = [{ name: ROLES[r].home, params: {} }]; render(); } else login(r); });
     on(sideL, "click", "[data-logout]", () => logout());
+    on(sideL, "click", "[data-ent]", () => App.go("ent"));
     on(sideL, "click", "[data-post]", (e, b) => {
       const k = b.dataset.post; S.posts[k] = !S.posts[k];
       const name = { head: "班主任", fin: "财务审核", log: "后勤管理" }[k];
@@ -1887,6 +2429,7 @@
     const openPc = path => { App.go("pc"); if (window.PC && PC.open) setTimeout(() => PC.open(path), 0); };
     on(sideR, "click", "[data-pc]", (e, b) => openPc(b.dataset.pc));
     on(sideR, "click", "[data-ck]", () => App.go("cockpit"));
+    on(sideR, "click", "[data-ent]", () => App.go("ent"));
 
     setInterval(() => { const c = screen.querySelector("[data-clock]"); if (c) c.textContent = hm(); }, 15000);
     render(); renderSync();

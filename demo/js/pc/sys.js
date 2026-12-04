@@ -97,7 +97,8 @@
     { id: "R_EDU", name: "教务科管理员", code: "edu_admin", builtin: true, count: 7, desc: "负责课表导入、成绩审核、教学评价、1+X 证书与竞赛", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_INTERN", name: "招就科管理员", code: "intern_admin", builtin: true, count: 6, desc: "负责顶岗实习批次、企业库、AI 风险督办、就业与招生", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_LAB", name: "实训中心管理员", code: "lab_admin", builtin: true, count: 12, desc: "负责 133 间实训室预约排期、安全准入题库、设备与耗材", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "实训管理"] },
-    { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: "管辖本专业部学生、班级、德育、实习与实训数据", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
+    { id: "R_OFFICE", name: "党政办宣传管理员", code: "office_cms", builtin: true, count: 4, desc: "负责门户官网栏目、焦点图、新闻通知三审三校发布与信息公开", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）、本系实训室与门户投稿", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
     { id: "R_HT", name: "班主任", code: "head_teacher", builtin: false, count: SCHOOL.headTeachers, desc: "管辖所带班级学籍、假条审批、归寝考勤、德育与实习跟进", scope: "class", scopeVal: "24数控1班", mask: true, mp: ["教师基础办公", "班主任工作台"] },
     { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "个人课表查询、成绩录入、评教查看与教室报修", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
@@ -120,7 +121,8 @@
       R_EDU: { keys: ["wb", "stu", "edu", "stat"], acts: ACTS },
       R_INTERN: { keys: ["wb", "stu", "intern", "enroll", "stat"], acts: ACTS },
       R_LAB: { keys: ["wb", "lab", "svc", "stat"], acts: ACTS },
-      R_DEPT: { keys: ["wb", "stu", "xg", "dorm", "edu", "intern", "lab", "stat"], acts: ["查看", "新增", "审核", "导出"] },
+      R_OFFICE: { keys: ["wb", "cms", "stat"], acts: ACTS },
+      R_DEPT: { keys: ["wb", "stu", "xg", "dorm", "edu", "intern", "lab", "cms", "stat"], acts: ["查看", "新增", "审核", "导出"] },
       R_HT: { keys: ["wb", "stu", "xg", "dorm", "intern"], acts: ["查看", "新增", "审核"] },
       R_TEACHER: { keys: ["wb", "edu", "lab", "svc"], acts: ["查看", "新增"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
@@ -894,13 +896,33 @@
   // =========================================================
   const FLOWS = [
     {
-      id: "F_LEAVE", name: "电子假条审批流", module: "学工德育", ver: "v2.4", enabled: true, simLabel: "模拟请假天数", simUnit: "天", simDef: 4,
+      id: "F_LEAVE", name: "电子假条审批流（含系部二级审）", module: "学工德育", ver: "v2.5", enabled: true, simLabel: "模拟请假天数", simUnit: "天", simDef: 4,
       nodes: [
         { id: "n1", kind: "start", title: "学生申请", role: "在校学生（小程序）", cond: "", sla: "即时", timeout: "无", notify: "推送家长微信", reject: false },
         { id: "n2", kind: "normal", title: "家长微信确认", role: "绑定家长（防冒签）", cond: "", sla: "2 小时", timeout: "自动短信提醒家长", notify: "微信订阅消息 + 短信", reject: true },
-        { id: "n3", kind: "normal", title: "班主任审批", role: "所在班级班主任", cond: "", sla: "4 小时", timeout: "提醒班主任并抄送专业部", notify: "小程序待办 + OA 消息", reject: true },
-        { id: "n4", kind: "cond", title: "学生科复审", role: "学生科管理员", cond: "请假天数 > 3 天", threshold: 3, sla: "12 小时", timeout: "升级校领导督办", notify: "OA 待办", reject: true },
+        { id: "n3", kind: "normal", title: "班主任审批", role: "所在班级班主任（≤3天终审）", cond: "", sla: "4 小时", timeout: "提醒班主任并抄送专业部", notify: "小程序待办 + OA 消息", reject: true },
+        { id: "n4", kind: "cond", title: "专业部学工复审", role: "所属系部学工副主任", cond: "请假天数 > 3 天", threshold: 3, sla: "8 小时", timeout: "升级学生科督办", notify: "OA 待办", reject: true },
+        { id: "n4b", kind: "cond", title: "学生科终审", role: "学生科管理员", cond: "请假天数 > 5 天", threshold: 5, sla: "12 小时", timeout: "升级分管校领导", notify: "OA 待办", reject: true },
         { id: "n5", kind: "end", title: "门禁放行与销假", role: "智威门禁接口自动核验", cond: "", sla: "逾期 1 小时预警", timeout: "触发未返校预警", notify: "微信推送班主任与家长", reject: false }
+      ]
+    },
+    {
+      id: "F_JOB", name: "校企岗位两级审核流", module: "实习就业", ver: "v1.4", enabled: true, simLabel: "模拟招聘人数", simUnit: "人", simDef: 8,
+      nodes: [
+        { id: "j1", kind: "start", title: "企业发布岗位", role: "企业 HR（企业 Web 端）", cond: "", sla: "即时", timeout: "无", notify: "推送对口专业部", reject: false },
+        { id: "j2", kind: "normal", title: "对口专业部初审", role: "对应系部主任 / 专业带头人", cond: "", sla: "24 小时", timeout: "提醒系部主任", notify: "OA 待办", reject: true },
+        { id: "j3", kind: "cond", title: "招就科终审上架", role: "招生与就业指导科", cond: "招聘人数 > 0 人", threshold: 0, sla: "24 小时", timeout: "自动督办", notify: "OA 待办", reject: true },
+        { id: "j4", kind: "end", title: "学生端岗位大厅上架", role: "学生可投递 1+X 电子简历", cond: "", sla: "实时同步", timeout: "无", notify: "推送对口专业学生", reject: false }
+      ]
+    },
+    {
+      id: "F_CMS", name: "门户内容三审三校发布流", module: "门户与融媒", ver: "v1.2", enabled: true, simLabel: "稿件影响级别（1一般/2全校）", simUnit: "级", simDef: 2,
+      nodes: [
+        { id: "m1", kind: "start", title: "科室 / 系部投稿", role: "各职能科室或 5 大专业部", cond: "", sla: "自动敏感词预检", timeout: "拦截错敏词", notify: "推送部门负责人", reject: false },
+        { id: "m2", kind: "normal", title: "一审 · 部门初审", role: "投稿科室 / 专业部负责人", cond: "", sla: "12 小时", timeout: "提醒负责人", notify: "OA 待办", reject: true },
+        { id: "m3", kind: "normal", title: "二审 · 党政办复审", role: "党政办宣传干事", cond: "", sla: "12 小时", timeout: "提醒党政办", notify: "OA 待办", reject: true },
+        { id: "m4", kind: "cond", title: "三审 · 校领导签发", role: "分管校领导终审", cond: "级别 > 1 级", threshold: 1, sla: "24 小时", timeout: "提醒办公室", notify: "OA 签批", reject: true },
+        { id: "m5", kind: "end", title: "多端同步上线", role: "官网 + 小程序 + PC 公告", cond: "", sla: "留痕可撤稿", timeout: "防篡改监测", notify: "回执投稿人", reject: false }
       ]
     },
     {

@@ -26,10 +26,10 @@
   function locLabel(t) {
     const [kind, ...rest] = t.split(":"); const arg = rest.join(":");
     if (kind === "pc") { const m = window.PC && PC.INDEX[arg]; return "PC · " + (m ? m.trail.slice(-2).join(" / ") : arg); }
-    if (kind === "mp") return "小程序" + (arg ? " · " + ({ student: "学生端", teacher: "教师端", parent: "家长端", mentor: "企业导师端" }[arg.split("/")[0]] || arg) : "");
-    return ({ cockpit: "领导驾驶舱", portal: "门户网站", arch: "总体架构", migrate: "数据迁移", security: "安全合规" }[kind] || kind) + (arg ? " · " + ({ vr: "VR 全景", ai: "AI 招生问答", mobile: "手机预览" }[arg] || arg) : "");
+    if (kind === "mp") return "小程序" + (arg ? " · " + ({ student: "学生端", teacher: "教师端", parent: "家长端", mentor: "企业导师端", worker: "维修工端" }[arg.split("/")[0]] || arg) : "");
+    return ({ ent: "企业 Web 端", cockpit: "领导驾驶舱", portal: "门户网站", arch: "总体架构", migrate: "数据迁移", security: "安全合规" }[kind] || kind) + (arg ? " · " + ({ vr: "VR 全景", ai: "AI 招生问答", mobile: "手机预览" }[arg] || arg) : "");
   }
-  const goBtn = t => `<button class="dc-go" data-go="${esc(t)}">${icon(t.startsWith("mp") ? "smartphone-line" : t.startsWith("pc") ? "computer-line" : t.startsWith("cockpit") ? "tv-2-line" : t.startsWith("portal") ? "global-line" : "file-text-line")}${esc(locLabel(t))}</button>`;
+  const goBtn = t => `<button class="dc-go" data-go="${esc(t)}">${icon(t.startsWith("mp") ? "smartphone-line" : t.startsWith("pc") ? "computer-line" : t.startsWith("ent") ? "building-line" : t.startsWith("cockpit") ? "tv-2-line" : t.startsWith("portal") ? "global-line" : "file-text-line")}${esc(locLabel(t))}</button>`;
   const table = (cols, rows, cls = "") => `<table class="dc-table ${cls}"><thead><tr>${cols.map(c => `<th${c.w ? ` style="width:${c.w}px"` : ""}>${esc(c.t || c)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   const sec = (no, title, body, desc = "") => `<section class="dc-sec"><h2><span class="dc-no">${no}</span>${esc(title)}</h2>${desc ? `<p class="dc-desc">${desc}</p>` : ""}${body}</section>`;
   const note = (html, type = "") => `<div class="dc-note ${type}">${icon(type === "warn" ? "error-warning-line" : "information-line")}<div>${html}</div></div>`;
@@ -55,9 +55,10 @@
   // 总体架构
   // =========================================================
   const NODES = {
-    mp: { t: "微信小程序", layer: "触达层", d: "面向学生、教师、家长、企业导师四类角色的统一小程序。通过微信 UnionID 与学号 / 工号绑定，按角色呈现首页与功能。", caps: ["请假与电子假条、课表成绩、一卡通、报修", "实习打卡、周记、企业考评", "实训预约、安全准入考试、随手拍", "消息中心与通知公告"], go: "mp" },
-    pc: { t: "PC 管理端", layer: "触达层", d: "作为 OA 的一个应用接入，教职工从 OA 菜单免密进入。三级菜单、多页签、数据权限按全校 / 专业部 / 班级分级。", caps: ["学工德育、实习就业、系统管理三条主线", "列表、详情、表单、流程、统计五类操作", "数据视角切换与审计留痕"], go: "pc:wb/home" },
-    portal: { t: "门户网站", layer: "触达层", d: "学校官网改版，PC 与手机浏览器自适应，内容由 CMS 后台维护。", caps: ["新闻、通知、专业设置、招生就业、办事指南", "AI 招生问答浮窗、VR 全景看校", "统一身份认证入口"], go: "portal" },
+    mp: { t: "微信小程序", layer: "触达层", d: "面向学生、教职工、家长、企业带教导师、后勤维修工五类角色的统一小程序。通过微信 UnionID 绑定，按身份自动呈现首页与高频服务。", caps: ["学生：假条、课表成绩、报修、求职双选、实习打卡与实训预约", "教职工：通用报修/随手拍 + 教学 + 班主任/岗位权限叠加", "家长：假条确认、三方协议监护人签字、考勤与缴费", "企业导师与维修工：带教评阅打分 / 工单接单扫码完工"], go: "mp" },
+    ent: { t: "企业 Web 端", layer: "触达层", d: "面向合作企业 HR 与负责人的轻量级 Web 门户，与车间带教导师小程序分工协同，打通校企合作全闭环。", caps: ["企业入驻、营业执照与安全资质年审", "发布岗位（经专业部初审 + 招就科终审上架）", "筛选学生 1+X 电子简历、发面试与录用 Offer", "三方协议电子签章、实习责任险上传、留用与退岗"], go: "ent" },
+    pc: { t: "PC 管理端", layer: "触达层", d: "作为 OA 的一个应用接入，按「职能科室 × 专业系部」矩阵分工作台，切换科室或系部主任视角即自动裁切菜单与数据范围。", caps: ["6 大治理域、77 个页面，含门户与融媒 CMS 三审三校", "学工德育、实习就业、系统管理三条主线全链路贯通", "班主任 → 专业部 → 职能科室二级审批与审计留痕"], go: "pc:wb/home" },
+    portal: { t: "门户网站", layer: "触达层", d: "学校官网改版，PC 与手机浏览器自适应，所有新闻通知、轮播、专业简介、办事指南、VR 与 AI 知识库均由 PC 端「门户与融媒 CMS」实时驱动。", caps: ["三审三校发布，一稿多发至官网 + 小程序 + PC", "AI 招生问答浮窗与 VR 全景看校后台可维护", "统一身份认证入口"], go: "portal" },
     cockpit: { t: "领导驾驶舱", layer: "一舱", d: "汇聚各业务系统数据，面向校领导展示办学运行与安全态势，按高水平中职建设关注点组织指标。", caps: ["在校生、到校率、在岗实习、就业率、1+X 持证率、实训室利用率", "校园分区态势与分级预警", "视察模式（迎宾横幅、姓名二次脱敏）"], go: "cockpit" },
     biz: { t: "业务应用", layer: "业务应用层", d: "按报价单 B 版范围建设的业务模块，共用底座的人员、组织、权限、流程与消息能力。", caps: ["学工德育、学生管理、宿舍、教学教务", "实习就业、智慧实训、后勤服务", "统计分析、系统管理"], go: "scope" },
     ext: { t: "扩展模块", layer: "业务应用层", d: "不在本期报价范围内、Demo 中保留展示的模块，可作为二期或增项单独评估。", caps: ["收费管理（代收代缴、对账）", "耗材仓库（27 个库房进销存）", "招生全流程（计划、报名、录取）"], go: "scope" },
@@ -81,11 +82,11 @@
   function archBody() {
     const diagram = `<div class="dc-arch">
       <div class="dc-arch-diagram">
-        <div class="dc-layer"><div class="dc-layer-l"><b>三端一舱</b><span>触达层</span></div><div class="dc-layer-c dc-g4">
-          ${node("mp", "学生 · 教师 · 家长 · 企业导师")}${node("pc", "OA 统一入口")}${node("portal", "PC / 手机自适应")}${node("cockpit", "校领导决策", "accent")}</div></div>
+        <div class="dc-layer"><div class="dc-layer-l"><b>多端一舱</b><span>触达层</span></div><div class="dc-layer-c dc-g5">
+          ${node("mp", "五端角色")}${node("pc", "OA · 科室×系部")}${node("ent", "HR入驻·发岗")}${node("portal", "CMS实时驱动")}${node("cockpit", "校领导决策", "accent")}</div></div>
         <div class="dc-pipe">统一 API 网关 · 单点登录票据 · HTTPS 传输</div>
         <div class="dc-layer"><div class="dc-layer-l"><b>业务应用</b><span>报价单 B 版</span></div><div class="dc-layer-c dc-chips">
-          ${["学工德育", "学生管理", "宿舍管理", "教学教务", "实习就业", "智慧实训", "后勤服务", "统计分析", "系统管理"].map(t => chip(t)).join("")}
+          ${["学工德育", "学生管理", "宿舍管理", "教学教务", "实习就业", "智慧实训", "门户与融媒(CMS)", "后勤服务", "统计分析", "系统管理"].map(t => chip(t)).join("")}
           ${["收费管理", "耗材仓库", "招生全流程"].map(t => chip(t, "ext")).join("")}</div></div>
         <div class="dc-layer base"><div class="dc-layer-l"><b>一底座</b><span>数据与能力</span></div><div class="dc-layer-c dc-g7">
           ${node("sso", "SSO", "", "身份认证")}${node("mdm", "人员组织", "", "主数据")}${node("etl", "汇聚清洗", "", "数据治理")}${node("flow", "审批消息", "", "流程引擎")}${node("ai", "大模型", "", "AI 能力")}${node("audit", "三员审计", "", "安全审计")}${node("report", "标准上报", "", "数据上报")}</div></div>
@@ -203,8 +204,9 @@
       ["安全隐患随手拍", "拍照上报、派单整改，联动报修", "B 版新增", ["pc:xg/hazard", "mp:student"]]
     ] },
     { no: "二", name: "实习就业与智慧实训平台", items: [
-      ["四端小程序", "学生、教师、企业导师、家长四类角色", "基础", ["mp"]],
-      ["通知公告", "分角色发布与已读统计", "基础", ["mp:student"]],
+      ["五端小程序 + 企业 Web", "学生、教师、家长、企业导师、维修工 + 企业 HR Web 端", "基础", ["mp", "ent", "mp:worker"]],
+      ["岗位双选与三方协议", "企业发岗 → 系部/招就科两级审 → 学生投1+X简历 → 四方签约与保险", "基础", ["ent", "pc:intern/post", "pc:intern/agreement"]],
+      ["通知公告", "三审三校发布，一稿多发至官网 + 小程序 + PC", "基础", ["pc:cms/articles", "mp:student"]],
       ["定位打卡", "电子围栏、异常打卡拦截", "基础", ["pc:intern/process"]],
       ["实习周记", "周记提交与教师批阅", "基础", ["pc:intern/process", "mp:student"]],
       ["考勤与考评", "企业考评与学校考评合成实习成绩", "基础", ["pc:intern/eval", "mp:mentor"]],
@@ -224,9 +226,9 @@
     ] },
     { no: "四", name: "学校智慧门户升级改版", items: [
       ["响应式改版", "PC 与手机浏览器自适应", "基础", ["portal", "portal:mobile"]],
-      ["导航与 CMS", "导航菜单重构、CMS 内容管理、历史数据迁移", "基础", ["portal"]],
-      ["AI 招生问答", "首页浮窗问答", "B 版新增", ["portal:ai"]],
-      ["VR 全景看校", "校园与实训基地全景入口", "B 版新增", ["portal:vr"]],
+      ["导航与 CMS", "栏目与焦点图管理、新闻通知三审三校、系部专业页与办事指南维护", "基础", ["pc:cms/articles", "pc:cms/review", "pc:cms/banners"]],
+      ["AI 招生问答", "首页浮窗问答 + 后台知识库维护", "B 版新增", ["portal:ai", "pc:cms/vr-ai"]],
+      ["VR 全景看校", "校园与实训基地全景入口 + 后台场景热点维护", "B 版新增", ["portal:vr", "pc:cms/vr-ai"]],
       ["招生小程序直达", "首页二维码与入口", "B 版新增", ["portal"]]
     ] }
   ];

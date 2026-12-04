@@ -1,38 +1,27 @@
 /* =========================================================
    门户网站：学校官网规范（校徽 / 标准字 / 导航 / 焦点图 / 新闻通知 / 专业 / 招生 / VR / 办事指南）
    响应式：.pt-site 使用容器查询；“手机预览”把容器宽度切到 390px
+   数据源：实时读取 DOMAIN.PORTAL，监听 STORE "cms:update" 同步刷新
    ========================================================= */
 (function () {
   "use strict";
   const { $, $$, esc, icon, emblem, on } = UI;
   const S = DATA.SCHOOL, DEPTS = DATA.DEPTS, fmt = DATA.fmt;
 
-  const NAV = [["home", "首页"], ["about", "学校概况"], ["news", "新闻动态"], ["notice", "通知公告"], ["majors", "专业设置"], ["admission", "招生就业"], ["guide", "办事指南"], ["open", "信息公开"]];
-
-  const NEWS = [
-    { date: "2026-12-03", title: "我校举行 2026 年秋季学期技能节开幕式", sum: "本届技能节设数控车削、工业机器人编程、中餐热菜、直播电商等 18 个赛项，全校 2,100 余名学生报名参赛。", from: "党政办公室" },
-    { date: "2026-12-01", title: "市教育局专家组来校开展高水平中职学校建设中期检查", sum: "", from: "党政办公室" },
-    { date: "2026-11-28", title: "智能制造专业部与河源高新区精密智造有限公司共建产业学院", sum: "", from: "智能制造专业部" },
-    { date: "2026-11-26", title: "我校学子在河源市职业院校技能大赛中获一等奖 6 项", sum: "", from: "教务科" },
-    { date: "2026-11-20", title: `2027 届顶岗实习双选会举行，${S.partnerCompanies} 家合作企业进校招聘`, sum: "", from: "招生与就业指导科" },
-    { date: "2026-11-15", title: "学校开展冬季消防安全疏散演练", sum: "", from: "总务科" }
-  ];
-  const NOTICES = DOMAIN.NOTICES.map(n => ({ date: n.time.slice(0, 10), title: n.title, from: n.from, top: n.top })).concat([
-    { date: "2026-11-27", title: "关于做好 2026 年职业技能等级认定报名工作的通知", from: "教务科" },
-    { date: "2026-11-24", title: "关于公布第 13 周文明班评比结果的通知", from: "学生科" }
-  ]);
-
-  const OFFICES = [
-    { name: "党政办公室", icon: "government-line", place: "行政楼 2 楼", items: [["公文收发与用印申请", "OA 线上办理", "1 个工作日"], ["来访接待预约", "电话 / 现场", "当日"], ["信息公开申请", "线上提交", "15 个工作日"]] },
-    { name: "教务科", icon: "book-open-line", place: "行政楼 3 楼", items: [["成绩证明 / 在读证明", "小程序申请", "2 个工作日"], ["补考与重修报名", "小程序申请", "按通知时间"], ["1+X 证书报名", "小程序申请", "按批次"]] },
-    { name: "学生科", icon: "user-star-line", place: "行政楼 1 楼", items: [["请假（超过 3 天）审批", "小程序电子假条", "1 个工作日"], ["学生证补办", "现场办理", "3 个工作日"], ["资助申请", "小程序申请", "按批次"]] },
-    { name: "招生与就业指导科", icon: "graduation-cap-line", place: "行政楼 1 楼", items: [["招生咨询", "电话 / 在线咨询", "当日"], ["三方协议签订", "线上签署", "3 个工作日"], ["就业推荐表", "现场办理", "2 个工作日"]] },
-    { name: "实训中心", icon: "settings-5-line", place: "实训中心 1 楼", items: [["实训室预约", "小程序预约", "即时"], ["安全准入考试", "小程序在线考试", "即时"], ["设备报修", "扫码报修", "3 小时内响应"]] },
-    { name: "总务科", icon: "tools-line", place: "行政楼 1 楼", items: [["后勤报修", "小程序报修", "按工单时限"], ["安全隐患上报", "随手拍", "当日处置"], ["场地借用", "OA 申请", "2 个工作日"]] },
-    { name: "财务室", icon: "wallet-3-line", place: "行政楼 2 楼", items: [["缴费查询与票据", "小程序查询", "即时"], ["报销业务", "财务系统", "5 个工作日"], ["退费申请", "现场办理", "10 个工作日"]] },
-    { name: "培训科", icon: "presentation-line", place: "实训楼 4 楼", items: [["社会培训报名", "线上 / 现场", "按班次"], ["职业技能等级认定", "线上报名", "按批次"], ["培训证明开具", "现场办理", "2 个工作日"]] },
-    { name: "团委", icon: "flag-line", place: "崇德楼 1 楼", items: [["志愿服务时长认定", "小程序申报", "5 个工作日"], ["社团成立与年审", "现场提交", "按学期"], ["团员组织关系转接", "线上办理", "5 个工作日"]] }
-  ];
+  UI.style("portal-cms", `
+    .pt-dept-meta { padding: 9px 14px 10px; background: var(--surface-2); border-bottom: 1px solid var(--line-2); }
+    .pt-dept-his { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+    .pt-dept-his .tag { height: 19px; padding: 0 6px; font-size: 11px; }
+    .pt-dept-intro { margin: 0; font-size: 12px; color: var(--fg-2); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .pt-news-top { cursor: pointer; }
+    .pt-news-top:hover h3 { color: var(--brand); }
+    .pt-art-reader .pt-art-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--fg-3); padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px dashed var(--line); }
+    .pt-art-reader .pt-art-sum { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--brand-400); color: var(--fg-2); font-size: 13px; margin-bottom: 14px; line-height: 1.7; }
+    .pt-art-reader .pt-art-body { font-size: 14px; line-height: 1.9; color: var(--fg); white-space: pre-wrap; }
+    .pt-vr-spot-info { position: absolute; left: 16px; top: 16px; max-width: 560px; padding: 6px 12px; background: rgba(10, 31, 60, .74); color: #fff; font-size: 12px; border-radius: 3px; line-height: 1.5; }
+    .pt-vr-spot-info b { color: #FFD3AE; margin-right: 6px; }
+    .pt-ai-chips { max-height: 118px; overflow-y: auto; }
+  `);
 
   const LEVEL_ORDER = ["全日制", "三二分段", "3+4中本贯通"];
   const LEVEL_TAG = { "全日制": "", "三二分段": "brand", "3+4中本贯通": "accent" };
@@ -44,20 +33,89 @@
     });
   }
 
-  // ---------- AI 招生问答 ----------
-  const QA = [
-    { k: "majors", q: "学校开设哪些专业？", kw: /专业|学什么|开设/, a: () => `学校设 ${DEPTS.length} 个专业部、${S.majors} 个专业，共 ${S.enrollItems} 个招生项目：<ul>${DEPTS.map(d => `<li><b>${esc(d.short)}</b>：${d.majors.map(esc).join("、")}</li>`).join("")}</ul>可在页面“专业设置”栏目查看各专业的培养层次。` },
-    { k: "fee", q: "学费和资助政策是怎样的？", kw: /学费|费用|收费|资助|助学金|多少钱/, a: () => `全日制中职学生按国家和广东省中职免学费政策执行，三二分段、3+4 中本贯通在中职阶段同样适用。住宿费、教材费等按物价部门核定标准收取。<br>符合条件的学生可申请国家助学金，学校另设奖学金和勤工助学岗位。具体标准以当年招生简章为准。` },
-    { k: "dorm", q: "住宿条件怎么样？", kw: /住宿|宿舍|住校|寝室/, a: () => `学校有学生宿舍 ${S.dormBuildings} 栋、${S.dormRooms} 间，住校生约 ${fmt(S.boarders)} 人。宿舍实行宿管员 24 小时值班、门禁考勤与归寝提醒，家长可在小程序查看孩子的入校与归寝记录。` },
-    { k: "path", q: "3+4 和三二分段有什么区别？", kw: /3\+4|三二|分段|贯通|升学|本科|大专|高职/, a: () => { const all = DEPTS.flatMap(d => d.items); const by = l => [...new Set(all.filter(i => i.level === l).map(i => i.name))].join("、"); return `<b>3+4 中本贯通</b>：中职 3 年 + 本科 4 年，转段考核合格后升入对口本科院校。开设专业：${by("3+4中本贯通")}。<br><b>三二分段</b>：中职 3 年 + 高职 2 年，转段考核合格后升入合作高职院校，毕业获大专学历。开设专业：${by("三二分段")}。<br>两类项目均通过中考志愿录取，录取分数线高于全日制中职。`; } },
-    { k: "flow", q: "录取流程是什么？", kw: /录取|流程|报名|怎么报|分数|志愿|报到/, a: () => `<ol><li>中考志愿填报（或在本网站“招生入口”完成自主招生登记）</li><li>按中考成绩和志愿择优录取</li><li>在本网站或招生小程序查询录取结果</li><li>领取录取通知书，查看报到须知</li><li>按通知时间到校报到，完成缴费、分班与宿舍分配</li></ol>2026 年自主招生登记人数 ${fmt(S.enroll2026)} 人，覆盖生源初中 ${S.feederSchools} 所。` }
-  ];
+  // ---------- 动态数据源（读取 DOMAIN.PORTAL） ----------
+  const getPortal = () => DOMAIN.PORTAL || {};
+  const getNav = () => (getPortal().nav || []).filter(n => n.enabled !== false);
+  function getSlides() {
+    const all = getPortal().slides || [];
+    const on_ = all.filter(s => s.enabled !== false).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    return on_.length ? on_ : all.slice(0, 1);
+  }
+  function getNews() {
+    return (getPortal().articles || [])
+      .filter(a => a.status === "已发布" && (a.cat === "新闻动态" || a.cat === "系部动态") && (!a.channels || a.channels.includes("门户官网")))
+      .slice()
+      .sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0) || String(b.date || "").localeCompare(String(a.date || "")));
+  }
+  function getNotices() {
+    const articles = getPortal().articles || [];
+    const fromCms = articles
+      .filter(a => a.status === "已发布" && a.cat === "通知公告" && (!a.channels || a.channels.includes("门户官网")))
+      .map(a => ({ id: a.id, date: a.date, title: a.title, from: a.from, top: !!a.top, sum: a.sum, body: a.body, author: a.author, cat: a.cat }));
+    const knownTitles = new Set(articles.map(a => a.title));
+    const extra = (DOMAIN.NOTICES || [])
+      .filter(n => !knownTitles.has(n.title))
+      .map(n => ({ id: n.id, date: n.time.slice(0, 10), title: n.title, from: n.from, top: !!n.top, body: n.title, cat: "通知公告" }));
+    return fromCms.concat(extra)
+      .sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0) || String(b.date || "").localeCompare(String(a.date || "")));
+  }
+  const getOffices = () => (getPortal().guides || []).filter(g => g.enabled !== false);
+  function getSpots() {
+    const all = getPortal().vrSpots || [];
+    const on_ = all.filter(s => s.enabled !== false);
+    return on_.length ? on_ : all.slice(0, 1);
+  }
+  const getQa = () => (getPortal().aiQa || []).filter(q => q.enabled !== false);
+  const getDeptIntro = name => (getPortal().deptIntros && getPortal().deptIntros[name]) || null;
+
+  function findArticleById(id) {
+    const art = (getPortal().articles || []).find(a => a.id === id);
+    if (art) return art;
+    return getNotices().find(n => n.id === id) || null;
+  }
+
+  function openArticleModal(art) {
+    if (!art) return;
+    UI.modal({
+      title: esc(art.cat || "校园资讯"),
+      width: 720,
+      body: `<div class="pt-art-reader">
+        <h3 style="margin:0 0 10px;font-size:19px;color:var(--brand-deep);line-height:1.45;">${art.top ? '<span class="pt-top">置顶</span>' : ""}${esc(art.title)}</h3>
+        <div class="pt-art-meta">
+          <span>${icon("building-2-line")} 发布部门：${esc(art.from || S.name)}</span>
+          ${art.author ? `<span>${icon("user-line")} 撰稿：${esc(art.author)}</span>` : ""}
+          <span>${icon("calendar-line")} 发布日期：${esc(art.date || "")}</span>
+        </div>
+        ${art.sum && art.body && art.sum !== art.body ? `<div class="pt-art-sum">${esc(art.sum)}</div>` : ""}
+        <div class="pt-art-body">${esc(art.body || art.sum || art.title)}</div>
+      </div>`,
+      footer: [{ text: "关闭", type: "primary" }]
+    });
+  }
+
+  function openMoreListModal(type) {
+    const list = type === "notice" ? getNotices() : getNews();
+    const title = type === "notice" ? "通知公告" : "新闻动态";
+    const m = UI.modal({
+      title: `${title}（共 ${list.length} 篇）`,
+      width: 720,
+      body: list.length
+        ? `<ul class="pt-list">${list.map(n => `<li><a class="ellipsis" data-modal-art="${esc(n.id)}">${n.top ? '<span class="pt-top">置顶</span>' : ""}${esc(n.title)}</a><span class="muted" style="font-size:12px;">${esc(n.from)}</span><span class="pt-date">${esc(n.date)}</span></li>`).join("")}</ul>`
+        : UI.empty(`暂无已发布的${title}`),
+      footer: [{ text: "关闭" }]
+    });
+    on(m.el, "click", "[data-modal-art]", (e, a) => {
+      const art = findArticleById(a.dataset.modalArt);
+      if (art) { m.close(); openArticleModal(art); }
+    });
+  }
 
   // ---------- SVG：焦点图插画 ----------
   function heroArt(kind) {
+    const k = Number(kind) % 3;
     const st = 'fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5"';
     const st2 = 'fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.35)" stroke-width="1"';
-    if (kind === 0) return `<svg viewBox="0 0 560 300" class="pt-hero-art">
+    if (k === 0) return `<svg viewBox="0 0 560 300" class="pt-hero-art">
       <path d="M0 270H560" ${st}/>
       <rect x="40" y="120" width="120" height="150" ${st2}/><rect x="180" y="70" width="170" height="200" ${st2}/><rect x="370" y="140" width="140" height="130" ${st2}/>
       ${Array.from({ length: 8 }, (_, r) => Array.from({ length: 6 }, (_, c) => `<rect x="${196 + c * 25}" y="${88 + r * 22}" width="14" height="10" fill="rgba(255,255,255,${(r + c) % 5 === 0 ? .5 : .16})"/>`).join("")).join("")}
@@ -65,7 +123,7 @@
       ${Array.from({ length: 4 }, (_, r) => Array.from({ length: 5 }, (_, c) => `<rect x="${384 + c * 24}" y="${160 + r * 24}" width="12" height="10" fill="rgba(255,255,255,.16)"/>`).join("")).join("")}
       <path d="M180 70L265 34L350 70" ${st}/><path d="M265 34V18" ${st}/><path d="M265 18h22v10h-22" fill="#E8710A" stroke="none"/>
       <circle cx="476" cy="60" r="22" ${st}/></svg>`;
-    if (kind === 1) return `<svg viewBox="0 0 560 300" class="pt-hero-art">
+    if (k === 1) return `<svg viewBox="0 0 560 300" class="pt-hero-art">
       <path d="M0 270H560" ${st}/>
       <rect x="120" y="226" width="120" height="44" ${st2}/>
       <path d="M180 226V180L250 120L330 150" ${st} stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>
@@ -79,11 +137,6 @@
       ${Array.from({ length: 3 }, (_, r) => Array.from({ length: 7 }, (_, c) => `<rect x="${316 + c * 27}" y="${168 + r * 30}" width="16" height="14" fill="rgba(255,255,255,.16)"/>`).join("")).join("")}
       <path d="M258 120h60M258 140h44" stroke="#E8710A" stroke-width="2"/></svg>`;
   }
-  const SLIDES = [
-    { tag: "招生", title: "2027 年招生咨询通道开放", sub: `${DEPTS.length} 个专业部 · ${S.majors} 个专业 · ${S.enrollItems} 个招生项目，含 3+4 中本贯通、三二分段`, btns: [["admission", "招生入口", "primary"], ["vr", "VR 看校", ""]] },
-    { tag: "技能", title: "市职业院校技能大赛获一等奖 6 项", sub: "工业机器人技术应用、新能源汽车检修、电子商务运营等赛项取得佳绩", btns: [["news", "查看新闻", "primary"]] },
-    { tag: "就业", title: "产教融合 · 工学结合", sub: `与 ${S.partnerCompanies} 家企业开展合作，2027 届 ${fmt(S.internsOnDuty)} 名学生在岗实习，就业率 ${S.employmentRate}%`, btns: [["admission", "就业信息", "primary"]] }
-  ];
 
   function qr(seed, size = 120) {
     const r = DATA.makeRng(seed), n = 25, c = size / n; let g = "";
@@ -93,23 +146,40 @@
   }
 
   // ---------- 页面 ----------
-  function site() {
+  function site(activeNav = "home", activeSlide = 0) {
+    const navList = getNav();
+    const slides = getSlides();
+    const newsList = getNews();
+    const noticeList = getNotices();
+    const offices = getOffices();
+    const spots = getSpots();
+    const slideIdx = Math.min(activeSlide, Math.max(0, slides.length - 1));
+
     const sec = (id, title, more, body, cls = "") => `<section class="pt-sec ${cls}" data-sec="${id}"><div class="pt-in"><div class="pt-sec-hd"><h2>${title}</h2>${more ? `<a class="pt-more" data-toast="${esc(more)}">更多${icon("arrow-right-s-line")}</a>` : ""}</div>${body}</div></section>`;
+    const topNews = newsList[0];
+    const newsHtml = topNews
+      ? `<div class="pt-news-top" data-art="${esc(topNews.id)}"><div class="pt-news-img">${heroArt(0)}</div><div><div class="pt-date">${esc(topNews.date)}${topNews.from ? " · " + esc(topNews.from) : ""}</div><h3>${topNews.top ? '<span class="pt-top">置顶</span>' : ""}${esc(topNews.title)}</h3><p>${esc(topNews.sum || (topNews.body || "").slice(0, 72))}</p></div></div>
+         <ul class="pt-list">${newsList.slice(1, 6).map(n => `<li><a class="ellipsis" data-art="${esc(n.id)}">${esc(n.title)}</a><span class="pt-date">${esc(String(n.date || "").slice(5))}</span></li>`).join("")}</ul>`
+      : UI.empty("暂无已发布新闻动态");
+    const noticeHtml = noticeList.length
+      ? `<ul class="pt-notice">${noticeList.slice(0, 6).map(n => `<li><div class="pt-cal"><b>${esc(String(n.date || "").slice(8, 10))}</b><span>${esc(String(n.date || "").slice(0, 7))}</span></div><div class="grow"><a data-art="${esc(n.id)}">${n.top ? '<span class="pt-top">置顶</span>' : ""}${esc(n.title)}</a><div class="pt-from">${esc(n.from)}</div></div></li>`).join("")}</ul>`
+      : UI.empty("暂无已发布通知公告");
+
     return `
     <div class="pt-util"><div class="pt-in"><span>欢迎访问${esc(S.name)}官方网站</span><span class="grow"></span><a data-nav="open">信息公开</a><a data-toast="校园邮箱">校园邮箱</a><a data-nav="guide">办事指南</a><button class="pt-sso" data-sso>${icon("shield-user-line")}统一身份认证</button></div></div>
     <header class="pt-hd"><div class="pt-in">
       <div class="pt-logo">${emblem(64, false)}<div><div class="pt-logo-name">${esc(S.name)}</div><div class="pt-logo-sub">${esc(S.title)}</div></div></div>
       <span class="grow"></span>
-      <div class="pt-search">${icon("search-line")}<input placeholder="搜索新闻、通知、专业"></div>
+      <div class="pt-search">${icon("search-line")}<input data-pt-search placeholder="搜索新闻、通知、专业"></div>
       <button class="pt-burger" data-burger>${icon("menu-unfold-line")}</button>
     </div></header>
-    <nav class="pt-nav"><div class="pt-in">${NAV.map(([k, t], i) => `<a data-nav="${k}" class="${i === 0 ? "on" : ""}">${t}</a>`).join("")}</div></nav>
+    <nav class="pt-nav"><div class="pt-in">${navList.map((n, i) => `<a data-nav="${esc(n.key)}" class="${(activeNav ? n.key === activeNav : i === 0) ? "on" : ""}">${esc(n.label)}</a>`).join("")}</div></nav>
 
     <section class="pt-hero" data-sec="home">
-      ${SLIDES.map((s, i) => `<div class="pt-slide ${i === 0 ? "on" : ""}"><div class="pt-in pt-hero-in">
-        <div class="pt-hero-txt"><span class="pt-hero-tag">${s.tag}</span><h1>${esc(s.title)}</h1><p>${esc(s.sub)}</p><div class="pt-hero-btns">${s.btns.map(b => `<button class="pt-btn ${b[2]}" data-nav="${b[0]}">${b[1]}</button>`).join("")}</div></div>
-        ${heroArt(i)}</div></div>`).join("")}
-      <div class="pt-dots">${SLIDES.map((s, i) => `<button data-slide="${i}" class="${i === 0 ? "on" : ""}"></button>`).join("")}</div>
+      ${slides.map((s, i) => `<div class="pt-slide ${i === slideIdx ? "on" : ""}"><div class="pt-in pt-hero-in">
+        <div class="pt-hero-txt"><span class="pt-hero-tag">${esc(s.tag)}</span><h1>${esc(s.title)}</h1><p>${esc(s.sub)}</p><div class="pt-hero-btns">${(s.btns || [["admission", "了解更多", "primary"]]).map(b => `<button class="pt-btn ${esc(b[2] || "")}" data-nav="${esc(b[0])}">${esc(b[1])}</button>`).join("")}</div></div>
+        ${heroArt(s.art != null ? s.art : i)}</div></div>`).join("")}
+      <div class="pt-dots">${slides.map((s, i) => `<button data-slide="${i}" class="${i === slideIdx ? "on" : ""}"></button>`).join("")}</div>
     </section>
 
     <div class="pt-quick"><div class="pt-in"><div class="pt-quick-grid">
@@ -118,11 +188,10 @@
     </div></div></div>
 
     <section class="pt-sec" data-sec="news"><div class="pt-in pt-two">
-      <div><div class="pt-sec-hd"><h2>新闻动态</h2><a class="pt-more" data-toast="新闻动态">更多${icon("arrow-right-s-line")}</a></div>
-        <div class="pt-news-top"><div class="pt-news-img">${heroArt(0)}</div><div><div class="pt-date">${NEWS[0].date}</div><h3>${esc(NEWS[0].title)}</h3><p>${esc(NEWS[0].sum)}</p></div></div>
-        <ul class="pt-list">${NEWS.slice(1).map(n => `<li><a class="ellipsis" data-toast="${esc(n.title)}">${esc(n.title)}</a><span class="pt-date">${n.date.slice(5)}</span></li>`).join("")}</ul></div>
-      <div data-sec="notice"><div class="pt-sec-hd"><h2>通知公告</h2><a class="pt-more" data-toast="通知公告">更多${icon("arrow-right-s-line")}</a></div>
-        <ul class="pt-notice">${NOTICES.slice(0, 6).map(n => `<li><div class="pt-cal"><b>${n.date.slice(8)}</b><span>${n.date.slice(0, 7)}</span></div><div class="grow"><a data-toast="${esc(n.title)}">${n.top ? '<span class="pt-top">置顶</span>' : ""}${esc(n.title)}</a><div class="pt-from">${esc(n.from)}</div></div></li>`).join("")}</ul></div>
+      <div><div class="pt-sec-hd"><h2>新闻动态</h2><a class="pt-more" data-more="news">更多${icon("arrow-right-s-line")}</a></div>
+        ${newsHtml}</div>
+      <div data-sec="notice"><div class="pt-sec-hd"><h2>通知公告</h2><a class="pt-more" data-more="notice">更多${icon("arrow-right-s-line")}</a></div>
+        ${noticeHtml}</div>
     </div></section>
 
     ${sec("about", "学校概况", "", `<div class="pt-about">
@@ -130,8 +199,18 @@
       <div class="pt-stats">${[[fmt(S.students), "在校生"], [S.teachers, "教职工"], [S.majors, "在招专业"], [S.labs, "实训室"], [S.partnerCompanies, "合作企业"], [S.employmentRate + "%", "就业率"]].map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join("")}</div></div>`, "pt-gray")}
 
     ${sec("majors", "专业设置", "", `<p class="pt-lead">${DEPTS.length} 个专业部 · ${S.majors} 个专业 · ${S.enrollItems} 个招生项目　<span class="tag">全日制中职</span> <span class="tag brand">三二分段</span> <span class="tag accent">3+4 中本贯通</span></p>
-      <div class="pt-depts">${DEPTS.map(d => `<div class="pt-dept"><div class="pt-dept-hd"><b>${esc(d.name)}</b><span>${d.majors.length} 个专业</span></div>
-        <ul>${majorsOf(d).map(m => `<li><span class="pt-mname">${esc(m.name)}</span><span class="pt-lv">${m.levels.map(l => `<span class="tag ${LEVEL_TAG[l]}">${l === "3+4中本贯通" ? "3+4" : l === "三二分段" ? "三二" : "中职"}</span>`).join("")}</span></li>`).join("")}</ul></div>`).join("")}</div>`)}
+      <div class="pt-depts">${DEPTS.map(d => {
+        const info = getDeptIntro(d.name);
+        const hiList = info && info.highlight ? info.highlight.split(/[·、,，]/).map(x => x.trim()).filter(Boolean) : [];
+        return `<div class="pt-dept">
+          <div class="pt-dept-hd"><b>${esc(d.name)}</b><span>${info && info.alias ? esc(info.alias) + " · " : ""}${d.majors.length} 个专业</span></div>
+          ${info ? `<div class="pt-dept-meta">
+            ${hiList.length ? `<div class="pt-dept-his">${hiList.map(h => `<span class="tag brand">${esc(h)}</span>`).join("")}</div>` : ""}
+            ${info.intro ? `<p class="pt-dept-intro" title="${esc(info.intro)}">${esc(info.intro)}</p>` : ""}
+          </div>` : ""}
+          <ul>${majorsOf(d).map(m => `<li><span class="pt-mname">${esc(m.name)}</span><span class="pt-lv">${m.levels.map(l => `<span class="tag ${LEVEL_TAG[l]}">${l === "3+4中本贯通" ? "3+4" : l === "三二分段" ? "三二" : "中职"}</span>`).join("")}</span></li>`).join("")}</ul>
+        </div>`;
+      }).join("")}</div>`)}
 
     ${sec("admission", "招生就业", "", `<div class="pt-adm">
       <div class="pt-card pt-adm-main"><h3>${icon("graduation-cap-line")}2027 年招生</h3>
@@ -145,10 +224,10 @@
 
     <section class="pt-sec pt-vr-sec" data-sec="vr-entry"><div class="pt-in"><button class="pt-vr-banner" data-nav="vr">
       <div class="pt-vr-thumb">${panoSvg(0.5)}</div>
-      <div class="pt-vr-txt"><span>${icon("landscape-line")}VR 全景看校</span><h3>在线浏览校园与实训基地</h3><p>校门、教学区、实训中心、学生宿舍、运动场 720° 全景</p></div>
+      <div class="pt-vr-txt"><span>${icon("landscape-line")}VR 全景看校</span><h3>在线浏览校园与实训基地</h3><p>${spots.map(s => esc(s.name)).join("、")} 720° 全景</p></div>
       <span class="pt-btn primary">进入全景${icon("arrow-right-line")}</span></button></div></section>
 
-    ${sec("guide", "办事指南", "", `<div class="pt-guide">${OFFICES.map((o, i) => `<button class="pt-office" data-office="${i}"><span class="pt-office-ic">${icon(o.icon)}</span><div class="grow"><b>${esc(o.name)}</b><span>${o.items.map(x => esc(x[0])).slice(0, 2).join(" · ")}</span></div>${icon("arrow-right-s-line")}</button>`).join("")}</div>`, "pt-gray")}
+    ${sec("guide", "办事指南", "", `<div class="pt-guide">${offices.map(o => `<button class="pt-office" data-office-id="${esc(o.id)}"><span class="pt-office-ic">${icon(o.icon || "government-line")}</span><div class="grow"><b>${esc(o.name)}</b><span>${(o.items || []).map(x => esc(x[0])).slice(0, 2).join(" · ")}</span></div>${icon("arrow-right-s-line")}</button>`).join("")}</div>`, "pt-gray")}
 
     <footer class="pt-ft" data-sec="open"><div class="pt-in">
       <div class="pt-ft-grid">
@@ -163,8 +242,8 @@
 
   // ---------- 全景（SVG 平面展开图，横向 360° + 纵向俯仰） ----------
   const PANO_W = 2400, PANO_H = 560;
-  const SPOTS = [["校门", 0], ["教学区", 480], ["实训中心", 960], ["学生宿舍", 1440], ["运动场", 1920]];
   function panoSvg(scale = 1) {
+    const spots = getSpots();
     let g = `<rect width="${PANO_W}" height="${PANO_H}" fill="#DCE6F3"/><rect y="0" width="${PANO_W}" height="120" fill="#C9D8EC"/>
       <path d="M0 300 C 200 250, 420 280, 600 262 S 1000 240, 1200 270 S 1700 250, 1900 266 S 2300 255, 2400 300 V340 H0Z" fill="#B9CBE3"/>
       <rect y="340" width="${PANO_W}" height="220" fill="#C5CFDB"/><rect y="420" width="${PANO_W}" height="40" fill="#B4BFCC"/>`;
@@ -187,27 +266,39 @@
     // 运动场
     g += `<rect x="1940" y="360" width="400" height="120" rx="60" fill="#8BA7CC"/><rect x="1980" y="380" width="320" height="80" rx="40" fill="#B9CBE3"/><path d="M2140 380V460" stroke="#fff" stroke-width="2"/><text x="2140" y="350" text-anchor="middle" font-size="18" fill="#0F2E57" font-family="sans-serif">运动场</text>`;
     g += tree(1900) + tree(2380);
-    SPOTS.forEach(([n, x]) => { g += `<g transform="translate(${x + 240} 372)"><circle r="14" fill="#E8710A" opacity=".25"/><circle r="6" fill="#E8710A"/></g>`; });
+    spots.forEach(s => { g += `<g transform="translate(${Number(s.x) || 200} 372)"><circle r="14" fill="#E8710A" opacity=".25"/><circle r="6" fill="#E8710A"/></g>`; });
     return `<svg viewBox="0 0 ${PANO_W} ${PANO_H}" width="${PANO_W * scale}" height="${PANO_H * scale}" preserveAspectRatio="xMidYMid slice">${g}</svg>`;
   }
+
   function openVR() {
+    const spots = getSpots();
     UI.modal({
       title: "VR 全景看校", width: 960, footer: null,
-      body(body, ctx) {
+      body(body) {
         body.classList.add("pt-vr-bd");
+        const first = spots[0] || { name: "校南门广场", building: "校门及主干道", hotspots: "", x: 180 };
         body.innerHTML = `<div class="pt-vr"><div class="pt-vr-strip">${panoSvg()}${panoSvg()}</div>
+          <div class="pt-vr-spot-info" data-vr-info><b>${esc(first.name)}</b>${esc(first.building)}${first.hotspots ? " · " + esc(first.hotspots) : ""}</div>
           <div class="pt-vr-hud"><span class="pt-vr-deg num">0°</span><span>${icon("drag-move-2-line")}拖动画面浏览 · 上下拖动俯仰</span></div>
           <div class="pt-vr-compass"><i></i></div></div>
-          <div class="pt-vr-spots">${SPOTS.map(([n], i) => `<button data-spot="${i}" class="${i === 0 ? "on" : ""}">${icon("map-pin-2-line")}${n}</button>`).join("")}<span class="grow"></span><button data-auto class="on">${icon("refresh-line")}自动旋转</button></div>`;
-        const view = $(".pt-vr", body), strip = $(".pt-vr-strip", body), deg = $(".pt-vr-deg", body), needle = $(".pt-vr-compass i", body);
+          <div class="pt-vr-spots">${spots.map((s, i) => `<button data-spot="${i}" class="${i === 0 ? "on" : ""}">${icon("map-pin-2-line")}${esc(s.name)}</button>`).join("")}<span class="grow"></span><button data-auto class="on">${icon("refresh-line")}自动旋转</button></div>`;
+        const view = $(".pt-vr", body), strip = $(".pt-vr-strip", body), deg = $(".pt-vr-deg", body), needle = $(".pt-vr-compass i", body), infoEl = $("[data-vr-info]", body);
         let x = 0, y = -50, auto = true, drag = null, anim = null;
         const apply = () => {
           x = ((x % PANO_W) + PANO_W) % PANO_W;
           y = Math.max(-(PANO_H - view.clientHeight), Math.min(0, y));
           strip.style.transform = `translate(${-x}px, ${y}px)`;
           const d = Math.round(x / PANO_W * 360); deg.textContent = d + "°"; needle.style.transform = `rotate(${d}deg)`;
-          const cur = SPOTS.reduce((b, s, i) => Math.abs(((x + 240 - (s[1] + 240)) % PANO_W + PANO_W) % PANO_W) < 240 ? i : b, -1);
+          const center = (x + view.clientWidth / 2) % PANO_W;
+          let cur = 0, bestDist = Infinity;
+          spots.forEach((s, i) => {
+            const raw = Math.abs(center - (Number(s.x) || 0));
+            const dist = Math.min(raw, PANO_W - raw);
+            if (dist < bestDist) { bestDist = dist; cur = i; }
+          });
           $$("[data-spot]", body).forEach((b, i) => b.classList.toggle("on", i === cur));
+          const cs = spots[cur];
+          if (cs && infoEl) infoEl.innerHTML = `<b>${esc(cs.name)}</b>${esc(cs.building || "")}${cs.hotspots ? " · " + esc(cs.hotspots) : ""}`;
         };
         const tick = () => { if (!body.isConnected) return; if (auto && !drag) { x += 0.6; apply(); } requestAnimationFrame(tick); };
         view.addEventListener("pointerdown", e => { drag = { sx: e.clientX, sy: e.clientY, x, y }; view.setPointerCapture(e.pointerId); view.classList.add("drag"); strip.style.transition = ""; });
@@ -215,8 +306,10 @@
         const end = () => { drag = null; view.classList.remove("drag"); };
         view.addEventListener("pointerup", end); view.addEventListener("pointercancel", end);
         on(body, "click", "[data-spot]", (e, b) => {
+          const sp = spots[+b.dataset.spot];
+          if (!sp) return;
           auto = false; $("[data-auto]", body).classList.remove("on");
-          strip.style.transition = "transform .6s ease"; x = SPOTS[+b.dataset.spot][1] + 240 - view.clientWidth / 2; apply();
+          strip.style.transition = "transform .6s ease"; x = (Number(sp.x) || 0) - view.clientWidth / 2; apply();
           clearTimeout(anim); anim = setTimeout(() => (strip.style.transition = ""), 650);
         });
         on(body, "click", "[data-auto]", (e, b) => { auto = !auto; b.classList.toggle("on", auto); });
@@ -226,22 +319,40 @@
   }
 
   // ---------- AI 浮窗 ----------
+  function renderAiChipsHtml() {
+    return getQa().map(q => `<button data-q="${esc(q.k || q.id)}">${esc(q.q)}</button>`).join("");
+  }
   function aiPanel() {
     return `<button class="pt-ai-fab" data-ai>${icon("robot-2-line")}<span>招生咨询</span></button>
-      <div class="pt-ai hide"><div class="pt-ai-hd">${icon("robot-2-line")}<div class="grow"><b>AI 招生助手</b><span>依据学校公开招生信息作答</span></div><button data-ai-x>${icon("close-line")}</button></div>
+      <div class="pt-ai hide"><div class="pt-ai-hd">${icon("robot-2-line")}<div class="grow"><b>AI 招生助手</b><span>依据学校公开招生知识库作答</span></div><button data-ai-x>${icon("close-line")}</button></div>
         <div class="pt-ai-bd"><div class="pt-msg bot">你好，我是${esc(S.shortName)}招生助手。可以问我专业设置、学费资助、住宿、升学路径和录取流程。</div></div>
-        <div class="pt-ai-chips">${QA.map(q => `<button data-q="${q.k}">${esc(q.q)}</button>`).join("")}</div>
+        <div class="pt-ai-chips">${renderAiChipsHtml()}</div>
         <form class="pt-ai-in"><input placeholder="输入你的问题"><button type="submit">${icon("send-plane-line")}</button></form></div>`;
+  }
+  function matchQa(text, k) {
+    const qaList = getQa();
+    if (k) return qaList.find(q => (q.k || q.id) === k) || null;
+    const norm = String(text || "").trim().toLowerCase();
+    if (!norm) return null;
+    return qaList.find(q => {
+      const kws = String(q.keywords || "").split(/[,，、;\s]+/).map(s => s.trim().toLowerCase()).filter(Boolean);
+      return kws.some(w => norm.includes(w)) || String(q.q || "").toLowerCase().includes(norm);
+    }) || null;
   }
   function ask(root, text, k) {
     const bd = $(".pt-ai-bd", root);
-    const item = k ? QA.find(q => q.k === k) : QA.find(q => q.kw.test(text));
+    const item = matchQa(text, k);
     bd.insertAdjacentHTML("beforeend", `<div class="pt-msg me">${esc(text)}</div><div class="pt-msg bot typing"><i></i><i></i><i></i></div>`);
     bd.scrollTop = bd.scrollHeight;
     setTimeout(() => {
       const t = $(".typing", bd); if (!t) return;
       t.classList.remove("typing");
-      t.innerHTML = item ? item.a() : `这个问题我暂时无法准确回答。你可以换个问法，或拨打招生咨询电话、在“办事指南 · 招生与就业指导科”中查看联系方式。`;
+      if (item) {
+        item.hits = (item.hits || 0) + 1;
+        t.innerHTML = esc(item.answer).replace(/\n/g, "<br>");
+      } else {
+        t.innerHTML = `这个问题我暂时无法准确回答。你可以换个问法，或拨打招生咨询电话、在“办事指南 · 招生与就业指导科”中查看联系方式。`;
+      }
       bd.scrollTop = bd.scrollHeight;
     }, 500);
   }
@@ -252,7 +363,7 @@
     if (k === "qr") return UI.modal({ title: "招生小程序", body: `<div class="pt-qr-modal">${qr(2027, 180)}<p>微信扫一扫，进入${esc(S.name)}招生小程序</p><span class="muted">专业介绍 · 自主招生登记 · 录取查询 · 新生报到</span></div>` });
     const target = $(`[data-sec="${k}"]`, el);
     const sc = $(".pt-scroll", el);
-    if (target && sc) sc.scrollTo({ top: Math.max(0, target.offsetTop - ($(".pt-nav", el).offsetHeight || 0) - 8), behavior: "smooth" });
+    if (target && sc) sc.scrollTo({ top: Math.max(0, target.offsetTop - (($(".pt-nav", el) || {}).offsetHeight || 0) - 8), behavior: "smooth" });
     $$(".pt-nav a", el).forEach(a => a.classList.toggle("on", a.dataset.nav === k));
     el.classList.remove("menu-open");
   }
@@ -264,44 +375,119 @@
   App.view("portal", {
     label: "门户网站", icon: "global-line", group: "product",
     mount(el) {
+      let curSlide = 0;
+      let activeNav = "home";
+
       el.innerHTML = `<div class="pt-wrap">
         <div class="pt-bar"><span>${icon("global-line")}门户网站</span><span class="pt-bar-url">学校官网 · 首页</span><span class="grow"></span>
+          <button class="btn sm" data-cms-manage>${icon("edit-box-line")}后台管理此页</button>
           <div class="btn-group"><button class="btn sm on" data-dev="pc">${icon("computer-line")}桌面端</button><button class="btn sm" data-dev="mobile">${icon("smartphone-line")}手机预览</button></div></div>
-        <div class="pt-stage"><div class="pt-frame"><div class="pt-scroll"><div class="pt-site">${site()}</div></div>${aiPanel()}</div></div></div>`;
+        <div class="pt-stage"><div class="pt-frame"><div class="pt-scroll"><div class="pt-site">${site(activeNav, curSlide)}</div></div>${aiPanel()}</div></div></div>`;
       const wrap = $(".pt-wrap", el);
 
+      const showSlide = i => {
+        const len = getSlides().length;
+        if (!len) return;
+        curSlide = ((i % len) + len) % len;
+        $$(".pt-slide", el).forEach((s, k) => s.classList.toggle("on", k === curSlide));
+        $$("[data-slide]", el).forEach((s, k) => s.classList.toggle("on", k === curSlide));
+      };
+
+      // 后台 CMS 变更实时重渲染（保持当前桌面/手机预览状态与滚动位置）
+      const syncPortal = () => {
+        const sc = $(".pt-scroll", el);
+        const prevTop = sc ? sc.scrollTop : 0;
+        const slides = getSlides();
+        if (curSlide >= slides.length) curSlide = 0;
+        const siteEl = $(".pt-site", el);
+        if (siteEl) siteEl.innerHTML = site(activeNav, curSlide);
+        const chipsEl = $(".pt-ai-chips", el);
+        if (chipsEl) chipsEl.innerHTML = renderAiChipsHtml();
+        if (sc) sc.scrollTop = prevTop;
+      };
+      STORE.on("cms:update", syncPortal);
+
+      on(el, "click", "[data-cms-manage]", () => PC.go("cms/articles"));
       on(el, "click", "[data-dev]", (e, b) => {
         wrap.classList.toggle("mobile", b.dataset.dev === "mobile");
         $$("[data-dev]", el).forEach(x => x.classList.toggle("on", x === b));
         $(".pt-scroll", el).scrollTop = 0;
       });
-      on(el, "click", "[data-nav]", (e, b) => goSection(el, b.dataset.nav));
+      on(el, "click", "[data-nav]", (e, b) => {
+        const k = b.dataset.nav;
+        if (!["vr", "sso", "qr"].includes(k)) activeNav = k;
+        goSection(el, k);
+      });
       on(el, "click", "[data-sso]", () => sso());
       on(el, "click", "[data-burger]", () => el.classList.toggle("menu-open"));
       on(el, "click", "[data-toast]", (e, a) => UI.toast(`「${a.dataset.toast}」页面由 CMS 内容管理后台维护`, "info"));
-      on(el, "click", "[data-office]", (e, b) => {
-        const o = OFFICES[+b.dataset.office];
-        UI.modal({ title: o.name + " · 办事指南", width: 720, body: `<div class="pt-office-md"><div class="muted">${icon("map-pin-2-line")} 办公地点：${esc(o.place)}　办公时间：工作日 8:30–12:00，14:30–17:30</div>
-          <table class="tbl"><thead><tr><th>办理事项</th><th>办理方式</th><th>办理时限</th></tr></thead><tbody>${o.items.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table></div>` });
+      on(el, "click", "[data-art]", (e, a) => {
+        const art = findArticleById(a.dataset.art);
+        if (art) openArticleModal(art);
+      });
+      on(el, "click", "[data-more]", (e, a) => openMoreListModal(a.dataset.more));
+      on(el, "click", "[data-office-id]", (e, b) => {
+        const o = getOffices().find(x => x.id === b.dataset.officeId);
+        if (!o) return;
+        UI.modal({
+          title: o.name + " · 办事指南", width: 720,
+          body: `<div class="pt-office-md"><div class="muted">${icon("map-pin-2-line")} 办公地点：${esc(o.place)}　办公时间：工作日 8:30–12:00，14:30–17:30</div>
+            <table class="tbl"><thead><tr><th>办理事项</th><th>办理方式</th><th>办理时限</th></tr></thead><tbody>${(o.items || []).map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join("")}</tbody></table></div>`
+        });
       });
 
-      // 焦点图
-      let cur = 0;
-      const showSlide = i => { cur = i; $$(".pt-slide", el).forEach((s, k) => s.classList.toggle("on", k === i)); $$("[data-slide]", el).forEach((s, k) => s.classList.toggle("on", k === i)); };
-      on(el, "click", "[data-slide]", (e, b) => showSlide(+b.dataset.slide));
-      setInterval(() => { if (App.current() === "portal" && !document.hidden) showSlide((cur + 1) % SLIDES.length); }, 6000);
+      // 顶部搜索
+      on(el, "keydown", "[data-pt-search]", (e, inp) => {
+        if (e.key !== "Enter") return;
+        const kw = inp.value.trim();
+        if (!kw) return;
+        const arts = getNews().concat(getNotices()).filter(a => (a.title + (a.sum || "") + (a.from || "")).includes(kw));
+        const mjs = DEPTS.flatMap(d => d.majors.map(m => ({ dept: d.name, major: m }))).filter(x => x.major.includes(kw) || x.dept.includes(kw));
+        const m = UI.modal({
+          title: `站内搜索：${esc(kw)}`, width: 720,
+          body: (arts.length || mjs.length)
+            ? `${arts.length ? `<h4 style="margin:0 0 8px;">相关新闻与通知（${arts.length}）</h4><ul class="pt-list">${arts.slice(0, 8).map(a => `<li><a class="ellipsis" data-sr-art="${esc(a.id)}">${esc(a.title)}</a><span class="pt-date">${esc(a.date)}</span></li>`).join("")}</ul>` : ""}
+               ${mjs.length ? `<h4 style="margin:14px 0 8px;">相关专业（${mjs.length}）</h4><div class="row wrap" style="gap:6px;">${mjs.map(x => `<span class="tag brand">${esc(x.major)} · ${esc(x.dept)}</span>`).join("")}</div>` : ""}`
+            : UI.empty(`未找到与“${kw}”相关的内容`),
+          footer: [{ text: "关闭" }]
+        });
+        on(m.el, "click", "[data-sr-art]", (ev, a) => {
+          const art = findArticleById(a.dataset.srArt);
+          if (art) { m.close(); openArticleModal(art); }
+        });
+      });
 
-      // AI
+      // 焦点图轮播
+      on(el, "click", "[data-slide]", (e, b) => showSlide(+b.dataset.slide));
+      setInterval(() => {
+        if (App.current() === "portal" && !document.hidden) {
+          const len = getSlides().length;
+          if (len > 1) showSlide((curSlide + 1) % len);
+        }
+      }, 6000);
+
+      // AI 浮窗
       const ai = $(".pt-ai", el);
       on(el, "click", "[data-ai]", () => ai.classList.toggle("hide"));
       on(el, "click", "[data-ai-x]", () => ai.classList.add("hide"));
-      on(el, "click", "[data-q]", (e, b) => ask(el, QA.find(q => q.k === b.dataset.q).q, b.dataset.q));
-      $(".pt-ai-in", el).addEventListener("submit", e => { e.preventDefault(); const i = $("input", e.target); const v = i.value.trim(); if (!v) return; i.value = ""; ask(el, v); });
+      on(el, "click", "[data-q]", (e, b) => {
+        const item = getQa().find(q => (q.k || q.id) === b.dataset.q);
+        if (item) ask(el, item.q, item.k || item.id);
+      });
+      $(".pt-ai-in", el).addEventListener("submit", e => {
+        e.preventDefault();
+        const i = $("input", e.target);
+        const v = i.value.trim();
+        if (!v) return;
+        i.value = "";
+        ask(el, v);
+      });
     },
     show(el, sub) {
-      if (sub === "vr") openVR();
-      if (sub === "ai") $(".pt-ai", el).classList.remove("hide");
-      if (sub === "mobile") $('[data-dev="mobile"]', el).click();
+      if (sub === "vr") return openVR();
+      if (sub === "ai") return $(".pt-ai", el).classList.remove("hide");
+      if (sub === "mobile") return $('[data-dev="mobile"]', el).click();
+      if (sub && $(`[data-sec="${sub}"]`, el)) goSection(el, sub);
     }
   });
 })();

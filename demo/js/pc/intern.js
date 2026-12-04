@@ -69,7 +69,20 @@
     .it-doc:last-child { border-bottom: 0; }
     .it-doc .ico-box { width: 34px; height: 34px; border-radius: var(--r-pc); background: var(--brand-50); color: var(--brand); display: grid; place-items: center; font-size: 17px; flex: none; }
     .it-banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--brand-100); background: var(--brand-50); border-radius: var(--r-pc); font-size: 13px; color: var(--brand-deep); }
+    .it-pills { display: inline-flex; align-items: center; gap: 3px; flex-wrap: nowrap; }
+    .it-pill { display: inline-flex; align-items: center; gap: 2px; height: 20px; padding: 0 6px; border-radius: 3px; font-size: 11px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--fg-3); white-space: nowrap; }
+    .it-pill.ok { background: var(--ok-50); color: var(--ok); border-color: #CDE6D7; }
+    .it-pill.cur { background: var(--accent-50); color: var(--accent); border-color: #F7D6B8; font-weight: 600; }
+    .it-pill.err { background: var(--danger-50); color: var(--danger); border-color: #F1CCC8; }
+    .it-pill-sep { color: var(--fg-4); font-size: 11px; }
   `);
+
+  function bindStore(el, evts, fn) {
+    const offs = evts.map(ev => STORE.on(ev, p => {
+      if (!el.isConnected) { offs.forEach(o => o()); return; }
+      fn(ev, p);
+    }));
+  }
 
   // =========================================================
   // 数据生成（固定种子）
@@ -578,7 +591,7 @@
   });
 
   // =========================================================
-  // 3. 岗位库（◐）
+  // 3. 岗位库（整合 DOMAIN.JOBS + 两级审核闭环）
   // =========================================================
   const POSTS = [];
   (function () {
@@ -591,104 +604,398 @@
       });
     });
   })();
+  // 兼容小程序或外部发出的 job:add：未入 DOMAIN.JOBS 时自动补入
+  STORE.on("job:add", p => {
+    const j = p && p.job;
+    if (!j || DOMAIN.JOBS.some(x => x.id === j.id)) return;
+    const c = companyByName(j.company);
+    const dept = j.dept || (c && c.depts && c.depts[0]) || DEPT_NAMES[0];
+    DOMAIN.JOBS.unshift({
+      id: j.id || ("GW" + (202601 + DOMAIN.JOBS.length + 1)),
+      company: j.company || PERSONS.mentor.company,
+      title: j.title || j.name || "实习岗位",
+      dept, major: j.major || "对口专业",
+      count: +(j.count || j.n || 6), applied: j.applied || 0, hired: j.hired || 0,
+      pay: j.pay || "3,200–4,000 元/月", place: j.place || (c ? c.area : "河源高新区"),
+      desc: j.desc || "企业提交的实习岗位，不安排夜班与超时加班，购买实习责任险。",
+      status: j.status === "待学校审核" ? "待系部初审" : (j.status || "待系部初审"),
+      deptCheck: j.deptCheck || "待审", officeCheck: j.officeCheck || "待审",
+      createdAt: j.createdAt || j.time || TODAY
+    });
+  });
+  function jobToRow(j) {
+    const c = companyByName(j.company);
+    const dept = j.dept || (c && c.depts && c.depts[0]) || DEPT_NAMES[0];
+    return {
+      id: j.id, name: j.title || j.name, companyId: c ? c.id : "", company: j.company,
+      industry: c ? c.industry : "校企合作", depts: [dept], dept, major: j.major || "",
+      need: +j.count || 0, filled: +j.hired || 0, applied: +j.applied || 0,
+      salary: String(j.pay || "").replace(/\s*元\/月$/, ""), hours: "每日 8 小时 · 不安排夜班",
+      night: "否", food: j.place || "包食宿", status: j.status,
+      deptCheck: j.deptCheck || "待审", officeCheck: j.officeCheck || "待审",
+      desc: j.desc || "", time: j.createdAt || TODAY, _job: j
+    };
+  }
+  function postAuditHtml(r) {
+    if (!r._job) {
+      const done = r.status !== "待审核" && r.status !== "已下架";
+      return `<div class="it-pills"><span class="it-pill ${done ? "ok" : "cur"}">${done ? icon("check-line") : ""}已核验</span></div>`;
+    }
+    const dDone = r.deptCheck && r.deptCheck.startsWith("已通过");
+    const dErr = r.status === "已驳回" && !dDone;
+    const oDone = r.officeCheck && r.officeCheck.startsWith("已");
+    const oErr = r.status === "已驳回" && dDone;
+    const p = (lb, ok, cur, err) => `<span class="it-pill ${err ? "err" : ok ? "ok" : cur ? "cur" : ""}">${ok ? icon("check-line") : ""}${lb}</span>`;
+    return `<div class="it-pills">${p("系部初审", dDone, r.status === "待系部初审", dErr)}<span class="it-pill-sep">/</span>${p("招就终审", oDone, r.status === "待招就科终审", oErr)}</div>`;
+  }
   PC.page("intern/post", {
     render(el, ctx) {
-      const list = () => PC.scope.level === "school" ? POSTS : PC.scope.level === "dept" ? POSTS.filter(p => p.depts.includes(PC.scope.dept)) : POSTS.filter(p => scopedCompanies().some(c => c.id === p.companyId));
-      const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
-        { label: "岗位总数", value: list().length, unit: "个", icon: "briefcase-4-line" },
-        { label: "招募中", value: list().filter(p => p.status === "招募中").length, unit: "个", icon: "megaphone-line" },
-        { label: "需求人数", value: fmt(list().reduce((s, p) => s + p.need, 0)), unit: "人", icon: "team-line", foot: `已安排 ${fmt(list().reduce((s, p) => s + p.filled, 0))} 人` },
-        { label: "待审核", value: list().filter(p => p.status === "待审核").length, unit: "个", icon: "survey-line", tone: list().some(p => p.status === "待审核") ? "warn" : "", foot: "企业端发布，需学校审核" }
-      ], 4);
-      el.innerHTML = `${PC.header({ title: "岗位库", desc: "企业通过导师端发布实习岗位，学校审核工时、报酬、夜班与劳动防护条款后开放分配", actions: `<button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      const list = () => {
+        const shared = DOMAIN.JOBS.map(jobToRow).filter(p => PC.scope.level === "school" ? true : PC.scope.level === "dept" ? p.depts.includes(PC.scope.dept) : scopedCompanies().some(c => c.name === p.company));
+        const local = PC.scope.level === "school" ? POSTS : PC.scope.level === "dept" ? POSTS.filter(p => p.depts.includes(PC.scope.dept)) : POSTS.filter(p => scopedCompanies().some(c => c.id === p.companyId));
+        return shared.concat(local);
+      };
+      const isPending = p => ["待系部初审", "待招就科终审", "待审核"].includes(p.status);
+      const isOnline = p => p.status === "已上架" || p.status === "招募中";
+      const renderKpi = () => {
+        const L = list();
+        const waitDept = L.filter(p => p.status === "待系部初审").length;
+        const waitOff = L.filter(p => p.status === "待招就科终审").length;
+        const waitOld = L.filter(p => p.status === "待审核").length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "岗位总数", value: L.length, unit: "个", icon: "briefcase-4-line", foot: `含企业 Web 端实时提交 ${DOMAIN.JOBS.length} 个` },
+          { label: "已上架 / 招募中", value: L.filter(isOnline).length, unit: "个", icon: "megaphone-line", foot: "同步开放至学生端岗位大厅" },
+          { label: "需求人数", value: fmt(L.reduce((s, p) => s + p.need, 0)), unit: "人", icon: "team-line", foot: `已安排 ${fmt(L.reduce((s, p) => s + p.filled, 0))} 人` },
+          { label: "待两级审核", value: L.filter(isPending).length, unit: "个", icon: "survey-line", tone: L.some(isPending) ? "warn" : "", foot: `初审 ${waitDept} · 终审 ${waitOff}${waitOld ? ` · 存量 ${waitOld}` : ""}` }
+        ], 4);
+      };
+      el.innerHTML = `${PC.header({ title: "岗位库", desc: "企业端提交实习岗位，实行「对口专业部初审 → 招就科终审上架」两级审核，通过后同步至学生端双选", actions: `<button class="btn" data-ent>${icon("building-line")}查看企业端发布</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       renderKpi();
+      function reviewJob(p, act) {
+        if (p._job) {
+          const j = p._job;
+          if (act === "deptOk") {
+            j.status = "待招就科终审";
+            j.deptCheck = `已通过（${j.dept}）`;
+            STORE.log(ME, "岗位系部对口初审通过", `${j.id} ${j.title}`);
+            STORE.emit("job:update", { job: j });
+            toast(`「${j.title}」系部对口初审通过，已流转至招就科终审`, "ok");
+          } else if (act === "officeOk") {
+            j.status = "已上架";
+            j.officeCheck = "已备案上架";
+            STORE.log(ME, "岗位招就科终审上架", `${j.id} ${j.title}`);
+            STORE.emit("job:update", { job: j });
+            toast(`「${j.title}」招就科终审通过并已上架，学生端可实时投递`, "ok");
+          } else if (act === "reject") {
+            if (j.status === "待系部初审") j.deptCheck = "已驳回（待企业修改）";
+            else j.officeCheck = "已驳回（待企业修改）";
+            j.status = "已驳回";
+            STORE.log(ME, "驳回企业实习岗位", `${j.id} ${j.title}`);
+            STORE.emit("job:update", { job: j });
+            toast(`已驳回「${j.title}」，结果已同步回企业端`, "warn");
+          }
+          PC.refreshSide();
+        } else {
+          if (act === "reject") { p.status = "已下架"; STORE.log(ME, "驳回实习岗位", p.id); toast("已驳回，并通知企业修改", "warn"); }
+          else { p.status = "招募中"; STORE.log(ME, "审核通过实习岗位", p.id); toast("岗位已开放分配", "ok"); }
+        }
+        t.reload(); renderKpi();
+      }
+      const postTone = s => ({ "已上架": "ok", "招募中": "brand", "已满员": "ok", "待系部初审": "accent", "待招就科终审": "warn", "待审核": "accent", "已驳回": "danger", "已下架": "" }[s] || "");
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
-        filters: [{ key: "q", placeholder: "岗位 / 企业", match: (r, v) => (r.name + r.company).includes(v) }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, match: (r, v) => r.depts.includes(v), width: 150 }, { key: "status", label: "状态", type: "select", options: ["招募中", "已满员", "待审核", "已下架"], width: 110 }],
-        batchActions: [{ text: "批量审核通过", icon: "checkbox-circle-line", onClick: (rows, api) => { const td = rows.filter(r => r.status === "待审核"); td.forEach(r => (r.status = "招募中")); STORE.log(ME, "批量审核实习岗位", td.length + " 个"); toast(`已审核通过 ${td.length} 个岗位`, "ok"); api.clearSelection(); renderKpi(); } }],
-        columns: [
-          { title: "岗位编号", render: r => `<span class="num">${r.id}</span>` }, { title: "岗位名称", render: r => `<b>${esc(r.name)}</b>` }, { title: "企业", render: r => esc(r.company) },
-          { title: "对口专业部", render: r => `<span class="muted">${r.depts.map(shortDept).join("、")}</span>` }, { title: "需求 / 已安排", align: "right", render: r => `<span class="num">${r.need} / ${r.filled}</span>` },
-          { title: "月报酬（元）", render: r => `<span class="num">${r.salary}</span>` }, { title: "食宿", render: r => `<span class="muted">${r.food}</span>` },
-          { title: "状态", render: r => tag(r.status, { "招募中": "brand", "已满员": "ok", "待审核": "accent", "已下架": "" }[r.status]) },
-          { title: "操作", cls: "c-ops", render: r => ops([{ op: "view", text: r.status === "待审核" ? "审核" : "详情" }]) }
+        filters: [
+          { key: "q", placeholder: "岗位 / 企业", match: (r, v) => (r.name + r.company + (r.major || "")).includes(v) },
+          { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, match: (r, v) => r.depts.includes(v), width: 150 },
+          { key: "status", label: "状态", type: "select", options: ["待系部初审", "待招就科终审", "已上架", "已驳回", "招募中", "已满员", "待审核", "已下架"], width: 130 }
         ],
-        onRowClick: r => openPost(r), onOp: (op, r) => openPost(r)
+        batchActions: [{ text: "批量推进审核", icon: "checkbox-circle-line", onClick: (rows, api) => {
+          const td = rows.filter(isPending);
+          td.forEach(r => {
+            if (r._job) {
+              if (r.status === "待系部初审") { r._job.status = "待招就科终审"; r._job.deptCheck = `已通过（${r._job.dept}）`; STORE.emit("job:update", { job: r._job }); }
+              else if (r.status === "待招就科终审") { r._job.status = "已上架"; r._job.officeCheck = "已备案上架"; STORE.emit("job:update", { job: r._job }); }
+            } else r.status = "招募中";
+          });
+          STORE.log(ME, "批量审核实习岗位", td.length + " 个");
+          PC.refreshSide();
+          toast(`已批量推进 ${td.length} 个岗位审核`, "ok");
+          api.clearSelection(); renderKpi();
+        } }],
+        columns: [
+          { title: "岗位编号", width: 98, render: r => `<span class="num">${esc(r.id)}</span>` },
+          { title: "岗位名称", render: r => `<b>${esc(r.name)}</b>${r._job ? " " + tag("企业端", "brand") : ""}` },
+          { title: "企业", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
+          { title: "对口专业部", render: r => `<span class="muted">${r.depts.map(shortDept).join("、")}${r.major ? " · " + esc(r.major) : ""}</span>` },
+          { title: "需求 / 已录", align: "right", width: 86, render: r => `<span class="num">${r.need} / ${r.filled}</span>` },
+          { title: "月报酬（元）", render: r => `<span class="num">${esc(r.salary)}</span>` },
+          { title: "两级审核", width: 165, render: r => postAuditHtml(r) },
+          { title: "状态", width: 108, render: r => tag(r.status, postTone(r.status)) },
+          { title: "操作", cls: "c-ops", render: r => {
+            if (r.status === "待系部初审") return ops([{ op: "deptOk", text: "系部对口初审" }, { op: "reject", text: "驳回", danger: true }]);
+            if (r.status === "待招就科终审") return ops([{ op: "officeOk", text: "招就科终审上架" }, { op: "reject", text: "驳回", danger: true }]);
+            return ops([{ op: "view", text: r.status === "待审核" ? "审核" : "详情" }]);
+          } }
+        ],
+        onRowClick: r => openPost(r),
+        onOp: (op, r) => {
+          if (op === "deptOk" || op === "officeOk" || op === "reject") reviewJob(r, op);
+          else openPost(r);
+        }
       });
       function openPost(p) {
         const stu = INTERNS.filter(i => i.companyId === p.companyId && i.post === p.name);
+        const dDone = p._job ? (p.deptCheck && p.deptCheck.startsWith("已通过")) : p.status !== "待审核";
+        const oDone = p._job ? (p.officeCheck && p.officeCheck.startsWith("已")) : p.status !== "待审核";
+        const isRej = p.status === "已驳回";
+        const flowHtml = p._job ? steps([
+          { label: "企业提交", meta: p.time, state: "done" },
+          { label: "系部对口初审", meta: esc(p.deptCheck), state: isRej && !dDone ? "err" : dDone ? "done" : "cur" },
+          { label: "招就科终审上架", meta: esc(p.officeCheck), state: isRej && dDone ? "err" : oDone ? "done" : dDone ? "cur" : "" },
+          { label: "学生端双选", meta: p.status === "已上架" ? `投递 ${p.applied} 份` : "", state: p.status === "已上架" ? "done" : "" }
+        ]) : "";
+        const footer = p.status === "待系部初审" ? [
+          { text: "关闭" },
+          { text: "驳回", type: "danger", onClick: () => reviewJob(p, "reject") },
+          { text: "系部对口初审通过", type: "primary", onClick: () => reviewJob(p, "deptOk") }
+        ] : p.status === "待招就科终审" ? [
+          { text: "关闭" },
+          { text: "驳回", type: "danger", onClick: () => reviewJob(p, "reject") },
+          { text: "招就科终审上架", type: "primary", onClick: () => reviewJob(p, "officeOk") }
+        ] : p.status === "待审核" ? [
+          { text: "驳回", onClick: () => reviewJob(p, "reject") },
+          { text: "审核通过", type: "primary", onClick: () => reviewJob(p, "officeOk") }
+        ] : isOnline(p) ? [
+          { text: "关闭" },
+          { text: "下架", onClick: () => { if (p._job) { p._job.status = "已驳回"; STORE.emit("job:update", { job: p._job }); } else p.status = "已下架"; STORE.log(ME, "下架实习岗位", p.id); toast("岗位已下架", "ok"); t.reload(); renderKpi(); } }
+        ] : [{ text: "关闭" }];
         drawer({
           title: `岗位 · ${esc(p.name)}`, width: 760,
-          body: `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(p.status, p.status === "待审核" ? "accent" : "brand")}<b>${esc(p.company)}</b></div>
-            ${desc([["岗位编号", p.id], ["发布时间", p.time.slice(0, 10)], ["需求人数", p.need + " 人"], ["已安排", p.filled + " 人"], ["月报酬", p.salary + " 元"], ["食宿", esc(p.food)], ["工时制度", p.hours], ["夜班 / 加班", "不安排（协议约定）"], ["劳动防护", "企业提供岗位所需劳保用品", true], ["岗位要求", `对口${p.depts.map(shortDept).join("、")}专业；完成岗前安全教育；${p.industry === "电子制造" ? "无色弱" : "身体健康"}`, true]])}
+          body: `<div class="row" style="gap:8px;margin-bottom:12px;">${tag(p.status, postTone(p.status))}<b>${esc(p.company)}</b></div>
+            ${flowHtml ? `<div style="margin-bottom:14px;">${flowHtml}</div>` : ""}
+            ${desc([["岗位编号", esc(p.id)], ["发布时间", p.time.slice(0, 10)], ["需求人数", p.need + " 人"], ["已录用 / 安排", p.filled + " 人"], ["月报酬", esc(p.salary) + " 元"], ["工作地点 / 食宿", esc(p.food)], ["工时制度", p.hours], ["夜班 / 加班", "不安排（协议约定）"], ["劳动防护", "企业提供岗位所需劳保用品", true], ["岗位要求与说明", esc(p.desc || `对口${p.depts.map(shortDept).join("、")}专业；完成岗前安全教育`), true]])}
             ${card(`已安排学生（${stu.length}）`, stu.length ? `<table class="tbl"><thead><tr><th>姓名</th><th>班级</th><th>企业导师</th><th>上岗日期</th></tr></thead><tbody>${stu.slice(0, 8).map(i => `<tr><td>${esc(i.name)}</td><td>${esc(i.cls)}</td><td>${esc(i.mentor)}</td><td class="num">${i.start}</td></tr>`).join("")}</tbody></table>${stu.length > 8 ? `<div class="muted mt12" style="font-size:12px;">另有 ${stu.length - 8} 人</div>` : ""}` : UI.empty("暂未安排"), "", true)}`,
-          footer: p.status === "待审核" ? [{ text: "驳回", onClick: () => { p.status = "已下架"; STORE.log(ME, "驳回实习岗位", p.id); toast("已驳回，并通知企业修改", "warn"); t.reload(); renderKpi(); } }, { text: "审核通过", type: "primary", onClick: () => { p.status = "招募中"; STORE.log(ME, "审核通过实习岗位", p.id); toast("岗位已开放分配", "ok"); t.reload(); renderKpi(); } }]
-            : p.status === "招募中" ? [{ text: "关闭" }, { text: "下架", onClick: () => { p.status = "已下架"; STORE.log(ME, "下架实习岗位", p.id); toast("岗位已下架", "ok"); t.reload(); renderKpi(); } }] : [{ text: "关闭" }]
+          footer
         });
       }
+      UI.on(el, "click", "[data-ent]", () => App.go("ent", "jobs"));
       UI.on(el, "click", "[data-new]", () => {
         const f = [
           { key: "company", label: "实习单位", type: "select", required: true, placeholder: "请选择", options: scopedCompanies().filter(c => c.rating !== "D").slice(0, 60).map(c => ({ value: c.id, label: c.name })) },
           { key: "name", label: "岗位名称", required: true }, { key: "need", label: "需求人数", type: "number", required: true, value: 10 },
-          { key: "salary", label: "月报酬（元）", required: true, placeholder: "例：3000–3800" }, { key: "food", label: "食宿", type: "select", options: ["包食宿", "包住宿 · 餐补", "包工作餐", "不提供"] },
+          { key: "salary", label: "月报酬（元）", required: true, placeholder: "例：3000–3800" }, { key: "food", label: "工作地点 / 食宿", type: "select", options: ["河源高新区 · 包食宿", "包住宿 · 餐补", "包工作餐", "不提供"] },
           { key: "hours", label: "工时制度", type: "select", options: ["每日 8 小时 · 每周不超过 40 小时"] }, { key: "req", label: "岗位要求", type: "textarea", full: true }
         ];
-        drawer({ title: "发布实习岗位", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交", type: "primary", onClick: dd => {
+        drawer({ title: "发布实习岗位", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "提交并上架", type: "primary", onClick: dd => {
           const v = readForm(dd.body, f); if (!v) return false;
           const c = companyById(v.company);
-          POSTS.unshift({ id: "GW" + (2027001 + POSTS.length), name: v.name, companyId: c.id, company: c.name, industry: c.industry, depts: c.depts, dept: c.depts[0], need: +v.need, filled: 0, salary: v.salary, hours: v.hours, night: "否", food: v.food, status: "招募中", time: nowStr() });
-          STORE.log(ME, "发布实习岗位", `${c.name} ${v.name}`); toast("岗位已发布", "ok"); t.reload(); renderKpi();
+          const job = { id: "GW" + (202601 + DOMAIN.JOBS.length + 1), company: c.name, title: v.name, dept: c.depts[0], major: (DEPTS.find(d => d.name === c.depts[0]) || DEPTS[0]).majors[0], count: +v.need, applied: 0, hired: 0, pay: v.salary + " 元/月", place: v.food, desc: v.req || "校方核验发布，8 小时白班，购买实习责任险。", status: "已上架", deptCheck: `已通过（${c.depts[0]}）`, officeCheck: "已备案上架", createdAt: TODAY };
+          DOMAIN.JOBS.unshift(job);
+          STORE.log(ME, "发布实习岗位", `${c.name} ${v.name}`);
+          STORE.emit("job:add", { job });
+          toast("岗位已发布并同步至学生端与企业端", "ok"); t.reload(); renderKpi();
         } }] });
       });
+      bindStore(el, ["job:add", "job:update"], () => { t.reload(); renderKpi(); });
     }
   });
 
   // =========================================================
-  // 4. 三方协议（◐）
+  // 4. 三方协议（整合 DOMAIN.AGREEMENTS + 四方签章 + 退岗重派）
   // =========================================================
   const EXTRA_AGREE = [];
+  function agToRow(a) {
+    const c = companyByName(a.company);
+    const inter = INTERNS.find(x => x.no === a.no);
+    return {
+      id: a.id, agreeNo: a.id, no: a.no, name: a.name, cls: a.cls, dept: a.dept,
+      company: a.company, companyId: c ? c.id : "", post: a.jobTitle,
+      salary: inter ? inter.salary : 3600, start: a.start, end: a.end || "2027-06-30",
+      mentor: a.mentor || "王主管", agree: a.status,
+      studentSigned: !!a.studentSigned, parentSigned: !!a.parentSigned,
+      companySigned: !!a.companySigned, schoolFiled: !!a.schoolFiled,
+      insurance: a.insurance || "", _ag: a
+    };
+  }
+  function hasAgreeRisk(r) {
+    return DOMAIN.RISKS.some(x => x.no === r.no && x.status !== "closed") ||
+      DOMAIN.REASSIGN_REQS.some(x => x.no === r.no && x.status === "待处理");
+  }
+  function agreeSignHtml(r) {
+    if (r.agree === "已解约") return `<div class="it-pills"><span class="it-pill err">已解约重派</span></div>`;
+    const stu = r._ag ? r.studentSigned : true;
+    const par = r._ag ? r.parentSigned : (r.agree !== "待监护人签字" && r.agree !== "待家长确认");
+    const ent = r._ag ? r.companySigned : (r.agree === "已生效" || r.agree === "待招就科备案");
+    const sch = r._ag ? r.schoolFiled : (r.agree === "已生效");
+    const p = (lb, ok, cur) => `<span class="it-pill ${ok ? "ok" : cur ? "cur" : ""}">${ok ? icon("check-line") : ""}${lb}</span>`;
+    return `<div class="it-pills">${p("学生", stu, !stu)}<span class="it-pill-sep">/</span>${p("家长", par, stu && !par)}<span class="it-pill-sep">/</span>${p("企业+险", ent, par && !ent)}<span class="it-pill-sep">/</span>${p("备案", sch, ent && !sch)}</div>`;
+  }
+  function fileAgreement(r, done) {
+    if (r._ag) {
+      r._ag.schoolFiled = true;
+      r._ag.status = "已生效";
+      if (!r._ag.insurance) r._ag.insurance = `人保实习责任险_2026_${r.no.slice(-4)}.pdf`;
+    }
+    r.agree = "已生效";
+    const inter = INTERNS.find(x => x.no === r.no);
+    if (inter) { inter.agree = "已生效"; inter.status = "在岗"; }
+    STORE.log(ME, "三方协议核验保险并备案生效", `${r.agreeNo} · ${r.name} · ${r.company}`);
+    STORE.emit("agreement:sign", { agreement: r._ag || r, actor: "school" });
+    PC.refreshSide();
+    toast(`已核验责任险并备案生效：${r.name}（${r.agreeNo}）`, "ok");
+    done && done();
+  }
+  function execReassign(r, req, done) {
+    confirm(`确定为 <b>${esc(r.name)}</b>（${esc(r.company)}）办理退岗重派？原三方协议将置为<b>已解约</b>，学生退回双选重新匹配岗位。`, () => {
+      if (r._ag) r._ag.status = "已解约";
+      const ag = DOMAIN.AGREEMENTS.find(x => x.no === r.no && x.company === r.company);
+      if (ag) ag.status = "已解约";
+      const inter = INTERNS.find(x => x.no === r.no);
+      if (inter) { inter.agree = "已解约"; inter.status = "待重派"; }
+      const targetReq = req || DOMAIN.REASSIGN_REQS.find(x => x.no === r.no && x.status === "待处理");
+      if (targetReq) {
+        targetReq.status = "已解约重派";
+      } else {
+        DOMAIN.REASSIGN_REQS.unshift({
+          id: "TG" + String(20261202 + DOMAIN.REASSIGN_REQS.length),
+          no: r.no, name: r.name, cls: r.cls, dept: r.dept, company: r.company,
+          reason: "招就科风险联动解除原协议，退回双选重派", from: "三方协议台账", status: "已解约重派", time: nowStr()
+        });
+      }
+      const c = companyByName(r.company);
+      if (c) c.logs.unshift({ time: nowStr(), text: `${ME} 办理 ${esc(r.name)} 退岗解约重派，纳入年度信用复核`, tone: "warn" });
+      STORE.log(ME, "三方协议退岗解约重派", `${r.name} · ${r.company}`);
+      STORE.emit("agreement:sign", { agreement: ag || r._ag || r, actor: "school" });
+      STORE.emit("reassign:update", { req: targetReq || DOMAIN.REASSIGN_REQS[0] });
+      PC.refreshSide();
+      toast(`已解除原协议并将 ${r.name} 退回双选重派`, "ok");
+      done && done();
+    }, { danger: true, okText: "确认解约并退回双选" });
+  }
   function openAgreement(i, done) {
     const st = i.agree;
-    const sign = [
-      { label: "学校审核", meta: "就业科", state: "done" },
-      { label: "企业盖章", meta: esc((i.company || "").slice(0, 6)), state: st === "待企业盖章" ? "cur" : "done" },
-      { label: "学生签字", meta: esc(i.name), state: st === "待企业盖章" ? "" : "done" },
-      { label: "监护人签字", meta: "电子签", state: st === "待监护人签字" ? "cur" : st === "待企业盖章" ? "" : "done" },
-      { label: "协议生效", meta: st === "已生效" ? i.start : "", state: st === "已生效" ? "done" : st === "变更待审" ? "cur" : "" }
+    const isShared = !!i._ag;
+    const riskFlag = st === "已生效" && hasAgreeRisk(i);
+    const sign = isShared ? [
+      { label: "学生确认", meta: esc(i.name), state: i.studentSigned ? "done" : "cur" },
+      { label: "家长监护人签字", meta: i.parentSigned ? "已电子签" : "待家长确认", state: i.parentSigned ? "done" : i.studentSigned ? "cur" : "" },
+      { label: "企业盖章 + 责任险", meta: i.companySigned ? "已盖章传险" : "待企业处理", state: i.companySigned ? "done" : i.parentSigned ? "cur" : "" },
+      { label: "招就科备案生效", meta: i.schoolFiled ? i.start : "待校方核验", state: st === "已解约" ? "err" : i.schoolFiled ? "done" : i.companySigned ? "cur" : "" }
+    ] : [
+      { label: "学生确认", meta: esc(i.name), state: "done" },
+      { label: "监护人签字", meta: "电子签", state: st === "待监护人签字" ? "cur" : "done" },
+      { label: "企业盖章 + 责任险", meta: esc((i.company || "").slice(0, 6)), state: st === "待企业盖章" ? "cur" : "done" },
+      { label: "招就科备案生效", meta: st === "已生效" ? i.start : "", state: st === "已解约" ? "err" : st === "已生效" ? "done" : "cur" }
     ];
+    const agreeTone = s => ({ "已生效": "ok", "待招就科备案": "brand", "待企业盖章": "accent", "待家长确认": "warn", "已解约": "danger" }[s] || "warn");
     drawer({
       title: `三方协议 · ${i.agreeNo}`, width: 760,
-      body: `<div class="row" style="gap:8px;margin-bottom:14px;">${tag(st, st === "已生效" ? "ok" : "warn")}<b>${esc(i.name)}</b><span class="muted">${esc(i.cls)} · ${esc(i.company)}</span></div>
+      body: `<div class="row wrap" style="gap:8px;margin-bottom:14px;">${tag(st, agreeTone(st))}${riskFlag ? tag("关联未结风险", "danger") : ""}<b>${esc(i.name)}</b><span class="muted">${esc(i.cls)} · ${esc(i.company)}</span></div>
         ${steps(sign)}
-        <div class="mt16">${desc([["甲方（学校）", "河源理工学校"], ["乙方（实习单位）", esc(i.company)], ["丙方（学生）", `${esc(i.name)}（${esc(i.no)}）`], ["监护人", "已绑定 · 电子签"], ["实习岗位", esc(i.post)], ["实习期限", `${i.start} 至 2027-06-30`], ["实习报酬", `¥${fmt(i.salary)} / 月，每月 15 日前发放`], ["工作时间", "每日不超过 8 小时，不安排加班和夜班"], ["实习责任险", "学校统一投保 · 人保财险河源市分公司"], ["企业导师", esc(i.mentor)]])}</div>
+        <div class="mt16">${desc([["甲方（学校）", "河源理工学校"], ["乙方（实习单位）", esc(i.company)], ["丙方（学生）", `${esc(i.name)}（${esc(i.no)}）`], ["监护人", isShared ? (i.parentSigned ? tag("家长已电子签字", "ok") : tag("待家长签字", "warn")) : "已绑定 · 电子签"], ["实习岗位", esc(i.post)], ["实习期限", `${i.start} 至 ${i.end || "2027-06-30"}`], ["实习报酬", `¥${fmt(i.salary)} / 月，每月 15 日前发放`], ["工作时间", "每日不超过 8 小时，不安排加班和夜班"], ["实习责任险", isShared ? (i.insurance ? tag(i.insurance, "ok") : tag("待企业上传", "warn")) : "学校统一投保 · 人保财险河源市分公司"], ["企业导师", esc(i.mentor)]])}</div>
         ${card("协议要点核验", `<div class="it-chk-list">${["岗位与所学专业对口或相近", "报酬不低于同岗位试用期工资的 80%", "不安排夜班、加班及高危作业", "企业提供必要的劳动防护用品与岗前安全培训", "实习责任保险覆盖实习期全程"].map(x => `<div class="row">${icon("checkbox-circle-line")}<span>${x}</span></div>`).join("")}</div>`)}`,
-      footer: st === "已生效" ? [{ text: "关闭" }, { text: "下载协议", onClick: () => { STORE.log(ME, "下载三方协议", i.agreeNo); toast(`已下载《${i.agreeNo} 三方协议.pdf》`, "ok"); } }]
-        : [{ text: "关闭" }, { text: "催签", onClick: () => { STORE.log(ME, "三方协议催签", i.agreeNo); toast(`已向${st.replace("待", "").replace("盖章", "").replace("签字", "")}推送签署提醒`, "ok"); } }, { text: st === "变更待审" ? "审核通过" : "登记线下已签", type: "primary", onClick: () => { i.agree = "已生效"; if (i.status === "换岗审批中") i.status = "在岗"; STORE.log(ME, st === "变更待审" ? "审核三方协议变更" : "登记三方协议线下签署", i.agreeNo); toast("协议已生效", "ok"); done && done(); } }]
+      footer: st === "待招就科备案" ? [
+        { text: "关闭" },
+        { text: "核验保险并备案生效", type: "primary", onClick: () => fileAgreement(i, done) }
+      ] : st === "已生效" ? [
+        { text: "关闭" },
+        ...(riskFlag ? [{ text: "退岗重派", type: "danger", onClick: () => execReassign(i, null, done) }] : []),
+        { text: "下载协议", onClick: () => { STORE.log(ME, "下载三方协议", i.agreeNo); toast(`已下载《${i.agreeNo} 三方协议.pdf》`, "ok"); } }
+      ] : st === "已解约" ? [{ text: "关闭" }] : [
+        { text: "关闭" },
+        { text: "催签", onClick: () => { STORE.log(ME, "三方协议催签", i.agreeNo); toast(`已向${st.replace("待", "").replace("盖章", "").replace("签字", "")}推送签署提醒`, "ok"); } },
+        ...(st === "待企业盖章" ? [{ text: "去企业端盖章", onClick: () => App.go("ent", "agreements") }] : []),
+        { text: st === "变更待审" ? "审核通过" : "登记线下已签", type: "primary", onClick: () => fileAgreement(i, done) }
+      ]
     });
   }
   PC.page("intern/agreement", {
     render(el, ctx) {
-      const list = () => PC.scopeFilter(EXTRA_AGREE).concat(scopedInterns());
-      const renderKpi = () => { const L = list(); el.querySelector("[data-kpi]").innerHTML = kpis([
-        { label: "协议总数", value: fmt(L.length), unit: "份", icon: "contract-line" },
-        { label: "已生效", value: fmt(L.filter(i => i.agree === "已生效").length), unit: "份", icon: "checkbox-circle-line", foot: `签订率 ${DATA.pct(L.filter(i => i.agree === "已生效").length, L.length || 1)}%` },
-        { label: "待签署 / 变更", value: L.filter(i => i.agree !== "已生效").length, unit: "份", icon: "edit-box-line", tone: "warn" },
-        { label: "实习责任险覆盖", value: "100", unit: "%", icon: "shield-check-line", foot: "人保财险 · 统一保单" }
-      ], 4); };
-      el.innerHTML = `${PC.header({ title: "三方协议", desc: "学校、实习单位、学生（含监护人）三方电子签署；未签订协议不得安排上岗", actions: `<button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      const list = () => {
+        const shared = PC.scopeFilter(DOMAIN.AGREEMENTS).map(agToRow);
+        const sharedNos = new Set(shared.map(x => x.no));
+        const rest = PC.scopeFilter(EXTRA_AGREE).concat(scopedInterns().filter(x => !sharedNos.has(x.no)));
+        return shared.concat(rest);
+      };
+      const reqList = () => PC.scopeFilter(DOMAIN.REASSIGN_REQS);
+      const agreeTone = s => ({ "已生效": "ok", "待招就科备案": "brand", "待企业盖章": "accent", "待家长确认": "warn", "已解约": "danger" }[s] || "warn");
+      const renderKpi = () => {
+        const L = list();
+        const waitFile = L.filter(i => i.agree === "待招就科备案").length;
+        const waitReassign = reqList().filter(r => r.status === "待处理").length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "协议总数", value: fmt(L.length), unit: "份", icon: "contract-line", foot: `在线四方签章 ${DOMAIN.AGREEMENTS.length} 份` },
+          { label: "已备案生效", value: fmt(L.filter(i => i.agree === "已生效").length), unit: "份", icon: "checkbox-circle-line", foot: `签订率 ${DATA.pct(L.filter(i => i.agree === "已生效").length, L.length || 1)}%` },
+          { label: "待招就科备案", value: waitFile, unit: "份", icon: "shield-check-line", tone: waitFile ? "warn" : "", foot: `含企业已盖章传险` },
+          { label: "退岗重派待处理", value: waitReassign, unit: "单", icon: "swap-line", tone: waitReassign ? "danger" : "", foot: `累计申请 ${reqList().length} 单` }
+        ], 4);
+      };
+      el.innerHTML = `${PC.header({ title: "三方协议", desc: "学生确认 → 家长监护人签字 → 企业盖章并上传责任险 → 招就科备案生效；支持风险联动退岗重派", actions: `<button class="btn" data-ent>${icon("building-line")}查看企业端签约</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
+        <div data-kpi></div>
+        <div class="card" data-tbl></div>
+        <div class="card" data-req-card>
+          <div class="card-hd"><h3>退岗与换企申请处理</h3><div class="row"><span class="muted" style="font-size:12px;">风险核实或企业发起的解约重派队列</span></div></div>
+          <div data-req-tbl></div>
+        </div>`;
       renderKpi();
+      let rt;
+      const reloadAll = () => { t.reload(); rt && rt.reload(); renderKpi(); };
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
-        filters: [{ key: "q", placeholder: "学生 / 企业 / 协议编号", match: (r, v) => (r.name + r.company + r.agreeNo + r.no).includes(v) }, { key: "agree", label: "状态", type: "select", options: ["已生效", "变更待审", "待企业盖章", "待监护人签字"], width: 140 }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }],
-        batchActions: [{ text: "批量催签", icon: "notification-3-line", onClick: (rows, api) => { const td = rows.filter(r => r.agree !== "已生效"); STORE.log(ME, "批量催签三方协议", td.length + " 份"); toast(`已对 ${td.length} 份未生效协议推送签署提醒`, "ok"); api.clearSelection(); } }],
-        columns: [
-          { title: "协议编号", render: r => `<span class="num">${r.agreeNo}</span>` }, { title: "学生", render: r => `${esc(r.name)} <span class="muted">${esc(r.no)}</span>` }, { title: "班级", render: r => esc(r.cls) },
-          { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:220px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` }, { title: "岗位", render: r => esc(r.post) },
-          { title: "生效日期", render: r => `<span class="num">${r.agree === "已生效" ? r.start : "—"}</span>` }, { title: "状态", render: r => tag(r.agree, r.agree === "已生效" ? "ok" : "warn") },
-          { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.agree === "已生效" ? "查看" : "处理" }]) }
+        filters: [
+          { key: "q", placeholder: "学生 / 企业 / 协议编号", width: 210, match: (r, v) => (r.name + r.company + r.agreeNo + r.no).includes(v) },
+          { key: "agree", label: "状态", type: "select", options: ["待招就科备案", "待企业盖章", "待家长确认", "已生效", "已解约", "变更待审", "待监护人签字"], width: 140 },
+          { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }
         ],
-        onRowClick: r => openAgreement(r, () => { t.reload(); renderKpi(); }), onOp: (op, r) => openAgreement(r, () => { t.reload(); renderKpi(); })
+        batchActions: [{ text: "批量催签", icon: "notification-3-line", onClick: (rows, api) => { const td = rows.filter(r => r.agree !== "已生效" && r.agree !== "已解约"); STORE.log(ME, "批量催签三方协议", td.length + " 份"); toast(`已对 ${td.length} 份未生效协议推送签署提醒`, "ok"); api.clearSelection(); } }],
+        columns: [
+          { title: "协议编号", width: 106, render: r => `<span class="num">${esc(r.agreeNo)}</span>` },
+          { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.no)}</span>` },
+          { title: "班级", render: r => esc(r.cls) },
+          { title: "实习单位", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;vertical-align:middle;">${esc(r.company)}</span>` },
+          { title: "岗位", render: r => esc(r.post) },
+          { title: "四方签章与保险", width: 220, render: r => agreeSignHtml(r) },
+          { title: "状态", width: 136, render: r => `<span class="row" style="gap:4px;flex-wrap:nowrap;">${tag(r.agree, agreeTone(r.agree))}${r.agree === "已生效" && hasAgreeRisk(r) ? tag("风控", "danger") : ""}</span>` },
+          { title: "操作", cls: "c-ops", render: r => {
+            if (r.agree === "待招就科备案") return ops([{ op: "file", text: "核验保险并备案生效" }]);
+            if (r.agree === "已生效" && hasAgreeRisk(r)) return ops([{ op: "reassign", text: "退岗重派", danger: true }, { op: "v", text: "详情" }]);
+            return ops([{ op: "v", text: r.agree === "已生效" || r.agree === "已解约" ? "查看" : "处理" }]);
+          } }
+        ],
+        onRowClick: r => openAgreement(r, reloadAll),
+        onOp: (op, r) => {
+          if (op === "file") fileAgreement(r, reloadAll);
+          else if (op === "reassign") execReassign(r, null, reloadAll);
+          else openAgreement(r, reloadAll);
+        }
       });
+      rt = table(el.querySelector("[data-req-tbl]"), {
+        rowKey: "id", pageSize: 5, dataFn: reqList, pager: false,
+        columns: [
+          { title: "申请编号", width: 110, render: r => `<span class="num">${esc(r.id)}</span>` },
+          { title: "学生", render: r => `<b>${esc(r.name)}</b> <span class="muted">${esc(r.cls)}</span>` },
+          { title: "原实习企业", render: r => esc(r.company) },
+          { title: "来源", width: 130, render: r => tag(r.from, "brand") },
+          { title: "退岗 / 换企原因", render: r => `<span class="muted">${esc(r.reason)}</span>` },
+          { title: "申请时间", width: 135, render: r => `<span class="num">${esc(r.time)}</span>` },
+          { title: "状态", width: 100, render: r => tag(r.status, r.status === "待处理" ? "accent" : r.status === "已解约重派" ? "ok" : "") },
+          { title: "操作", cls: "c-ops", render: r => r.status === "待处理" ? ops([{ op: "approve", text: "解约并退回双选", danger: true }, { op: "deny", text: "驳回" }]) : `<span class="muted">—</span>` }
+        ],
+        onOp: (op, req) => {
+          if (op === "approve") {
+            const ag = DOMAIN.AGREEMENTS.find(x => x.no === req.no && x.company === req.company);
+            const row = ag ? agToRow(ag) : { no: req.no, name: req.name, cls: req.cls, dept: req.dept, company: req.company };
+            execReassign(row, req, reloadAll);
+          } else {
+            req.status = "已驳回";
+            STORE.log(ME, "驳回退岗重派申请", `${req.id} ${req.name}`);
+            STORE.emit("reassign:update", { req });
+            toast("已驳回退岗申请", "info");
+            reloadAll();
+          }
+        }
+      });
+      UI.on(el, "click", "[data-ent]", () => App.go("ent", "agreements"));
       UI.on(el, "click", "[data-new]", () => {
         const f = [
           { key: "name", label: "学生姓名", required: true }, { key: "no", label: "学号", required: true },
@@ -699,10 +1006,14 @@
         drawer({ title: "新建三方协议", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "发起签署", type: "primary", onClick: dd => {
           const v = readForm(dd.body, f); if (!v) return false;
           const c = companyById(v.company); const cl = G24.find(x => x.name === v.cls);
-          EXTRA_AGREE.unshift({ id: "EX" + Date.now(), agreeNo: "SF2027" + String(INTERNS.length + EXTRA_AGREE.length + 1).padStart(5, "0"), name: maskName(v.name), no: v.no, cls: v.cls, dept: cl.dept, company: c.name, companyId: c.id, post: v.post, salary: +v.salary, start: v.start, mentor: c.mentors[0], agree: "待企业盖章", status: "待上岗" });
-          STORE.log(ME, "发起三方协议签署", `${maskName(v.name)} · ${c.name}`); toast("已发起电子签署，等待企业盖章", "ok"); t.reload(); renderKpi();
+          const ag = { id: "XY" + String(20261204 + DOMAIN.AGREEMENTS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl.dept, company: c.name, jobTitle: v.post, mentor: c.mentors[0], start: v.start, end: v.end || "2027-06-30", studentSigned: true, parentSigned: true, companySigned: false, schoolFiled: false, insurance: "", status: "待企业盖章", createdAt: nowStr() };
+          DOMAIN.AGREEMENTS.unshift(ag);
+          STORE.log(ME, "发起三方协议签署", `${ag.name} · ${c.name}`);
+          STORE.emit("agreement:sign", { agreement: ag, actor: "school" });
+          toast("已发起电子签署，已同步至企业端待盖章", "ok"); reloadAll();
         } }] });
       });
+      bindStore(el, ["agreement:sign", "reassign:add", "reassign:update", "risk:update"], reloadAll);
     }
   });
 
@@ -1038,8 +1349,9 @@
   PC.page("intern/eval", {
     render(el, ctx) {
       const list = () => scopedInterns();
-      el.innerHTML = `${PC.header({ title: "实习考评", desc: "企业导师按岗位表现评分，指导教师按周记、出勤、巡访评分，按配置比例合成实习成绩并同步至学籍成绩", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出成绩</button><button class="btn primary" data-sync>${icon("exchange-line")}同步至成绩管理</button>` })}
+      el.innerHTML = `${PC.header({ title: "实习考评", desc: "企业导师按岗位表现评分，指导教师按周记、出勤、巡访评分，按配置比例合成实习成绩并一键回写教务成绩库", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出成绩</button><button class="btn primary" data-writeback>${icon("exchange-line")}回写教务成绩库</button>` })}
         <div data-kpi></div>
+        <div data-sync-bar></div>
         <div class="card"><div class="card-hd"><h3>成绩合成规则</h3><div class="row"><span class="muted" style="font-size:12px;" data-ver></span></div></div><div class="card-bd">
           <div class="grid" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:24px;">
             <div><div class="it-ratio"><span>企业考评</span><input class="input num" type="number" min="0" max="100" data-r="ent" value="${evalCfg.ent}"><span>%</span><span class="muted">+</span><span>学校考评</span><input class="input num" type="number" min="0" max="100" data-r="sch" value="${evalCfg.sch}"><span>%</span></div>
@@ -1056,10 +1368,13 @@
           { label: "企业已评", value: DATA.pct(L.filter(i => i.ent != null).length, L.length || 1), unit: "%", icon: "building-line", foot: `待评 ${L.filter(i => i.ent == null).length} 人` },
           { label: "学校已评", value: DATA.pct(L.filter(i => i.sch != null).length, L.length || 1), unit: "%", icon: "school-line", foot: `待评 ${L.filter(i => i.sch == null).length} 人` },
           { label: "平均成绩", value: done.length ? (done.reduce((s, i) => s + composite(i), 0) / done.length).toFixed(1) : "—", unit: "分", icon: "bar-chart-box-line", foot: `比例 ${evalCfg.ent} : ${evalCfg.sch}` },
-          { label: "优秀率", value: DATA.pct(done.filter(i => composite(i) >= evalCfg.bands[0]).length, done.length || 1), unit: "%", icon: "award-line" }
+          { label: "已回写教务", value: fmt(DOMAIN.INTERN_SCORES.length), unit: "人", icon: "checkbox-circle-line", foot: DOMAIN.INTERN_SCORES.length ? "已同步至成绩管理" : `可回写 ${fmt(done.length)} 人` }
         ], 5);
         el.querySelector("[data-bar]").innerHTML = `<i style="width:${evalCfg.ent}%;background:var(--brand)"></i><i style="width:${evalCfg.sch}%;background:var(--accent)"></i>`;
         el.querySelector("[data-ver]").textContent = `当前版本：企业 ${evalCfg.ent}% / 学校 ${evalCfg.sch}%`;
+        el.querySelector("[data-sync-bar]").innerHTML = DOMAIN.INTERN_SCORES.length
+          ? `<div class="it-banner"><span class="grow">${icon("checkbox-circle-line")} 已将 <b>${fmt(DOMAIN.INTERN_SCORES.length)}</b> 名学生的实习总评成绩写入教务成绩库（最近同步：${esc(DOMAIN.INTERN_SCORES[0].syncedAt)}）。</span><button class="btn sm" data-go-edu>${icon("book-open-line")}查看教务成绩管理</button></div>`
+          : "";
       };
       renderTop();
       const t = table(el.querySelector("[data-tbl]"), {
@@ -1082,7 +1397,7 @@
           { title: `学校（${evalCfg.sch}%）`, align: "right", render: r => r.sch == null ? `<span class="muted">待评</span>` : `<span class="num">${r.sch}</span>` },
           { title: "实习成绩", align: "right", render: r => composite(r) == null ? `<span class="muted">—</span>` : `<b class="num" style="color:var(--brand)">${composite(r)}</b>` },
           { title: "等级", render: r => composite(r) == null ? "" : tag(...gradeOf(composite(r))) },
-          { title: "状态", render: r => tag(r.evalStatus, { "已合成": "ok", "已归档": "", "待企业评": "accent", "待学校评": "warn" }[r.evalStatus]) },
+          { title: "状态", render: r => tag(r.syncedEdu ? "已回写教务" : r.evalStatus, r.syncedEdu ? "brand" : { "已合成": "ok", "已归档": "", "待企业评": "accent", "待学校评": "warn" }[r.evalStatus]) },
           { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: r.sch == null ? "评分" : "明细" }]) }
         ],
         onRowClick: r => openEval(r), onOp: (op, r) => openEval(r)
@@ -1125,12 +1440,35 @@
         }, { okText: "保存并重算" });
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出实习成绩", ctx.scope.label); toast("已导出《实习成绩汇总表.xlsx》", "ok"); });
-      UI.on(el, "click", "[data-sync]", () => { const n = list().filter(i => i.evalStatus === "已归档").length; if (!n) { toast("暂无已归档成绩，请先勾选并确认归档", "warn"); return; } STORE.log(ME, "同步实习成绩至成绩管理", n + " 人"); toast(`已同步 ${n} 人实习成绩至「教学教务 · 成绩管理」`, "ok"); });
+      UI.on(el, "click", "[data-go-edu]", () => PC.go("edu/score"));
+      UI.on(el, "click", "[data-writeback]", () => {
+        const done = list().filter(i => composite(i) != null);
+        if (!done.length) { toast("当前视角暂无已评定合成的实习成绩", "warn"); return; }
+        const ts = nowStr();
+        const byNo = new Map(DOMAIN.INTERN_SCORES.map(x => [x.no, x]));
+        done.forEach(i => {
+          const sc = composite(i);
+          const rec = {
+            no: i.no, name: i.name, cls: i.cls, dept: i.dept, major: i.major,
+            company: i.company, course: "岗位实习（顶岗）",
+            entScore: i.ent, schScore: i.sch, score: sc, grade: gradeOf(sc)[0],
+            ratio: `${evalCfg.ent}:${evalCfg.sch}`, syncedAt: ts
+          };
+          if (byNo.has(i.no)) Object.assign(byNo.get(i.no), rec);
+          else { DOMAIN.INTERN_SCORES.unshift(rec); byNo.set(i.no, rec); }
+          i.syncedEdu = true;
+          if (i.evalStatus === "已合成") i.evalStatus = "已归档";
+        });
+        STORE.log(ME, "实习总评回写教务成绩库", `${done.length} 人（比例 ${evalCfg.ent}:${evalCfg.sch}）`);
+        STORE.emit("intern:scoreSync", { count: DOMAIN.INTERN_SCORES.length });
+        toast(`已将 ${fmt(done.length)} 名学生实习总评成绩回写至教务科成绩管理`, "ok");
+        renderTop(); t.reload();
+      });
     }
   });
 
   // =========================================================
-  // 8. 就业去向（◐）
+  // 8. 就业去向（联动留用转正 Offer + 电子简历同步）
   // =========================================================
   const DEST_TYPES = [["直接就业", 58.6], ["升学（高职）", 34.1], ["参军入伍", 1.9], ["自主创业", 1.8], ["待就业", 3.6]];
   const GRADS = [];
@@ -1143,40 +1481,74 @@
         match: type === "直接就业" ? rg.chance(0.842) : type === "升学（高职）" ? rg.chance(0.9) : false, salary: type === "直接就业" ? rg.int(32, 52) * 100 : null, local: rg.chance(0.61), follow: rg.weighted([["已半年回访", 6], ["待一年回访", 3], ["失联", 1]]), time: `2026-0${rg.int(6, 8)}-${pad(rg.int(1, 28))}` });
     }
   })();
+  STORE.on("offer:retention", p => {
+    if (!p || !p.name) return;
+    const old = GRADS.find(g => g.no === p.no && g.source === "retention");
+    const rec = {
+      id: old ? old.id : "JY" + (2027001 + GRADS.length),
+      no: p.no || "2024010000", name: p.name, cls: p.cls || "24数控1班",
+      dept: p.dept || DEPT_NAMES[0], major: p.major || "数控技术应用",
+      type: "直接就业", unit: `${p.company || PERSONS.mentor.company}（实习留用转正）`,
+      match: true, salary: p.salary ? +p.salary : 5000,
+      local: !/深圳|东莞|惠州|广州/.test(p.company || ""),
+      follow: "留用转正已发", time: TODAY, source: "retention"
+    };
+    if (old) Object.assign(old, rec);
+    else GRADS.unshift(rec);
+  });
+  STORE.on("resume:sync", p => {
+    const no = p && p.no;
+    if (!no) return;
+    const stu = DATA.STUDENTS.find(s => s.no === no) || PERSONS.student;
+    if (GRADS.some(g => g.no === no && g.source === "resume")) return;
+    GRADS.unshift({
+      id: "JY" + (2027001 + GRADS.length),
+      no: stu.no, name: stu.name, cls: stu.cls, dept: stu.dept, major: stu.major || "数控技术应用",
+      type: "待就业", unit: "1+X 电子简历已同步双选平台",
+      match: true, salary: null, local: true, follow: "双选跟进中", time: TODAY, source: "resume"
+    });
+  });
   PC.page("intern/destination", {
     render(el, ctx) {
       const list = () => PC.scopeFilter(GRADS);
-      el.innerHTML = `${PC.header({ title: "就业去向", desc: "2026 届毕业生去向登记与跟踪回访（半年 / 一年），数据用于质量报告与职教数据上报", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
-        ${kpis([
-          { label: "就业率", value: SCHOOL.employmentRate, unit: "%", icon: "briefcase-4-line", foot: "含升学 · 2026 届" },
-          { label: "专业对口率", value: SCHOOL.matchRate, unit: "%", icon: "links-line" === "" ? "" : "checkbox-circle-line" },
+      el.innerHTML = `${PC.header({ title: "就业去向", desc: "毕业生去向登记与跟踪回访，实时汇入企业留用转正 Offer 与学生 1+X 双选简历同步记录", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
+        <div data-kpi></div>
+        <div class="card" data-tbl></div>`;
+      const renderKpi = () => {
+        const L = list();
+        const retN = L.filter(g => g.source === "retention").length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "就业率", value: SCHOOL.employmentRate, unit: "%", icon: "briefcase-4-line", foot: retN ? `含新增企业留用 ${retN} 人` : "含升学 · 2026 届" },
+          { label: "专业对口率", value: SCHOOL.matchRate, unit: "%", icon: "checkbox-circle-line" },
           { label: "升学占比", value: "34.1", unit: "%", icon: "graduation-cap-line", foot: "三二分段 / 高职高考" },
           { label: "本地就业", value: "61.3", unit: "%", icon: "map-pin-2-line", foot: "河源市内" },
-          { label: "待回访", value: list().filter(g => g.follow !== "已半年回访").length, unit: "人", icon: "phone-line", tone: "warn" }
-        ], 5)}
-        <div class="card" data-tbl></div>`;
+          { label: "待回访", value: L.filter(g => g.follow !== "已半年回访").length, unit: "人", icon: "phone-line", tone: "warn" }
+        ], 5);
+      };
+      renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 10, dataFn: list, selectable: true,
-        filters: [{ key: "q", placeholder: "姓名 / 单位", match: (r, v) => (r.name + r.unit + r.no).includes(v) }, { key: "type", label: "去向", type: "select", options: DEST_TYPES.map(x => x[0]), width: 130 }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }, { key: "follow", label: "回访", type: "select", options: ["已半年回访", "待一年回访", "失联"], width: 120 }],
+        filters: [{ key: "q", placeholder: "姓名 / 单位", match: (r, v) => (r.name + r.unit + r.no).includes(v) }, { key: "type", label: "去向", type: "select", options: DEST_TYPES.map(x => x[0]), width: 130 }, { key: "dept", label: "专业部", type: "select", options: DEPT_NAMES, width: 150 }, { key: "follow", label: "回访", type: "select", options: ["已半年回访", "待一年回访", "留用转正已发", "双选跟进中", "失联"], width: 130 }],
         batchActions: [{ text: "发起回访", icon: "phone-line", onClick: (rows, api) => { STORE.log(ME, "发起毕业生回访", rows.length + " 人"); toast(`已向 ${rows.length} 名毕业生推送回访问卷`, "ok"); api.clearSelection(); } }],
         columns: [
-          { title: "姓名", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>` }, { title: "班级", render: r => esc(r.cls) }, { title: "去向", render: r => tag(r.type, r.type === "待就业" ? "warn" : r.type === "直接就业" ? "brand" : "") },
-          { title: "单位 / 院校", render: r => `<span class="ellipsis" style="max-width:220px;display:inline-block;vertical-align:middle;">${esc(r.unit)}</span>` }, { title: "对口", render: r => r.type === "待就业" ? "—" : r.match ? tag("对口", "ok") : tag("不对口", "") },
-          { title: "月薪", align: "right", render: r => r.salary ? `<span class="num">¥${fmt(r.salary)}</span>` : "—" }, { title: "回访", render: r => tag(r.follow, r.follow === "失联" ? "danger" : r.follow === "已半年回访" ? "ok" : "accent") }, { title: "登记日期", render: r => `<span class="num">${r.time}</span>` }
+          { title: "姓名", render: r => `${esc(r.name)} <span class="muted">${r.no}</span>${r.source === "retention" ? " " + tag("留用", "ok") : r.source === "resume" ? " " + tag("简历同步", "brand") : ""}` }, { title: "班级", render: r => esc(r.cls) }, { title: "去向", render: r => tag(r.type, r.type === "待就业" ? "warn" : r.type === "直接就业" ? "brand" : "") },
+          { title: "单位 / 院校", render: r => `<span class="ellipsis" style="max-width:220px;display:inline-block;vertical-align:middle;">${esc(r.unit)}</span>` }, { title: "对口", render: r => r.type === "待就业" && !r.source ? "—" : r.match ? tag("对口", "ok") : tag("不对口", "") },
+          { title: "月薪", align: "right", render: r => r.salary ? `<span class="num">¥${fmt(r.salary)}</span>` : "—" }, { title: "回访", render: r => tag(r.follow, r.follow === "失联" ? "danger" : r.follow === "已半年回访" || r.follow === "留用转正已发" ? "ok" : "accent") }, { title: "登记日期", render: r => `<span class="num">${r.time}</span>` }
         ],
         onRowClick: g => drawer({
           title: `就业去向 · ${esc(g.name)}`, width: 560,
           body: `${desc([["学号", g.no], ["班级", esc(g.cls)], ["专业", esc(g.major), true], ["去向类型", tag(g.type, "brand")], ["专业对口", g.match ? "是" : "否"], ["单位 / 院校", esc(g.unit), true], ["月薪", g.salary ? "¥" + fmt(g.salary) : "—"], ["就业地", g.local ? "河源市内" : "市外"]])}
-            ${card("跟踪回访", timeline([{ time: g.time, text: "毕业去向登记（学生自主填报，班主任审核）", tone: "ok" }].concat(g.follow !== "待一年回访" ? [{ time: "2026-12-01", text: g.follow === "失联" ? "半年回访：电话未接通，短信未回复" : "半年回访：在岗稳定，对工作满意", tone: g.follow === "失联" ? "danger" : undefined }] : [])))}
+            ${card("跟踪回访", timeline([{ time: g.time, text: g.source === "retention" ? "企业 Web 端发起留用转正 Offer，自动写入就业去向" : g.source === "resume" ? "学生小程序同步 1+X 电子简历进入双选平台" : "毕业去向登记（学生自主填报，班主任审核）", tone: "ok" }].concat(g.follow !== "待一年回访" && !g.source ? [{ time: "2026-12-01", text: g.follow === "失联" ? "半年回访：电话未接通，短信未回复" : "半年回访：在岗稳定，对工作满意", tone: g.follow === "失联" ? "danger" : undefined }] : [])))}
             <div class="card mt12"><div class="card-hd"><h3>登记回访</h3></div><div class="card-bd">${form([{ key: "r", label: "回访结果", type: "select", options: ["在岗稳定", "已离职 · 再就业", "已离职 · 待就业", "继续升学", "未联系上"] }, { key: "n", label: "说明", type: "textarea", full: true }])}</div></div>`,
-          footer: [{ text: "取消" }, { text: "保存回访", type: "primary", onClick: d => { const v = d.body.querySelector("select").value; g.follow = v === "未联系上" ? "失联" : "已半年回访"; STORE.log(ME, "登记毕业生回访", `${g.name} ${v}`); toast("回访记录已保存", "ok"); t.reload(); } }]
+          footer: [{ text: "取消" }, { text: "保存回访", type: "primary", onClick: d => { const v = d.body.querySelector("select").value; g.follow = v === "未联系上" ? "失联" : "已半年回访"; STORE.log(ME, "登记毕业生回访", `${g.name} ${v}`); toast("回访记录已保存", "ok"); t.reload(); renderKpi(); } }]
         })
       });
       UI.on(el, "click", "[data-new]", () => {
         const f = [{ key: "name", label: "姓名", required: true }, { key: "no", label: "学号", required: true }, { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name.replace(/^24/, "23")) }, { key: "type", label: "去向类型", type: "select", options: DEST_TYPES.map(x => x[0]), required: true }, { key: "unit", label: "单位 / 院校", required: true, full: true }, { key: "match", label: "专业对口", type: "radio", options: ["是", "否"], value: "是" }, { key: "salary", label: "月薪（元）", type: "number" }];
-        drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); } }] });
+        drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); renderKpi(); } }] });
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出就业去向", ctx.scope.label, "成功", "身份证号、手机号已脱敏"); toast("已导出《2026 届毕业生去向表.xlsx》", "ok"); });
+      bindStore(el, ["offer:retention", "resume:sync"], () => { t.reload(); renderKpi(); });
     }
   });
 
