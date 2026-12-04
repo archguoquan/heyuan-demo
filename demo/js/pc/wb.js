@@ -17,6 +17,7 @@
       const A = PC.scopeFilter(DOMAIN.ALERTS);
       const todoAlerts = A.filter(a => a.status !== "closed");
       const pendLeaves = PC.scopeFilter(DOMAIN.LEAVES).filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending"));
+      const pendAdjusts = PC.scopeFilter(DOMAIN.ADJUSTS || []).filter(a => PC.perm && PC.perm.canApproveAdjust ? PC.perm.canApproveAdjust(a) : (a.status === "dept_pending" || a.status === "edu_pending"));
       const risks = PC.scopeFilter(DOMAIN.RISKS).filter(r => r.status === "todo");
       const n = PC.scopeNum;
       const curUser = (PC.persona && PC.persona().user) || PERSONS.officer.name;
@@ -68,6 +69,7 @@
         </div>`;
       const todos = [
         ...todoAlerts.filter(a => a.status === "todo").map(a => ({ ic: "alarm-warning-line", tone: a.level === "high" ? "danger" : "warn", t: a.title, s: `${a.source} · ${a.time.slice(5)}`, act: "去派发", fn: () => openAlert(a, ctx) })),
+        ...pendAdjusts.map(a => ({ ic: "exchange-line", tone: "warn", t: `调停课审批：${a.cls} · ${a.course}（${a.type}）`, s: `${a.applicant || a.teacher} · ${a.status === "dept_pending" ? "待专业部初审" : "待教务科终审"} · ${a.source}`, act: "去审批", fn: () => PC.go("edu/adjust", { id: a.id }) })),
         ...pendLeaves.map(l => ({ ic: "file-list-3-line", tone: "brand", t: `${l.name}（${l.cls}）${l.type} ${l.days} 天`, s: l.office === "pending" ? "超 3 天 · 待学生科审批" : "待班主任审批", act: "去审批", fn: () => PC.go("xg/leave", { id: l.id }) }))
       ].slice(0, 7);
       el.querySelector("[data-todo]").innerHTML = todos.length ? todos.map((x, i) => `<div class="todo-row"><span class="todo-ico ${x.tone}">${icon(x.ic)}</span><div class="grow"><div class="ellipsis">${esc(x.t)}</div><div class="muted" style="font-size:12px;">${esc(x.s)}</div></div><button class="btn sm" data-t="${i}">${x.act}</button></div>`).join("") : UI.empty("暂无待办");

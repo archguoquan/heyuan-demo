@@ -29,7 +29,7 @@
       { path: "xg/leave", title: "请假审批" }, { path: "xg/leave-stat", title: "请假统计" },
       { path: "xg/moral", title: "德育量化" }, { path: "xg/moral-stat", title: "德育统计" }, { path: "xg/reward", title: "奖惩处分" }] },
     { key: "edu", domain: "二、学生综合管理（第1项）", owner: "教务科×系部", title: "教学与师资", icon: "book-open-line", children: [
-      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" },
+      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" }] },
 
     { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
@@ -80,7 +80,7 @@
       { path: "dorm/return", title: "归寝考勤" }, { path: "dorm/best", title: "优秀宿舍" }] },
 
     { key: "edu", domain: "三、教学教务与实训", owner: "教务科×系部", title: "教学教务", icon: "book-open-line", children: [
-      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" },
+      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" },
       { path: "edu/cert", title: "1+X 证书", ext: true }, { path: "edu/contest", title: "技能竞赛", ext: true }] },
     { key: "lab", domain: "三、教学教务与实训", owner: "实训中心×系部", title: "实训管理", icon: "settings-5-line", ext: true, children: [
@@ -116,7 +116,7 @@
   const ALL_PERSONAS = [
     { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
-    { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
+    { key: "edu", label: "教务科（课程 / 课表 / 调停课 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（实习就业 / 新生报名）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
       { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
@@ -209,6 +209,16 @@
     },
     canAuditScore() {
       return !curPersona || !["ht", "teacher"].includes(curPersona.key);
+    },
+    canApproveAdjust(row) {
+      if (!curPersona) return true;
+      const k = curPersona.key;
+      if (k === "all" || k === "edu") return !row || row.status === "dept_pending" || row.status === "edu_pending";
+      if (k.startsWith("dept_")) return !row || (row.status === "dept_pending" && (!scope.dept || row.dept === scope.dept));
+      return false;
+    },
+    canFinalApproveAdjust() {
+      return !curPersona || curPersona.key === "all" || curPersona.key === "edu";
     },
     canCreateGroup() {
       return !curPersona || curPersona.key !== "ent_coop";

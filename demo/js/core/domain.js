@@ -145,6 +145,153 @@
 
   const INTERN_SCORES = []; // 实习考评一键回写教务成绩库
 
+  // ---------- 调停课管理共享数据（小程序 t-adjust ↔ PC edu/adjust ↔ 课表管理双向实时同步） ----------
+  // status: dept_pending(待专业部审核) | edu_pending(待教务科审核) | approved(已通过) | rejected(已驳回) | cancelled(已撤回)
+  const ADJ_DAYS = ["周一", "周二", "周三", "周四", "周五"];
+  const ADJ_BLOCKS = ["第 1-2 节", "第 3-4 节", "第 5-6 节", "第 7-8 节", "晚自习"];
+  const ADJUSTS = [
+    {
+      id: "TK2026120401", type: "调课", cls: P.student.cls, dept: P.student.dept,
+      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
+      week: 14, day: 2, block: 0, from: "第 14 周 周三 第 1-2 节",
+      toWeek: 14, toDay: 3, toBlock: 2, toRoom: "数控实训室 E101", subTeacher: "",
+      to: "第 14 周 周四 第 5-6 节 · 数控实训室 E101",
+      reason: "参加河源市技能竞赛数控赛项裁判工作协调会，已与教研组核对场地空闲。",
+      makeupPlan: "", source: "微信小程序", status: "edu_pending",
+      deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(0, 10, 15),
+      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 9, 24),
+      logs: [
+        { time: dt(0, 9, 24), text: `${P.headTeacher.name} 通过微信小程序提交调课申请（${P.student.cls} · 数控车削编程与加工）` },
+        { time: dt(0, 10, 15), text: "智能制造专业部主任 陈*国 初审通过：场地无冲突，转教务科终审", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120402", type: "代课", cls: P.student.cls, dept: P.student.dept,
+      course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
+      week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节",
+      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "崇德楼 305", subTeacher: "罗*辉",
+      to: "代课教师：罗*辉 · 崇德楼 305",
+      reason: "外出陪同学生参加市级职业院校技能抽测，已提前与罗*辉老师完成教案交接。",
+      makeupPlan: "", source: "微信小程序", status: "dept_pending",
+      deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 42),
+      logs: [
+        { time: dt(0, 13, 42), text: "陈*强 通过微信小程序提交代课申请，拟由罗*辉代授" }
+      ]
+    },
+    {
+      id: "TK2026120403", type: "停课", cls: P.student.cls, dept: P.student.dept,
+      course: "语文", teacher: "黄*婷", applicant: "黄*婷",
+      week: 14, day: 3, block: 0, from: "第 14 周 周四 第 1-2 节",
+      toWeek: 15, toDay: 2, toBlock: 3, toRoom: "崇德楼 204", subTeacher: "",
+      to: "停课（拟第 15 周周三 第 7-8 节补课）",
+      reason: "赴广州参加省中职公共基础课新课标专题教研培训。",
+      makeupPlan: "第 15 周周三 第 7-8 节在崇德楼 204 补课 2 课时", source: "PC 课表", status: "dept_pending",
+      deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 11, 8),
+      logs: [
+        { time: dt(0, 11, 8), text: "黄*婷 通过 PC 课表提交停课申请，附补课计划" }
+      ]
+    },
+    {
+      id: "TK2026120404", type: "调课", cls: "24汽修1班", dept: "交通旅游专业部",
+      course: "汽车发动机构造与维修", teacher: "邓*勇", applicant: "邓*勇",
+      week: 14, day: 3, block: 1, from: "第 14 周 周四 第 3-4 节",
+      toWeek: 14, toDay: 4, toBlock: 2, toRoom: "尚技楼 G103", subTeacher: "",
+      to: "第 14 周 周五 第 5-6 节 · 尚技楼 G103",
+      reason: "G103 汽车维修实训室上午进行举升机安全年检，调整至周五下午实训。",
+      makeupPlan: "", source: "微信小程序", status: "edu_pending",
+      deptReviewer: "邓*勇（交通旅游专业部）", deptAt: dt(0, 14, 20),
+      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 55),
+      logs: [
+        { time: dt(0, 13, 55), text: "邓*勇 提交调课申请（24汽修1班 · 汽车发动机构造与维修）" },
+        { time: dt(0, 14, 20), text: "交通旅游专业部初审通过，转教务科终审", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120301", type: "调课", cls: "24数控2班", dept: "智能制造专业部",
+      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
+      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节",
+      toWeek: 14, toDay: 2, toBlock: 1, toRoom: "数控实训室 E101", subTeacher: "",
+      to: "第 14 周 周三 第 3-4 节 · 数控实训室 E101",
+      reason: "参加河源市技能竞赛裁判培训，提前向教务科报备调课。",
+      makeupPlan: "", source: "微信小程序", status: "approved",
+      deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(2, 11, 20),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(2, 15, 10), rejectReason: "", time: dt(2, 9, 40),
+      logs: [
+        { time: dt(2, 9, 40), text: `${P.headTeacher.name} 通过微信小程序提交调课申请` },
+        { time: dt(2, 11, 20), text: "智能制造专业部初审通过", tone: "ok" },
+        { time: dt(2, 15, 10), text: "教务科终审通过，课表已自动更新并通知师生", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120202", type: "代课", cls: "25电商1班", dept: "商务管理专业部",
+      course: "直播营销实务", teacher: "罗*芬", applicant: "罗*芬",
+      week: 14, day: 0, block: 2, from: "第 14 周 周一 第 5-6 节",
+      toWeek: 14, toDay: 0, toBlock: 2, toRoom: "崇德楼 C105", subTeacher: "谢*雅",
+      to: "代课教师：谢*雅 · 崇德楼 C105",
+      reason: "赴合作企业回访顶岗实习学生，委托同专业部教师代课。",
+      makeupPlan: "", source: "PC 课表", status: "approved",
+      deptReviewer: "罗*芬（商务管理专业部）", deptAt: dt(3, 14, 10),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(3, 16, 5), rejectReason: "", time: dt(3, 10, 30),
+      logs: [
+        { time: dt(3, 10, 30), text: "罗*芬 提交代课申请（25电商1班 · 直播营销实务）" },
+        { time: dt(3, 14, 10), text: "商务管理专业部初审通过", tone: "ok" },
+        { time: dt(3, 16, 5), text: "教务科终审通过，已同步课表并推送班主任", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120103", type: "停课", cls: "25幼保1班", dept: "艺术教育专业部",
+      course: "乐理与视唱", teacher: "曾*强", applicant: "曾*强",
+      week: 13, day: 4, block: 2, from: "第 13 周 周五 第 5-6 节",
+      toWeek: 14, toDay: 1, toBlock: 3, toRoom: "明德楼 A402", subTeacher: "",
+      to: "停课（未附补课方案，已驳回）",
+      reason: "个人事务临时请假。",
+      makeupPlan: "", source: "微信小程序", status: "rejected",
+      deptReviewer: "艺术教育专业部", deptAt: dt(4, 10, 45),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(4, 14, 18), rejectReason: "停课须提前明确补课时间或安排同教研组代课教师，请补充后重新提交。", time: dt(4, 9, 12),
+      logs: [
+        { time: dt(4, 9, 12), text: "曾*强 通过微信小程序提交停课申请" },
+        { time: dt(4, 10, 45), text: "艺术教育专业部初审意见：建议改为代课或补充补课时间" },
+        { time: dt(4, 14, 18), text: "教务科驳回：停课须提前明确补课时间或安排代课教师", tone: "danger" }
+      ]
+    }
+  ];
+  const adjRng = makeRng(612);
+  const adjReasons = ["教师外出参加省赛裁判培训", "教师病假", "教学设备检修调整", "学校统一教研活动", "校企回访学生实习"];
+  const adjCourses = {
+    "智能制造专业部": ["机械制图", "数控铣削编程与加工", "电工电子技术"],
+    "电子信息专业部": ["电子电路基础", "单片机应用技术", "网络设备配置与管理"],
+    "交通旅游专业部": ["新能源汽车动力电池", "汽车底盘构造与维修", "中式烹调技艺"],
+    "商务管理专业部": ["电子商务基础", "网店运营", "基础会计"],
+    "艺术教育专业部": ["幼儿卫生保健", "美术基础", "服装结构制图"]
+  };
+  for (let i = 0; i < 7; i++) {
+    const c = adjRng.pick(CLASSES);
+    const tp = adjRng.pick(["调课", "代课", "停课"]);
+    const wk = 14 - Math.floor((i + 2) / 3);
+    const di = adjRng.int(0, 4), bi = adjRng.int(0, 3);
+    const toDi = (di + 1) % 5, toBi = (bi + 1) % 4;
+    const tName = maskName(genName(adjRng));
+    const subT = tp === "代课" ? maskName(genName(adjRng)) : "";
+    const course = adjRng.pick(adjCourses[c.dept] || ["语文", "数学"]);
+    const st = i === 0 ? "dept_pending" : "approved";
+    const tStr = dt(i + 2, 10, adjRng.int(10, 55));
+    ADJUSTS.push({
+      id: "TK202611" + String(28 - i).padStart(2, "0") + "0" + (i + 1),
+      type: tp, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
+      week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]}`,
+      toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: `崇德楼 ${adjRng.int(2, 5)}0${adjRng.int(1, 8)}`, subTeacher: subT,
+      to: tp === "停课" ? `停课（第 ${wk + 1} 周补课）` : tp === "代课" ? `代课教师：${subT}` : `第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]}`,
+      reason: adjRng.pick(adjReasons), makeupPlan: tp === "停课" ? `第 ${wk + 1} 周晚自习前补足 2 课时` : "",
+      source: i % 2 === 0 ? "微信小程序" : "教务登记", status: st,
+      deptReviewer: st === "approved" ? `${c.dept}主任` : "", deptAt: st === "approved" ? tStr : "",
+      eduReviewer: st === "approved" ? "教务科 · 吴*平" : "", eduAt: st === "approved" ? tStr : "",
+      rejectReason: "", time: tStr,
+      logs: st === "approved"
+        ? [{ time: tStr, text: `${tName} 提交${tp}申请（${c.name} · ${course}）` }, { time: tStr, text: "专业部与教务科审核通过，已同步更新课表", tone: "ok" }]
+        : [{ time: tStr, text: `${tName} 提交${tp}申请（${c.name} · ${course}），待专业部审核` }]
+    });
+  }
+
   // ---------- 门户与融媒 CMS 共享数据（对齐 www.hylgxx.net 实测结构，PC cms/* 编辑 → 官网 & 小程序 & 大屏实时同步） ----------
   const S = DATA.SCHOOL;
   const PORTAL = {
@@ -635,6 +782,6 @@
     }
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, PORTAL, SCREEN, IM };
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, ADJUSTS, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();

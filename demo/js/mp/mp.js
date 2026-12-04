@@ -1979,10 +1979,12 @@
     }
   });
   function keepTRepair(body) { if (S.tRepairForm) Object.assign(S.tRepairForm, { place: val(body, "place"), cat: val(body, "cat"), desc: val(body, "desc"), when: chipVal(body, "when") || S.tRepairForm.when }); }
+  const ADJ_ST_MP = { dept_pending: ["待专业部审核", "warn"], edu_pending: ["待教务科审核", "accent"], approved: ["已通过", "ok"], rejected: ["已驳回", "danger"], cancelled: ["已撤回", ""] };
+  const myAdjusts = () => (D.ADJUSTS || []).filter(a => a.applicant === HT.name || a.teacher === HT.name);
   page("t-timetable", {
-    title: "我的课表",
+    title: "我的课表", deps: /^course:adjust|^timetable:/,
     render: () => `<div class="mp-weeksw"><button data-act="wk" data-v="-1">${icon("arrow-left-s-line")}</button><b>第 ${S.ttWeek} 周</b>${S.ttWeek === SC.week ? tag("本周", "brand") : ""}<button data-act="wk" data-v="1">${icon("arrow-right-s-line")}</button></div>
-      <div class="mp-card flush">${weekGrid(TTT, S.ttWeek, true)}</div><div class="mp-card">${stats([[14, "本周课时"], [3, "任教班级"], [1, "调课"]])}</div>`,
+      <div class="mp-card flush">${weekGrid(TTT, S.ttWeek, true)}</div><div class="mp-card">${stats([[14, "本周课时"], [3, "任教班级"], [myAdjusts().filter(a => a.status === "approved").length, "已生效调课"]])}</div>`,
     acts: { wk(el) { S.ttWeek = Math.min(20, Math.max(1, S.ttWeek + +el.dataset.v)); refresh(); }, crs(el) { crsSheet(TTT, el.dataset.v, true); } }
   });
   const SCORE_ROWS = (() => { const r = DATA.makeRng(606); return CLS_STU.map((s, i) => ({ ...s, usual: r.int(70, 98), exam: i === 11 || i === 27 ? "" : r.int(52, 98) })); })();
@@ -2022,26 +2024,60 @@
     }
   });
   page("t-adjust", {
-    title: "调停课申请",
+    title: "调停课申请", deps: /^course:adjust/,
     render() {
       const myCourses = []; TTT.forEach((d, di) => d.forEach((c, bi) => { if (c && c.n !== "教研活动" && c.n !== "班会") myCourses.push([`${di}-${bi}`, `周${"一二三四五"[di]} ${BLOCKS[bi][0]} · ${c.n} · ${c.t}`]); }));
+      const subOpts = [["", "不指定（调课 / 停课无需选择）"], ...(D.IM && D.IM.allTeachers ? D.IM.allTeachers().filter(t => t.name !== HT.name).slice(0, 12).map(t => [t.name, `${t.name}（${t.dept}）`]) : [["陈*强", "陈*强（智能制造专业部）"], ["罗*辉", "罗*辉（智能制造专业部）"]])];
+      const list = myAdjusts();
       return `<div class="mp-form card">
           ${field("类型", chips("type", ["调课", "停课", "代课"], "调课"), true)}
           ${field("原课程", sel("from", myCourses, myCourses[0][0]), true)}
-          ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课无需填写")}
+          ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课可填写拟补课时间")}
+          ${field("代课教师", sel("sub", subOpts, ""), false, "选择「代课」时必填")}
           ${field("原因", `<textarea class="mp-input ta" name="reason" placeholder="请填写调停课原因"></textarea>`, true)}
         </div>
-        ${sec("申请记录", cells(S.adjusts.map(a => ({ icon: "swap-line", t: `${esc(a.type)} · ${esc(a.course)}`, s: `${esc(a.from)} → ${esc(a.to)}`, r: tag(a.status, a.status === "已通过" ? "ok" : "warn") }))), "", "card")}`;
+        ${sec(`申请记录（${list.length} 条 · 与 PC 后台实时同步）`, list.length ? cells(list.map(a => {
+          const stI = ADJ_ST_MP[a.status] || [a.status, "warn"];
+          return {
+            icon: "swap-line",
+            t: `${esc(a.type)} · ${esc(a.course)} · ${esc(a.cls || "")}`,
+            s: `${esc(a.from)} → ${esc(a.to)}${a.rejectReason ? ` · 驳回：${esc(a.rejectReason)}` : ""}`,
+            r: tag(stI[0], stI[1])
+          };
+        })) : empty("暂无调停课记录"), "", "card")}`;
     },
-    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交教务科审核</button>`,
+    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交专业部 / 教务科审核</button>`,
     acts: {
       submit(el, p, body) {
         const reason = val(body, "reason"); if (!reason) return toast("请填写原因", "warn");
         const [di, bi] = val(body, "from").split("-").map(Number); const c = TTT[di][bi]; const type = chipVal(body, "type");
-        const a = { id: "TK" + seq(), type, course: `${c.n} · ${c.t}`, from: `周${"一二三四五"[di]} ${BLOCKS[bi][0]}`, to: type === "停课" ? "停课" : `${val(body, "d").slice(5)} ${val(body, "b")}`, reason, status: "待教务审核" };
-        S.adjusts.unshift(a); audit("提交调停课申请", a.course);
-        emit("course:adjust", { adjust: a, teacher: HT.name }, "调停课申请", `${a.type} · ${a.course} · ${a.from} → ${a.to}`, [pcT("教学教务 / 课表导入", "edu/timetable")]);
-        toast("已提交"); refresh();
+        const subT = val(body, "sub");
+        if (type === "代课" && !subT) return toast("请选择代课教师", "warn");
+        const dStr = val(body, "d"), bStr = val(body, "b");
+        const toDi = Math.max(0, Math.min(4, new Date(dStr).getDay() - 1));
+        const toBi = Math.max(0, PERIODS.indexOf(bStr));
+        const clsName = c.t || HT.cls;
+        const clsObj = DATA.CLASSES.find(x => x.name === clsName);
+        const nowT = now();
+        const toTxt = type === "停课"
+          ? `停课（拟 ${dStr.slice(5)} ${bStr} 补课）`
+          : type === "代课"
+            ? `代课教师：${subT} · ${c.r || "本班教室"}`
+            : `${dStr.slice(5)} 周${WD(dStr)} ${bStr}`;
+        const a = {
+          id: "TK2026" + seq(), type, cls: clsName, dept: (clsObj && clsObj.dept) || HT.dept,
+          course: c.n, teacher: HT.name, applicant: HT.name,
+          week: SC.week, day: di, block: bi,
+          from: `第 ${SC.week} 周 周${"一二三四五"[di]} ${BLOCKS[bi][0]}`,
+          toWeek: SC.week, toDay: toDi, toBlock: toBi, toRoom: c.r || "崇德楼 305", subTeacher: subT || "",
+          to: toTxt, reason, makeupPlan: type === "停课" ? `拟 ${dStr.slice(5)} ${bStr} 补课` : "",
+          source: "微信小程序", status: "dept_pending",
+          deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: nowT,
+          logs: [{ time: nowT, text: `${HT.name} 通过微信小程序提交${type}申请（${clsName} · ${c.n}）` }]
+        };
+        D.ADJUSTS.unshift(a); audit("提交调停课申请", `${a.cls} ${a.course}`);
+        emit("course:adjust", { adjust: a, action: "submit", teacher: HT.name }, "调停课申请", `${a.type} · ${a.cls} ${a.course} · ${a.from} → ${a.to}`, [pcT("教学教务 / 调停课管理", "edu/adjust")]);
+        toast("已提交审核，PC 调停课管理已同步"); refresh();
       }
     }
   });
@@ -3021,7 +3057,16 @@
   STORE.on("app:add", appWatch);
   STORE.on("app:update", appWatch);
   STORE.on("agreement:sign", agreeWatch);
+  STORE.on("course:adjust", p => {
+    if (selfEmit || !p || !p.adjust) return;
+    const a = p.adjust;
+    if (a.applicant === HT.name || a.teacher === HT.name) {
+      const lb = (ADJ_ST_MP[a.status] || [a.status])[0];
+      msg("teacher", "approve", `调停课审批结果：${lb}`, `${a.type} · ${a.cls} ${a.course}（${a.from} → ${a.to}）${a.rejectReason ? " · 驳回理由：" + a.rejectReason : ""}`, "t-adjust");
+    }
+  });
   const EXT = {
+    "course:adjust": p => p.adjust && [`调停课状态更新`, `${p.adjust.id} · ${p.adjust.cls || ""} ${p.adjust.course} · ${(ADJ_ST_MP[p.adjust.status] || [p.adjust.status])[0]}`],
     "leave:update": p => p.leave && [`假条状态更新`, `${p.leave.id} · ${p.leave.name} · ${leaveState(p.leave)[0]}`],
     "risk:update": p => p.risk && [`实习风险处置`, `${p.risk.name} · ${p.risk.status === "closed" ? "已结案" : p.risk.status === "doing" ? "跟进中" : "待处置"}`],
     "repair:update": p => p.order && [`报修工单更新`, `${p.order.id} · ${p.order.status}`],

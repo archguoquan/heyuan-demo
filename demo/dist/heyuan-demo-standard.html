@@ -6099,6 +6099,153 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   const INTERN_SCORES = []; // 实习考评一键回写教务成绩库
 
+  // ---------- 调停课管理共享数据（小程序 t-adjust ↔ PC edu/adjust ↔ 课表管理双向实时同步） ----------
+  // status: dept_pending(待专业部审核) | edu_pending(待教务科审核) | approved(已通过) | rejected(已驳回) | cancelled(已撤回)
+  const ADJ_DAYS = ["周一", "周二", "周三", "周四", "周五"];
+  const ADJ_BLOCKS = ["第 1-2 节", "第 3-4 节", "第 5-6 节", "第 7-8 节", "晚自习"];
+  const ADJUSTS = [
+    {
+      id: "TK2026120401", type: "调课", cls: P.student.cls, dept: P.student.dept,
+      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
+      week: 14, day: 2, block: 0, from: "第 14 周 周三 第 1-2 节",
+      toWeek: 14, toDay: 3, toBlock: 2, toRoom: "数控实训室 E101", subTeacher: "",
+      to: "第 14 周 周四 第 5-6 节 · 数控实训室 E101",
+      reason: "参加河源市技能竞赛数控赛项裁判工作协调会，已与教研组核对场地空闲。",
+      makeupPlan: "", source: "微信小程序", status: "edu_pending",
+      deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(0, 10, 15),
+      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 9, 24),
+      logs: [
+        { time: dt(0, 9, 24), text: `${P.headTeacher.name} 通过微信小程序提交调课申请（${P.student.cls} · 数控车削编程与加工）` },
+        { time: dt(0, 10, 15), text: "智能制造专业部主任 陈*国 初审通过：场地无冲突，转教务科终审", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120402", type: "代课", cls: P.student.cls, dept: P.student.dept,
+      course: "CAD/CAM 应用", teacher: "陈*强", applicant: "陈*强",
+      week: 14, day: 4, block: 1, from: "第 14 周 周五 第 3-4 节",
+      toWeek: 14, toDay: 4, toBlock: 1, toRoom: "崇德楼 305", subTeacher: "罗*辉",
+      to: "代课教师：罗*辉 · 崇德楼 305",
+      reason: "外出陪同学生参加市级职业院校技能抽测，已提前与罗*辉老师完成教案交接。",
+      makeupPlan: "", source: "微信小程序", status: "dept_pending",
+      deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 42),
+      logs: [
+        { time: dt(0, 13, 42), text: "陈*强 通过微信小程序提交代课申请，拟由罗*辉代授" }
+      ]
+    },
+    {
+      id: "TK2026120403", type: "停课", cls: P.student.cls, dept: P.student.dept,
+      course: "语文", teacher: "黄*婷", applicant: "黄*婷",
+      week: 14, day: 3, block: 0, from: "第 14 周 周四 第 1-2 节",
+      toWeek: 15, toDay: 2, toBlock: 3, toRoom: "崇德楼 204", subTeacher: "",
+      to: "停课（拟第 15 周周三 第 7-8 节补课）",
+      reason: "赴广州参加省中职公共基础课新课标专题教研培训。",
+      makeupPlan: "第 15 周周三 第 7-8 节在崇德楼 204 补课 2 课时", source: "PC 课表", status: "dept_pending",
+      deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 11, 8),
+      logs: [
+        { time: dt(0, 11, 8), text: "黄*婷 通过 PC 课表提交停课申请，附补课计划" }
+      ]
+    },
+    {
+      id: "TK2026120404", type: "调课", cls: "24汽修1班", dept: "交通旅游专业部",
+      course: "汽车发动机构造与维修", teacher: "邓*勇", applicant: "邓*勇",
+      week: 14, day: 3, block: 1, from: "第 14 周 周四 第 3-4 节",
+      toWeek: 14, toDay: 4, toBlock: 2, toRoom: "尚技楼 G103", subTeacher: "",
+      to: "第 14 周 周五 第 5-6 节 · 尚技楼 G103",
+      reason: "G103 汽车维修实训室上午进行举升机安全年检，调整至周五下午实训。",
+      makeupPlan: "", source: "微信小程序", status: "edu_pending",
+      deptReviewer: "邓*勇（交通旅游专业部）", deptAt: dt(0, 14, 20),
+      eduReviewer: "", eduAt: "", rejectReason: "", time: dt(0, 13, 55),
+      logs: [
+        { time: dt(0, 13, 55), text: "邓*勇 提交调课申请（24汽修1班 · 汽车发动机构造与维修）" },
+        { time: dt(0, 14, 20), text: "交通旅游专业部初审通过，转教务科终审", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120301", type: "调课", cls: "24数控2班", dept: "智能制造专业部",
+      course: "数控车削编程与加工", teacher: P.headTeacher.name, applicant: P.headTeacher.name,
+      week: 14, day: 1, block: 0, from: "第 14 周 周二 第 1-2 节",
+      toWeek: 14, toDay: 2, toBlock: 1, toRoom: "数控实训室 E101", subTeacher: "",
+      to: "第 14 周 周三 第 3-4 节 · 数控实训室 E101",
+      reason: "参加河源市技能竞赛裁判培训，提前向教务科报备调课。",
+      makeupPlan: "", source: "微信小程序", status: "approved",
+      deptReviewer: "陈*国（智能制造专业部）", deptAt: dt(2, 11, 20),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(2, 15, 10), rejectReason: "", time: dt(2, 9, 40),
+      logs: [
+        { time: dt(2, 9, 40), text: `${P.headTeacher.name} 通过微信小程序提交调课申请` },
+        { time: dt(2, 11, 20), text: "智能制造专业部初审通过", tone: "ok" },
+        { time: dt(2, 15, 10), text: "教务科终审通过，课表已自动更新并通知师生", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120202", type: "代课", cls: "25电商1班", dept: "商务管理专业部",
+      course: "直播营销实务", teacher: "罗*芬", applicant: "罗*芬",
+      week: 14, day: 0, block: 2, from: "第 14 周 周一 第 5-6 节",
+      toWeek: 14, toDay: 0, toBlock: 2, toRoom: "崇德楼 C105", subTeacher: "谢*雅",
+      to: "代课教师：谢*雅 · 崇德楼 C105",
+      reason: "赴合作企业回访顶岗实习学生，委托同专业部教师代课。",
+      makeupPlan: "", source: "PC 课表", status: "approved",
+      deptReviewer: "罗*芬（商务管理专业部）", deptAt: dt(3, 14, 10),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(3, 16, 5), rejectReason: "", time: dt(3, 10, 30),
+      logs: [
+        { time: dt(3, 10, 30), text: "罗*芬 提交代课申请（25电商1班 · 直播营销实务）" },
+        { time: dt(3, 14, 10), text: "商务管理专业部初审通过", tone: "ok" },
+        { time: dt(3, 16, 5), text: "教务科终审通过，已同步课表并推送班主任", tone: "ok" }
+      ]
+    },
+    {
+      id: "TK2026120103", type: "停课", cls: "25幼保1班", dept: "艺术教育专业部",
+      course: "乐理与视唱", teacher: "曾*强", applicant: "曾*强",
+      week: 13, day: 4, block: 2, from: "第 13 周 周五 第 5-6 节",
+      toWeek: 14, toDay: 1, toBlock: 3, toRoom: "明德楼 A402", subTeacher: "",
+      to: "停课（未附补课方案，已驳回）",
+      reason: "个人事务临时请假。",
+      makeupPlan: "", source: "微信小程序", status: "rejected",
+      deptReviewer: "艺术教育专业部", deptAt: dt(4, 10, 45),
+      eduReviewer: "教务科 · 吴*平", eduAt: dt(4, 14, 18), rejectReason: "停课须提前明确补课时间或安排同教研组代课教师，请补充后重新提交。", time: dt(4, 9, 12),
+      logs: [
+        { time: dt(4, 9, 12), text: "曾*强 通过微信小程序提交停课申请" },
+        { time: dt(4, 10, 45), text: "艺术教育专业部初审意见：建议改为代课或补充补课时间" },
+        { time: dt(4, 14, 18), text: "教务科驳回：停课须提前明确补课时间或安排代课教师", tone: "danger" }
+      ]
+    }
+  ];
+  const adjRng = makeRng(612);
+  const adjReasons = ["教师外出参加省赛裁判培训", "教师病假", "教学设备检修调整", "学校统一教研活动", "校企回访学生实习"];
+  const adjCourses = {
+    "智能制造专业部": ["机械制图", "数控铣削编程与加工", "电工电子技术"],
+    "电子信息专业部": ["电子电路基础", "单片机应用技术", "网络设备配置与管理"],
+    "交通旅游专业部": ["新能源汽车动力电池", "汽车底盘构造与维修", "中式烹调技艺"],
+    "商务管理专业部": ["电子商务基础", "网店运营", "基础会计"],
+    "艺术教育专业部": ["幼儿卫生保健", "美术基础", "服装结构制图"]
+  };
+  for (let i = 0; i < 7; i++) {
+    const c = adjRng.pick(CLASSES);
+    const tp = adjRng.pick(["调课", "代课", "停课"]);
+    const wk = 14 - Math.floor((i + 2) / 3);
+    const di = adjRng.int(0, 4), bi = adjRng.int(0, 3);
+    const toDi = (di + 1) % 5, toBi = (bi + 1) % 4;
+    const tName = maskName(genName(adjRng));
+    const subT = tp === "代课" ? maskName(genName(adjRng)) : "";
+    const course = adjRng.pick(adjCourses[c.dept] || ["语文", "数学"]);
+    const st = i === 0 ? "dept_pending" : "approved";
+    const tStr = dt(i + 2, 10, adjRng.int(10, 55));
+    ADJUSTS.push({
+      id: "TK202611" + String(28 - i).padStart(2, "0") + "0" + (i + 1),
+      type: tp, cls: c.name, dept: c.dept, course, teacher: tName, applicant: tName,
+      week: wk, day: di, block: bi, from: `第 ${wk} 周 ${ADJ_DAYS[di]} ${ADJ_BLOCKS[bi]}`,
+      toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: `崇德楼 ${adjRng.int(2, 5)}0${adjRng.int(1, 8)}`, subTeacher: subT,
+      to: tp === "停课" ? `停课（第 ${wk + 1} 周补课）` : tp === "代课" ? `代课教师：${subT}` : `第 ${wk} 周 ${ADJ_DAYS[toDi]} ${ADJ_BLOCKS[toBi]}`,
+      reason: adjRng.pick(adjReasons), makeupPlan: tp === "停课" ? `第 ${wk + 1} 周晚自习前补足 2 课时` : "",
+      source: i % 2 === 0 ? "微信小程序" : "教务登记", status: st,
+      deptReviewer: st === "approved" ? `${c.dept}主任` : "", deptAt: st === "approved" ? tStr : "",
+      eduReviewer: st === "approved" ? "教务科 · 吴*平" : "", eduAt: st === "approved" ? tStr : "",
+      rejectReason: "", time: tStr,
+      logs: st === "approved"
+        ? [{ time: tStr, text: `${tName} 提交${tp}申请（${c.name} · ${course}）` }, { time: tStr, text: "专业部与教务科审核通过，已同步更新课表", tone: "ok" }]
+        : [{ time: tStr, text: `${tName} 提交${tp}申请（${c.name} · ${course}），待专业部审核` }]
+    });
+  }
+
   // ---------- 门户与融媒 CMS 共享数据（对齐 www.hylgxx.net 实测结构，PC cms/* 编辑 → 官网 & 小程序 & 大屏实时同步） ----------
   const S = DATA.SCHOOL;
   const PORTAL = {
@@ -6589,7 +6736,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, PORTAL, SCREEN, IM };
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, ADJUSTS, PORTAL, SCREEN, IM };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();
 
@@ -9068,10 +9215,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
   function keepTRepair(body) { if (S.tRepairForm) Object.assign(S.tRepairForm, { place: val(body, "place"), cat: val(body, "cat"), desc: val(body, "desc"), when: chipVal(body, "when") || S.tRepairForm.when }); }
+  const ADJ_ST_MP = { dept_pending: ["待专业部审核", "warn"], edu_pending: ["待教务科审核", "accent"], approved: ["已通过", "ok"], rejected: ["已驳回", "danger"], cancelled: ["已撤回", ""] };
+  const myAdjusts = () => (D.ADJUSTS || []).filter(a => a.applicant === HT.name || a.teacher === HT.name);
   page("t-timetable", {
-    title: "我的课表",
+    title: "我的课表", deps: /^course:adjust|^timetable:/,
     render: () => `<div class="mp-weeksw"><button data-act="wk" data-v="-1">${icon("arrow-left-s-line")}</button><b>第 ${S.ttWeek} 周</b>${S.ttWeek === SC.week ? tag("本周", "brand") : ""}<button data-act="wk" data-v="1">${icon("arrow-right-s-line")}</button></div>
-      <div class="mp-card flush">${weekGrid(TTT, S.ttWeek, true)}</div><div class="mp-card">${stats([[14, "本周课时"], [3, "任教班级"], [1, "调课"]])}</div>`,
+      <div class="mp-card flush">${weekGrid(TTT, S.ttWeek, true)}</div><div class="mp-card">${stats([[14, "本周课时"], [3, "任教班级"], [myAdjusts().filter(a => a.status === "approved").length, "已生效调课"]])}</div>`,
     acts: { wk(el) { S.ttWeek = Math.min(20, Math.max(1, S.ttWeek + +el.dataset.v)); refresh(); }, crs(el) { crsSheet(TTT, el.dataset.v, true); } }
   });
   const SCORE_ROWS = (() => { const r = DATA.makeRng(606); return CLS_STU.map((s, i) => ({ ...s, usual: r.int(70, 98), exam: i === 11 || i === 27 ? "" : r.int(52, 98) })); })();
@@ -9111,26 +9260,60 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
   });
   page("t-adjust", {
-    title: "调停课申请",
+    title: "调停课申请", deps: /^course:adjust/,
     render() {
       const myCourses = []; TTT.forEach((d, di) => d.forEach((c, bi) => { if (c && c.n !== "教研活动" && c.n !== "班会") myCourses.push([`${di}-${bi}`, `周${"一二三四五"[di]} ${BLOCKS[bi][0]} · ${c.n} · ${c.t}`]); }));
+      const subOpts = [["", "不指定（调课 / 停课无需选择）"], ...(D.IM && D.IM.allTeachers ? D.IM.allTeachers().filter(t => t.name !== HT.name).slice(0, 12).map(t => [t.name, `${t.name}（${t.dept}）`]) : [["陈*强", "陈*强（智能制造专业部）"], ["罗*辉", "罗*辉（智能制造专业部）"]])];
+      const list = myAdjusts();
       return `<div class="mp-form card">
           ${field("类型", chips("type", ["调课", "停课", "代课"], "调课"), true)}
           ${field("原课程", sel("from", myCourses, myCourses[0][0]), true)}
-          ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课无需填写")}
+          ${field("调整到", `<div class="mp-dt">${sel("d", LAB_DATES.map(d => [d, `${d.slice(5)} 周${WD(d)}`]), LAB_DATES[1])}${sel("b", PERIODS, PERIODS[2])}</div>`, false, "停课可填写拟补课时间")}
+          ${field("代课教师", sel("sub", subOpts, ""), false, "选择「代课」时必填")}
           ${field("原因", `<textarea class="mp-input ta" name="reason" placeholder="请填写调停课原因"></textarea>`, true)}
         </div>
-        ${sec("申请记录", cells(S.adjusts.map(a => ({ icon: "swap-line", t: `${esc(a.type)} · ${esc(a.course)}`, s: `${esc(a.from)} → ${esc(a.to)}`, r: tag(a.status, a.status === "已通过" ? "ok" : "warn") }))), "", "card")}`;
+        ${sec(`申请记录（${list.length} 条 · 与 PC 后台实时同步）`, list.length ? cells(list.map(a => {
+          const stI = ADJ_ST_MP[a.status] || [a.status, "warn"];
+          return {
+            icon: "swap-line",
+            t: `${esc(a.type)} · ${esc(a.course)} · ${esc(a.cls || "")}`,
+            s: `${esc(a.from)} → ${esc(a.to)}${a.rejectReason ? ` · 驳回：${esc(a.rejectReason)}` : ""}`,
+            r: tag(stI[0], stI[1])
+          };
+        })) : empty("暂无调停课记录"), "", "card")}`;
     },
-    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交教务科审核</button>`,
+    foot: () => `<button class="mp-btn primary lg block" data-act="submit">提交专业部 / 教务科审核</button>`,
     acts: {
       submit(el, p, body) {
         const reason = val(body, "reason"); if (!reason) return toast("请填写原因", "warn");
         const [di, bi] = val(body, "from").split("-").map(Number); const c = TTT[di][bi]; const type = chipVal(body, "type");
-        const a = { id: "TK" + seq(), type, course: `${c.n} · ${c.t}`, from: `周${"一二三四五"[di]} ${BLOCKS[bi][0]}`, to: type === "停课" ? "停课" : `${val(body, "d").slice(5)} ${val(body, "b")}`, reason, status: "待教务审核" };
-        S.adjusts.unshift(a); audit("提交调停课申请", a.course);
-        emit("course:adjust", { adjust: a, teacher: HT.name }, "调停课申请", `${a.type} · ${a.course} · ${a.from} → ${a.to}`, [pcT("教学教务 / 课表导入", "edu/timetable")]);
-        toast("已提交"); refresh();
+        const subT = val(body, "sub");
+        if (type === "代课" && !subT) return toast("请选择代课教师", "warn");
+        const dStr = val(body, "d"), bStr = val(body, "b");
+        const toDi = Math.max(0, Math.min(4, new Date(dStr).getDay() - 1));
+        const toBi = Math.max(0, PERIODS.indexOf(bStr));
+        const clsName = c.t || HT.cls;
+        const clsObj = DATA.CLASSES.find(x => x.name === clsName);
+        const nowT = now();
+        const toTxt = type === "停课"
+          ? `停课（拟 ${dStr.slice(5)} ${bStr} 补课）`
+          : type === "代课"
+            ? `代课教师：${subT} · ${c.r || "本班教室"}`
+            : `${dStr.slice(5)} 周${WD(dStr)} ${bStr}`;
+        const a = {
+          id: "TK2026" + seq(), type, cls: clsName, dept: (clsObj && clsObj.dept) || HT.dept,
+          course: c.n, teacher: HT.name, applicant: HT.name,
+          week: SC.week, day: di, block: bi,
+          from: `第 ${SC.week} 周 周${"一二三四五"[di]} ${BLOCKS[bi][0]}`,
+          toWeek: SC.week, toDay: toDi, toBlock: toBi, toRoom: c.r || "崇德楼 305", subTeacher: subT || "",
+          to: toTxt, reason, makeupPlan: type === "停课" ? `拟 ${dStr.slice(5)} ${bStr} 补课` : "",
+          source: "微信小程序", status: "dept_pending",
+          deptReviewer: "", deptAt: "", eduReviewer: "", eduAt: "", rejectReason: "", time: nowT,
+          logs: [{ time: nowT, text: `${HT.name} 通过微信小程序提交${type}申请（${clsName} · ${c.n}）` }]
+        };
+        D.ADJUSTS.unshift(a); audit("提交调停课申请", `${a.cls} ${a.course}`);
+        emit("course:adjust", { adjust: a, action: "submit", teacher: HT.name }, "调停课申请", `${a.type} · ${a.cls} ${a.course} · ${a.from} → ${a.to}`, [pcT("教学教务 / 调停课管理", "edu/adjust")]);
+        toast("已提交审核，PC 调停课管理已同步"); refresh();
       }
     }
   });
@@ -10110,7 +10293,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   STORE.on("app:add", appWatch);
   STORE.on("app:update", appWatch);
   STORE.on("agreement:sign", agreeWatch);
+  STORE.on("course:adjust", p => {
+    if (selfEmit || !p || !p.adjust) return;
+    const a = p.adjust;
+    if (a.applicant === HT.name || a.teacher === HT.name) {
+      const lb = (ADJ_ST_MP[a.status] || [a.status])[0];
+      msg("teacher", "approve", `调停课审批结果：${lb}`, `${a.type} · ${a.cls} ${a.course}（${a.from} → ${a.to}）${a.rejectReason ? " · 驳回理由：" + a.rejectReason : ""}`, "t-adjust");
+    }
+  });
   const EXT = {
+    "course:adjust": p => p.adjust && [`调停课状态更新`, `${p.adjust.id} · ${p.adjust.cls || ""} ${p.adjust.course} · ${(ADJ_ST_MP[p.adjust.status] || [p.adjust.status])[0]}`],
     "leave:update": p => p.leave && [`假条状态更新`, `${p.leave.id} · ${p.leave.name} · ${leaveState(p.leave)[0]}`],
     "risk:update": p => p.risk && [`实习风险处置`, `${p.risk.name} · ${p.risk.status === "closed" ? "已结案" : p.risk.status === "doing" ? "跟进中" : "待处置"}`],
     "repair:update": p => p.order && [`报修工单更新`, `${p.order.id} · ${p.order.status}`],
@@ -10243,7 +10435,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "xg/leave", title: "请假审批" }, { path: "xg/leave-stat", title: "请假统计" },
       { path: "xg/moral", title: "德育量化" }, { path: "xg/moral-stat", title: "德育统计" }, { path: "xg/reward", title: "奖惩处分" }] },
     { key: "edu", domain: "二、学生综合管理（第1项）", owner: "教务科×系部", title: "教学与师资", icon: "book-open-line", children: [
-      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" },
+      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" }] },
 
     { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
@@ -10294,7 +10486,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "dorm/return", title: "归寝考勤" }, { path: "dorm/best", title: "优秀宿舍" }] },
 
     { key: "edu", domain: "三、教学教务与实训", owner: "教务科×系部", title: "教学教务", icon: "book-open-line", children: [
-      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/score", title: "成绩管理" },
+      { path: "edu/course", title: "课程管理" }, { path: "edu/timetable", title: "课表管理" }, { path: "edu/adjust", title: "调停课管理" }, { path: "edu/score", title: "成绩管理" },
       { path: "edu/teacher", title: "教师管理" }, { path: "edu/eval", title: "教学评价" },
       { path: "edu/cert", title: "1+X 证书", ext: true }, { path: "edu/contest", title: "技能竞赛", ext: true }] },
     { key: "lab", domain: "三、教学教务与实训", owner: "实训中心×系部", title: "实训管理", icon: "settings-5-line", ext: true, children: [
@@ -10330,7 +10522,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const ALL_PERSONAS = [
     { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
-    { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
+    { key: "edu", label: "教务科（课程 / 课表 / 调停课 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
     { key: "zjc", label: "招生就业科（实习就业 / 新生报名）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
       { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
@@ -10423,6 +10615,16 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     },
     canAuditScore() {
       return !curPersona || !["ht", "teacher"].includes(curPersona.key);
+    },
+    canApproveAdjust(row) {
+      if (!curPersona) return true;
+      const k = curPersona.key;
+      if (k === "all" || k === "edu") return !row || row.status === "dept_pending" || row.status === "edu_pending";
+      if (k.startsWith("dept_")) return !row || (row.status === "dept_pending" && (!scope.dept || row.dept === scope.dept));
+      return false;
+    },
+    canFinalApproveAdjust() {
+      return !curPersona || curPersona.key === "all" || curPersona.key === "edu";
     },
     canCreateGroup() {
       return !curPersona || curPersona.key !== "ent_coop";
@@ -10791,6 +10993,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const A = PC.scopeFilter(DOMAIN.ALERTS);
       const todoAlerts = A.filter(a => a.status !== "closed");
       const pendLeaves = PC.scopeFilter(DOMAIN.LEAVES).filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending"));
+      const pendAdjusts = PC.scopeFilter(DOMAIN.ADJUSTS || []).filter(a => PC.perm && PC.perm.canApproveAdjust ? PC.perm.canApproveAdjust(a) : (a.status === "dept_pending" || a.status === "edu_pending"));
       const risks = PC.scopeFilter(DOMAIN.RISKS).filter(r => r.status === "todo");
       const n = PC.scopeNum;
       const curUser = (PC.persona && PC.persona().user) || PERSONS.officer.name;
@@ -10842,6 +11045,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         </div>`;
       const todos = [
         ...todoAlerts.filter(a => a.status === "todo").map(a => ({ ic: "alarm-warning-line", tone: a.level === "high" ? "danger" : "warn", t: a.title, s: `${a.source} · ${a.time.slice(5)}`, act: "去派发", fn: () => openAlert(a, ctx) })),
+        ...pendAdjusts.map(a => ({ ic: "exchange-line", tone: "warn", t: `调停课审批：${a.cls} · ${a.course}（${a.type}）`, s: `${a.applicant || a.teacher} · ${a.status === "dept_pending" ? "待专业部初审" : "待教务科终审"} · ${a.source}`, act: "去审批", fn: () => PC.go("edu/adjust", { id: a.id }) })),
         ...pendLeaves.map(l => ({ ic: "file-list-3-line", tone: "brand", t: `${l.name}（${l.cls}）${l.type} ${l.days} 天`, s: l.office === "pending" ? "超 3 天 · 待学生科审批" : "待班主任审批", act: "去审批", fn: () => PC.go("xg/leave", { id: l.id }) }))
       ].slice(0, 7);
       el.querySelector("[data-todo]").innerHTML = todos.length ? todos.map((x, i) => `<div class="todo-row"><span class="todo-ico ${x.tone}">${icon(x.ic)}</span><div class="grow"><div class="ellipsis">${esc(x.t)}</div><div class="muted" style="font-size:12px;">${esc(x.s)}</div></div><button class="btn sm" data-t="${i}">${x.act}</button></div>`).join("") : UI.empty("暂无待办");
@@ -16273,7 +16477,259 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
   const cellOf = (cls, week, d, b) => TT_OVERRIDE[`${cls}|${week}|${d}|${b}`] || timetable(cls)[d][b];
   const IMPORTS = (() => { const rng = makeRng(611); const out = []; for (let i = 0; i < 14; i++) out.push({ id: "DR" + (2026120 - i), time: fmtDate(daysAgo(i * 7 + rng.int(0, 3), 9, rng.int(0, 59)), true), source: i % 4 === 3 ? "Excel 模板" : "正方教务系统", term: i < 12 ? SCHOOL.term : "2025–2026 学年第二学期", classes: i % 4 === 3 ? rng.int(3, 12) : SCHOOL.classes, lessons: i % 4 === 3 ? rng.int(60, 200) : rng.int(3260, 3340), conflict: rng.weighted([[0, 6], [1, 2], [3, 1]]), by: JW, status: "成功" }); return out; })();
-  const ADJUSTS = (() => { const rng = makeRng(612); const out = []; for (let i = 0; i < 12; i++) { const c = rng.pick(CLASSES); out.push({ id: "TK" + (202612040 - i), cls: c.name, dept: c.dept, week: 14 - Math.floor(i / 4), day: rng.int(0, 4), block: rng.int(0, 3), type: rng.pick(["调课", "代课", "停课"]), reason: rng.pick(["教师外出参加省赛裁判培训", "教师病假", "实训室设备检修", "学校统一安排活动", "教研活动"]), by: tname(rng), time: fmtDate(daysAgo(i, 10, rng.int(0, 59)), true) }); } return out; })();
+
+  // ---------- 调停课共享数据引擎（PC edu/adjust ↔ PC edu/timetable ↔ 小程序 t-adjust 双向联动） ----------
+  const ADJ_ST = {
+    dept_pending: ["待专业部审核", "warn"],
+    edu_pending: ["待教务科审核", "accent"],
+    approved: ["已通过", "ok"],
+    rejected: ["已驳回", "danger"],
+    cancelled: ["已撤回", ""]
+  };
+  function adjustList() { return DOMAIN.ADJUSTS || []; }
+  function applyAdjustToTimetable(a) {
+    if (!a || a.status !== "approved" || !a.cls || a.day == null || a.block == null) return;
+    const orig = timetable(a.cls)[a.day] && timetable(a.cls)[a.day][a.block];
+    const kind = (orig && orig.kind) || (PUBLIC.includes(a.course) ? "pub" : PRACTICE.test(a.course) ? "lab" : "");
+    if (a.type === "停课") {
+      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（停课）`, teacher: a.teacher, room: a.makeupPlan ? "待补课" : "—", kind: "pub", type: "停课" };
+    } else if (a.type === "代课") {
+      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: a.course, teacher: `${a.subTeacher || a.teacher}（代）`, room: a.toRoom || (orig && orig.room) || "崇德楼 305", kind, type: "代课" };
+    } else {
+      TT_OVERRIDE[`${a.cls}|${a.week}|${a.day}|${a.block}`] = { course: `${a.course}（已调出）`, teacher: a.teacher, room: "已调课", kind: "pub", type: "调课" };
+      if (a.toDay != null && a.toBlock != null) {
+        TT_OVERRIDE[`${a.cls}|${a.toWeek || a.week}|${a.toDay}|${a.toBlock}`] = { course: a.course, teacher: a.teacher, room: a.toRoom || (orig && orig.room) || "崇德楼 305", kind, type: "调入" };
+      }
+    }
+  }
+  adjustList().filter(a => a.status === "approved").forEach(applyAdjustToTimetable);
+
+  function checkAdjustConflict(a) {
+    const notes = [];
+    if (a.type === "调课" && a.toDay != null && a.toBlock != null && a.cls) {
+      const target = timetable(a.cls)[a.toDay] && timetable(a.cls)[a.toDay][a.toBlock];
+      if (target && !(a.toWeek === a.week && a.toDay === a.day && a.toBlock === a.block)) {
+        notes.push(`目标节次（第 ${a.toWeek || a.week} 周 ${DAYS[a.toDay]} ${BLOCKS[a.toBlock][0]}）原排有「${target.course}」，终审通过后将按调课方案自动覆盖`);
+      }
+    }
+    if (a.type === "代课" && a.subTeacher) {
+      const busy = adjustList().find(x => x.id !== a.id && x.status === "approved" && x.week === a.week && x.day === a.day && x.block === a.block && (x.teacher === a.subTeacher || x.subTeacher === a.subTeacher));
+      if (busy) notes.push(`代课教师「${a.subTeacher}」同节次存在其他调代课记录（${busy.cls}）`);
+    }
+    if (a.type === "停课" && !a.makeupPlan) {
+      notes.push("停课申请尚未填写补课计划，建议提醒教师补充补课时间或改派代课");
+    }
+    return notes;
+  }
+
+  function approveAdjust(a, note, onDone) {
+    const actor = (PC.persona && PC.persona().user) || ME;
+    const roleLabel = (PC.persona && PC.persona().role) || "教务科";
+    const isFinal = PC.perm.canFinalApproveAdjust();
+    a.logs = a.logs || [];
+    if (a.status === "dept_pending" && !isFinal) {
+      a.status = "edu_pending";
+      a.deptReviewer = `${actor}（${roleLabel}）`;
+      a.deptAt = nowStr();
+      a.logs.push({ time: a.deptAt, text: `${actor} 初审通过${note ? "：" + note : "，转教务科终审"}`, tone: "ok" });
+      STORE.log(actor, "调停课专业部初审通过", `${a.id} ${a.cls} ${a.course}`);
+      STORE.emit("course:adjust", { adjust: a, action: "dept_approved", actor });
+      toast(`已初审通过 ${a.id}，已转教务科终审`, "ok");
+    } else {
+      if (!a.deptReviewer) { a.deptReviewer = `${actor}（直审）`; a.deptAt = nowStr(); }
+      a.status = "approved";
+      a.eduReviewer = `${actor}（${roleLabel}）`;
+      a.eduAt = nowStr();
+      a.rejectReason = "";
+      a.logs.push({ time: a.eduAt, text: `${actor} 终审通过${note ? "：" + note : ""}，课表已自动更新并推送师生通知`, tone: "ok" });
+      applyAdjustToTimetable(a);
+      STORE.log(actor, "调停课终审通过", `${a.id} ${a.cls} ${a.course}（${a.type}）`);
+      STORE.emit("course:adjust", { adjust: a, action: "approved", actor });
+      STORE.emit("timetable:update", { cls: a.cls, week: a.week, adjustId: a.id });
+      toast(`已批准 ${a.id}（${a.type}），课表已自动更新并同步通知师生`, "ok");
+    }
+    onDone && onDone();
+  }
+
+  function rejectAdjust(a, reason, onDone) {
+    const actor = (PC.persona && PC.persona().user) || ME;
+    const roleLabel = (PC.persona && PC.persona().role) || "教务科";
+    a.status = "rejected";
+    a.rejectReason = reason;
+    a.eduReviewer = `${actor}（${roleLabel}）`;
+    a.eduAt = nowStr();
+    a.logs = a.logs || [];
+    a.logs.push({ time: a.eduAt, text: `${actor} 驳回申请：${reason}`, tone: "danger" });
+    STORE.log(actor, "驳回调停课申请", `${a.id} ${a.cls} ${a.course}：${reason}`);
+    STORE.emit("course:adjust", { adjust: a, action: "rejected", actor, reason });
+    toast(`已驳回调停课申请 ${a.id}，已通知申请人`, "warn");
+    onDone && onDone();
+  }
+
+  function openAdjustDrawer(a, onDone) {
+    const canApp = PC.perm.canApproveAdjust(a);
+    const isFinal = PC.perm.canFinalApproveAdjust();
+    const curUser = (PC.persona && PC.persona().user) || ME;
+    const canWithdraw = (a.status === "dept_pending" || a.status === "edu_pending") && (a.applicant === curUser || PC.perm.isTeacher() || PC.perm.isHeadTeacher());
+    const flow = [
+      { label: "提交申请", meta: `${esc(a.applicant || a.teacher)} · ${(a.time || "").slice(5)}`, state: "done" },
+      { label: "专业部初审", meta: a.deptReviewer ? esc(a.deptReviewer.split("（")[0]) : (a.status === "dept_pending" ? "审核中" : ""), state: a.status === "dept_pending" ? "cur" : a.status === "cancelled" ? "" : "done" },
+      { label: "教务科终审", meta: a.eduReviewer ? esc(a.eduReviewer.split("（")[0]) : (a.status === "edu_pending" ? "待终审" : ""), state: a.status === "edu_pending" ? "cur" : a.status === "approved" ? "done" : a.status === "rejected" ? "cur" : "" },
+      { label: "课表同步与通知", meta: a.status === "approved" ? "已更新课表" : a.status === "rejected" ? "已驳回" : "", state: a.status === "approved" ? "done" : "" }
+    ];
+    const conflicts = checkAdjustConflict(a);
+    const conflictBox = conflicts.length
+      ? `<div class="mt12" style="padding:10px 12px;border-radius:6px;background:var(--warn-50,#fffbeb);border:1px solid var(--warn-200,#fde68a);font-size:12.5px;color:#92400e;line-height:1.6;"><b>${icon("alarm-warning-line")} 排课核验提示：</b><ul style="margin:4px 0 0 18px;padding:0;">${conflicts.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>`
+      : `<div class="mt12" style="padding:9px 12px;border-radius:6px;background:var(--ok-50,#ecfdf5);border:1px solid var(--ok-200,#a7f3d0);font-size:12.5px;color:#065f46;display:flex;align-items:center;gap:6px;">${icon("checkbox-circle-line")}<span><b>冲突检测通过：</b>目标节次与授课教师时间无冲突，审核通过后将自动更新师生课表。</span></div>`;
+    const auditFields = [{ key: "note", label: "审核意见（驳回时必填原因）", type: "textarea", full: true, placeholder: "例：同意调课，已核对教室空闲 / 停课需补充补课安排" }];
+    const stInfo = ADJ_ST[a.status] || [a.status, ""];
+    const footer = [{ text: "关闭" }];
+    if (canWithdraw && !canApp) {
+      footer.push({ text: "撤回申请", type: "danger", onClick: d => {
+        a.status = "cancelled";
+        a.logs = a.logs || [];
+        a.logs.push({ time: nowStr(), text: `${curUser} 主动撤回调停课申请` });
+        STORE.log(curUser, "撤回调停课申请", a.id);
+        STORE.emit("course:adjust", { adjust: a, action: "cancelled", actor: curUser });
+        toast(`已撤回申请 ${a.id}`, "info");
+        d.close(); onDone && onDone();
+      } });
+    }
+    if (canApp) {
+      footer.push({ text: "驳回申请", type: "danger", onClick: d => {
+        const noteEl = d.el.querySelector("textarea[name='note']");
+        const reason = (noteEl && noteEl.value.trim()) || "";
+        if (!reason) { toast("请先在上方审核意见中填写驳回理由", "warn"); noteEl && noteEl.focus(); return false; }
+        rejectAdjust(a, reason, () => { d.close(); onDone && onDone(); });
+      } });
+      footer.push({ text: (a.status === "dept_pending" && !isFinal) ? "专业部初审通过" : "终审通过并更新课表", type: "primary", onClick: d => {
+        const noteEl = d.el.querySelector("textarea[name='note']");
+        const note = (noteEl && noteEl.value.trim()) || "";
+        approveAdjust(a, note, () => { d.close(); onDone && onDone(); });
+      } });
+    }
+    const d = drawer({
+      title: `调停课详情 · ${a.id}`, width: 760,
+      body: `
+        <div class="row wrap" style="gap:8px;margin-bottom:14px;">
+          ${tag(a.type, a.type === "停课" ? "danger" : a.type === "代课" ? "brand" : "accent")}
+          ${tag(stInfo[0], stInfo[1])}
+          ${tag(a.source || "PC 课表", a.source === "微信小程序" ? "ok" : "")}
+          <b style="font-size:15px;">${esc(a.cls)} · ${esc(a.course)}</b>
+        </div>
+        ${steps(flow)}
+        ${conflictBox}
+        <div class="mt12">${desc([
+          ["申请单号", `<span class="num">${esc(a.id)}</span>`],
+          ["所属专业部", esc(a.dept || clsDept(a.cls))],
+          ["涉及班级", `${esc(a.cls)} <button class="btn text" data-go-tt="${esc(a.cls)}">查看班级课表</button>`],
+          ["原授课教师", esc(a.teacher)],
+          ["原上课时间", esc(a.from || `第 ${a.week} 周 ${DAYS[a.day]} ${BLOCKS[a.block][0]}`)],
+          ["调整后安排", esc(a.to || "—")],
+          ["代课教师", esc(a.subTeacher || "—")],
+          ["补课计划", esc(a.makeupPlan || "—")],
+          ["申请来源", esc(a.source || "PC 课表")],
+          ["提交时间", `<span class="num">${esc(a.time || "")}</span>`],
+          ["调整原因", esc(a.reason)],
+          ...(a.rejectReason ? [["驳回理由", `<span style="color:var(--danger);font-weight:500;">${esc(a.rejectReason)}</span>`]] : [])
+        ])}</div>
+        ${canApp ? `<div class="card mt12"><div class="card-hd"><h3>审核意见</h3></div><div class="card-bd">${form(auditFields)}</div></div>` : ""}
+        <div class="card mt12"><div class="card-hd"><h3>审批流转日志</h3></div><div class="card-bd">${timeline(a.logs || [{ time: a.time, text: `${esc(a.applicant || a.teacher)} 提交申请` }])}</div></div>`,
+      footer
+    });
+    UI.on(d.el, "click", "[data-go-tt]", (e, b) => { d.close(); PC.go("edu/timetable", { cls: b.dataset.goTt }); });
+  }
+
+  function openAdjustModal(preset = {}, onDone) {
+    const allowCls = PC.perm.allowedClasses().map(c => c.name);
+    const initCls = (preset.cls && allowCls.includes(preset.cls)) ? preset.cls : (allowCls[0] || CLASSES[0].name);
+    const curDept = clsDept(initCls);
+    const courseOpts = [...new Set(COURSES.filter(c => c.dept === "全校公共" || !curDept || c.dept === curDept).map(c => c.name))];
+    const initCourse = preset.course || courseOpts[0] || "数控车削编程与加工";
+    if (!courseOpts.includes(initCourse)) courseOpts.unshift(initCourse);
+    const initTeacher = preset.teacher || courseTeachers(initCourse)[0] || PERSONS.headTeacher.name;
+    const tOpts = teacherOptions();
+    const isFinal = PC.perm.canFinalApproveAdjust();
+    const actor = (PC.persona && PC.persona().user) || ME;
+    const weekOpts = [...Array(20)].map((_, i) => ({ value: String(i + 1), label: `第 ${i + 1} 周` }));
+    const f = [
+      { key: "type", label: "调整方式", type: "radio", required: true, options: ["调课", "代课", "停课"], value: preset.type || "调课" },
+      { key: "cls", label: "涉及班级", type: "select", required: true, options: allowCls, value: initCls },
+      { key: "course", label: "调整课程（选课自动带出教师）", type: "select", required: true, options: courseOpts, value: initCourse },
+      { key: "teacher", label: "原授课教师", type: "select", required: true, options: tOpts, value: initTeacher },
+      { key: "week", label: "原周次", type: "select", required: true, options: weekOpts, value: String(preset.week || SCHOOL.week) },
+      { key: "day", label: "原星期", type: "select", required: true, options: DAYS, value: preset.day != null ? DAYS[preset.day] : "周三" },
+      { key: "block", label: "原节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: preset.block != null ? BLOCKS[preset.block][0] : BLOCKS[0][0] },
+      { key: "subTeacher", label: "代课教师（代课必填）", type: "select", options: [{ value: "", label: "无（非代课）" }, ...tOpts], value: "" },
+      { key: "toDay", label: "调至星期（调课填写）", type: "select", options: DAYS, value: preset.day != null ? DAYS[(preset.day + 1) % 5] : "周四" },
+      { key: "toBlock", label: "调至节次（调课填写）", type: "select", options: BLOCKS.map(b => b[0]), value: BLOCKS[2][0] },
+      { key: "toRoom", label: "上课地点", type: "input", value: preset.room || "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 E101" },
+      { key: "makeupPlan", label: "补课计划（停课建议填写）", type: "input", placeholder: "例：第 15 周周三 7-8 节补课" },
+      ...(isFinal ? [{ key: "mode", label: "登记方式", type: "radio", options: ["教务直接生效", "提交审批流转"], value: "教务直接生效" }] : []),
+      { key: "reason", label: "调停课原因", type: "textarea", full: true, required: true, placeholder: "请填写外出教研、竞赛指导、病事假或场地调整等具体原因" }
+    ];
+    const mRef = modal({
+      title: isFinal ? "教务调停课登记 / 发起申请" : "发起调停课申请",
+      width: 760,
+      body: form(f),
+      footer: [{ text: "取消" }, { text: isFinal ? "提交保存" : "提交审核", type: "primary", onClick: m => {
+        const v = readForm(m.body, f); if (!v) return false;
+        const ce = PC.perm.allowClass(v.cls); if (ce) { toast(ce, "danger"); return false; }
+        if (v.type === "代课" && !v.subTeacher) { toast("选择「代课」时请选择代课教师", "warn"); return false; }
+        const di = DAYS.indexOf(v.day);
+        const bi = BLOCKS.findIndex(b => b[0] === v.block);
+        const toDi = DAYS.indexOf(v.toDay);
+        const toBi = BLOCKS.findIndex(b => b[0] === v.toBlock);
+        const wk = +v.week || SCHOOL.week;
+        const directOk = isFinal && v.mode === "教务直接生效";
+        const isDeptHead = PC.persona && PC.persona().key && PC.persona().key.startsWith("dept_");
+        const status = directOk ? "approved" : isDeptHead ? "edu_pending" : "dept_pending";
+        const toTxt = v.type === "停课"
+          ? `停课${v.makeupPlan ? `（${v.makeupPlan}）` : ""}`
+          : v.type === "代课"
+            ? `代课教师：${v.subTeacher}${v.toRoom ? ` · ${v.toRoom}` : ""}`
+            : `第 ${wk} 周 ${v.toDay} ${v.toBlock}${v.toRoom ? ` · ${v.toRoom}` : ""}`;
+        const tNow = nowStr();
+        const rec = {
+          id: STORE.seq("TK2026"),
+          type: v.type, cls: v.cls, dept: clsDept(v.cls),
+          course: v.course, teacher: v.teacher, applicant: actor,
+          week: wk, day: di, block: bi,
+          from: `第 ${wk} 周 ${v.day} ${v.block}`,
+          toWeek: wk, toDay: toDi, toBlock: toBi, toRoom: v.toRoom || "", subTeacher: v.subTeacher || "",
+          to: toTxt, reason: v.reason, makeupPlan: v.makeupPlan || "",
+          source: preset.source || (directOk ? "教务登记" : "PC 申请"),
+          status,
+          deptReviewer: directOk ? `${actor}（教务直登）` : isDeptHead ? `${actor}（专业部）` : "",
+          deptAt: (directOk || isDeptHead) ? tNow : "",
+          eduReviewer: directOk ? `${actor}（教务科）` : "",
+          eduAt: directOk ? tNow : "",
+          rejectReason: "", time: tNow,
+          logs: directOk
+            ? [{ time: tNow, text: `${actor} 教务登记${v.type}并直接生效，课表已更新并通知师生`, tone: "ok" }]
+            : isDeptHead
+              ? [{ time: tNow, text: `${actor} 发起${v.type}申请（专业部已确认），转教务科终审` }]
+              : [{ time: tNow, text: `${actor} 提交${v.type}申请（${v.cls} · ${v.course}），待专业部审核` }]
+        };
+        adjustList().unshift(rec);
+        if (directOk) applyAdjustToTimetable(rec);
+        STORE.log(actor, directOk ? `登记${v.type}` : `申请${v.type}`, `${rec.id} ${rec.cls} ${rec.course}`);
+        STORE.emit("course:adjust", { adjust: rec, action: directOk ? "approved" : "submit", actor });
+        if (directOk) STORE.emit("timetable:update", { cls: rec.cls, week: rec.week, adjustId: rec.id });
+        toast(directOk ? `已登记${v.type}并同步更新课表` : `已提交${v.type}申请（${rec.id}），已推送审核`, "ok");
+        onDone && onDone(rec);
+      } }]
+    });
+    const cSel = mRef.body.querySelector("select[name='course']");
+    const tSel = mRef.body.querySelector("select[name='teacher']");
+    if (cSel && tSel) {
+      cSel.addEventListener("change", () => {
+        const linked = courseTeachers(cSel.value);
+        if (linked.length) UI.setValues(tSel, [linked[0]], false);
+      });
+    }
+  }
+  PC.openAdjustModal = openAdjustModal;
 
   PC.page("edu/timetable", {
     render(el, ctx) {
@@ -16283,14 +16739,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const isHT = PC.perm.isHeadTeacher();
       const st = { cls: (ctx.params.cls && classes.find(c => c.name === ctx.params.cls) ? ctx.params.cls : (classes.find(c => c.name === PERSONS.student.cls) || classes[0] || {}).name), week: SCHOOL.week };
       const roleTip = isTeacher
-        ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("information-line")}<span><b>普通任课教师视角：</b>可查看本人任教班级周课表，点击任意已排课程格发起<b>调课 / 代课 / 停课申请</b>；整班课程排入与批量导入由教务科、专业部或班主任负责。</span></div>`
+        ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("information-line")}<span><b>普通任课教师视角：</b>可查看本人任教班级周课表，点击任意已排课程格发起<b>调课 / 代课 / 停课申请</b>（流转至「调停课管理」由专业部与教务科审核）；整班排课由教务科、专业部或班主任负责。</span></div>`
         : isHT
           ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("shield-check-line")}<span><b>班主任课表入口（权限锁定：${esc(PC.scope.cls)}）：</b>支持点击「排入本班课程」或空白格直接录入本班课程，也可点击「导入本班课表」按 Excel 模板批量导入（跨班数据将自动拦截）。</span></div>`
           : "";
+      const pendAdjCnt = PC.scopeFilter(adjustList()).filter(a => a.status === "dept_pending" || a.status === "edu_pending").length;
       el.innerHTML = `${PC.header({
         title: "课表管理",
-        desc: `${SCHOOL.term} · 班级课程录入统一在课表按班级排入（关联课程标准库），支持正方教务 / Excel 导入及调课、代课、停课登记`,
-        actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课表</button><button class="btn" data-print>${icon("printer-line")}打印</button>${canEdit ? `<button class="btn" data-add-lesson>${icon("add-line")}${isHT ? "排入本班课程" : "排入班级课程"}</button><button class="btn primary" data-import>${icon("file-upload-line")}${isHT ? "导入本班课表" : "导入教务课表"}</button>` : ""}`
+        desc: `${SCHOOL.term} · 班级课程录入统一在课表按班级排入（关联课程标准库），支持正方教务 / Excel 导入及调停课审批联动`,
+        actions: `<button class="btn" data-go-adj>${icon("exchange-line")}调停课管理${pendAdjCnt ? ` (${pendAdjCnt} 待审)` : ""}</button><button class="btn" data-exp>${icon("download-2-line")}导出课表</button><button class="btn" data-print>${icon("printer-line")}打印</button>${canEdit ? `<button class="btn" data-add-lesson>${icon("add-line")}${isHT ? "排入本班课程" : "排入班级课程"}</button><button class="btn primary" data-import>${icon("file-upload-line")}${isHT ? "导入本班课表" : "导入教务课表"}</button>` : ""}`
       })}
         ${roleTip}
         <div data-kpi></div>
@@ -16299,13 +16756,13 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           <select class="select" data-cls data-single-only="1" style="width:145px;"></select>
           <button class="btn sm" data-wk="-1">${icon("arrow-left-s-line")}</button><select class="select" data-week style="width:100px;">${[...Array(20)].map((_, i) => `<option value="${i + 1}" ${i + 1 === st.week ? "selected" : ""}>第 ${i + 1} 周</option>`).join("")}</select><button class="btn sm" data-wk="1">${icon("arrow-right-s-line")}</button>
         </div></div><div class="card-bd"><div class="ed-tt" data-grid></div>
-        <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>${isTeacher ? "点击已排课程格可发起调课 / 代课 / 停课申请" : "点击空白「+」格可直接排入本班课程；点击已有课程格可调课 / 代课 / 停课"}</span></div></div></div>
+        <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>${isTeacher ? "点击已排课程格可发起调课 / 代课 / 停课申请" : "点击空白「+」格可直接排入本班课程；点击已有课程格可发起或登记调停课"}</span></div></div></div>
         <div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
       const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "开课班级", value: PC.scopeNum(SCHOOL.classes, 1), unit: "个", icon: "team-line", foot: "含实习年级跟岗课" },
         { label: "本周课时", value: fmt(PC.scopeNum(3296, 28)), unit: "节", icon: "calendar-schedule-line", foot: `第 ${SCHOOL.week} 周` },
         { label: "实训课占比", value: "46.2", unit: "%", icon: "settings-5-line", foot: "与实训室排期联动" },
-        { label: "本周调停课", value: PC.scopeFilter(ADJUSTS).filter(a => a.week === SCHOOL.week).length, unit: "次", icon: "exchange-line", tone: "warn" },
+        { label: "本周调停课", value: PC.scopeFilter(adjustList()).filter(a => a.week === SCHOOL.week).length, unit: "次", icon: "exchange-line", tone: "warn", foot: `待审核 ${PC.scopeFilter(adjustList()).filter(a => a.status === "dept_pending" || a.status === "edu_pending").length} 条` },
         { label: "最近导入", value: IMPORTS[0].time.slice(5, 10), icon: "file-upload-line", foot: `${IMPORTS[0].source} · 冲突 ${IMPORTS[0].conflict} 处` }
       ], 5);
       renderKpi();
@@ -16369,6 +16826,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "change", "[data-cls]", (e, s) => { st.cls = s.value; draw(); });
       UI.on(el, "change", "[data-week]", (e, s) => { st.week = +s.value; draw(); });
       UI.on(el, "click", "[data-wk]", (e, b) => { st.week = Math.min(20, Math.max(1, st.week + +b.dataset.wk)); el.querySelector("[data-week]").value = st.week; draw(); });
+      UI.on(el, "click", "[data-go-adj]", () => PC.go("edu/adjust"));
       UI.on(el, "click", "[data-add-lesson]", () => openScheduleModal());
       UI.on(el, "click", "[data-cell]", (e, b) => {
         const [di, bi] = b.dataset.cell.split("-").map(Number); const cur = cellOf(st.cls, st.week, di, bi);
@@ -16377,31 +16835,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           else toast("空白节次无法发起调停课申请", "info");
           return;
         }
-        const f = [
-          { key: "type", label: "调整方式", type: "radio", options: ["调课", "代课", "停课"], value: "代课" },
-          { key: "course", label: "课程", type: "input", required: true, value: cur.course || "" },
-          { key: "teacher", label: "授课教师", type: "input", required: true, value: cur.teacher || "" },
-          { key: "room", label: "上课地点", type: "input", value: cur.room || "" },
-          { key: "reason", label: "调整原因", type: "textarea", full: true, required: true, placeholder: "例：任课教师外出参加省赛裁判培训" }
-        ];
-        modal({ title: `${isTeacher ? "调代停课申请" : "调停课登记"} · ${st.cls} 第 ${st.week} 周 ${DAYS[di]} ${BLOCKS[bi][0]}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: isTeacher ? "提交调代课申请" : "保存并通知", type: "primary", onClick: m => {
-          const v = readForm(m.body, f); if (!v) return false;
-          TT_OVERRIDE[`${st.cls}|${st.week}|${di}|${bi}`] = v.type === "停课" ? { course: `${v.course}（停课）`, teacher: v.teacher, room: "—", kind: "pub", type: "停课" } : { course: v.course, teacher: v.teacher, room: v.room, kind: cur.kind || "", type: v.type };
-          const actor = (PC.persona && PC.persona().user) || ME;
-          ADJUSTS.unshift({ id: STORE.seq("TK2026"), cls: st.cls, dept: clsDept(st.cls), week: st.week, day: di, block: bi, type: v.type, reason: v.reason, by: actor, time: nowStr() });
-          STORE.log(actor, (isTeacher ? "申请" : "登记") + v.type, `${st.cls} 第${st.week}周 ${DAYS[di]} ${BLOCKS[bi][0]}`);
-          STORE.emit("timetable:update", { cls: st.cls, week: st.week });
-          toast(isTeacher ? `已提交${v.type}申请并同步教务科与班主任` : `已登记${v.type}，学生与家长端课表已同步更新`, "ok"); draw(); renderKpi(); tabs.show("adj");
-        } }] });
+        openAdjustModal({ cls: st.cls, week: st.week, day: di, block: bi, course: cur.course.replace(/（.*?）/g, ""), teacher: cur.teacher.replace(/（.*?）/g, ""), room: cur.room, source: "PC 课表" }, () => {
+          draw(); renderKpi(); tabs.show("adj");
+        });
       });
       const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
         { key: "imp", label: "导入记录", render: bd => table(bd, { rowKey: "id", data: IMPORTS, pageSize: 5, columns: [
           { title: "批次", render: r => `<span class="num">${r.id}</span>` }, { title: "导入时间", render: r => `<span class="num">${r.time}</span>` }, { title: "数据来源", key: "source" }, { title: "学期", key: "term" },
           { title: "班级数", align: "center", render: r => `<span class="num">${r.classes}</span>` }, { title: "课时条目", align: "center", render: r => `<span class="num">${fmt(r.lessons)}</span>` },
           { title: "冲突", align: "center", render: r => r.conflict ? `<span class="num" style="color:var(--accent)">${r.conflict}</span>` : `<span class="muted">0</span>` }, { title: "操作人", key: "by" }, { title: "结果", render: r => tag(r.status, "ok") }] }) },
-        { key: "adj", label: "调停课记录", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(ADJUSTS), pageSize: 5, filters: [{ key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 100 }, { key: "q", placeholder: "班级", match: (r, v) => r.cls.includes(v), width: 120 }], columns: [
-          { title: "班级", key: "cls" }, { title: "时间", render: r => `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}` }, { title: "方式", render: r => tag(r.type, r.type === "停课" ? "danger" : "accent") },
-          { title: "原因", render: r => esc(r.reason) }, { title: "登记人", key: "by" }, { title: "登记时间", render: r => `<span class="num">${r.time}</span>` }] }) }
+        { key: "adj", label: "调停课记录（实时同步调停课管理）", render: bd => table(bd, { rowKey: "id", dataFn: () => PC.scopeFilter(adjustList()), pageSize: 6, filters: [{ key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 100 }, { key: "status", label: "状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 130 }, { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 150 }], columns: [
+          { title: "单号", width: 120, render: r => `<span class="num">${esc(r.id)}</span>` },
+          { title: "班级 / 课程", render: r => `<b>${esc(r.cls)}</b> · ${esc(r.course)}` },
+          { title: "原时间", render: r => esc(r.from || `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}`) },
+          { title: "方式", width: 76, render: r => tag(r.type, r.type === "停课" ? "danger" : r.type === "代课" ? "brand" : "accent") },
+          { title: "审批状态", width: 112, render: r => { const stI = ADJ_ST[r.status] || [r.status, ""]; return tag(stI[0], stI[1]); } },
+          { title: "来源", width: 96, render: r => tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "") },
+          { title: "操作", width: 96, render: r => ops([{ op: "view", text: PC.perm.canApproveAdjust(r) ? "审批" : "详情" }]) }
+        ], onOp: (op, r) => openAdjustDrawer(r, () => { draw(); renderKpi(); tabs.show("adj"); }) }) }
       ]);
       UI.on(el, "click", "[data-import]", () => {
         const cls0 = scopedClasses()[0] ? scopedClasses()[0].name : CLASSES[0].name;
@@ -16465,6 +16916,191 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       });
       UI.on(el, "click", "[data-exp]", () => exp(`${st.cls} 第${st.week}周课表`));
       UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印课表", st.cls); toast("已发送至打印队列", "info"); });
+    }
+  });
+
+  // ---------- 调停课管理（两级审批 · 冲突核验 · 课表自动回写 · 跨端同步小程序） ----------
+  PC.page("edu/adjust", {
+    render(el, ctx) {
+      const canBatchApp = PC.perm.canApproveAdjust();
+      const isFinal = PC.perm.canFinalApproveAdjust();
+      const isTeacher = PC.perm.isTeacher();
+      const isHT = PC.perm.isHeadTeacher();
+      const pKey = (PC.persona && PC.persona().key) || "all";
+      const curUser = (PC.persona && PC.persona().user) || ME;
+
+      const scopedRows = () => {
+        const list = PC.scopeFilter(adjustList());
+        return list;
+      };
+
+      const roleTip = isTeacher
+        ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("information-line")}<span><b>普通任课教师视角：</b>可在此或微信小程序发起<b>调课 / 代课 / 停课申请</b>、追踪专业部与教务科审批进度，未审结前支持随时撤回。</span></div>`
+        : isHT
+          ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("shield-check-line")}<span><b>班主任视角（${esc(PC.scope.cls)}）：</b>实时查看本班所有调停课审批动态，支持代本班发起调停课申请；审批由专业部主任与教务科执行。</span></div>`
+          : pKey.startsWith("dept_")
+            ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("shield-check-line")}<span><b>专业部初审视角（${esc(PC.scope.dept)}）：</b>可审核本专业部教师通过小程序或 PC 提交的「待专业部审核」申请，初审通过后流转至教务科终审生效。</span></div>`
+            : "";
+
+      el.innerHTML = `${PC.header({
+        title: "调停课管理",
+        desc: "打通微信小程序教师端与 PC 教务端：教师申请 → 专业部初审 → 教务科终审（自动冲突核验）→ 课表自动更新并推送师生通知",
+        actions: `<button class="btn" data-go-tt>${icon("calendar-schedule-line")}查看课表</button><button class="btn" data-exp>${icon("download-2-line")}导出台账</button><button class="btn primary" data-new>${icon("add-line")}${isFinal ? "登记 / 发起调停课" : "发起调停课申请"}</button>`
+      })}
+        ${roleTip}
+        <div data-kpi></div>
+        <div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+
+      const renderKpi = () => {
+        const rows = scopedRows();
+        const pendAll = rows.filter(a => a.status === "dept_pending" || a.status === "edu_pending");
+        const pendEdu = rows.filter(a => a.status === "edu_pending");
+        const weekOk = rows.filter(a => a.status === "approved" && a.week === SCHOOL.week);
+        const mpCnt = rows.filter(a => a.source === "微信小程序").length;
+        const cTiao = rows.filter(a => a.type === "调课").length;
+        const cDai = rows.filter(a => a.type === "代课").length;
+        const cTing = rows.filter(a => a.type === "停课").length;
+        el.querySelector("[data-kpi]").innerHTML = kpis([
+          { label: "待审核申请", value: pendAll.length, unit: "条", icon: "time-line", tone: pendAll.length ? "warn" : "", foot: `专业部待审 ${rows.filter(a => a.status === "dept_pending").length} · 教务待终审 ${pendEdu.length}` },
+          { label: "待教务科终审", value: pendEdu.length, unit: "条", icon: "file-list-3-line", tone: pendEdu.length ? "brand" : "", foot: "终审通过自动回写课表" },
+          { label: "本周已生效调停课", value: weekOk.length, unit: "次", icon: "checkbox-circle-line", foot: `第 ${SCHOOL.week} 周 · 已通知师生` },
+          { label: "累计调 / 代 / 停", value: rows.length, unit: "条", icon: "exchange-line", foot: `调课 ${cTiao} · 代课 ${cDai} · 停课 ${cTing}` },
+          { label: "小程序前端提交", value: mpCnt, unit: "条", icon: "smartphone-line", foot: "与微信小程序实时互通" }
+        ], 5);
+      };
+      renderKpi();
+
+      let tblApi = null;
+      const refreshAll = () => {
+        renderKpi();
+        if (tblApi) tblApi.reload();
+      };
+
+      const renderListTab = bd => {
+        tblApi = table(bd, {
+          rowKey: "id",
+          dataFn: scopedRows,
+          pageSize: 10,
+          selectable: canBatchApp,
+          batchActions: canBatchApp ? [
+            {
+              text: isFinal ? "批量终审通过" : "批量初审通过",
+              type: "primary",
+              icon: "checkbox-circle-line",
+              onClick: (rows, api) => {
+                const eligible = rows.filter(r => PC.perm.canApproveAdjust(r));
+                if (!eligible.length) { toast("所选记录中没有当前角色可审批的待办项", "warn"); return; }
+                eligible.forEach(r => approveAdjust(r, "批量审核通过"));
+                api.clearSelection();
+                refreshAll();
+              }
+            }
+          ] : [],
+          filters: [
+            { key: "status", label: "审批状态", type: "select", options: Object.entries(ADJ_ST).map(([v, [l]]) => ({ value: v, label: l })), width: 140 },
+            { key: "type", label: "方式", type: "select", options: ["调课", "代课", "停课"], width: 105 },
+            ...(PC.scope.level === "school" ? [{ key: "dept", label: "专业部", type: "select", options: deptOpts, width: 150 }] : []),
+            { key: "source", label: "来源", type: "select", options: ["微信小程序", "PC 课表", "PC 申请", "教务登记"], width: 120 },
+            { key: "q", placeholder: "单号 / 班级 / 课程 / 教师 / 原因", match: (r, v) => (r.id + r.cls + r.course + r.teacher + (r.subTeacher || "") + r.reason).includes(v), width: 210 }
+          ],
+          columns: [
+            { title: "申请单号 / 来源", width: 118, render: r => `<div class="num" style="font-weight:600;font-size:12px;">${esc(r.id)}</div><div class="mt4">${tag(r.source || "PC 课表", r.source === "微信小程序" ? "ok" : "")}</div>` },
+            { title: "方式", width: 58, render: r => tag(r.type, r.type === "停课" ? "danger" : r.type === "代课" ? "brand" : "accent") },
+            { title: "班级与课程", width: 162, render: r => `<b>${esc(r.cls)}</b> · ${esc(r.course)}<div class="muted" style="font-size:12px;">${esc(r.dept.replace("专业部", ""))} · ${esc(r.teacher)}</div>` },
+            { title: "原时间 → 调整后安排", render: r => `<div style="font-size:12px;">${esc(r.from || `第 ${r.week} 周 ${DAYS[r.day]} ${BLOCKS[r.block][0]}`)}</div><div style="font-size:12px;color:var(--brand);margin-top:2px;">→ ${esc(r.to || "—")}</div>` },
+            { title: "原因说明", render: r => `<div class="ellipsis" style="max-width:148px;" title="${esc(r.reason)}">${esc(r.reason)}</div><div class="muted num" style="font-size:11.5px;">${esc(r.applicant || r.teacher)} · ${(r.time || "").slice(5)}</div>` },
+            { title: "审批状态", width: 108, render: r => { const s = ADJ_ST[r.status] || [r.status, ""]; return `${tag(s[0], s[1])}${r.rejectReason ? `<div style="font-size:11px;color:var(--danger);margin-top:2px;max-width:96px;" class="ellipsis" title="${esc(r.rejectReason)}">${esc(r.rejectReason)}</div>` : ""}`; } },
+            { title: "操作", width: 132, render: r => {
+              const list = [{ op: "view", text: "详情" }];
+              if (PC.perm.canApproveAdjust(r)) {
+                list.push({ op: "ok", text: (r.status === "dept_pending" && !isFinal) ? "初审" : "通过" });
+                list.push({ op: "no", text: "驳回", danger: true });
+              } else if ((r.status === "dept_pending" || r.status === "edu_pending") && (r.applicant === curUser || isTeacher || isHT)) {
+                list.push({ op: "cancel", text: "撤回" });
+              }
+              return `<div class="row" style="gap:2px;white-space:nowrap;">${ops(list)}</div>`;
+            } }
+          ],
+          onRowClick: r => openAdjustDrawer(r, refreshAll),
+          onOp: (op, r) => {
+            if (op === "view") return openAdjustDrawer(r, refreshAll);
+            if (op === "ok") return approveAdjust(r, "", refreshAll);
+            if (op === "no") {
+              const rf = [{ key: "reason", label: "驳回理由", type: "textarea", full: true, required: true, placeholder: "例：停课须附补课计划 / 目标教室已被占用" }];
+              modal({ title: `驳回调停课申请 · ${r.id}`, width: 520, body: form(rf), footer: [{ text: "取消" }, { text: "确认驳回", type: "danger", onClick: m => {
+                const v = readForm(m.body, rf); if (!v) return false;
+                rejectAdjust(r, v.reason, refreshAll);
+              } }] });
+              return;
+            }
+            if (op === "cancel") {
+              r.status = "cancelled";
+              r.logs = r.logs || [];
+              r.logs.push({ time: nowStr(), text: `${curUser} 撤回调停课申请` });
+              STORE.log(curUser, "撤回调停课申请", r.id);
+              STORE.emit("course:adjust", { adjust: r, action: "cancelled", actor: curUser });
+              toast(`已撤回申请 ${r.id}`, "info");
+              refreshAll();
+            }
+          }
+        });
+      };
+
+      const renderStatTab = bd => {
+        const rows = scopedRows();
+        const deptNames = DEPTS.map(d => d.short);
+        const byDept = tp => DEPTS.map(d => rows.filter(r => r.dept === d.name && r.type === tp).length);
+        const typeItems = [
+          { label: "调课", value: rows.filter(r => r.type === "调课").length, color: "#1B4B8A" },
+          { label: "代课", value: rows.filter(r => r.type === "代课").length, color: "#3AD1C5" },
+          { label: "停课", value: rows.filter(r => r.type === "停课").length, color: "#E8710A" }
+        ];
+        const statusItems = Object.entries(ADJ_ST).map(([k, [lb]], i) => ({
+          label: lb, value: rows.filter(r => r.status === k).length,
+          color: ["#E89A14", "#1B4B8A", "#2F8F5B", "#C23B30", "#8A94A6"][i]
+        })).filter(x => x.value > 0);
+        bd.innerHTML = `<div class="grid g2 mt12">
+          ${card("各专业部调课 / 代课 / 停课分布（柱形图）", `
+            ${chart.bar({ labels: deptNames, height: 220, showVal: true, series: [
+              { name: "调课", data: byDept("调课"), color: "#1B4B8A" },
+              { name: "代课", data: byDept("代课"), color: "#3AD1C5" },
+              { name: "停课", data: byDept("停课"), color: "#E8710A" }
+            ] })}
+            ${chart.legend([{ label: "调课", color: "#1B4B8A" }, { label: "代课", color: "#3AD1C5" }, { label: "停课", color: "#E8710A" }])}`)}
+          ${card("调整方式与审批状态结构（扇形图）", `
+            <div class="grid g2" style="align-items:center;gap:16px;padding:10px 0;">
+              <div class="col" style="align-items:center;gap:10px;">
+                <div style="font-size:12.5px;color:var(--fg-2);font-weight:600;">按调整方式占比</div>
+                ${chart.pie({ items: typeItems, size: 150 })}
+                ${chart.legend(typeItems)}
+              </div>
+              <div class="col" style="align-items:center;gap:10px;">
+                <div style="font-size:12.5px;color:var(--fg-2);font-weight:600;">按审批状态占比</div>
+                ${chart.pie({ items: statusItems, size: 150 })}
+                ${chart.legend(statusItems)}
+              </div>
+            </div>`)}
+        </div>`;
+      };
+
+      const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
+        { key: "list", label: "调停课审批台账", render: renderListTab },
+        { key: "stat", label: "统计分析", render: renderStatTab }
+      ]);
+
+      UI.on(el, "click", "[data-go-tt]", () => PC.go("edu/timetable"));
+      UI.on(el, "click", "[data-exp]", () => exp("调停课审批台账"));
+      UI.on(el, "click", "[data-new]", () => openAdjustModal({}, () => { tabs.show("list"); refreshAll(); }));
+
+      if (ctx.params && ctx.params.id) {
+        const hit = adjustList().find(x => x.id === ctx.params.id);
+        if (hit) setTimeout(() => openAdjustDrawer(hit, refreshAll), 60);
+      }
+
+      const offAdj = STORE.on("course:adjust", () => {
+        if (el.isConnected) refreshAll();
+      });
+      if (ctx.onDestroy) ctx.onDestroy(offAdj);
     }
   });
 
