@@ -384,7 +384,7 @@
   }
   function badgeFor(path) {
     if (path === "wb/alerts") { const n = DOMAIN.ALERTS.filter(a => a.status === "todo").length; return n ? `<span class="badge">${n}</span>` : ""; }
-    if (path === "oa/doc" && DOMAIN.OA) { const n = DOMAIN.OA.DOCS.filter(d => d.status === "待签批").length; return n ? `<span class="badge">${n}</span>` : ""; }
+    if (path === "oa/doc" && DOMAIN.OA) { const n = DOMAIN.OA.DOCS.filter(d => ["待核稿", "会签中", "待签批", "待用印", "待拟办", "待批示"].includes(d.status)).length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "oa/flow" && DOMAIN.OA) { const n = DOMAIN.OA.FLOWS.filter(f => f.status === "待审批").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "oa/rooms" && DOMAIN.OA) { const n = DOMAIN.OA.MEETINGS.filter(m => m.approval === "待审批").length; return n ? `<span class="badge">${n}</span>` : ""; }
     if (path === "xg/leave") { const n = DOMAIN.LEAVES.filter(l => l.parent === "confirmed" && (l.teacher === "pending" || l.office === "pending")).length; return n ? `<span class="badge">${n}</span>` : ""; }

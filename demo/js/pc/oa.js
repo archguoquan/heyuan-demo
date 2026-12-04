@@ -18,13 +18,37 @@
   const DEPTS_ALL = ["党政办公室", "教务科", "学生科", "招生与就业指导科", "总务科", "财务室", "实训中心", "信息中心"].concat(DEPTS.map(d => d.name));
 
   UI.style("oa", `
-    .oa-red-doc { width: 100%; max-width: 620px; margin: 0 auto; background: #fff; border: 1px solid var(--line); padding: 28px 34px; box-shadow: var(--shadow-1); }
-    .oa-red-hd { text-align: center; border-bottom: 2px solid #C62828; padding-bottom: 12px; margin-bottom: 16px; }
-    .oa-red-hd h2 { margin: 0; font-size: 22px; color: #C62828; letter-spacing: 4px; font-weight: 700; }
+    .oa-red-doc { position: relative; width: 100%; max-width: 660px; margin: 0 auto; background: #fff; border: 1px solid var(--line); padding: 26px 34px; box-shadow: var(--shadow-1); }
+    .oa-red-top { display: flex; justify-content: space-between; font-size: 12px; color: #C62828; font-weight: 600; margin-bottom: 6px; }
+    .oa-red-hd { text-align: center; border-bottom: 2.5px solid #C62828; padding-bottom: 12px; margin-bottom: 14px; }
+    .oa-red-hd h2 { margin: 0; font-size: 22px; color: #C62828; letter-spacing: 5px; font-weight: 700; }
     .oa-red-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--fg-3); margin-top: 8px; }
-    .oa-red-title { text-align: center; font-size: 16px; font-weight: 600; color: var(--fg); margin: 14px 0 12px; }
+    .oa-red-title { text-align: center; font-size: 16.5px; font-weight: 600; color: var(--fg); margin: 14px 0 10px; line-height: 1.5; }
+    .oa-red-mainto { font-size: 13.5px; font-weight: 500; color: var(--fg); margin-bottom: 8px; }
     .oa-red-body { font-size: 13.5px; line-height: 1.9; color: var(--fg); white-space: pre-wrap; text-indent: 2em; }
-    .oa-red-ft { margin-top: 22px; text-align: right; font-size: 13px; color: var(--fg-2); line-height: 1.8; }
+    .oa-red-attach { margin-top: 12px; font-size: 12.5px; color: var(--fg-2); padding-top: 8px; border-top: 1px dashed var(--line-2); }
+    .oa-red-ft { position: relative; margin-top: 24px; text-align: right; font-size: 13px; color: var(--fg-2); line-height: 1.85; padding-right: 12px; }
+    .oa-red-seal { position: absolute; right: 2px; top: -24px; width: 92px; height: 92px; pointer-events: none; opacity: .82; }
+    .oa-red-cc { margin-top: 16px; padding-top: 8px; border-top: 1px solid #C62828; border-bottom: 1px solid #C62828; padding-bottom: 8px; font-size: 12px; color: var(--fg-2); display: flex; flex-direction: column; gap: 4px; }
+    .oa-sheet { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; border: 1.5px solid #C62828; }
+    .oa-sheet caption { caption-side: top; text-align: center; font-size: 16px; font-weight: 700; color: #C62828; letter-spacing: 3px; padding: 6px 0 10px; }
+    .oa-sheet th, .oa-sheet td { border: 1px solid #E2A3A3; padding: 8px 10px; vertical-align: top; line-height: 1.6; }
+    .oa-sheet th { width: 96px; background: #FFF8F8; color: #A62121; font-weight: 600; text-align: center; }
+    .oa-op-item { padding: 4px 0; border-bottom: 1px dashed var(--line-2); }
+    .oa-op-item:last-child { border-bottom: 0; }
+    .oa-op-meta { font-size: 11px; color: var(--fg-3); margin-top: 2px; text-align: right; }
+    .oa-subtabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line-2); margin: 12px 0; padding-bottom: 8px; }
+    .oa-subtabs button { height: 30px; padding: 0 12px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--fg-2); font-size: 12.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+    .oa-subtabs button.on { border-color: var(--brand); background: var(--brand); color: #fff; font-weight: 500; }
+    .oa-fwd-list { display: flex; flex-direction: column; gap: 8px; }
+    .oa-fwd-item { padding: 10px 12px; border-radius: 6px; border: 1px solid var(--brand-100); border-left: 3px solid var(--brand); background: var(--brand-50); font-size: 12.5px; }
+    .oa-fwd-item b { color: var(--brand-deep); }
+    .oa-rcv-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .oa-rcv-tbl th, .oa-rcv-tbl td { border-bottom: 1px solid var(--line-2); padding: 8px 8px; text-align: left; }
+    .oa-rcv-tbl th { background: var(--surface-2); color: var(--fg-3); font-weight: 600; font-size: 12px; }
+    .oa-qchips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .oa-qchips button { height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--fg-2); font-size: 11.5px; cursor: pointer; }
+    .oa-qchips button:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-50); }
     .oa-room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
     .oa-room { border: 1px solid var(--line); border-radius: var(--r-pc); padding: 14px; background: #fff; display: flex; flex-direction: column; gap: 8px; }
     .oa-room-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -75,44 +99,389 @@
   // =========================================================
   // 一、办公 OA 共享数据（挂 DOMAIN.OA，PC 与小程序实时互通）
   // =========================================================
+  const DOC_PENDING_STATES = ["待核稿", "会签中", "待签批", "待用印", "待拟办", "待批示"];
+  const DOC_TYPES = ["通知", "通报", "决定", "请示", "报告", "函", "纪要"];
+  const DOC_SECRETS = ["公开", "内部", "秘密"];
+  const DOC_LEADERS = ["陈*民（校长）", "林*华（分管教学副校长）", "刘*明（党政办主任）"];
+  const DOC_REVIEWERS = ["刘*明（党政办公室）", "吴*平（教务科）", "周*敏（学生科）", "谢*军（招生与就业指导科）", "李*梅（财务室）", "张*华（总务科）", "王*强（实训中心）", "陈*工（信息中心）"];
+  const DEPT_HEAD_MAP = {
+    "党政办公室": "刘*明", "教务科": "吴*平", "学生科": "周*敏", "招生与就业指导科": "谢*军",
+    "总务科": "张*华", "财务室": "李*梅", "实训中心": "王*强", "信息中心": "陈*工",
+    "智能制造专业部": "陈*国", "交通旅游专业部": "邓*勇", "商务管理专业部": "罗*芬",
+    "电子信息专业部": "邱*林", "艺术教育专业部": "黄*芳"
+  };
+
+  function expandTargetsToDeliveries(targets = [], source = "主送", fromWho = "党政办公室", sentAt = nowStr()) {
+    const out = [];
+    const seen = new Set();
+    targets.forEach(t => {
+      if (!t) return;
+      let who = t, dept = "校内教职工";
+      if (DEPT_HEAD_MAP[t]) {
+        who = DEPT_HEAD_MAP[t]; dept = t;
+      } else if (t.includes("（") && t.includes("）")) {
+        const m = t.match(/^([^（]+)（([^）]+)）/);
+        if (m) { who = m[1].trim(); dept = m[2].trim(); }
+      } else {
+        const tch = (DATA.TEACHERS || []).find(x => x.name === t);
+        if (tch) { who = tch.name; dept = tch.org; }
+      }
+      const k = who + "|" + dept;
+      if (seen.has(k)) return;
+      seen.add(k);
+      out.push({ who, dept, type: source, from: fromWho, sentAt, signed: false, signedAt: "", reply: "" });
+    });
+    return out;
+  }
+
   const OA_DOCS = [
     {
-      id: "GW2026042", kind: "发文", docNo: "河理工办〔2026〕42号", title: "关于做好 2026 年冬季校园安全隐患大排查与实训室安全检查的通知",
+      id: "GW2026043", kind: "发文", docType: "通知", secret: "公开", docNo: "河理工教〔2026〕待编号",
+      title: "关于开展 2026 年职业技能竞赛获奖师生表彰奖励与成果汇编的通知",
+      dept: "教务科", author: "吴*平", level: "普通", status: "待核稿", date: todayStr,
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [{ who: "李*梅（财务室）", signed: false, note: "", time: "" }],
+      approver: "陈*民（校长）",
+      currentHandler: "刘*明（党政办公室 · 核稿）",
+      mainTo: ["智能制造专业部", "电子信息专业部", "交通旅游专业部", "商务管理专业部", "艺术教育专业部"],
+      ccTo: ["财务室", "学生科"],
+      attachments: "附件1：2026年市级及以上技能竞赛获奖汇总表.xlsx",
+      sealed: false, sealedBy: "",
+      body: "各专业部、教研组：\n2026 年度我校师生在省级、市级职业院校技能大赛中共斩获省级奖项 36 项、市级奖项 128 项。为表彰先进、树立典范，现开展获奖师生奖励核算与典型案例汇编工作。请各专业部于 12 月 15 日前核对获奖证书原件及指导教师分工表，经财务室复核后统一发放表彰奖励。",
+      opinions: {
+        review: [],
+        countersign: [],
+        approve: []
+      },
+      deliveries: [],
+      forwards: [],
+      logs: [{ time: `${todayStr} 10:15`, text: "吴*平（教务科）完成发文拟稿，提交党政办公室刘*明核稿" }]
+    },
+    {
+      id: "GW2026042", kind: "发文", docType: "通知", secret: "公开", docNo: "河理工办〔2026〕待编号",
+      title: "关于做好 2026 年冬季校园安全隐患大排查与实训室安全检查的通知",
       dept: "党政办公室", author: "刘*明", level: "加急", status: "待签批", date: todayStr,
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [
+        { who: "张*华（总务科）", signed: true, note: "总务科已就消防与宿舍用电检查标准会签同意。", time: `${todayStr} 10:12` },
+        { who: "王*强（实训中心）", signed: true, note: "实训中心 133 间实训室同步纳入排查，会签同意。", time: `${todayStr} 10:40` }
+      ],
+      approver: "林*华（分管教学副校长）",
+      currentHandler: "林*华（分管教学副校长 · 签批）",
+      mainTo: ["总务科", "实训中心", "学生科", "智能制造专业部", "交通旅游专业部"],
+      ccTo: ["信息中心", "教务科"],
+      attachments: "附件1：冬季校园与实训室安全排查清单.docx",
+      sealed: false, sealedBy: "",
       body: "各科室、各专业部：\n为切实做好冬季校园安全防范工作，现定于 12 月 8 日至 12 日开展全校安全隐患拉网式排查，重点覆盖数控/汽修实训中心用电用气、学生宿舍消防通道及食品安全台账。请各责任部门于 12 月 12 日 17:00 前通过智慧校园报修与 OA 流程反馈整改闭环情况。",
-      logs: [{ time: `${todayStr} 09:20`, text: "刘*明（党政办公室）拟稿并提交核稿" }, { time: `${todayStr} 11:05`, text: "党政办主任核稿通过，呈校领导签批", tone: "ok" }]
+      opinions: {
+        review: [{ who: "刘*明（党政办主任）", time: `${todayStr} 09:45`, text: "文字格式与政策依据核查无误，转总务科、实训中心会签。" }],
+        countersign: [
+          { who: "张*华（总务科）", time: `${todayStr} 10:12`, text: "会签同意，总务科负责教学区与宿舍区消防电路排查。" },
+          { who: "王*强（实训中心）", time: `${todayStr} 10:40`, text: "会签同意，实训室特种设备同步开展专项检查。" }
+        ],
+        approve: []
+      },
+      deliveries: [],
+      forwards: [],
+      logs: [
+        { time: `${todayStr} 10:40`, text: "总务科、实训中心会签全部通过，呈分管教学副校长林*华签批", tone: "ok" },
+        { time: `${todayStr} 09:45`, text: "刘*明（党政办主任）核稿通过，转相关部门会签", tone: "ok" },
+        { time: `${todayStr} 09:20`, text: "刘*明（党政办公室）拟稿并提交核稿" }
+      ]
     },
     {
-      id: "GW2026041", kind: "收文", docNo: "河教职〔2026〕118号", title: "河源市教育局关于开展 2026 年度全市中职学校专业建设绩效评估的通知",
-      dept: "教务科", author: "市教育局职成科", level: "特急", status: "待签批", date: fmtDate(daysAgo(1)),
+      id: "GW2026044", kind: "发文", docType: "通知", secret: "公开", docNo: "河理工招〔2026〕22号",
+      title: "关于开展 2027 届顶岗实习冬季安全巡访与校企质量评价的通知",
+      dept: "招生与就业指导科", author: "谢*军", level: "加急", status: "待用印", date: todayStr,
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [{ who: "周*敏（学生科）", signed: true, note: "学生科配合做好未返校及异常预警联动，同意。", time: `${todayStr} 08:50` }],
+      approver: "林*华（分管教学副校长）",
+      currentHandler: "党政办文书岗（套红编号与用印送达）",
+      mainTo: ["智能制造专业部", "电子信息专业部", "交通旅游专业部", "商务管理专业部", "艺术教育专业部"],
+      ccTo: ["学生科", "教务科"],
+      attachments: "附件1：合作企业冬季巡访记录表.pdf",
+      sealed: false, sealedBy: "",
+      body: "各专业部、全体实习指导教师：\n请于 12 月下旬完成对 126 家合作企业的实地或视频巡访，重点核查学生岗位安全防护、劳动时间、责任险保障及实习补贴发放情况，并督促学生按期完成小程序定位签到、周记及在线测评。",
+      opinions: {
+        review: [{ who: "刘*明（党政办主任）", time: `${fmtDate(daysAgo(1))} 16:30`, text: "核稿通过，内容规范，转学生科会签后呈校领导签发。" }],
+        countersign: [{ who: "周*敏（学生科）", time: `${todayStr} 08:50`, text: "会签同意。" }],
+        approve: [{ who: "林*华（分管教学副校长）", time: `${todayStr} 11:10`, text: "同意签发！请党政办套红编号、加盖学校公章后即刻送达各专业部落实。" }]
+      },
+      deliveries: [],
+      forwards: [],
+      logs: [
+        { time: `${todayStr} 11:10`, text: "林*华（分管教学副校长）签批同意签发，转党政办文书岗套红用印送达", tone: "ok" },
+        { time: `${todayStr} 08:50`, text: "周*敏（学生科）会签通过", tone: "ok" },
+        { time: `${fmtDate(daysAgo(1))} 16:30`, text: "刘*明核稿通过", tone: "ok" },
+        { time: `${fmtDate(daysAgo(1))} 15:00`, text: "谢*军（招生与就业指导科）拟稿提交" }
+      ]
+    },
+    {
+      id: "GW2026041", kind: "收文", docType: "通知", secret: "内部", docNo: "河教职〔2026〕118号",
+      fromOrg: "河源市教育局职成科", inNo: "收文〔2026〕089号",
+      title: "河源市教育局关于开展 2026 年度全市中职学校专业建设绩效评估的通知",
+      dept: "教务科", author: "市教育局职成科", level: "特急", status: "待批示", date: fmtDate(daysAgo(1)),
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [],
+      approver: "陈*民（校长）",
+      currentHandler: "陈*民（校长 · 批示分发）",
+      mainTo: ["教务科", "招生与就业指导科"],
+      ccTo: ["信息中心", "智能制造专业部"],
+      attachments: "附件：2026年全市中职学校专业群建设绩效评价指标体系.pdf",
+      sealed: false, sealedBy: "",
       body: "各中职学校：\n请对照《广东省中等职业学校高水平专业群建设验收指标》，依托校园数据中台整理 2026 年度在校生规模、双师型师资占比、实习就业质量及 1+X 证书获取等佐证材料，并于 12 月 20 日前报送市教育局职成科。",
-      logs: [{ time: `${fmtDate(daysAgo(1))} 14:30`, text: "党政办公室收文登记，拟办意见：转教务科、招就科会办" }]
+      opinions: {
+        review: [{ who: "刘*明（党政办主任 · 拟办）", time: `${fmtDate(daysAgo(1))} 15:05`, text: "拟办意见：建议呈陈*民校长批示，由教务科牵头、招就科与信息中心配合汇总材料，12月18日前呈审上报。" }],
+        countersign: [],
+        approve: []
+      },
+      deliveries: [],
+      forwards: [],
+      logs: [
+        { time: `${fmtDate(daysAgo(1))} 15:05`, text: "刘*明（党政办）完成拟办，呈陈*民校长批示分发", tone: "ok" },
+        { time: `${fmtDate(daysAgo(1))} 14:30`, text: "党政办公室收文登记（收文〔2026〕089号，来文单位：河源市教育局职成科）" }
+      ]
     },
     {
-      id: "GW2026040", kind: "发文", docNo: "河理工教〔2026〕29号", title: "关于 2026–2027 学年第一学期期末考试组织与成绩 Excel 录入安排的通知",
-      dept: "教务科", author: "吴*平", level: "普通", status: "已签发", date: fmtDate(daysAgo(2)),
+      id: "GW2026040", kind: "发文", docType: "通知", secret: "公开", docNo: "河理工教〔2026〕29号",
+      title: "关于 2026–2027 学年第一学期期末考试组织与成绩 Excel 录入安排的通知",
+      dept: "教务科", author: "吴*平", level: "普通", status: "已送达", date: fmtDate(daysAgo(2)),
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [{ who: "陈*工（信息中心）", signed: true, note: "成绩导入模板与小程序查询已就绪，会签同意。", time: `${fmtDate(daysAgo(3))} 17:00` }],
+      approver: "林*华（分管教学副校长）",
+      currentHandler: "全校签收与转发落实中",
+      mainTo: ["智能制造专业部", "电子信息专业部", "交通旅游专业部", "商务管理专业部", "艺术教育专业部"],
+      ccTo: ["学生科", "信息中心"],
+      attachments: "附件1：期末考务排班与成绩Excel导入模板说明.docx",
+      sealed: true, sealedBy: "党政办文书岗 · 盖章印发",
       body: "各专业部、教研组：\n本学期期末考试定于第 19 周进行，所有任课教师须于考后 3 个工作日内通过智慧校园「成绩管理」完成在线录入或标准 Excel 模板批量导入，经教研组长审核、教务科发布后同步推送学生与家长端。",
-      logs: [{ time: `${fmtDate(daysAgo(3))} 15:10`, text: "吴*平（教务科）拟稿" }, { time: `${fmtDate(daysAgo(2))} 10:00`, text: "分管教学副校长签发，已下发各专业部", tone: "ok" }]
+      opinions: {
+        review: [{ who: "刘*明（党政办主任）", time: `${fmtDate(daysAgo(3))} 16:10`, text: "格式规范，核稿通过。" }],
+        countersign: [{ who: "陈*工（信息中心）", time: `${fmtDate(daysAgo(3))} 17:00`, text: "会签同意。" }],
+        approve: [{ who: "林*华（分管教学副校长）", time: `${fmtDate(daysAgo(2))} 09:40`, text: "同意签发，请各专业部转发全体任课教师和班主任严格执行。" }]
+      },
+      deliveries: [
+        { who: "陈*国", dept: "智能制造专业部", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(2))} 10:05`, signed: true, signedAt: `${fmtDate(daysAgo(2))} 10:22`, reply: "已签收，并已转发本专业部全体班主任及任课教师落实。" },
+        { who: "邱*林", dept: "电子信息专业部", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(2))} 10:05`, signed: true, signedAt: `${fmtDate(daysAgo(2))} 11:10`, reply: "已签收，安排教研组做好试卷命题。" },
+        { who: "邓*勇", dept: "交通旅游专业部", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(2))} 10:05`, signed: true, signedAt: `${fmtDate(daysAgo(2))} 14:05`, reply: "已签收落实。" },
+        { who: "罗*芬", dept: "商务管理专业部", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(2))} 10:05`, signed: false, signedAt: "", reply: "" },
+        { who: "黄*芳", dept: "艺术教育专业部", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(2))} 10:05`, signed: true, signedAt: `${fmtDate(daysAgo(1))} 08:30`, reply: "已收悉。" },
+        { who: "陈*华", dept: "智能制造专业部（24数控1班）", type: "转发", from: "陈*国", sentAt: `${fmtDate(daysAgo(2))} 10:25`, signed: false, signedAt: "", reply: "" },
+        { who: "李*文", dept: "智能制造专业部", type: "转发", from: "陈*国", sentAt: `${fmtDate(daysAgo(2))} 10:25`, signed: true, signedAt: `${fmtDate(daysAgo(2))} 13:15`, reply: "收到，机械制图按期完成评卷导入。" }
+      ],
+      forwards: [
+        { id: "FW01", from: "陈*国（智能制造专业部）", targets: ["陈*华（24数控1班班主任）", "李*文（智能制造专业部）"], note: "请本专业部班主任与任课教师认真学习并按第 19 周考务节点推进，成绩统一用系统模板导入。", deadline: "2026-12-18", time: `${fmtDate(daysAgo(2))} 10:25` }
+      ],
+      logs: [
+        { time: `${fmtDate(daysAgo(2))} 10:25`, text: "陈*国（智能制造专业部）转发给 陈*华、李*文：请按第 19 周考务节点推进", tone: "ok" },
+        { time: `${fmtDate(daysAgo(2))} 10:05`, text: "党政办文书岗套红编号（河理工教〔2026〕29号）、加盖公章并正式送达 5 个专业部", tone: "ok" },
+        { time: `${fmtDate(daysAgo(2))} 09:40`, text: "林*华（分管教学副校长）签批同意签发", tone: "ok" },
+        { time: `${fmtDate(daysAgo(3))} 15:10`, text: "吴*平（教务科）拟稿并提交核稿" }
+      ]
     },
     {
-      id: "GW2026039", kind: "收文", docNo: "河政数〔2026〕64号", title: "关于进一步落实教育行业网络安全等级保护二级测评与软件正版化核查的函",
-      dept: "信息中心", author: "市政数局", level: "加急", status: "办理中", date: fmtDate(daysAgo(3)),
+      id: "GW2026039", kind: "收文", docType: "函", secret: "内部", docNo: "河政数〔2026〕64号",
+      fromOrg: "河源市政务服务和数据管理局", inNo: "收文〔2026〕086号",
+      title: "关于进一步落实教育行业网络安全等级保护二级测评与软件正版化核查的函",
+      dept: "信息中心", author: "市政数局", level: "加急", status: "已送达", date: fmtDate(daysAgo(3)),
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [],
+      approver: "陈*民（校长）",
+      currentHandler: "信息中心牵头承办中",
+      mainTo: ["信息中心"],
+      ccTo: ["党政办公室", "财务室"],
+      attachments: "附件：等保二级复测与128台终端正版化核查表.pdf",
+      sealed: false, sealedBy: "",
       body: "请各校对照等保 2.0 二级标准完成主机加固、数据加密与四层漏洞复测整改，同步核验办公终端正版软件授权清册（河源理工学校 128 台），并于月底前归档备查。",
-      logs: [{ time: `${fmtDate(daysAgo(3))} 09:45`, text: "党政办收文，校领导批示：请信息中心牵头落实并在等保台账跟踪" }]
+      opinions: {
+        review: [{ who: "刘*明（党政办主任 · 拟办）", time: `${fmtDate(daysAgo(3))} 09:50`, text: "建议转信息中心牵头落实，财务室与党政办协同核对资产清册。" }],
+        countersign: [],
+        approve: [{ who: "陈*民（校长 · 批示）", time: `${fmtDate(daysAgo(3))} 10:30`, text: "请陈*工牵头逐项对照整改，确保 128 台终端正版化与等保二级测评按期过关。" }]
+      },
+      deliveries: [
+        { who: "陈*工", dept: "信息中心", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(3))} 10:40`, signed: true, signedAt: `${fmtDate(daysAgo(3))} 10:55`, reply: "已签收，正在系统等保台账逐项闭环整改。" },
+        { who: "刘*明", dept: "党政办公室", type: "抄送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(3))} 10:40`, signed: true, signedAt: `${fmtDate(daysAgo(3))} 11:20`, reply: "已配合核对办公电脑台账。" },
+        { who: "李*梅", dept: "财务室", type: "抄送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(3))} 10:40`, signed: false, signedAt: "", reply: "" }
+      ],
+      forwards: [],
+      logs: [
+        { time: `${fmtDate(daysAgo(3))} 10:40`, text: "已按校长批示分发至 信息中心（主办）、党政办公室、财务室 签收承办", tone: "ok" },
+        { time: `${fmtDate(daysAgo(3))} 10:30`, text: "陈*民（校长）批示：请陈*工牵头逐项对照整改", tone: "ok" },
+        { time: `${fmtDate(daysAgo(3))} 09:45`, text: "党政办收文登记并拟办（收文〔2026〕086号）" }
+      ]
     },
     {
-      id: "GW2026038", kind: "发文", docNo: "河理工财〔2026〕17号", title: "关于 2026 年底各部门年度预算执行与经费报销关账时间的通知",
+      id: "GW2026038", kind: "发文", docType: "通知", secret: "公开", docNo: "河理工财〔2026〕17号",
+      title: "关于 2026 年底各部门年度预算执行与经费报销关账时间的通知",
       dept: "财务室", author: "李*梅", level: "普通", status: "已归档", date: fmtDate(daysAgo(5)),
+      reviewer: "刘*明（党政办公室）",
+      countersigners: [],
+      approver: "陈*民（校长）",
+      currentHandler: "已归档（电子文书档案库）",
+      mainTo: ["党政办公室", "教务科", "学生科", "总务科", "智能制造专业部"],
+      ccTo: ["信息中心"],
+      attachments: "",
+      sealed: true, sealedBy: "党政办文书岗 · 盖章印发",
       body: "各行政科室、专业部：\n2026 年度部门经费报销截止至 12 月 22 日，请各部门抓紧通过智慧校园「财务管理系统 → 部门预算与报销」提交审批单，复核付款后自动生成记账凭证入总账。",
-      logs: [{ time: `${fmtDate(daysAgo(5))} 16:00`, text: "财务室发文并归档", tone: "ok" }]
-    },
-    {
-      id: "GW2026037", kind: "发文", docNo: "河理工招〔2026〕21号", title: "关于开展 2027 届顶岗实习单位冬季安全巡访与校企质量评价的通知",
-      dept: "招生与就业指导科", author: "谢*军", level: "普通", status: "已签发", date: fmtDate(daysAgo(6)),
-      body: "各专业部实习指导教师：\n请于 12 月下旬完成对 126 家合作企业的实地或视频巡访，督促学生按期完成小程序定位签到、实习周记及在线安全测评。",
-      logs: [{ time: `${fmtDate(daysAgo(6))} 11:20`, text: "校领导签发，已推送招就科与 5 大专业部", tone: "ok" }]
+      opinions: {
+        review: [{ who: "刘*明（党政办主任）", time: `${fmtDate(daysAgo(6))} 14:20`, text: "核稿通过。" }],
+        countersign: [],
+        approve: [{ who: "陈*民（校长）", time: `${fmtDate(daysAgo(5))} 09:10`, text: "同意签发。" }]
+      },
+      deliveries: [
+        { who: "刘*明", dept: "党政办公室", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(5))} 09:30`, signed: true, signedAt: `${fmtDate(daysAgo(5))} 10:00`, reply: "已签收。" },
+        { who: "吴*平", dept: "教务科", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(5))} 09:30`, signed: true, signedAt: `${fmtDate(daysAgo(5))} 10:15`, reply: "已签收。" },
+        { who: "周*敏", dept: "学生科", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(5))} 09:30`, signed: true, signedAt: `${fmtDate(daysAgo(5))} 11:00`, reply: "已签收。" },
+        { who: "张*华", dept: "总务科", type: "主送", from: "党政办公室", sentAt: `${fmtDate(daysAgo(5))} 09:30`, signed: true, signedAt: `${fmtDate(daysAgo(5))} 11:30`, reply: "已签收。" }
+      ],
+      forwards: [],
+      logs: [
+        { time: `${fmtDate(daysAgo(4))} 16:00`, text: "全员签收完毕，党政办文书岗完成电子归档", tone: "ok" },
+        { time: `${fmtDate(daysAgo(5))} 09:30`, text: "套红盖章并送达各行政科室及专业部", tone: "ok" },
+        { time: `${fmtDate(daysAgo(5))} 09:10`, text: "陈*民（校长）签批同意签发", tone: "ok" }
+      ]
     }
   ];
+
+  function docReceiptStats(doc) {
+    const list = doc.deliveries || [];
+    const signed = list.filter(x => x.signed).length;
+    return { total: list.length, signed, pending: list.length - signed, rate: list.length ? Math.round((signed / list.length) * 100) : 0 };
+  }
+
+  function docSignReceipt(doc, who, dept = "", reply = "已阅知并按要求落实。") {
+    doc.deliveries = doc.deliveries || [];
+    let item = doc.deliveries.find(x => x.who === who && !x.signed);
+    if (!item) item = doc.deliveries.find(x => x.who === who);
+    if (!item) {
+      item = { who, dept: dept || "校内教职工", type: "阅知", from: "公文中心", sentAt: nowStr(), signed: true, signedAt: nowStr(), reply };
+      doc.deliveries.unshift(item);
+    } else {
+      item.signed = true;
+      item.signedAt = nowStr();
+      item.reply = reply || "已签收。";
+    }
+    doc.logs.unshift({ time: nowStr(), text: `${who}${item.dept ? "（" + item.dept + "）" : ""} 已签收公文：${item.reply}`, tone: "ok" });
+    STORE.log(who, "签收公文", `${doc.docNo} ${doc.title}`);
+    STORE.emit("oa:update", { type: "doc", doc });
+    return item;
+  }
+
+  function docForward(doc, { from, fromDept = "", targets = [], note = "", deadline = "" }) {
+    if (!targets.length) return { ok: false, reason: "请至少选择 1 个转发对象" };
+    doc.deliveries = doc.deliveries || [];
+    doc.forwards = doc.forwards || [];
+    const newItems = expandTargetsToDeliveries(targets, "转发", from, nowStr());
+    let added = 0;
+    newItems.forEach(it => {
+      if (!doc.deliveries.some(ex => ex.who === it.who && ex.dept === it.dept)) {
+        doc.deliveries.push(it);
+        added++;
+      }
+    });
+    const fw = { id: "FW" + String(doc.forwards.length + 1).padStart(2, "0"), from: fromDept ? `${from}（${fromDept}）` : from, targets: targets.slice(), note: note || "请阅知并按要求落实。", deadline: deadline || "", time: nowStr() };
+    doc.forwards.unshift(fw);
+    doc.logs.unshift({ time: nowStr(), text: `${fw.from} 转发给 ${targets.slice(0, 4).join("、")}${targets.length > 4 ? ` 等 ${targets.length} 个对象` : ""}：${fw.note}`, tone: "ok" });
+    STORE.log(from, "转发公文", `${doc.docNo} → ${targets.join("、")}`);
+    STORE.emit("oa:update", { type: "doc", doc });
+    return { ok: true, added, forward: fw };
+  }
+
+  function docAdvance(doc, { action, actor = ME(), note = "", nextHandler = "", docNo = "", targets = [] }) {
+    doc.opinions = doc.opinions || { review: [], countersign: [], approve: [] };
+    doc.logs = doc.logs || [];
+    if (action === "submit") {
+      doc.status = doc.kind === "发文" ? "待核稿" : "待拟办";
+      doc.currentHandler = doc.reviewer || "党政办公室 · 核稿";
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 修改完善并重新提交至 ${doc.currentHandler}`, tone: "ok" });
+    } else if (action === "review_ok") {
+      const msg = note || "核稿无误，符合公文规范。";
+      doc.opinions.review.push({ who: actor, time: nowStr(), text: msg });
+      const pendingCs = (doc.countersigners || []).filter(c => !c.signed);
+      if (pendingCs.length) {
+        doc.status = "会签中";
+        doc.currentHandler = `${pendingCs.map(c => c.who).join("、")}（会签）`;
+        doc.logs.unshift({ time: nowStr(), text: `${actor} 核稿通过（${msg}），转会签：${pendingCs.map(c => c.who).join("、")}`, tone: "ok" });
+      } else {
+        doc.status = "待签批";
+        doc.currentHandler = `${doc.approver || "校领导"} · 签批`;
+        doc.logs.unshift({ time: nowStr(), text: `${actor} 核稿通过（${msg}），呈 ${doc.approver || "校领导"} 签批`, tone: "ok" });
+      }
+    } else if (action === "countersign_ok") {
+      const msg = note || "会签同意。";
+      const targetCs = (doc.countersigners || []).find(c => !c.signed);
+      if (targetCs) { targetCs.signed = true; targetCs.note = msg; targetCs.time = nowStr(); }
+      doc.opinions.countersign.push({ who: targetCs ? targetCs.who : actor, time: nowStr(), text: msg });
+      const remain = (doc.countersigners || []).filter(c => !c.signed);
+      if (remain.length) {
+        doc.currentHandler = `${remain.map(c => c.who).join("、")}（会签）`;
+        doc.logs.unshift({ time: nowStr(), text: `${targetCs ? targetCs.who : actor} 会签通过：${msg}`, tone: "ok" });
+      } else {
+        doc.status = "待签批";
+        doc.currentHandler = `${doc.approver || "校领导"} · 签批`;
+        doc.logs.unshift({ time: nowStr(), text: `会签全部完成，呈 ${doc.approver || "校领导"} 签批`, tone: "ok" });
+      }
+    } else if (action === "approve_ok") {
+      const msg = note || "同意签发，请党政办套红用印并送达落实。";
+      doc.opinions.approve.push({ who: doc.approver || actor, time: nowStr(), text: msg });
+      doc.status = "待用印";
+      doc.currentHandler = "党政办文书岗（套红编号与用印送达）";
+      doc.logs.unshift({ time: nowStr(), text: `${doc.approver || actor} 签批同意签发：${msg}`, tone: "ok" });
+    } else if (action === "transfer_leader") {
+      const next = nextHandler || "陈*民（校长）";
+      const msg = note || `请 ${next} 进一步阅示。`;
+      doc.opinions.approve.push({ who: `${doc.approver || actor}（转批）`, time: nowStr(), text: msg });
+      doc.approver = next;
+      doc.currentHandler = `${next} · ${doc.kind === "发文" ? "签批" : "批示"}`;
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 转批给 ${next}：${msg}`, tone: "ok" });
+    } else if (action === "seal_send") {
+      if (docNo) doc.docNo = docNo;
+      doc.sealed = true;
+      doc.sealedBy = `${actor} · 盖章印发`;
+      doc.status = "已送达";
+      doc.currentHandler = "全校送达签收与转发落实中";
+      const mainList = expandTargetsToDeliveries(targets.length ? targets : (doc.mainTo || []), "主送", doc.dept, nowStr());
+      const ccList = expandTargetsToDeliveries(doc.ccTo || [], "抄送", doc.dept, nowStr());
+      doc.deliveries = doc.deliveries || [];
+      [...mainList, ...ccList].forEach(it => {
+        if (!doc.deliveries.some(ex => ex.who === it.who && ex.dept === it.dept)) doc.deliveries.push(it);
+      });
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 套红编号（${doc.docNo}）、加盖电子公章并正式送达 ${doc.deliveries.length} 位接收人`, tone: "ok" });
+    } else if (action === "propose_ok") {
+      const msg = note || "拟办意见：建议呈校领导批示后分发相关科室承办。";
+      doc.opinions.review.push({ who: `${actor}（拟办）`, time: nowStr(), text: msg });
+      doc.status = "待批示";
+      doc.currentHandler = `${doc.approver || "陈*民（校长）"} · 批示分发`;
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 完成拟办：${msg}，呈 ${doc.approver || "校领导"} 批示`, tone: "ok" });
+    } else if (action === "instruct_send") {
+      const msg = note || "请主办科室牵头、协办部门配合，按期抓好落实。";
+      doc.opinions.approve.push({ who: `${doc.approver || actor}（批示）`, time: nowStr(), text: msg });
+      doc.status = "已送达";
+      doc.currentHandler = "承办部门签收办理中";
+      const mainList = expandTargetsToDeliveries(targets.length ? targets : (doc.mainTo || [doc.dept]), "主送", "党政办公室", nowStr());
+      const ccList = expandTargetsToDeliveries(doc.ccTo || [], "抄送", "党政办公室", nowStr());
+      doc.deliveries = doc.deliveries || [];
+      [...mainList, ...ccList].forEach(it => {
+        if (!doc.deliveries.some(ex => ex.who === it.who && ex.dept === it.dept)) doc.deliveries.push(it);
+      });
+      doc.logs.unshift({ time: nowStr(), text: `${doc.approver || actor} 批示（${msg}），已分发至 ${doc.deliveries.length} 位承办人签收办理`, tone: "ok" });
+    } else if (action === "return_draft") {
+      const msg = note || "格式或内容需进一步补充完善，退回拟稿人修改。";
+      doc.status = "已退回";
+      doc.currentHandler = `${doc.author}（${doc.dept} · 修改重提）`;
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 退回修改：${msg}`, tone: "warn" });
+    } else if (action === "archive") {
+      doc.status = "已归档";
+      doc.currentHandler = "已归档（电子文书档案库）";
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 完成公文办结归档入库`, tone: "ok" });
+    } else if (action === "remind") {
+      const pend = (doc.deliveries || []).filter(x => !x.signed);
+      doc.logs.unshift({ time: nowStr(), text: `${actor} 向 ${pend.map(x => x.who).join("、")} 发送了未签收催办提醒（已推送小程序）`, tone: "warn" });
+    }
+    STORE.log(actor, `公文流转·${doc.status}`, `${doc.docNo} ${doc.title}`);
+    STORE.emit("oa:update", { type: "doc", doc });
+    return doc;
+  }
 
   const OA_FLOWS = [
     { id: "LC202612041", type: "学校用印申请", title: "2026 届校企合作实训基地共建协议盖章（精密智造）", applicant: "谢*军", dept: "招生与就业指导科", date: todayStr, urgent: "加急", status: "待审批", node: "党政办复核", detail: "与河源高新区精密智造有限公司续签 3 年校外实习基地协议，需加盖河源理工学校公章（一式四份）。", logs: [{ time: `${todayStr} 09:15`, text: "谢*军发起用印申请" }, { time: `${todayStr} 10:02`, text: "招就科负责人审核通过", tone: "ok" }] },
@@ -568,6 +937,11 @@
     ROOMS: OA_ROOMS,
     MEETINGS: OA_MEETINGS,
     KB: OA_KB,
+    DOC_PENDING_STATES,
+    docReceiptStats,
+    docSignReceipt,
+    docForward,
+    docAdvance,
     ROOM_SLOTS,
     ROOM_EQUIPS,
     checkRoomBooking,
@@ -579,112 +953,568 @@
   DOMAIN.CUSTOM_MODULES = CUSTOM_MODULES;
 
   // =========================================================
-  // 三、OA 页面 1：公文管理（oa/doc）
+  // 三、OA 页面 1：公文管理（oa/doc — 发文/收文全生命周期流转：拟稿→核稿→会签→领导签批→套红用印→送达签收→转发→归档）
   // =========================================================
+  const SEAL_SVG = `<svg class="oa-red-seal" viewBox="0 0 120 120" aria-hidden="true">
+    <circle cx="60" cy="60" r="54" fill="none" stroke="#C62828" stroke-width="4"/>
+    <circle cx="60" cy="60" r="47" fill="none" stroke="#C62828" stroke-width="1.2"/>
+    <polygon points="60,36 65,52 82,52 68,61 73,77 60,67 47,77 52,61 38,52 55,52" fill="#C62828"/>
+    <text x="60" y="25" text-anchor="middle" fill="#C62828" font-size="12" font-weight="700" letter-spacing="3">河源理工学校</text>
+    <text x="60" y="99" text-anchor="middle" fill="#C62828" font-size="10.5" font-weight="600" letter-spacing="2">电子公章</text>
+  </svg>`;
+
   PC.page("oa/doc", {
     render(el) {
       el.innerHTML = `
         ${PC.header({
           title: "公文管理",
-          desc: "学校收文登记、发文拟稿、红头套打预览与领导在线签批流转，审批进度同步推送至教职工小程序「OA 办公」",
-          actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn primary" data-new>${icon("draft-line")}发文拟稿 / 收文登记</button>`
+          desc: "对照《党政机关公文处理工作条例》实现发文（拟稿→核稿→会签→领导签批→套红用印→送达签收→逐级转发→归档）与收文（登记→拟办→领导批示→分发承办→归档）全流程闭环",
+          actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-new-in>${icon("file-list-3-line")}收文登记</button><button class="btn primary" data-new-out>${icon("draft-line")}发文拟稿</button>`
         })}
         <div data-kpi></div>
         <div class="card" data-tabs></div>`;
 
+      const ST_T = { "草稿": "", "已退回": "danger", "待核稿": "warn", "会签中": "brand", "待签批": "accent", "待用印": "brand", "待拟办": "warn", "待批示": "accent", "已送达": "ok", "已归档": "" };
+      const LV_T = { "特急": "danger", "加急": "warn", "普通": "" };
+
       const renderKpi = () => {
+        const pendApprove = OA_DOCS.filter(d => DOC_PENDING_STATES.includes(d.status)).length;
+        const allDeliv = OA_DOCS.flatMap(d => d.deliveries || []);
+        const signedCnt = allDeliv.filter(x => x.signed).length;
+        const pendSign = allDeliv.length - signedCnt;
+        const fwdTotal = OA_DOCS.reduce((s, d) => s + (d.forwards ? d.forwards.length : 0), 0);
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "在办与归档公文", value: OA_DOCS.length, unit: "份", icon: "file-text-line", foot: `发文 ${OA_DOCS.filter(d => d.kind === "发文").length} · 收文 ${OA_DOCS.filter(d => d.kind === "收文").length}` },
-          { label: "待领导签批", value: OA_DOCS.filter(d => d.status === "待签批").length, unit: "份", icon: "time-line", tone: OA_DOCS.some(d => d.status === "待签批") ? "warn" : "" },
-          { label: "加急 / 特急件", value: OA_DOCS.filter(d => d.level !== "普通").length, unit: "份", icon: "alarm-warning-line", tone: "danger" },
-          { label: "已签发 / 归档", value: OA_DOCS.filter(d => ["已签发", "已归档"].includes(d.status)).length, unit: "份", icon: "checkbox-circle-line" }
+          { label: "待核稿 / 签批 / 用印", value: pendApprove, unit: "份", icon: "time-line", tone: pendApprove ? "warn" : "", foot: `待签批/批示 ${OA_DOCS.filter(d => d.status === "待签批" || d.status === "待批示").length} 份` },
+          { label: "送达待签收人次", value: pendSign, unit: "人次", icon: "mail-line", tone: pendSign ? "accent" : "", foot: `总签收率 ${allDeliv.length ? Math.round((signedCnt / allDeliv.length) * 100) : 100}%（${signedCnt}/${allDeliv.length}）` },
+          { label: "已送达 / 累计转发", value: `${OA_DOCS.filter(d => ["已送达", "已归档"].includes(d.status)).length}/${fwdTotal}`, unit: "份·次", icon: "share-forward-line", foot: `加急/特急 ${OA_DOCS.filter(d => d.level !== "普通").length} 份` }
         ], 4);
       };
       renderKpi();
 
-      const ST_T = { "待签批": "accent", "办理中": "brand", "已签发": "ok", "已归档": "" };
-      const LV_T = { "特急": "danger", "加急": "warn", "普通": "" };
       let tbls = [];
-      const reloadAll = () => { tbls.forEach(x => x && x.reload()); renderKpi(); };
+      const reloadAll = () => {
+        tbls.forEach(x => x && x.reload());
+        renderKpi();
+        const tBtns = el.querySelectorAll("[data-tabs] .tabs .tab");
+        if (tBtns[0]) { const b = tBtns[0].querySelector(".badge"); if (b) b.textContent = String(OA_DOCS.length); }
+        if (tBtns[3]) {
+          const pc = OA_DOCS.filter(d => DOC_PENDING_STATES.includes(d.status)).length;
+          let b = tBtns[3].querySelector(".badge");
+          if (pc) { if (!b) { b = document.createElement("span"); b.className = "badge"; tBtns[3].appendChild(b); } b.textContent = String(pc); }
+          else if (b) b.remove();
+        }
+      };
 
-      function openDoc(doc) {
-        const canSign = doc.status === "待签批" || doc.status === "办理中";
+      const targetOptions = () => [
+        ...DEPTS_ALL.map(d => ({ value: d, label: `[部门/科室] ${d}（负责人 ${DEPT_HEAD_MAP[d] || "主任"}）` })),
+        ...(DOMAIN.IM ? DOMAIN.IM.managers.map(m => ({ value: `${m.name}（${m.dept}）`, label: `[管理] ${m.name} · ${m.dept} · ${m.role}` })) : []),
+        ...(DATA.TEACHERS || []).slice(0, 40).map(t => ({ value: `${t.name}（${t.org}）`, label: `[教师] ${t.name} · ${t.org} · ${t.post}` }))
+      ];
+
+      function docSteps(doc) {
+        if (doc.kind === "收文") {
+          const order = ["待拟办", "待批示", "已送达", "已归档"];
+          const idx = doc.status === "已退回" ? 0 : Math.max(0, order.indexOf(doc.status));
+          return [
+            { label: "收文登记", meta: doc.fromOrg || doc.author, state: "done" },
+            { label: "办公室拟办", meta: doc.reviewer ? doc.reviewer.split("（")[0] : "党政办", state: idx > 0 ? "done" : "cur" },
+            { label: "校领导批示", meta: doc.approver ? doc.approver.split("（")[0] : "校领导", state: idx > 1 ? "done" : idx === 1 ? "cur" : "" },
+            { label: "分发承办/转发", meta: doc.deliveries && doc.deliveries.length ? `${docReceiptStats(doc).signed}/${doc.deliveries.length} 签收` : "待分发", state: idx > 2 ? "done" : idx === 2 ? "cur" : "" },
+            { label: "办结归档", meta: doc.status === "已归档" ? "已入库" : "", state: idx === 3 ? "done" : "" }
+          ];
+        }
+        const hasCs = (doc.countersigners || []).length > 0;
+        const map = { "草稿": 0, "已退回": 0, "待核稿": 1, "会签中": 2, "待签批": 3, "待用印": 4, "已送达": 5, "已归档": 6 };
+        const idx = map[doc.status] != null ? map[doc.status] : 1;
+        const list = [
+          { label: "拟稿", meta: doc.author, state: idx === 0 && doc.status === "已退回" ? "err" : idx > 0 ? "done" : "cur" },
+          { label: "核稿", meta: doc.reviewer ? doc.reviewer.split("（")[0] : "党政办", state: idx > 1 ? "done" : idx === 1 ? "cur" : "" }
+        ];
+        if (hasCs) {
+          const doneCs = doc.countersigners.filter(c => c.signed).length;
+          list.push({ label: "会签", meta: `${doneCs}/${doc.countersigners.length}`, state: idx > 2 ? "done" : idx === 2 ? "cur" : "" });
+        }
+        list.push(
+          { label: "领导签批", meta: doc.approver ? doc.approver.split("（")[0] : "校领导", state: idx > 3 ? "done" : idx === 3 ? "cur" : "" },
+          { label: "套红用印", meta: doc.sealed ? "已盖章" : "文书岗", state: idx > 4 ? "done" : idx === 4 ? "cur" : "" },
+          { label: "送达签收", meta: doc.deliveries && doc.deliveries.length ? `${docReceiptStats(doc).signed}/${doc.deliveries.length}` : "待送达", state: idx > 5 ? "done" : idx === 5 ? "cur" : "" },
+          { label: "归档", meta: doc.status === "已归档" ? "已入库" : "", state: idx === 6 ? "done" : "" }
+        );
+        return list;
+      }
+
+      function openForwardDrawer(doc, onDone) {
+        const fs = [
+          { key: "targets", label: "转发 / 转办接收对象（可搜索多选部门、班主任或教职工）", type: "select", multiple: true, required: true, full: true, placeholder: "搜索并多选转发给哪些部门、负责人或教师", options: targetOptions() },
+          { key: "deadline", label: "建议办理时限", type: "date", value: fmtDate(daysAgo(-5)) },
+          { key: "note", label: "转发批示 / 落实要求", type: "textarea", required: true, full: true, value: "请各位老师认真阅知，严格按文件时间节点抓好落实并及时在系统签收反馈。", placeholder: "填写转发说明或任务分工" }
+        ];
         drawer({
-          title: `${doc.kind}办理 · ${esc(doc.docNo)}`, width: 760,
-          body: `
-            <div class="oa-red-doc">
-              <div class="oa-red-hd">
-                <h2>${esc(SCHOOL.name)}文件</h2>
-                <div class="oa-red-meta"><span>文号：${esc(doc.docNo)}</span><span>紧急程度：${esc(doc.level)}</span><span>日期：${esc(doc.date)}</span></div>
-              </div>
-              <div class="oa-red-title">${esc(doc.title)}</div>
-              <div class="oa-red-body">${esc(doc.body)}</div>
-              <div class="oa-red-ft">${esc(doc.dept)}<br>${esc(doc.date)}</div>
-            </div>
-            <div class="card mt12"><div class="card-hd"><h3>签批流转记录</h3>${tag(doc.status, ST_T[doc.status])}</div><div class="card-bd">${timeline(doc.logs)}</div></div>
-            ${canSign ? `<div class="card mt12"><div class="card-hd"><h3>领导签批意见</h3></div><div class="card-bd"><textarea class="textarea" data-op-note style="width:100%;min-height:68px;" placeholder="如：同意签发，请各部门严格按时间节点落实。">同意签发，请各相关科室及专业部按期落实。</textarea></div></div>` : ""}`,
-          footer: canSign ? [
-            { text: "关闭" },
-            { text: "退回修改", type: "danger", onClick: d => { const note = d.body.querySelector("[data-op-note]")?.value.trim() || "退回修改"; doc.status = "办理中"; doc.logs.unshift({ time: nowStr(), text: `${ME()} 退回：${note}`, tone: "warn" }); STORE.log(ME(), "退回公文", doc.docNo); STORE.emit("oa:update", { type: "doc", doc }); toast("已退回拟稿科室修改", "warn"); reloadAll(); } },
-            { text: "签批并签发", type: "primary", onClick: d => { const note = d.body.querySelector("[data-op-note]")?.value.trim() || "同意签发"; doc.status = "已签发"; doc.logs.unshift({ time: nowStr(), text: `${ME()} 签批通过：${note}`, tone: "ok" }); STORE.log(ME(), "签发公文", `${doc.docNo} ${doc.title}`); STORE.emit("oa:update", { type: "doc", doc }); toast(`公文 ${doc.docNo} 已签发并推送全校`, "ok"); reloadAll(); } }
-          ] : [{ text: "关闭" }, doc.status === "已签发" ? { text: "归档入库", onClick: () => { doc.status = "已归档"; doc.logs.unshift({ time: nowStr(), text: `${ME()} 完成电子归档` }); STORE.log(ME(), "公文归档", doc.docNo); toast("已归档至学校文书档案库", "ok"); reloadAll(); } } : null].filter(Boolean)
+          title: `公文转发 / 转办 · ${esc(doc.docNo)}`, width: 620,
+          body: `<div class="cm-banner" style="margin-bottom:12px;">${icon("share-forward-line")}<span>转发后系统将自动向所选接收人新增「待签收」送达任务、记录本级转发链路，并同步推送至教职工微信小程序。</span></div>${form(fs)}`,
+          footer: [{ text: "取消" }, {
+            text: "确认转发并送达", type: "primary", onClick: d => {
+              const v = readForm(d.body, fs); if (!v) return false;
+              const res = docForward(doc, { from: ME(), fromDept: (PC.scope && PC.scope.dept) || PC.perm.current().role.split("·")[0].trim(), targets: v.targets, note: v.note, deadline: v.deadline });
+              if (!res.ok) { toast(res.reason, "warn"); return false; }
+              toast(`已转发给 ${v.targets.length} 个对象并新增 ${res.added} 条签收任务`, "ok");
+              reloadAll();
+              onDone && onDone();
+            }
+          }]
         });
       }
 
-      const mkTable = (box, kindFilter) => {
+      function openSealSendDrawer(doc, onDone) {
+        const prefix = doc.dept.includes("教务") ? "河理工教" : doc.dept.includes("学生") ? "河理工学" : doc.dept.includes("招") ? "河理工招" : doc.dept.includes("财") ? "河理工财" : "河理工办";
+        const defaultNo = doc.docNo && !doc.docNo.includes("待编号") ? doc.docNo : `${prefix}〔2026〕${44 + OA_DOCS.length}号`;
+        const fs = [
+          { key: "docNo", label: "正式发文字号（套红编号）", required: true, value: defaultNo },
+          { key: "sealType", label: "用印印章", type: "select", required: true, options: ["河源理工学校电子公章", "中共河源理工学校委员会章", "河源理工学校办公室章"], value: "河源理工学校电子公章" },
+          { key: "targets", label: "正式送达接收部门 / 人员（主送范围）", type: "select", multiple: true, required: true, full: true, placeholder: "搜索并多选正式送达的科室、专业部或人员", options: targetOptions(), value: doc.mainTo || [] }
+        ];
+        drawer({
+          title: `套红编号 · 用印并正式送达`, width: 620,
+          body: `<div class="cm-banner" style="margin-bottom:12px;">${icon("shield-check-line")}<span>校领导（${esc(doc.approver)}）已签批同意签发。核定正式文号并加盖电子公章后，公文将立即送达所选接收人并开启签收追踪。</span></div>${form(fs)}`,
+          footer: [{ text: "取消" }, {
+            text: "套红盖章并送达", type: "primary", onClick: d => {
+              const v = readForm(d.body, fs); if (!v) return false;
+              docAdvance(doc, { action: "seal_send", actor: ME(), docNo: v.docNo, targets: v.targets });
+              toast(`公文 ${v.docNo} 已套红用印并送达 ${doc.deliveries.length} 位接收人`, "ok");
+              reloadAll();
+              onDone && onDone();
+            }
+          }]
+        });
+      }
+
+      function openDoc(doc, initTab = "red") {
+        let subTab = initTab;
+        const dr = drawer({
+          title: `${doc.kind}全流程办理 · ${esc(doc.docNo)}`, width: 820,
+          body: `<div data-doc-wrap></div>`,
+          footer: null
+        });
+
+        const renderDrawer = () => {
+          const hdH3 = dr.el && dr.el.querySelector(".drawer-hd h3");
+          if (hdH3) hdH3.textContent = `${doc.kind}全流程办理 · ${doc.docNo}`;
+          const st = docReceiptStats(doc);
+          const isOut = doc.kind === "发文";
+          const isSent = doc.status === "已送达";
+          const isArch = doc.status === "已归档";
+          const canEdit = doc.status === "草稿" || doc.status === "已退回";
+
+          const redHtml = `
+            <div class="oa-red-doc">
+              <div class="oa-red-top">
+                <span>密级：${esc(doc.secret || "公开")}</span>
+                <span>紧急程度：${esc(doc.level)}</span>
+              </div>
+              <div class="oa-red-hd">
+                <h2>${esc(isOut ? SCHOOL.name + "文件" : (doc.fromOrg || "上级机关") + "来文")}</h2>
+                <div class="oa-red-meta">
+                  <span>${isOut ? "发文字号" : "来文字号"}：${esc(doc.docNo)}</span>
+                  <span>文种：${esc(doc.docType || "通知")}</span>
+                  <span>${isOut ? "签发人" : "批示领导"}：${esc((doc.approver || "校领导").split("（")[0])}</span>
+                </div>
+              </div>
+              <div class="oa-red-title">${esc(doc.title)}</div>
+              <div class="oa-red-mainto">${esc((doc.mainTo || ["各科室、各专业部"]).join("、"))}：</div>
+              <div class="oa-red-body">${esc(doc.body)}</div>
+              ${doc.attachments ? `<div class="oa-red-attach">${icon("links-line")} <b>附件：</b>${esc(doc.attachments)}</div>` : ""}
+              <div class="oa-red-ft">
+                ${doc.sealed ? SEAL_SVG : ""}
+                <div><b>${esc(isOut ? SCHOOL.name + "（" + doc.dept + "）" : (doc.fromOrg || doc.author))}</b></div>
+                <div class="num">${esc(doc.date)}</div>
+              </div>
+              <div class="oa-red-cc">
+                <div><b>主送：</b>${esc((doc.mainTo || []).join("、") || "校内各科室、专业部")}</div>
+                <div><b>抄送：</b>${esc((doc.ccTo || []).join("、") || "无")}</div>
+                <div><b>印发/办理：</b>${esc(doc.sealed ? doc.sealedBy : "尚未套红用印（当前阶段：" + doc.status + "）")}</div>
+              </div>
+            </div>`;
+
+          const opList = (arr, emptyTxt) => (arr && arr.length)
+            ? arr.map(o => `<div class="oa-op-item"><div>${esc(o.text)}</div><div class="oa-op-meta">${esc(o.who)} · <span class="num">${esc(o.time)}</span></div></div>`).join("")
+            : `<span class="muted">${emptyTxt}</span>`;
+
+          const sheetHtml = `
+            <table class="oa-sheet">
+              <caption>${esc(SCHOOL.name)}${isOut ? "发文稿纸（流转签批单）" : "收文批办单"}</caption>
+              <tr>
+                <th>${isOut ? "发文字号" : "来文字号"}</th><td class="num">${esc(doc.docNo)}</td>
+                <th>文种 / 密级</th><td>${esc(doc.docType || "通知")} · ${esc(doc.secret || "公开")} · ${tag(doc.level, LV_T[doc.level])}</td>
+              </tr>
+              <tr>
+                <th>公文标题</th><td colspan="3"><b>${esc(doc.title)}</b></td>
+              </tr>
+              <tr>
+                <th>${isOut ? "拟稿部门" : "主办部门"}</th><td>${esc(doc.dept)}</td>
+                <th>${isOut ? "拟稿人" : "来文单位"}</th><td>${esc(isOut ? doc.author : (doc.fromOrg || doc.author))}${doc.inNo ? `（${esc(doc.inNo)}）` : ""}</td>
+              </tr>
+              <tr>
+                <th>主送范围</th><td colspan="3">${esc((doc.mainTo || []).join("、") || "—")}</td>
+              </tr>
+              <tr>
+                <th>抄送范围</th><td colspan="3">${esc((doc.ccTo || []).join("、") || "无")}</td>
+              </tr>
+              <tr>
+                <th>${isOut ? "核稿意见" : "拟办意见"}</th>
+                <td colspan="3">${opList(doc.opinions && doc.opinions.review, isOut ? `待 ${esc(doc.reviewer || "党政办")} 核稿` : `待党政办拟办`)}</td>
+              </tr>
+              ${isOut ? `<tr>
+                <th>部门会签</th>
+                <td colspan="3">
+                  ${(doc.countersigners || []).length
+                    ? doc.countersigners.map(c => `<div class="oa-op-item">${tag(c.signed ? "已会签" : "待会签", c.signed ? "ok" : "warn")} <b>${esc(c.who)}</b>：${esc(c.note || "等待会签意见")} ${c.time ? `<span class="muted num">(${esc(c.time)})</span>` : ""}</div>`).join("")
+                    : `<span class="muted">无需跨部门会签</span>`}
+                </td>
+              </tr>` : ""}
+              <tr>
+                <th>${isOut ? "领导签批" : "领导批示"}</th>
+                <td colspan="3">${opList(doc.opinions && doc.opinions.approve, `待 ${esc(doc.approver || "校领导")} ${isOut ? "签发" : "批示"}`)}</td>
+              </tr>
+              <tr>
+                <th>当前流转</th>
+                <td colspan="3">${tag(doc.status, ST_T[doc.status] || "")} <span style="margin-left:6px;">${esc(doc.currentHandler || "")}</span></td>
+              </tr>
+            </table>
+            <div class="card mt12"><div class="card-hd"><h3>完整流转审计日志</h3><span class="muted" style="font-size:12px;">共 ${(doc.logs || []).length} 条轨迹</span></div><div class="card-bd">${timeline(doc.logs || [])}</div></div>`;
+
+          const delivHtml = `
+            <div class="row between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <div class="row" style="gap:10px;">
+                <b style="font-size:13.5px;">送达签收进度：${st.signed} / ${st.total} 人（${st.rate}%）</b>
+                ${st.total ? `<div style="width:140px;">${UI.progress(st.rate, st.pending ? "brand" : "ok")}</div>` : tag("尚未正式送达", "warn")}
+              </div>
+              <div class="row" style="gap:6px;">
+                ${(isSent || isArch) ? `<button type="button" class="btn sm primary" data-act-fwd>${icon("share-forward-line")}转发 / 转办</button>` : ""}
+                ${isSent && st.pending ? `<button type="button" class="btn sm" data-act-remind>${icon("notification-3-line")}催办未签收（${st.pending}）</button>` : ""}
+                ${isSent ? `<button type="button" class="btn sm" data-act-signme>${icon("checkbox-circle-line")}本人签收</button>` : ""}
+              </div>
+            </div>
+            ${(doc.forwards && doc.forwards.length) ? `<div class="card" style="margin-bottom:12px;">
+              <div class="card-hd"><h3>逐级转发与转办记录（${doc.forwards.length} 次）</h3><span class="muted" style="font-size:12px;">清晰追踪每一级谁转发给了谁</span></div>
+              <div class="card-bd"><div class="oa-fwd-list">${doc.forwards.map(fw => `<div class="oa-fwd-item">
+                <div class="row between"><b>${esc(fw.from)} → 转发给：${esc(fw.targets.join("、"))}</b><span class="muted num" style="font-size:11px;">${esc(fw.time)}</span></div>
+                <div style="margin-top:4px;color:var(--fg-2);">转发批示：${esc(fw.note)}${fw.deadline ? ` · 建议时限：<span class="num">${esc(fw.deadline)}</span>` : ""}</div>
+              </div>`).join("")}</div></div>
+            </div>` : ""}
+            <div class="card">
+              <div class="card-hd"><h3>送达签收明细表</h3><span class="muted" style="font-size:12px;">支持按主送 / 抄送 / 转发来源核查</span></div>
+              <div class="card-bd flush">
+                ${(doc.deliveries && doc.deliveries.length) ? `<table class="oa-rcv-tbl">
+                  <thead><tr><th>接收人</th><th>所属部门</th><th>送达类型</th><th>来源</th><th>送达时间</th><th>签收状态</th><th>办理/签收回复</th></tr></thead>
+                  <tbody>${doc.deliveries.map(r => `<tr>
+                    <td><b>${esc(r.who)}</b></td>
+                    <td>${esc(r.dept)}</td>
+                    <td>${tag(r.type, r.type === "主送" ? "brand" : r.type === "转发" ? "accent" : "")}</td>
+                    <td class="muted">${esc(r.from)}</td>
+                    <td class="num muted">${esc((r.sentAt || "").slice(5))}</td>
+                    <td>${r.signed ? tag("已签收", "ok") : tag("待签收", "warn")}</td>
+                    <td class="muted">${r.signed ? esc(r.reply || "已签收") + (r.signedAt ? ` <span class="num">(${esc(r.signedAt.slice(5))})</span>` : "") : "尚未签收"}</td>
+                  </tr>`).join("")}</tbody>
+                </table>` : `<div class="muted" style="text-align:center;padding:28px 12px;font-size:12.5px;">公文尚未进入正式送达分发环节（需先完成领导签批与套红用印 / 批示分发）</div>`}
+              </div>
+            </div>`;
+
+          let actionBox = "";
+          if (doc.status === "待核稿" || doc.status === "会签中" || doc.status === "待签批" || doc.status === "待拟办" || doc.status === "待批示") {
+            const labelMap = { "待核稿": "核稿意见", "会签中": "部门会签意见", "待签批": "校领导签批意见", "待拟办": "党政办拟办意见", "待批示": "校领导批示意见" };
+            const phrases = doc.status === "待核稿"
+              ? ["核稿无误，符合学校公文规范，同意流转。", "文字表述已复核，建议呈校领导签发。"]
+              : doc.status === "会签中"
+                ? ["会签同意，本部门按分工协同落实。", "原则同意，请按既定时间节点推进。"]
+                : doc.status === "待拟办"
+                  ? ["拟办意见：建议呈陈*民校长批示，由主办科室牵头、相关专业部配合落实。", "建议转分管副校长阅示后分发相关科室承办。"]
+                  : ["同意签发，请党政办套红用印并送达各部门落实。", "同意按拟办意见分发相关科室限期办理，请做好跟踪督办。"];
+            const showTransfer = doc.status === "待签批" || doc.status === "待批示";
+            actionBox = `<div class="card mt12">
+              <div class="card-hd"><h3>${labelMap[doc.status]}</h3><span class="muted" style="font-size:12px;">当前待办：${esc(doc.currentHandler)}</span></div>
+              <div class="card-bd">
+                <div class="oa-qchips">${phrases.map(p => `<button type="button" data-qp="${esc(p)}">${esc(p.slice(0, 22))}…</button>`).join("")}</div>
+                <textarea class="textarea" data-op-note style="width:100%;min-height:66px;" placeholder="请填写${labelMap[doc.status]}…">${esc(phrases[0])}</textarea>
+                ${showTransfer ? `<div class="row mt8" style="gap:8px;justify-content:flex-end;">
+                  <span class="muted" style="font-size:12px;">如需转批其他校领导：</span>
+                  <select class="select" data-next-leader style="width:200px;">${DOC_LEADERS.map(l => `<option value="${esc(l)}" ${l === doc.approver ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+                  <button type="button" class="btn sm" data-act="transfer_leader">转批领导</button>
+                </div>` : ""}
+              </div>
+            </div>`;
+          }
+
+          const ftBtns = [`<button type="button" class="btn" data-close-dr>关闭</button>`];
+          if (canEdit) {
+            ftBtns.push(`<button type="button" class="btn" data-act-edit>${icon("edit-line")}修改正文与流转</button>`);
+            ftBtns.push(`<button type="button" class="btn primary" data-act="submit">${icon("send-plane-line")}重新提交流转</button>`);
+          } else if (doc.status === "待核稿") {
+            ftBtns.push(`<button type="button" class="btn danger" data-act="return_draft">退回拟稿人</button>`);
+            ftBtns.push(`<button type="button" class="btn primary" data-act="review_ok">核稿通过</button>`);
+          } else if (doc.status === "会签中") {
+            ftBtns.push(`<button type="button" class="btn danger" data-act="return_draft">退回修改</button>`);
+            ftBtns.push(`<button type="button" class="btn primary" data-act="countersign_ok">同意会签</button>`);
+          } else if (doc.status === "待签批") {
+            ftBtns.push(`<button type="button" class="btn danger" data-act="return_draft">退回修改</button>`);
+            ftBtns.push(`<button type="button" class="btn primary" data-act="approve_ok">签批同意签发</button>`);
+          } else if (doc.status === "待用印") {
+            ftBtns.push(`<button type="button" class="btn primary" data-act-seal>${icon("shield-check-line")}套红用印并正式送达</button>`);
+          } else if (doc.status === "待拟办") {
+            ftBtns.push(`<button type="button" class="btn primary" data-act="propose_ok">提交领导批示</button>`);
+          } else if (doc.status === "待批示") {
+            ftBtns.push(`<button type="button" class="btn danger" data-act="return_draft">退回拟办</button>`);
+            ftBtns.push(`<button type="button" class="btn primary" data-act="instruct_send">批示并分发承办</button>`);
+          } else if (isSent) {
+            ftBtns.push(`<button type="button" class="btn" data-act-fwd>${icon("share-forward-line")}转发 / 转办</button>`);
+            ftBtns.push(`<button type="button" class="btn" data-act-signme>${icon("checkbox-circle-line")}本人签收</button>`);
+            ftBtns.push(`<button type="button" class="btn primary" data-act="archive">办结归档</button>`);
+          } else if (isArch) {
+            ftBtns.push(`<button type="button" class="btn" data-act-fwd>${icon("share-forward-line")}查阅转发</button>`);
+          }
+
+          const wrap = dr.body.querySelector("[data-doc-wrap]");
+          wrap.innerHTML = `
+            ${steps(docSteps(doc))}
+            <div class="oa-subtabs">
+              <button type="button" class="${subTab === "red" ? "on" : ""}" data-st="red">${icon("article-line")}红头正文预览</button>
+              <button type="button" class="${subTab === "sheet" ? "on" : ""}" data-st="sheet">${icon("file-list-3-line")}公文审批签批单</button>
+              <button type="button" class="${subTab === "deliv" ? "on" : ""}" data-st="deliv">${icon("share-forward-line")}送达签收与转发链（${st.signed}/${st.total}）</button>
+            </div>
+            <div>${subTab === "red" ? redHtml : subTab === "sheet" ? sheetHtml : delivHtml}</div>
+            ${actionBox}
+            <div class="row" style="justify-content:flex-end;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--line-2);">${ftBtns.join("")}</div>`;
+
+          wrap.querySelectorAll("[data-st]").forEach(b => b.onclick = () => { subTab = b.dataset.st; renderDrawer(); });
+          wrap.querySelectorAll("[data-qp]").forEach(b => b.onclick = () => { const ta = wrap.querySelector("[data-op-note]"); if (ta) ta.value = b.dataset.qp; });
+          const closeBtn = wrap.querySelector("[data-close-dr]"); if (closeBtn) closeBtn.onclick = () => dr.close();
+          const sealBtn = wrap.querySelector("[data-act-seal]"); if (sealBtn) sealBtn.onclick = () => openSealSendDrawer(doc, () => { subTab = "deliv"; renderDrawer(); });
+          const editBtn = wrap.querySelector("[data-act-edit]"); if (editBtn) editBtn.onclick = () => { dr.close(); openNewOutDoc(doc); };
+          wrap.querySelectorAll("[data-act-fwd]").forEach(b => b.onclick = () => openForwardDrawer(doc, () => { subTab = "deliv"; renderDrawer(); }));
+          wrap.querySelectorAll("[data-act-remind]").forEach(b => b.onclick = () => {
+            docAdvance(doc, { action: "remind", actor: ME() });
+            toast("已向未签收人员推送小程序催办提醒", "ok");
+            reloadAll(); renderDrawer();
+          });
+          wrap.querySelectorAll("[data-act-signme]").forEach(b => b.onclick = () => {
+            modal({
+              title: `公文签收 · ${doc.docNo}`, width: 460,
+              body: `<div style="font-size:13px;margin-bottom:8px;"><b>${esc(doc.title)}</b></div><textarea class="textarea" data-sign-reply style="width:100%;min-height:76px;" placeholder="填写签收或办理落实意见…">已签收阅知，将严格按文件要求落实。</textarea>`,
+              footer: [{ text: "取消" }, { text: "确认签收", type: "primary", onClick: m => {
+                const reply = m.body.querySelector("[data-sign-reply]").value.trim() || "已签收。";
+                docSignReceipt(doc, ME(), (PC.scope && PC.scope.dept) || PC.perm.current().role.split("·")[0].trim(), reply);
+                toast("已签收并记录办理意见", "ok");
+                reloadAll(); renderDrawer();
+              } }]
+            });
+          });
+          wrap.querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
+            const act = b.dataset.act;
+            const note = wrap.querySelector("[data-op-note]")?.value.trim() || "";
+            const nextLeader = wrap.querySelector("[data-next-leader]")?.value || "";
+            if (act === "transfer_leader" && nextLeader === doc.approver) {
+              toast("请选择与当前不同的其他校领导", "warn"); return;
+            }
+            docAdvance(doc, { action: act, actor: ME(), note, nextHandler: nextLeader });
+            const msgMap = {
+              submit: "公文已重新提交流转", review_ok: "核稿通过，已流转至下一节点", countersign_ok: "会签意见已签署",
+              approve_ok: "签批通过，已转党政办文书岗套红用印送达", transfer_leader: `已转批给 ${nextLeader}`,
+              propose_ok: "拟办意见已提交校领导批示", instruct_send: "批示完成并已正式分发承办",
+              return_draft: "已退回拟稿人修改", archive: "公文已办结归档入库"
+            };
+            toast(msgMap[act] || "流转状态已更新", act === "return_draft" ? "warn" : "ok");
+            if (act === "instruct_send") subTab = "deliv";
+            reloadAll(); renderDrawer();
+          });
+        };
+        renderDrawer();
+      }
+
+      const mkTable = (box, filterFn) => {
         const t = table(box, {
           rowKey: "id", pageSize: 10,
-          dataFn: () => kindFilter ? OA_DOCS.filter(d => d.kind === kindFilter) : OA_DOCS,
+          dataFn: () => filterFn ? OA_DOCS.filter(filterFn) : OA_DOCS,
           filters: [
-            { key: "q", placeholder: "文号 / 标题 / 部门", width: 200, match: (r, v) => (r.docNo + r.title + r.dept).includes(v) },
-            { key: "status", label: "状态", type: "select", options: Object.keys(ST_T), width: 100 },
+            { key: "q", placeholder: "文号 / 标题 / 拟稿人 / 部门", width: 220, match: (r, v) => (r.docNo + r.title + r.dept + r.author + (r.currentHandler || "")).includes(v) },
+            { key: "status", label: "流转阶段", type: "select", options: Object.keys(ST_T), width: 105 },
             { key: "level", label: "紧急度", type: "select", options: ["特急", "加急", "普通"], width: 95 }
           ],
           columns: [
             { title: "类型", width: 64, render: r => tag(r.kind, r.kind === "发文" ? "brand" : "accent") },
-            { title: "发/收文字号", width: 155, render: r => `<span class="num">${esc(r.docNo)}</span>` },
-            { title: "公文标题", render: r => `<b>${esc(r.title)}</b>` },
-            { title: "主办部门", width: 120, render: r => esc(r.dept) },
-            { title: "紧急度", width: 72, render: r => tag(r.level, LV_T[r.level]) },
-            { title: "日期", width: 96, render: r => `<span class="num">${r.date}</span>` },
-            { title: "状态", width: 82, render: r => tag(r.status, ST_T[r.status]) },
-            { title: "操作", cls: "c-ops", render: r => ops([{ op: "view", text: r.status === "待签批" ? "签批" : "查阅" }]) }
+            { title: "文号 / 文种", width: 158, render: r => `<span class="num">${esc(r.docNo)}</span><div class="muted" style="font-size:11px;">${esc(r.docType || "通知")} · ${esc(r.secret || "公开")}</div>` },
+            { title: "公文标题", render: r => `<b>${esc(r.title)}</b><div class="muted" style="font-size:11.5px;margin-top:2px;">当前环节：${esc(r.currentHandler || r.status)}</div>` },
+            { title: "拟稿 / 主办", width: 130, render: r => `${esc(r.author)}<div class="muted" style="font-size:11px;">${esc(r.dept)}</div>` },
+            { title: "签收进度", width: 112, render: r => {
+              const st = docReceiptStats(r);
+              return st.total ? `<div class="num" style="font-size:11.5px;margin-bottom:2px;">${st.signed}/${st.total}（${st.rate}%）</div>${UI.progress(st.rate, st.pending ? "brand" : "ok")}` : `<span class="muted" style="font-size:11.5px;">未送达</span>`;
+            } },
+            { title: "紧急度", width: 68, render: r => tag(r.level, LV_T[r.level]) },
+            { title: "状态", width: 80, render: r => tag(r.status, ST_T[r.status] || "") },
+            {
+              title: "操作", cls: "c-ops",
+              render: r => ops([
+                { op: "view", text: DOC_PENDING_STATES.includes(r.status) ? "办理/签批" : "查阅" },
+                (r.status === "已送达" || r.status === "已归档") ? { op: "fwd", text: "转发" } : null,
+                r.status === "已送达" ? { op: "deliv", text: "签收明细" } : null
+              ])
+            }
           ],
-          onRowClick: openDoc, onOp: (op, r) => openDoc(r)
+          onRowClick: r => openDoc(r, "red"),
+          onOp(op, r) {
+            if (op === "fwd") openForwardDrawer(r);
+            else if (op === "deliv") openDoc(r, "deliv");
+            else openDoc(r, DOC_PENDING_STATES.includes(r.status) ? "sheet" : "red");
+          }
         });
         tbls.push(t);
       };
 
+      const pendTotal = () => OA_DOCS.filter(d => DOC_PENDING_STATES.includes(d.status)).length;
       tabs(el.querySelector("[data-tabs]"), [
-        { key: "all", label: "全部公文", badge: String(OA_DOCS.length), render: b => mkTable(b, "") },
-        { key: "out", label: "发文管理", render: b => mkTable(b, "发文") },
-        { key: "in", label: "收文办理", render: b => mkTable(b, "收文") }
+        { key: "all", label: "全部公文", badge: String(OA_DOCS.length), render: b => mkTable(b, null) },
+        { key: "out", label: "发文管理", render: b => mkTable(b, d => d.kind === "发文") },
+        { key: "in", label: "收文办理", render: b => mkTable(b, d => d.kind === "收文") },
+        { key: "todo", label: "待办签批", badge: pendTotal() ? String(pendTotal()) : "", render: b => mkTable(b, d => DOC_PENDING_STATES.includes(d.status)) },
+        {
+          key: "receipts", label: "送达签收与转发台账",
+          render(box) {
+            const flatReceipts = () => OA_DOCS.flatMap(d => (d.deliveries || []).map((r, i) => ({
+              uid: `${d.id}_${i}`, doc: d, docNo: d.docNo, title: d.title, kind: d.kind, ...r
+            })));
+            const rt = table(box, {
+              rowKey: "uid", pageSize: 10, dataFn: flatReceipts,
+              filters: [
+                { key: "q", placeholder: "搜索公文标题、接收人或部门", width: 220, match: (r, v) => (r.title + r.who + r.dept + r.from + r.docNo).includes(v) },
+                { key: "type", label: "送达类型", type: "select", options: ["主送", "抄送", "转发"], width: 100 },
+                { key: "state", label: "签收状态", type: "select", options: ["已签收", "待签收"], width: 100, match: (r, v) => (r.signed ? "已签收" : "待签收") === v }
+              ],
+              columns: [
+                { title: "公文文号 / 标题", render: r => `<b>${esc(r.title)}</b><div class="muted num" style="font-size:11px;">${esc(r.docNo)} · ${esc(r.kind)}</div>` },
+                { title: "接收人 / 部门", width: 160, render: r => `<b>${esc(r.who)}</b><div class="muted" style="font-size:11px;">${esc(r.dept)}</div>` },
+                { title: "送达方式", width: 82, render: r => tag(r.type, r.type === "主送" ? "brand" : r.type === "转发" ? "accent" : "") },
+                { title: "发送/转发来源", width: 120, render: r => esc(r.from) },
+                { title: "签收状态", width: 84, render: r => r.signed ? tag("已签收", "ok") : tag("待签收", "warn") },
+                { title: "办理回复", width: 180, render: r => `<span class="muted ellipsis" style="max-width:170px;display:inline-block;">${esc(r.reply || (r.signed ? "已签收" : "未签收"))}</span>` },
+                {
+                  title: "操作", cls: "c-ops",
+                  render: r => ops([
+                    !r.signed ? { op: "sign", text: "签收" } : null,
+                    { op: "fwd", text: "转发" },
+                    { op: "open", text: "详情" }
+                  ])
+                }
+              ],
+              onOp(op, r) {
+                if (op === "sign") { docSignReceipt(r.doc, r.who, r.dept, "已签收并落实。"); toast(`已完成 ${r.who} 的公文签收`, "ok"); reloadAll(); }
+                else if (op === "fwd") openForwardDrawer(r.doc);
+                else openDoc(r.doc, "deliv");
+              }
+            });
+            tbls.push(rt);
+          }
+        }
       ]);
 
-      UI.on(el, "click", "[data-new]", () => {
+      function openNewOutDoc(editDoc = null) {
+        const isEdit = !!editDoc;
         const fs = [
-          { key: "kind", label: "公文类型", type: "radio", options: ["发文", "收文"], value: "发文" },
-          { key: "level", label: "紧急程度", type: "select", options: ["普通", "加急", "特急"], value: "普通" },
-          { key: "docNo", label: "发/收文字号", required: true, value: `河理工办〔2026〕${43 + OA_DOCS.length}号` },
-          { key: "dept", label: "主办科室", type: "select", required: true, options: DEPTS_ALL, value: "党政办公室" },
-          { key: "recipients", label: "主送 / 抄送部门与人员", type: "select", multiple: true, joinSep: "、", full: true, placeholder: "搜索并多选科室或校内教职工", options: DEPTS_ALL.map(d => ({ value: d, label: `[部门] ${d}` })).concat((DATA.TEACHERS || []).slice(0, 40).map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }))) },
-          { key: "title", label: "公文标题", required: true, full: true, placeholder: "请输入公文正式标题" },
-          { key: "body", label: "正文内容", type: "textarea", required: true, full: true, placeholder: "请输入正文内容" }
+          { key: "docType", label: "公文文种", type: "select", required: true, options: DOC_TYPES, value: editDoc ? editDoc.docType : "通知" },
+          { key: "secret", label: "秘密等级", type: "select", required: true, options: DOC_SECRETS, value: editDoc ? editDoc.secret : "公开" },
+          { key: "level", label: "紧急程度", type: "select", required: true, options: ["普通", "加急", "特急"], value: editDoc ? editDoc.level : "普通" },
+          { key: "dept", label: "拟稿主办部门", type: "select", required: true, options: DEPTS_ALL, value: editDoc ? editDoc.dept : ((PC.scope && PC.scope.dept) || "党政办公室") },
+          { key: "reviewer", label: "指定核稿人", type: "select", required: true, options: DOC_REVIEWERS, value: editDoc ? editDoc.reviewer : DOC_REVIEWERS[0] },
+          { key: "approver", label: "指定签批校领导", type: "select", required: true, options: DOC_LEADERS, value: editDoc ? editDoc.approver : DOC_LEADERS[1] },
+          { key: "countersigners", label: "跨部门会签人（选填，可搜索多选）", type: "select", multiple: true, full: true, placeholder: "涉及跨科室/经费/实训事项时，可多选会签部门负责人", options: DOC_REVIEWERS, value: editDoc ? (editDoc.countersigners || []).map(c => c.who) : [] },
+          { key: "mainTo", label: "主送范围（签发后送达签收对象，可搜索多选）", type: "select", multiple: true, required: true, full: true, placeholder: "搜索并多选主送科室、专业部或校内教职工", options: targetOptions(), value: editDoc ? (editDoc.mainTo || []) : ["智能制造专业部", "教务科"] },
+          { key: "ccTo", label: "抄送范围（选填，可搜索多选）", type: "select", multiple: true, full: true, placeholder: "搜索并多选抄送部门或人员", options: targetOptions(), value: editDoc ? (editDoc.ccTo || []) : [] },
+          { key: "title", label: "公文正式标题", required: true, full: true, value: editDoc ? editDoc.title : "", placeholder: "例如：关于开展 2026 年校企技能节活动安排的通知" },
+          { key: "body", label: "公文正文内容", type: "textarea", required: true, full: true, value: editDoc ? editDoc.body : "", placeholder: "请输入公文正式正文…" },
+          { key: "attachments", label: "附件说明（选填）", full: true, value: editDoc ? (editDoc.attachments || "") : "", placeholder: "如：附件1：活动方案与评分细则.pdf" }
+        ];
+        const saveOut = (d, asDraft) => {
+          const v = readForm(d.body, fs); if (!v) return false;
+          const csArr = (Array.isArray(v.countersigners) ? v.countersigners : []).map(w => ({ who: w, signed: false, note: "", time: "" }));
+          const prefix = v.dept.includes("教务") ? "河理工教" : v.dept.includes("学生") ? "河理工学" : v.dept.includes("招") ? "河理工招" : v.dept.includes("财") ? "河理工财" : "河理工办";
+          if (isEdit) {
+            Object.assign(editDoc, {
+              docType: v.docType, secret: v.secret, level: v.level, dept: v.dept,
+              reviewer: v.reviewer, approver: v.approver, countersigners: csArr,
+              mainTo: v.mainTo || [], ccTo: v.ccTo || [], title: v.title, body: v.body, attachments: v.attachments || "",
+              status: asDraft ? "草稿" : "待核稿",
+              currentHandler: asDraft ? `${ME()}（草稿）` : `${v.reviewer} · 核稿`
+            });
+            editDoc.logs.unshift({ time: nowStr(), text: `${ME()} 修改公文并${asDraft ? "保存草稿" : "重新提交核稿"}`, tone: "ok" });
+            STORE.emit("oa:update", { type: "doc", doc: editDoc });
+            toast(asDraft ? "草稿已更新" : "已重新提交核稿", "ok");
+          } else {
+            const doc = {
+              id: STORE.seq("GW2026"), kind: "发文", docType: v.docType, secret: v.secret, level: v.level,
+              docNo: `${prefix}〔2026〕待编号`, title: v.title, dept: v.dept, author: ME(),
+              status: asDraft ? "草稿" : "待核稿", date: todayStr,
+              reviewer: v.reviewer, countersigners: csArr, approver: v.approver,
+              currentHandler: asDraft ? `${ME()}（草稿）` : `${v.reviewer} · 核稿`,
+              mainTo: v.mainTo || [], ccTo: v.ccTo || [], attachments: v.attachments || "",
+              sealed: false, sealedBy: "", body: v.body,
+              opinions: { review: [], countersign: [], approve: [] }, deliveries: [], forwards: [],
+              logs: [{ time: nowStr(), text: `${ME()}（${v.dept}）完成发文拟稿${asDraft ? "并暂存草稿" : `，提交 ${v.reviewer} 核稿`}` }]
+            };
+            OA_DOCS.unshift(doc);
+            STORE.log(ME(), asDraft ? "暂存发文草稿" : "发文拟稿提交核稿", doc.title);
+            STORE.emit("oa:update", { type: "doc", doc });
+            toast(asDraft ? "已保存至草稿箱" : `发文已提交给 ${v.reviewer} 核稿`, "ok");
+          }
+          reloadAll();
+        };
+        drawer({
+          title: isEdit ? `修改发文 · ${editDoc.id}` : "发文拟稿（全流程配置）", width: 700,
+          body: `<div class="cm-banner" style="margin-bottom:12px;">${icon("draft-line")}<span>配置拟稿人、核稿人、会签人、签发校领导及送达范围，按「拟稿 → 核稿 → 会签 → 领导签批 → 套红用印 → 送达签收 → 转发」流转。</span></div>${form(fs)}`,
+          footer: [
+            { text: "取消" },
+            { text: "存为草稿", onClick: d => saveOut(d, true) },
+            { text: "提交核稿", type: "primary", onClick: d => saveOut(d, false) }
+          ]
+        });
+      }
+
+      function openNewInDoc() {
+        const fs = [
+          { key: "fromOrg", label: "来文机关 / 单位", required: true, placeholder: "例如：河源市教育局职成科" },
+          { key: "docNo", label: "来文字号", required: true, placeholder: "例如：河教职〔2026〕125号" },
+          { key: "inNo", label: "校内收文编号", required: true, value: `收文〔2026〕0${90 + OA_DOCS.length}号` },
+          { key: "level", label: "紧急程度", type: "select", required: true, options: ["普通", "加急", "特急"], value: "加急" },
+          { key: "dept", label: "建议主办科室", type: "select", required: true, options: DEPTS_ALL, value: "教务科" },
+          { key: "approver", label: "拟呈批校领导", type: "select", required: true, options: DOC_LEADERS, value: DOC_LEADERS[0] },
+          { key: "mainTo", label: "建议承办部门 / 人员（可搜索多选）", type: "select", multiple: true, required: true, full: true, options: targetOptions(), value: ["教务科"] },
+          { key: "title", label: "来文标题", required: true, full: true, placeholder: "请输入来文完整标题" },
+          { key: "body", label: "来文摘要 / 正文", type: "textarea", required: true, full: true, placeholder: "录入来文核心要求与报送节点…" }
         ];
         drawer({
-          title: "发文拟稿 / 收文登记", width: 680, body: form(fs),
+          title: "上级来文 · 收文登记", width: 680,
+          body: `<div class="cm-banner" style="margin-bottom:12px;">${icon("file-list-3-line")}<span>收文登记后进入「党政办拟办 → 校领导批示 → 分发承办签收 → 转发落实 → 归档」流程。</span></div>${form(fs)}`,
           footer: [{ text: "取消" }, {
-            text: "提交签批", type: "primary", onClick: d => {
+            text: "登记并转拟办", type: "primary", onClick: d => {
               const v = readForm(d.body, fs); if (!v) return false;
-              const doc = { id: STORE.seq("GW2026"), ...v, author: ME(), status: "待签批", date: todayStr, logs: [{ time: nowStr(), text: `${ME()} 创建${v.kind}并提交校领导签批` }] };
+              const doc = {
+                id: STORE.seq("GW2026"), kind: "收文", docType: "通知", secret: "内部", level: v.level,
+                docNo: v.docNo, fromOrg: v.fromOrg, inNo: v.inNo, title: v.title, dept: v.dept, author: v.fromOrg,
+                status: "待拟办", date: todayStr, reviewer: "刘*明（党政办公室）", countersigners: [],
+                approver: v.approver, currentHandler: "刘*明（党政办公室 · 拟办）",
+                mainTo: v.mainTo || [v.dept], ccTo: [], attachments: "", sealed: false, sealedBy: "", body: v.body,
+                opinions: { review: [], countersign: [], approve: [] }, deliveries: [], forwards: [],
+                logs: [{ time: nowStr(), text: `${ME()} 完成收文登记（${v.inNo}，来文单位：${v.fromOrg}），转党政办拟办` }]
+              };
               OA_DOCS.unshift(doc);
-              STORE.log(ME(), `新建${v.kind}`, `${doc.docNo} ${doc.title}`);
+              STORE.log(ME(), "收文登记", `${doc.docNo} ${doc.title}`);
               STORE.emit("oa:update", { type: "doc", doc });
-              toast("公文已提交领导签批队列", "ok"); reloadAll();
+              toast("收文登记成功，已转党政办拟办", "ok");
+              reloadAll();
             }
           }]
         });
-      });
+      }
+
+      UI.on(el, "click", "[data-new-out]", () => openNewOutDoc(null));
+      UI.on(el, "click", "[data-new-in]", () => openNewInDoc());
 
       UI.on(el, "click", "[data-import]", () => {
         UI.excelImport({
@@ -707,8 +1537,9 @@
           ],
           validate: r => (r.kind && !["发文", "收文"].includes(r.kind)) ? "公文类型须为发文或收文" : null,
           onCommit(rows, { fileName }) {
-            rows.forEach(r => OA_DOCS.unshift({ id: STORE.seq("GW2026"), kind: r.kind, docNo: r.docNo, title: r.title, dept: r.dept, author: ME(), level: ["特急", "加急", "普通"].includes(r.level) ? r.level : "普通", status: "已归档", date: r.date || todayStr, body: `由《${fileName}》批量导入归档。`, logs: [{ time: nowStr(), text: `${ME()} 批量导入归档` }] }));
+            rows.forEach(r => OA_DOCS.unshift({ id: STORE.seq("GW2026"), kind: r.kind, docType: "通知", secret: "公开", docNo: r.docNo, title: r.title, dept: r.dept, author: ME(), level: ["特急", "加急", "普通"].includes(r.level) ? r.level : "普通", status: "已归档", currentHandler: "已归档（批量导入）", date: r.date || todayStr, mainTo: [r.dept], ccTo: [], sealed: r.kind === "发文", sealedBy: "历史导入", body: `由《${fileName}》批量导入归档。`, opinions: { review: [], countersign: [], approve: [] }, deliveries: [], forwards: [], logs: [{ time: nowStr(), text: `${ME()} 批量导入归档` }] }));
             STORE.log(ME(), "Excel 导入公文台账", `${rows.length} 份`);
+            STORE.emit("oa:update", { type: "doc" });
             reloadAll();
           }
         });

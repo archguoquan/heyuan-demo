@@ -1639,7 +1639,8 @@
       const STD = isStd();
       const pl = pendingTeacher().length, rk = classRisks().filter(r => r.status === "todo" && r.level !== "low").length;
       const rp = D.REPAIRS.filter(o => o.status === "待派单").length;
-      const oaPending = D.OA ? (D.OA.FLOWS.filter(x => x.status === "待审批").length + D.OA.DOCS.filter(x => x.status === "待签批").length) : 0;
+      const docPendStates = (D.OA && D.OA.DOC_PENDING_STATES) || ["待签批"];
+      const oaPending = D.OA ? (D.OA.FLOWS.filter(x => x.status === "待审批").length + D.OA.DOCS.filter(x => docPendStates.includes(x.status)).length) : 0;
       const mpCustoms = (D.CUSTOM_MODULES || []).filter(m => m.enabled && m.targets && m.targets.mp);
       const myRpWait = D.REPAIRS.filter(o => o.reporter === HT.name && o.status === "待评价").length;
       const todos = [];
@@ -1678,10 +1679,35 @@
       const oa = D.OA || { DOCS: [], FLOWS: [], MEETINGS: [] };
       const mpCustoms = (D.CUSTOM_MODULES || []).filter(m => m.enabled && m.targets && m.targets.mp);
       const todoFlows = oa.FLOWS.filter(x => x.status === "待审批");
-      const todoDocs = oa.DOCS.filter(x => x.status === "待签批");
+      const pendStates = oa.DOC_PENDING_STATES || ["待签批"];
+      const todoDocs = oa.DOCS.filter(x => pendStates.includes(x.status));
+      const recvDocs = oa.DOCS.filter(x => x.status === "已送达");
+      const myUnreadDocs = recvDocs.filter(d => (d.deliveries || []).some(r => r.who === HT.name && !r.signed));
       let body = "";
       if (tab === "todo") {
-        body = sec("待审批行政流程", todoFlows.length ? todoFlows.map(f => `<div class="mp-card">
+        const docBtnLabel = { "待核稿": "核稿通过", "会签中": "同意会签", "待签批": "签批同意", "待用印": "套红用印并送达", "待拟办": "提交领导批示", "待批示": "批示并分发" };
+        body = sec(`公文签收与转发（${recvDocs.length}）`, recvDocs.length ? recvDocs.map(d => {
+          const myR = (d.deliveries || []).find(r => r.who === HT.name);
+          const st = oa.docReceiptStats ? oa.docReceiptStats(d) : { signed: 0, total: 0 };
+          return `<div class="mp-card">
+            <div class="row between"><b>${esc(d.title)}</b>${myR ? tag(myR.signed ? "已签收" : "待签收", myR.signed ? "ok" : "accent") : tag("已送达", "brand")}</div>
+            <div class="muted mt4" style="font-size:12px;">${esc(d.docNo)} · 签收 ${st.signed}/${st.total}${myR && myR.from ? ` · 来源：${esc(myR.from)}` : ""}</div>
+            <div class="row mt8" style="gap:8px;">
+              ${(!myR || !myR.signed) ? `<button class="mp-btn primary sm grow" data-act="docReceive" data-v="${esc(d.id)}">确认签收</button>` : ""}
+              <button class="mp-btn ghost sm grow" data-act="docFwd" data-v="${esc(d.id)}">转发 / 转办</button>
+            </div>
+          </div>`;
+        }).join("") : empty("暂无待签收公文", "checkbox-circle-line"))
+        + sec(`待流转公文（核稿 / 签批 / 用印）`, todoDocs.length ? todoDocs.map(d => `<div class="mp-card">
+          <div class="row between"><b>${esc(d.title)}</b>${tag(d.status, d.level === "特急" ? "danger" : "warn")}</div>
+          <div class="muted mt4" style="font-size:12px;">${esc(d.kind)} · ${esc(d.docNo)} · ${esc(d.dept)}</div>
+          <div class="muted mt4" style="font-size:11.5px;">当前节点：${esc(d.currentHandler || d.status)}</div>
+          <div class="row mt8" style="gap:8px;">
+            <button class="mp-btn ghost sm" data-act="docReturn" data-v="${esc(d.id)}">退回</button>
+            <button class="mp-btn primary sm grow" data-act="docSign" data-v="${esc(d.id)}">${esc(docBtnLabel[d.status] || "同意流转")}</button>
+          </div>
+        </div>`).join("") : empty("暂无待签批公文", "checkbox-circle-line"))
+        + sec("待审批行政流程", todoFlows.length ? todoFlows.map(f => `<div class="mp-card">
           <div class="row between"><b>${esc(f.title)}</b>${tag(f.type, "brand")}</div>
           <div class="muted mt4" style="font-size:12px;">${esc(f.applicant)} · ${esc(f.dept)} · ${esc(f.date)}</div>
           <p style="font-size:12.5px;color:var(--fg-2);margin:6px 0 10px;">${esc(f.detail)}</p>
@@ -1689,14 +1715,7 @@
             <button class="mp-btn ghost sm grow" data-act="flowNo" data-v="${esc(f.id)}">驳回</button>
             <button class="mp-btn primary sm grow" data-act="flowOk" data-v="${esc(f.id)}">同意通过</button>
           </div>
-        </div>`).join("") : empty("暂无待审批流程", "checkbox-circle-line"))
-        + sec("待签批公文", todoDocs.length ? todoDocs.map(d => `<div class="mp-card">
-          <div class="row between"><b>${esc(d.title)}</b>${tag(d.level, d.level === "特急" ? "danger" : "warn")}</div>
-          <div class="muted mt4" style="font-size:12px;">${esc(d.docNo)} · ${esc(d.dept)}</div>
-          <div class="row mt8" style="gap:8px;">
-            <button class="mp-btn primary sm block" data-act="docSign" data-v="${esc(d.id)}">签批并签发</button>
-          </div>
-        </div>`).join("") : empty("暂无待签批公文", "checkbox-circle-line"));
+        </div>`).join("") : empty("暂无待审批流程", "checkbox-circle-line"));
       } else if (tab === "meet") {
         body = sec("校内会议通知", oa.MEETINGS.filter(m => m.approval !== "已驳回" && m.status !== "已取消").map(m => `<div class="mp-card">
           <div class="row between"><b>${esc(m.title)}</b>${tag(m.status, m.status === "已结束" ? "ok" : m.status === "待审批" ? "warn" : "brand")}</div>
@@ -1727,7 +1746,7 @@
           ? cells(mpCustoms.map(m => ({ icon: m.icon || "apps-2-line", t: esc(m.name), s: esc((m.kind === "flow" ? "审批流程" : "数据台账") + " · " + (m.fields || []).length + " 字段 · " + (m.records || []).length + " 条记录"), go: "t-custom", p: { id: m.id } })))
           : empty("暂无发布到小程序的自定义模块，可在 PC 端「办公 OA → 自定义模块中心」开启", "apps-2-line"));
       }
-      return `<div class="mp-pad">${seg([["todo", "待办", (todoFlows.length + todoDocs.length) || ""], ["meet", "会议"], ["rooms", "会议室"], ["apps", "自定义", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
+      return `<div class="mp-pad">${seg([["todo", "待办", (todoFlows.length + todoDocs.length + myUnreadDocs.length) || ""], ["meet", "会议"], ["rooms", "会议室"], ["apps", "自定义", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
     },
     acts: {
       tab(el) { cur().params.k = el.dataset.v; refresh(); },
@@ -1783,10 +1802,66 @@
       },
       docSign(el) {
         const d = D.OA && D.OA.DOCS.find(x => x.id === el.dataset.v); if (!d) return;
-        d.status = "已签发"; d.logs.unshift({ time: now(), text: `${HT.name}（小程序）在线签批通过`, tone: "ok" });
-        audit("OA公文在线签批", d.docNo);
-        emit("oa:update", { type: "doc", doc: d }, "OA 公文签发", `${d.docNo} ${d.title}`, [pcT("办公 OA / 公文管理", "oa/doc")]);
-        toast("公文已签发"); refresh();
+        const actMap = { "待核稿": "review_ok", "会签中": "countersign_ok", "待签批": "approve_ok", "待用印": "seal_send", "待拟办": "propose_ok", "待批示": "instruct_send" };
+        const act = actMap[d.status] || "approve_ok";
+        selfEmit = true;
+        try {
+          D.OA.docAdvance(d, { action: act, actor: HT.name + "（小程序）", note: "手机端审核同意，按规范流转落实。" });
+        } finally { selfEmit = false; }
+        sync("out", `公文流转 · ${d.status}`, `${d.docNo} ${d.title}`, [pcT("办公 OA / 公文管理", "oa/doc")]);
+        toast(`已流转至「${d.status}」`); refresh();
+      },
+      docReturn(el) {
+        const d = D.OA && D.OA.DOCS.find(x => x.id === el.dataset.v); if (!d) return;
+        selfEmit = true;
+        try {
+          D.OA.docAdvance(d, { action: "return_draft", actor: HT.name + "（小程序）", note: "请补充完善正文细节与附件后重新提交。" });
+        } finally { selfEmit = false; }
+        sync("out", "公文退回修改", `${d.docNo} ${d.title}`, [pcT("办公 OA / 公文管理", "oa/doc")]);
+        toast("已退回拟稿人修改"); refresh();
+      },
+      docReceive(el) {
+        const d = D.OA && D.OA.DOCS.find(x => x.id === el.dataset.v); if (!d) return;
+        sheet({
+          title: `签收公文 · ${d.docNo}`,
+          body: `<div style="font-size:13.5px;font-weight:600;margin-bottom:10px;">${esc(d.title)}</div>
+            <div class="mp-form">${field("签收与落实意见", `<textarea class="mp-input ta" name="reply">已签收阅知，将按要求向本班及教研组传达落实。</textarea>`, true)}</div>
+            <button type="button" class="mp-btn primary block mt16" data-ok>确认签收</button>`,
+          mount(m, ctx) {
+            m.querySelector("[data-ok]").onclick = () => {
+              const reply = val(m, "reply") || "已签收。";
+              selfEmit = true;
+              try { D.OA.docSignReceipt(d, HT.name, HT.dept, reply); } finally { selfEmit = false; }
+              ctx.close();
+              sync("out", "公文签收反馈", `${HT.name} 签收《${d.title.slice(0, 18)}…》`, [pcT("办公 OA / 公文管理", "oa/doc")]);
+              toast("公文已签收"); refresh();
+            };
+          }
+        });
+      },
+      docFwd(el) {
+        const d = D.OA && D.OA.DOCS.find(x => x.id === el.dataset.v); if (!d) return;
+        const peers = ["陈*强（智能制造专业部）", "李*文（智能制造专业部）", "罗*辉（智能制造专业部）", "钟*明（实训中心）", "教务科", "学生科"];
+        sheet({
+          title: `转发公文 · ${d.docNo}`,
+          body: `<div class="mp-form">
+            ${field("选择转发对象（多选）", chips("ftgt", peers, [peers[0]], true), true)}
+            ${field("转发批示意见", `<textarea class="mp-input ta" name="fnote">请阅知并结合教学与班级实际抓好落实，完成后请及时签收。</textarea>`, true)}
+          </div>
+          <button type="button" class="mp-btn primary block mt16" data-ok>确认转发</button>`,
+          mount(m, ctx) {
+            m.querySelector("[data-ok]").onclick = () => {
+              const targets = chipVal(m, "ftgt") || [];
+              if (!targets.length) return toast("请至少选择 1 个转发对象", "warn");
+              const note = val(m, "fnote") || "请阅知落实。";
+              selfEmit = true;
+              try { D.OA.docForward(d, { from: HT.name, fromDept: HT.dept, targets, note }); } finally { selfEmit = false; }
+              ctx.close();
+              sync("out", "手机端转发公文", `${HT.name} → ${targets.join("、")}`, [pcT("办公 OA / 公文管理", "oa/doc")]);
+              toast(`已转发给 ${targets.length} 个对象`); refresh();
+            };
+          }
+        });
       },
       meetOk(el) {
         const m = D.OA && D.OA.MEETINGS.find(x => x.id === el.dataset.v); if (!m) return;
