@@ -128,7 +128,8 @@
     { key: "dept_zz", label: "智能制造系 / 专业部主任", user: "陈*国", role: "智能制造专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "智能制造专业部", ""], home: "wb/home" },
     { key: "dept_jt", label: "交通旅游(汽修)系 / 专业部主任", user: "邓*勇", role: "交通旅游专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "交通旅游专业部", ""], home: "wb/home" },
     { key: "dept_sw", label: "商务(工商)管理系 / 专业部主任", user: "罗*芬", role: "商务管理专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "商务管理专业部", ""], home: "wb/home" },
-    { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: STD ? ["wb", "stu", "xg", "intern"] : ["wb", "stu", "xg", "dorm", "intern"], scope: ["class", "", "24数控1班"], home: "wb/home" },
+    { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "svc"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"], scope: ["class", "", "24数控1班"], home: "wb/home" },
+    { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "svc", "fee"] : ["wb", "oa", "edu", "lab", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
     { key: "ent_coop", label: "企业协同账号（预算外选配 · 仅本企业）", user: "张经理", role: "精密智造 · 预算外协同", company: DATA.PERSONS.mentor.company, menus: ["intern"], scope: ["school", "", ""], home: "intern/post" }
   ];
   const PERSONAS = ALL_PERSONAS;
@@ -196,6 +197,18 @@
     },
     isAdminBuilder() {
       return !curPersona || ["all", "it", "office"].includes(curPersona.key);
+    },
+    isTeacher() {
+      return !!(curPersona && curPersona.isTeacher);
+    },
+    isHeadTeacher() {
+      return !!(curPersona && curPersona.key === "ht");
+    },
+    canEditTimetable() {
+      return !curPersona || !curPersona.isTeacher;
+    },
+    canAuditScore() {
+      return !curPersona || !["ht", "teacher"].includes(curPersona.key);
     },
     allowedClasses() {
       if (scope.level === "class") return DATA.CLASSES.filter(c => c.name === scope.cls);
@@ -323,7 +336,7 @@
     const sel = root && $("[data-persona]", root); if (sel) sel.value = p.key;
     const u = root && $("[data-oa-user]", root);
     if (u) u.innerHTML = `<span class="avatar">${esc(p.user[0])}</span><div><b>${esc(p.user)}</b><small>${esc(p.role)}</small></div>`;
-    if (p.menus) { st.openGroups = new Set(p.menus.slice(0, 3)); }
+    if (p.menus) { st.openGroups = new Set(p.menus.slice(0, 5)); }
     setScope(p.scope[0], p.scope[1], p.scope[2]);
     renderSide();
     if (jump && p.home) open(p.home);
@@ -335,14 +348,23 @@
     const actTop = act && act.top ? act.top.key : (act && act.parent && INDEX[act.parent] ? INDEX[act.parent].top.key : null);
     sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
     const visibleMenus = (!curPersona.menus || showAllMenus) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
+    const hiddenPaths = (!showAllMenus && curPersona.hidePaths) ? new Set(curPersona.hidePaths) : null;
     let lastDom = "";
     const bodyHtml = visibleMenus.map(m => {
+      const children = (m.children || []).map(c => {
+        if (c.children) {
+          const subs = hiddenPaths ? c.children.filter(cc => !hiddenPaths.has(cc.path)) : c.children;
+          return subs.length ? { ...c, children: subs } : null;
+        }
+        return (hiddenPaths && hiddenPaths.has(c.path)) ? null : c;
+      }).filter(Boolean);
+      if (!children.length) return "";
       const open = st.openGroups.has(m.key);
       const domHd = m.domain !== lastDom ? `<div class="side-dom"><span>${esc(m.domain)}</span></div>` : "";
       lastDom = m.domain;
       return `${domHd}<div class="m1 ${open ? "open" : ""} ${actTop === m.key ? "has-act" : ""}">
         <button class="m1-btn" data-g="${m.key}" title="${esc(m.title)}（${esc(m.owner)}）">${icon(m.icon)}<span class="m-t">${esc(m.title)}</span>${m.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${icon("arrow-down-s-line", "m-arrow")}</button>
-        <div class="m1-children">${m.children.map(c => c.children
+        <div class="m1-children">${children.map(c => c.children
           ? `<div class="m2-group"><div class="m2-title">${esc(c.title)}</div>${c.children.map(cc => item(cc, 3)).join("")}</div>`
           : item(c, 2)).join("")}</div></div>`;
     }).join("");
@@ -389,7 +411,7 @@
     const el = root && $(".pc-scope", root);
     if (!el) return;
     if (isScopeLocked()) {
-      const lbl = (curPersona && curPersona.company) ? `仅本企业 · ${curPersona.company}` : (scope.level === "class" ? `仅管理班级 · ${scope.cls}` : `仅本专业部 · ${scope.dept}`);
+      const lbl = (curPersona && curPersona.company) ? `仅本企业 · ${curPersona.company}` : (curPersona && curPersona.isTeacher ? `仅本人任教 · ${scope.cls}` : (scope.level === "class" ? `仅管理班级 · ${scope.cls}` : `仅本专业部 · ${scope.dept}`));
       el.innerHTML = `<span class="tag brand" title="当前角色数据权限已按最小权限原则自动锁定，不可越权扩大范围">${icon("lock-line")} 权限锁定：${esc(lbl)}</span>`;
       el.onchange = null;
       return;

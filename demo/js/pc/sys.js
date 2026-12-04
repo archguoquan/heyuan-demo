@@ -99,8 +99,8 @@
     { id: "R_LAB", name: "实训中心管理员", code: "lab_admin", builtin: true, count: 12, desc: "负责 133 间实训室预约排期、安全准入题库、设备与耗材", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "实训管理"] },
     { id: "R_OFFICE", name: "党政办宣传管理员", code: "office_cms", builtin: true, count: 4, desc: "负责门户官网栏目、焦点图、新闻通知三审三校发布与信息公开", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）、本系实训室与门户投稿", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
-    { id: "R_HT", name: "班主任", code: "head_teacher", builtin: false, count: SCHOOL.headTeachers, desc: "管辖所带班级学籍、假条审批、归寝考勤、德育与实习跟进", scope: "class", scopeVal: "24数控1班", mask: true, mp: ["教师基础办公", "班主任工作台"] },
-    { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "个人课表查询、成绩录入、评教查看与教室报修", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_HT", name: "班主任", code: "head_teacher", builtin: false, count: SCHOOL.headTeachers, desc: "管辖所带班级学籍、假条审批、德育、本班课表录入/调整、本班成绩查看、实习跟进、OA 办公与本班教室/宿舍报修", scope: "class", scopeVal: "24数控1班", mask: true, mp: ["教师基础办公", "班主任工作台"] },
+    { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请（完整版含实训室预约）", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
     { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
     { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、按日统计、催缴与 T+1 对账", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] },
     { id: "R_ENROLL_EXT", name: "招生专项专员（非科室）", code: "enroll_ext", builtin: false, count: 4, desc: "面向招生办外聘临聘人员、驻县片区招生联络员及跨部借调招生人员；独立手机号/账号登录、不占 OA 行政科室编制、支持按负责县区/本人招录生源隔离与有效期自动停用", scope: "area", scopeVal: "龙川县片区", mask: true, mp: ["新生报名跟进"] },
@@ -125,8 +125,8 @@
       R_LAB: { keys: ["wb", "lab", "svc", "stat"], acts: ACTS },
       R_OFFICE: { keys: ["wb", "cms", "stat"], acts: ACTS },
       R_DEPT: { keys: ["wb", "stu", "xg", "dorm", "edu", "intern", "lab", "cms", "stat"], acts: ["查看", "新增", "审核", "导出"] },
-      R_HT: { keys: ["wb", "stu", "xg", "dorm", "intern"], acts: ["查看", "新增", "审核"] },
-      R_TEACHER: { keys: ["wb", "edu", "lab", "svc"], acts: ["查看", "新增"] },
+      R_HT: { keys: ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], acts: ["查看", "新增", "审核"], drop: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"] },
+      R_TEACHER: { keys: ["wb", "oa", "edu", "lab", "svc", "fee"], acts: ["查看", "新增"], drop: ["oa/builder", "edu/course", "edu/teacher", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/stock"] },
       R_SVC: { keys: ["wb", "svc", "dorm", "lab"], acts: ACTS },
       R_FEE: { keys: ["wb", "fee", "stu"], acts: ["查看", "新增", "编辑", "导出"] },
       R_ENROLL_EXT: { keys: ["wb", "enroll"], acts: ["查看", "新增", "编辑"] },
@@ -134,8 +134,9 @@
     };
     ROLES.forEach(r => {
       const cfg = map[r.id] || { keys: ["wb"], acts: ["查看"] };
+      const drop = new Set(cfg.drop || []);
       const s = new Set();
-      allLeafPaths(cfg.keys).forEach(p => cfg.acts.forEach(a => s.add(p + ":" + a)));
+      allLeafPaths(cfg.keys).filter(p => !drop.has(p)).forEach(p => cfg.acts.forEach(a => s.add(p + ":" + a)));
       ROLE_PERMS[r.id] = s;
     });
   }

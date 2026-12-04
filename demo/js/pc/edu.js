@@ -81,15 +81,28 @@
   PC.page("edu/timetable", {
     render(el, ctx) {
       const classes = scopedClasses();
+      const canEdit = PC.perm.canEditTimetable();
+      const isTeacher = PC.perm.isTeacher();
+      const isHT = PC.perm.isHeadTeacher();
       const st = { cls: (ctx.params.cls && classes.find(c => c.name === ctx.params.cls) ? ctx.params.cls : (classes.find(c => c.name === PERSONS.student.cls) || classes[0] || {}).name), week: SCHOOL.week };
-      el.innerHTML = `${PC.header({ title: "课表管理", desc: `${SCHOOL.term} · 课表由正方教务系统导入，按班级 / 周次查看，支持调课、代课、停课登记`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课表</button><button class="btn" data-print>${icon("printer-line")}打印</button><button class="btn primary" data-import>${icon("file-upload-line")}导入教务课表</button>` })}
+      const roleTip = isTeacher
+        ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("information-line")}<span><b>普通任课教师视角：</b>可查看本人任教班级周课表，点击任意已排课程格发起<b>调课 / 代课 / 停课申请</b>；整班课程排入与批量导入由教务科、专业部或班主任负责。</span></div>`
+        : isHT
+          ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("shield-check-line")}<span><b>班主任课表入口（权限锁定：${esc(PC.scope.cls)}）：</b>支持点击「排入本班课程」或空白格直接录入本班课程，也可点击「导入本班课表」按 Excel 模板批量导入（跨班数据将自动拦截）。</span></div>`
+          : "";
+      el.innerHTML = `${PC.header({
+        title: "课表管理",
+        desc: `${SCHOOL.term} · 班级课程录入统一在课表按班级排入（关联课程标准库），支持正方教务 / Excel 导入及调课、代课、停课登记`,
+        actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课表</button><button class="btn" data-print>${icon("printer-line")}打印</button>${canEdit ? `<button class="btn" data-add-lesson>${icon("add-line")}${isHT ? "排入本班课程" : "排入班级课程"}</button><button class="btn primary" data-import>${icon("file-upload-line")}${isHT ? "导入本班课表" : "导入教务课表"}</button>` : ""}`
+      })}
+        ${roleTip}
         <div data-kpi></div>
         <div class="card"><div class="card-hd"><h3 data-ttl></h3><div class="row">
           <select class="select" data-dept style="width:150px;"><option value="">全部专业部</option>${[...new Set(classes.map(c => c.dept))].map(d => `<option>${d}</option>`).join("")}</select>
           <select class="select" data-cls style="width:140px;"></select>
           <button class="btn sm" data-wk="-1">${icon("arrow-left-s-line")}</button><select class="select" data-week style="width:100px;">${[...Array(20)].map((_, i) => `<option value="${i + 1}" ${i + 1 === st.week ? "selected" : ""}>第 ${i + 1} 周</option>`).join("")}</select><button class="btn sm" data-wk="1">${icon("arrow-right-s-line")}</button>
         </div></div><div class="card-bd"><div class="ed-tt" data-grid></div>
-        <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>点击课程格可登记调课 / 代课 / 停课</span></div></div></div>
+        <div class="row mt12" style="gap:16px;font-size:12px;color:var(--fg-3);"><span><i class="dot" style="background:var(--brand)"></i> 专业课</span><span><i class="dot" style="background:var(--accent)"></i> 实训课（占用实训室）</span><span><i class="dot" style="background:var(--brand-200)"></i> 公共基础课</span><span>${isTeacher ? "点击已排课程格可发起调课 / 代课 / 停课申请" : "点击空白「+」格可直接排入本班课程；点击已有课程格可调课 / 代课 / 停课"}</span></div></div></div>
         <div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
       const renderKpi = () => el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "开课班级", value: PC.scopeNum(SCHOOL.classes, 1), unit: "个", icon: "team-line", foot: "含实习年级跟岗课" },
@@ -106,15 +119,53 @@
         el.querySelector("[data-ttl]").innerHTML = `${esc(st.cls)} 周课表 <span class="muted" style="font-weight:400;font-size:12px;">${esc(c.dept || "")} · 班主任 ${esc(c.headTeacher || "")} · 第 ${st.week} 周</span>`;
         const mon = new Date(2026, 10, 30 + (st.week - SCHOOL.week) * 7);
         el.querySelector("[data-grid]").innerHTML = `<div class="th">节次</div>${DAYS.map((d, i) => { const x = new Date(mon); x.setDate(x.getDate() + i); return `<div class="th">${d}<div class="muted" style="font-weight:400;">${pad(x.getMonth() + 1)}-${pad(x.getDate())}</div></div>`; }).join("")}` +
-          BLOCKS.map((b, bi) => `<div class="tl"><b>${b[0]}</b>${b[1]}</div>${DAYS.map((_, di) => { const x = cellOf(st.cls, st.week, di, bi); const chg = TT_OVERRIDE[`${st.cls}|${st.week}|${di}|${bi}`]; return `<div>${x ? `<div class="ed-c ${x.kind || ""} ${chg ? "chg" : ""}" data-cell="${di}-${bi}"><b>${esc(x.course)}</b><span>${esc(x.teacher)}</span><span>${esc(x.room)}</span>${chg ? tag(chg.type, "accent") : ""}</div>` : `<div class="ed-blank" data-cell="${di}-${bi}">${icon("add-line")}</div>`}</div>`; }).join("")}`).join("");
+          BLOCKS.map((b, bi) => `<div class="tl"><b>${b[0]}</b>${b[1]}</div>${DAYS.map((_, di) => { const x = cellOf(st.cls, st.week, di, bi); const chg = TT_OVERRIDE[`${st.cls}|${st.week}|${di}|${bi}`]; return `<div>${x ? `<div class="ed-c ${x.kind || ""} ${chg ? "chg" : ""}" data-cell="${di}-${bi}"><b>${esc(x.course)}</b><span>${esc(x.teacher)}</span><span>${esc(x.room)}</span>${chg ? tag(chg.type, "accent") : ""}</div>` : `<div class="ed-blank" data-cell="${di}-${bi}" title="${canEdit ? "点击排入本班课程" : "空节次"}">${canEdit ? icon("add-line") : `<span class="muted">—</span>`}</div>`}</div>`; }).join("")}`).join("");
       };
       fillCls(); draw();
+      function openScheduleModal(presetDi, presetBi) {
+        if (!canEdit) { toast("普通任课教师仅可查看课表与发起调代课申请，无权直接修改班级课表", "warn"); return; }
+        const allowCls = PC.perm.allowedClasses().map(c => c.name);
+        const curDept = clsDept(st.cls);
+        const courseOpts = [...new Set(COURSES.filter(c => c.dept === "全校公共" || !curDept || c.dept === curDept).map(c => c.name))];
+        const f = [
+          { key: "cls", label: "排课班级", type: "select", required: true, options: allowCls, value: allowCls.includes(st.cls) ? st.cls : allowCls[0] },
+          { key: "day", label: "星期", type: "select", required: true, options: DAYS, value: presetDi != null ? DAYS[presetDi] : "周一" },
+          { key: "block", label: "节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: presetBi != null ? BLOCKS[presetBi][0] : BLOCKS[0][0] },
+          { key: "course", label: "课程（关联课程库）", type: "select", required: true, options: courseOpts, value: courseOpts[0] || "语文" },
+          { key: "teacher", label: "授课教师", type: "input", required: true, value: isHT ? PERSONS.headTeacher.name : "陈*强", placeholder: "例：陈*强" },
+          { key: "room", label: "授课地点", type: "input", required: true, value: "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 201" }
+        ];
+        modal({ title: `排入班级课程 · ${st.cls}`, width: 680, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
+          const v = readForm(m.body, f); if (!v) return false;
+          const ce = PC.perm.allowClass(v.cls);
+          if (ce) { toast(ce, "danger"); return false; }
+          const di = DAYS.indexOf(v.day);
+          const bi = BLOCKS.findIndex(b => b[0] === v.block);
+          if (di < 0 || bi < 0) return false;
+          const grid = timetable(v.cls);
+          const kind = PUBLIC.includes(v.course) ? "pub" : PRACTICE.test(v.course) ? "lab" : "";
+          grid[di][bi] = { course: v.course, teacher: v.teacher, room: v.room, kind };
+          delete TT_OVERRIDE[`${v.cls}|${st.week}|${di}|${bi}`];
+          st.cls = v.cls;
+          const clsSel = el.querySelector("[data-cls]"); if (clsSel) clsSel.value = v.cls;
+          STORE.log(PC.persona().user || ME, "排入班级课程", `${v.cls} ${v.day} ${v.block} ${v.course}（${v.teacher}）`);
+          STORE.emit("timetable:update", { cls: v.cls, week: st.week });
+          toast(`已将「${v.course}」排入 ${v.cls} ${v.day} ${v.block}`, "ok");
+          draw(); renderKpi();
+        } }] });
+      }
       UI.on(el, "change", "[data-dept]", () => { fillCls(); draw(); });
       UI.on(el, "change", "[data-cls]", (e, s) => { st.cls = s.value; draw(); });
       UI.on(el, "change", "[data-week]", (e, s) => { st.week = +s.value; draw(); });
       UI.on(el, "click", "[data-wk]", (e, b) => { st.week = Math.min(20, Math.max(1, st.week + +b.dataset.wk)); el.querySelector("[data-week]").value = st.week; draw(); });
+      UI.on(el, "click", "[data-add-lesson]", () => openScheduleModal());
       UI.on(el, "click", "[data-cell]", (e, b) => {
-        const [di, bi] = b.dataset.cell.split("-").map(Number); const cur = cellOf(st.cls, st.week, di, bi) || {};
+        const [di, bi] = b.dataset.cell.split("-").map(Number); const cur = cellOf(st.cls, st.week, di, bi);
+        if (!cur) {
+          if (canEdit) openScheduleModal(di, bi);
+          else toast("空白节次无法发起调停课申请", "info");
+          return;
+        }
         const f = [
           { key: "type", label: "调整方式", type: "radio", options: ["调课", "代课", "停课"], value: "代课" },
           { key: "course", label: "课程", type: "input", required: true, value: cur.course || "" },
@@ -122,13 +173,14 @@
           { key: "room", label: "上课地点", type: "input", value: cur.room || "" },
           { key: "reason", label: "调整原因", type: "textarea", full: true, required: true, placeholder: "例：任课教师外出参加省赛裁判培训" }
         ];
-        modal({ title: `调停课登记 · ${st.cls} 第 ${st.week} 周 ${DAYS[di]} ${BLOCKS[bi][0]}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: "保存并通知", type: "primary", onClick: m => {
+        modal({ title: `${isTeacher ? "调代停课申请" : "调停课登记"} · ${st.cls} 第 ${st.week} 周 ${DAYS[di]} ${BLOCKS[bi][0]}`, width: 720, body: form(f), footer: [{ text: "取消" }, { text: isTeacher ? "提交调代课申请" : "保存并通知", type: "primary", onClick: m => {
           const v = readForm(m.body, f); if (!v) return false;
           TT_OVERRIDE[`${st.cls}|${st.week}|${di}|${bi}`] = v.type === "停课" ? { course: `${v.course}（停课）`, teacher: v.teacher, room: "—", kind: "pub", type: "停课" } : { course: v.course, teacher: v.teacher, room: v.room, kind: cur.kind || "", type: v.type };
-          ADJUSTS.unshift({ id: STORE.seq("TK2026"), cls: st.cls, dept: clsDept(st.cls), week: st.week, day: di, block: bi, type: v.type, reason: v.reason, by: ME, time: nowStr() });
-          STORE.log(ME, "登记" + v.type, `${st.cls} 第${st.week}周 ${DAYS[di]} ${BLOCKS[bi][0]}`);
+          const actor = (PC.persona && PC.persona().user) || ME;
+          ADJUSTS.unshift({ id: STORE.seq("TK2026"), cls: st.cls, dept: clsDept(st.cls), week: st.week, day: di, block: bi, type: v.type, reason: v.reason, by: actor, time: nowStr() });
+          STORE.log(actor, (isTeacher ? "申请" : "登记") + v.type, `${st.cls} 第${st.week}周 ${DAYS[di]} ${BLOCKS[bi][0]}`);
           STORE.emit("timetable:update", { cls: st.cls, week: st.week });
-          toast(`已登记${v.type}，学生与家长端课表已同步更新`, "ok"); draw(); renderKpi(); tabs.show("adj");
+          toast(isTeacher ? `已提交${v.type}申请并同步教务科与班主任` : `已登记${v.type}，学生与家长端课表已同步更新`, "ok"); draw(); renderKpi(); tabs.show("adj");
         } }] });
       });
       const tabs = UI.tabs(el.querySelector("[data-tabs]"), [
@@ -152,15 +204,15 @@
           { key: "weeks", label: "周次", width: 90, note: "如 1-16周，默认1-18周", example: "1-18周" }
         ];
         UI.excelImport({
-          title: "Excel 导入教务课表",
-          fileName: "教务课表导入模板",
-          desc: "支持从正方教务导出或按标准模板整理后批量导入课表；自动检测同教师/同场地时间冲突。",
+          title: isHT ? `Excel 导入本班课表（${cls0}）` : "Excel 导入教务课表",
+          fileName: isHT ? `${cls0}_课表导入模板` : "教务课表导入模板",
+          desc: isHT ? `当前班主任仅可导入管理班级（${cls0}）的课程安排，跨班记录将被自动拦截。` : "支持从正方教务导出或按标准模板整理后批量导入课表；自动检测同教师/同场地时间冲突。",
           columns: cols,
           templateSamples: [
             { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
             { cls: cls0, day: "周二", block: "第3-4节", course: "机械制图", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" }
           ],
-          demoFileName: `${SCHOOL.term.slice(0, 9)}_全校课表导入.xlsx`,
+          demoFileName: isHT ? `${cls0}_本班周课表.xlsx` : `${SCHOOL.term.slice(0, 9)}_全校课表导入.xlsx`,
           demoRows: () => {
             const outCls = CLASSES.find(c => PC.perm.allowClass(c.name));
             return [
@@ -180,11 +232,22 @@
           onTemplateDownload: fn => STORE.log(ME, "下载课表导入模板", fn),
           onCommit(validRows, { fileName, badCount }) {
             const clsSet = new Set(validRows.map(r => r.cls));
-            const rec = { id: STORE.seq("DR"), time: nowStr(), source: "Excel 模板", term: SCHOOL.term, classes: clsSet.size, lessons: validRows.length, conflict: badCount, by: ME, status: "成功" };
+            validRows.forEach(r => {
+              const di = DAYS.indexOf(r.day);
+              const bi = /1-2/.test(r.block) ? 0 : /3-4/.test(r.block) ? 1 : /5-6/.test(r.block) ? 2 : /7-8/.test(r.block) ? 3 : 4;
+              if (di >= 0 && r.cls) {
+                const grid = timetable(r.cls);
+                const kind = PUBLIC.includes(r.course) ? "pub" : PRACTICE.test(r.course) ? "lab" : "";
+                grid[di][bi] = { course: r.course, teacher: r.teacher, room: r.room, kind };
+                delete TT_OVERRIDE[`${r.cls}|${st.week}|${di}|${bi}`];
+              }
+            });
+            const actor = (PC.persona && PC.persona().user) || ME;
+            const rec = { id: STORE.seq("DR"), time: nowStr(), source: "Excel 模板", term: SCHOOL.term, classes: clsSet.size, lessons: validRows.length, conflict: badCount, by: actor, status: "成功" };
             IMPORTS.unshift(rec);
-            STORE.log(ME, "Excel 导入教务课表", `${fileName} ${clsSet.size} 个班 ${validRows.length} 条`);
+            STORE.log(actor, "Excel 导入教务课表", `${fileName} ${clsSet.size} 个班 ${validRows.length} 条`);
             STORE.emit("timetable:update", { import: rec });
-            renderKpi(); tabs.show("imp");
+            draw(); renderKpi(); tabs.show("imp");
             return `已导入 ${clsSet.size} 个班共 ${validRows.length} 条课时记录`;
           }
         });
@@ -234,7 +297,9 @@
   PC.page("edu/score", {
     render(el, ctx) {
       const all = () => PC.scopeFilter(sheetData());
-      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "支持任课教师在线录入与 Excel 批量导入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入成绩</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      const canAudit = PC.perm.canAuditScore();
+      const isTeacher = PC.perm.isTeacher();
+      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "支持任课教师在线录入与 Excel 批量导入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入成绩</button><button class="btn" data-exp>${icon("download-2-line")}导出</button>${canAudit ? `<button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` : ""}` })}${isTeacher ? `<div style="margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--brand-50,#eff6ff);border:1px solid var(--brand-200,#bfdbfe);font-size:12.5px;color:var(--fg-2);display:flex;align-items:center;gap:8px;">${icon("information-line")}<span><b>普通任课教师权限边界：</b>支持在线录入或 Excel 导入本人任教课程成绩并提交审核；成绩审核与正式发布须由教研组长与教务科完成。</span></div>` : ""}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
       const renderKpi = () => { const a = all(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "成绩单", value: a.length, unit: "份", icon: "file-list-3-line", foot: SCHOOL.term },
         { label: "录入中", value: a.filter(s => ["draft", "returned"].includes(s.status)).length, unit: "份", icon: "edit-line" },
@@ -304,29 +369,29 @@
             ]);
           },
           footer: editable ? [{ text: "取消" }, { text: "保存草稿", onClick: () => { STORE.log(ME, "保存成绩草稿", `${sh.cls} ${sh.course}`); toast("已保存草稿", "ok"); reload(); } }, { text: "提交审核", type: "primary", onClick: () => { const miss = sheetStudents(sh).filter(s => s.exam === "").length; if (miss) { toast(`还有 ${miss} 名学生未录入考试成绩`, "warn"); return false; } flow(sh, "review", `${esc(sh.teacher)} 提交审核`); toast("已提交教研组长审核", "ok"); } }]
-            : sh.status === "review" ? [{ text: "取消" }, { text: "退回", onClick: () => { flow(sh, "returned", `${ME} 退回：请核对异常分数`, "danger"); toast("已退回任课教师", "warn"); } }, { text: "审核通过", type: "primary", onClick: () => { flow(sh, "approved", `${ME} 审核通过`, "ok"); toast("审核通过，待教务科发布", "ok"); } }]
-            : sh.status === "approved" ? [{ text: "取消" }, { text: "发布成绩", type: "primary", onClick: () => { flow(sh, "published", `${ME} 发布成绩，学生 / 家长端可查`, "ok"); toast(`已发布，${sheetStat(sh).fail} 人进入补考名单`, "ok"); } }]
+            : (canAudit && sh.status === "review") ? [{ text: "取消" }, { text: "退回", onClick: () => { flow(sh, "returned", `${ME} 退回：请核对异常分数`, "danger"); toast("已退回任课教师", "warn"); } }, { text: "审核通过", type: "primary", onClick: () => { flow(sh, "approved", `${ME} 审核通过`, "ok"); toast("审核通过，待教务科发布", "ok"); } }]
+            : (canAudit && sh.status === "approved") ? [{ text: "取消" }, { text: "发布成绩", type: "primary", onClick: () => { flow(sh, "published", `${ME} 发布成绩，学生 / 家长端可查`, "ok"); toast(`已发布，${sheetStat(sh).fail} 人进入补考名单`, "ok"); } }]
             : [{ text: "关闭" }]
         });
         goProfile(d.el, d);
       };
       UI.tabs(el.querySelector("[data-tabs]"), [
         { key: "sheet", label: "成绩单", render: bd => {
-          t = table(bd, { rowKey: "id", dataFn: all, selectable: true,
+          t = table(bd, { rowKey: "id", dataFn: all, selectable: canAudit,
             filters: [
               { key: "q", placeholder: "班级 / 课程 / 教师", match: (r, v) => (r.cls + r.course + r.teacher).includes(v), width: 160 },
               { key: "exam", label: "考试", type: "select", options: EXAMS, width: 120 },
               { key: "status", label: "状态", type: "select", options: Object.keys(SC_ST).map(k => ({ value: k, label: SC_ST[k][0] })), width: 100 },
               { key: "dept", label: "专业部", type: "select", options: deptOpts, width: 140 }
             ],
-            batchActions: [{ text: "批量审核通过", icon: "checkbox-multiple-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "review"); x.forEach(r => flow(r, "approved", `${ME} 批量审核通过`, "ok")); toast(`已审核 ${x.length} 份`, "ok"); api.clearSelection(); } }, { text: "批量发布", icon: "send-plane-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "approved"); x.forEach(r => flow(r, "published", `${ME} 批量发布`, "ok")); toast(`已发布 ${x.length} 份`, "ok"); api.clearSelection(); } }],
+            batchActions: canAudit ? [{ text: "批量审核通过", icon: "checkbox-multiple-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "review"); x.forEach(r => flow(r, "approved", `${ME} 批量审核通过`, "ok")); toast(`已审核 ${x.length} 份`, "ok"); api.clearSelection(); } }, { text: "批量发布", icon: "send-plane-line", onClick: (rows, api) => { const x = rows.filter(r => r.status === "approved"); x.forEach(r => flow(r, "published", `${ME} 批量发布`, "ok")); toast(`已发布 ${x.length} 份`, "ok"); api.clearSelection(); } }] : [],
             columns: [
               { title: "班级", render: r => `<b>${esc(r.cls)}</b>` }, { title: "课程", key: "course" }, { title: "考试", key: "exam" }, { title: "任课教师", key: "teacher" },
               { title: "录入进度", width: 150, render: r => { const s = sheetStat(r); return UI.progress(Math.round(s.done / sheetStudents(r).length * 100)); } },
               { title: "平均分", align: "center", render: r => `<span class="num">${sheetStat(r).avg}</span>` },
               { title: "及格率", align: "center", render: r => `<span class="num">${sheetStat(r).pass}${sheetStat(r).pass === "—" ? "" : "%"}</span>` },
               { title: "状态", render: r => tag(SC_ST[r.status][0], SC_ST[r.status][1]) },
-              { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: { draft: "录入", returned: "修改", review: "审核", approved: "发布", published: "查看" }[r.status] }]) }
+              { title: "操作", cls: "c-ops", render: r => ops([{ op: "v", text: { draft: "录入", returned: "修改", review: canAudit ? "审核" : "查看", approved: canAudit ? "发布" : "查看", published: "查看" }[r.status] }]) }
             ], onRowClick: open, onOp: (op, r) => open(r) });
         } },
         { key: "mk", label: "补考名单", render: bd => {
@@ -611,7 +676,7 @@
       const scopedCourses = () => PC.scope.level === "dept"
         ? COURSES.filter(c => c.dept === PC.scope.dept || c.dept === "全校公共")
         : COURSES;
-      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护公共基础课、专业核心课与实训实践课程标准、学时学分及教材选用，与课表与成绩模块联动`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护全校与专业部课程标准库（学时、学分、教材）；具体每个班级的开课与周课表请在「课表管理」按班排入或 Excel 批量导入`, actions: `<button class="btn" data-go-tt>${icon("calendar-schedule-line")}去班级课表排课</button><button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedCourses();
         el.querySelector("[data-kpi]").innerHTML = kpis([
@@ -666,6 +731,7 @@
           } }]
         });
       }
+      UI.on(el, "click", "[data-go-tt]", () => PC.go("edu/timetable"));
       UI.on(el, "click", "[data-add]", () => openCourse(null));
       UI.on(el, "click", "[data-import]", () => {
         const CATS = ["公共基础课", "专业核心课", "专业实训课"];
