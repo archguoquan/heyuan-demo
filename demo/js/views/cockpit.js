@@ -447,6 +447,15 @@
   // ---------- 舞台主骨架 ----------
   function skeleton() {
     return `
+    <div class="ck-m-ctrl">
+      <div class="ck-m-tabs">
+        <button class="ck-m-btn on" data-screen="overview">综合总览</button>
+        <button class="ck-m-btn" data-screen="teach">${STD ? "教学课程" : "教学实训"}</button>
+        <button class="ck-m-btn" data-screen="intern">${STD ? "实习就业" : "产教实习"}</button>
+        <button class="ck-m-btn" data-screen="safety">${STD ? "服务德育" : "安全德育"}</button>
+      </div>
+      <div class="ck-m-tip">${icon("smartphone-line")}<span>1920×1080 展厅大屏已等比适配，建议横屏查看更清晰</span></div>
+    </div>
     <div class="ck-stage">
       <header class="ck-hd">
         <div class="ck-hd-l">
@@ -2397,10 +2406,12 @@
   function fit(root) {
     const stage = $(".ck-stage", root);
     if (!stage) return;
-    const w = root.clientWidth, h = root.clientHeight;
+    const mCtrl = $(".ck-m-ctrl", root);
+    const mH = (mCtrl && getComputedStyle(mCtrl).display !== "none") ? mCtrl.offsetHeight : 0;
+    const w = root.clientWidth, h = Math.max(120, root.clientHeight - mH);
     if (!w || !h) return;
     const s = Math.min(w / 1920, h / 1080);
-    stage.style.transform = `translate(${Math.max(0, (w - 1920 * s) / 2)}px, ${Math.max(0, (h - 1080 * s) / 2)}px) scale(${s})`;
+    stage.style.transform = `translate(${Math.max(0, (w - 1920 * s) / 2)}px, ${mH + Math.max(0, (h - 1080 * s) / 2)}px) scale(${s})`;
   }
 
   // ---------- 视图注册 ----------
@@ -2422,6 +2433,7 @@
         stopTour(el, true);
         st.screen = b.dataset.screen;
         st.theaterExpanded = false;
+        $$(".ck-m-btn", el).forEach(x => x.classList.toggle("on", x.dataset.screen === st.screen));
         renderAll(el);
       });
       // 方案 A / B / C 切换

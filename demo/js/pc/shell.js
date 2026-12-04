@@ -323,6 +323,7 @@
     el.innerHTML = `
       <div class="pc">
         <header class="oa-bar">
+          <button class="icon-btn oa-menu-btn" data-m-side title="展开菜单">${icon("menu-unfold-line")}</button>
           <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} OA</b><small>协同办公平台</small></div></div>
           <nav class="oa-nav">${[["首页", "wb/home"], ["公文", "oa/doc"], ["流程中心", "oa/flow"], ["会议", "oa/meeting"], ["知识库", "oa/kb"], ["智慧校园", ""]].map(([lbl, p]) => `<button data-oa="${lbl}" data-oa-path="${p}" class="${lbl === "智慧校园" ? "on" : ""}">${lbl}</button>`).join("")}</nav>
           <div class="oa-right">
@@ -333,6 +334,7 @@
           </div>
         </header>
         <div class="pc-main">
+          <div class="pc-side-mask" data-m-mask></div>
           <aside class="pc-side"></aside>
           <div class="pc-content">
             <div class="pc-tabs"><div class="pc-tabs-list"></div><div class="pc-scope"></div></div>
@@ -562,7 +564,14 @@
         anchorGroupSmooth(groupEl, prevRelY, false);
       }
     });
-    on(root, "click", ".pc-side [data-p]", (e, b) => open(b.dataset.p, undefined, false, true));
+    const closeMobSide = () => { sideEl && sideEl.classList.remove("m-open"); const mk = $("[data-m-mask]", root); mk && mk.classList.remove("m-open"); };
+    on(root, "click", "[data-m-side]", () => {
+      if (!sideEl) return;
+      const on_ = sideEl.classList.toggle("m-open");
+      const mk = $("[data-m-mask]", root); mk && mk.classList.toggle("m-open", on_);
+    });
+    on(root, "click", "[data-m-mask]", closeMobSide);
+    on(root, "click", ".pc-side [data-p]", (e, b) => { closeMobSide(); open(b.dataset.p, undefined, false, true); });
     on(root, "click", ".pc-side [data-collapse]", () => {
       cancelSideAnim();
       st.collapsed = !st.collapsed;

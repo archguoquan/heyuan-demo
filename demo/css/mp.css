@@ -695,3 +695,64 @@ select.mp-input { appearance: none; background: var(--surface) url("data:image/s
 .mp-pick-row + .mp-pick-row::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; height: 1px; background: var(--line-2); }
 .mp-pick-chk { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; flex: none; color: transparent; font-size: 13px; }
 .mp-pick-row.on .mp-pick-chk { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+/* ========== 微信小程序视图：平板与手机原生全屏响应式适配 ========== */
+@media (max-width: 1120px) {
+  .mp-stage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 16px;
+    padding: 16px;
+  }
+  .mp-device { grid-column: 1 / -1; order: 1; }
+  .mp-side { height: auto; max-height: none; overflow: visible; }
+  .mp-side.l { order: 2; }
+  .mp-side.r { order: 3; }
+  .mp-logs { max-height: 280px; }
+}
+
+@media (max-width: 768px) {
+  .mp-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0;
+    gap: 0;
+    min-height: calc(100vh - var(--topnav-h));
+    min-height: calc(100dvh - var(--topnav-h));
+    background: var(--bg);
+  }
+  /* 手机端原生沉浸呈现：去掉冗余外黑框与假状态栏/底部黑条 */
+  .mp-device { order: 1; width: 100%; }
+  .mp-phone {
+    width: 100%;
+    height: auto;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .mp-screen {
+    --mp-w: 100%;
+    width: 100%;
+    height: calc(100vh - var(--topnav-h));
+    height: calc(100dvh - var(--topnav-h));
+    border-radius: 0;
+  }
+  .mp-status, .mp-homebar, .mp-device-cap { display: none !important; }
+  .mp-nav { height: 46px; padding: 0 10px 0 6px; }
+  .mp-nav-t { left: 96px; right: 96px; font-size: 16px; }
+  .mp-tabbar {
+    height: calc(54px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* 登录页与多角色切换栏适配 360px~430px 手机 */
+  .mp-login { padding: 24px 18px 18px; }
+  .mp-login-role { margin-top: 24px; }
+  .mp-seg button { font-size: 12px; padding: 6px 2px; white-space: nowrap; }
+  .mp-login-enroll { margin-top: 20px; }
+  /* 演示辅助面板（角色速切 / 跨端联动 / 当前角色权限）完整收纳于屏幕下方，零裁切 */
+  .mp-side { width: 100%; height: auto; padding: 12px 12px 0; gap: 10px; }
+  .mp-side.r { padding-bottom: 28px; }
+  .mp-logs { max-height: 260px; }
+}

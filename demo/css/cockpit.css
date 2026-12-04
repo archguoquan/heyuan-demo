@@ -2585,3 +2585,23 @@ body.shot .view[data-view="cockpit"] { height: 100vh; }
 .ck-rank-bar-row .track i.r3 { background: linear-gradient(90deg, #2C78CF, #68C8FF); }
 .ck-rank-bar-row .sc { text-align: right; font-weight: 700; color: #68DC9E; font-size: 13px; }
 
+.ck-m-ctrl { display: none; }
+@media (max-width: 768px) {
+  .view[data-view="cockpit"] { height: calc(100vh - var(--topnav-h)); height: calc(100dvh - var(--topnav-h)); }
+  .ck-m-ctrl {
+    display: flex; flex-direction: column; gap: 6px;
+    position: relative; z-index: 20;
+    padding: 8px 10px;
+    background: rgba(5, 19, 38, .96);
+    border-bottom: 1px solid rgba(72, 138, 224, .28);
+  }
+  .ck-m-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .ck-m-btn {
+    height: 30px; border-radius: 5px; border: 1px solid rgba(91, 160, 240, .28);
+    background: rgba(255, 255, 255, .06); color: #B8D4F4; font-size: 12px; font-weight: 500;
+    padding: 0 4px; white-space: nowrap;
+  }
+  .ck-m-btn.on { background: #1B5FC1; border-color: #66C2FF; color: #fff; font-weight: 600; }
+  .ck-m-tip { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 11.5px; color: #8AB4E2; }
+}
+

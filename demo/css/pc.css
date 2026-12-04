@@ -172,3 +172,47 @@ body.shot .pc { height: 100vh; }
 .report-paper h1 { text-align: center; font-size: 22px; margin: 0 0 4px; }
 .report-paper .rp-sub { text-align: center; color: var(--fg-3); font-size: 13px; margin-bottom: 24px; }
 .report-paper h2 { font-size: 16px; border-left: 4px solid var(--brand); padding-left: 8px; margin: 24px 0 8px; }
+
+.oa-menu-btn { display: none; color: #fff; }
+.oa-menu-btn:hover { background: rgba(255,255,255,.12); color: #fff; }
+.pc-side-mask { display: none; }
+
+/* ========== PC 管理端：平板与手机抽屉菜单及响应式适配 ========== */
+@media (max-width: 960px) {
+  .pc { height: calc(100vh - var(--topnav-h)); height: calc(100dvh - var(--topnav-h)); }
+  .oa-bar { height: 44px; gap: 8px; padding: 0 10px; }
+  .oa-menu-btn { display: inline-grid; flex: none; }
+  .oa-brand { width: auto; gap: 6px; flex: none; }
+  .oa-brand b { font-size: 13.5px; letter-spacing: 0; }
+  .oa-brand small, .oa-nav, .oa-search, .oa-user > div { display: none; }
+  .oa-right { gap: 6px; min-width: 0; }
+  .oa-persona { padding: 2px 6px; max-width: 158px; }
+  .oa-persona select { max-width: 126px; font-size: 12px; }
+  .oa-user .avatar { width: 26px; height: 26px; font-size: 12px; }
+
+  .pc-side-mask.m-open { display: block; position: fixed; inset: var(--topnav-h) 0 0 0; background: rgba(10, 31, 60, .48); z-index: 410; }
+  .pc-side {
+    position: fixed; left: 0; top: var(--topnav-h); bottom: 0;
+    width: 264px !important; z-index: 420;
+    transform: translateX(-104%); transition: transform .22s ease;
+    box-shadow: var(--shadow-3);
+  }
+  .pc-side.m-open { transform: none; }
+  .side-collapse { display: none; }
+
+  .pc-tabs { height: auto; min-height: 36px; flex-wrap: wrap; padding: 3px 8px; gap: 6px; }
+  .pc-tabs-list { min-height: 32px; }
+  .pc-scope { width: 100%; justify-content: flex-end; padding-bottom: 2px; font-size: 12px; }
+  .pc-page { padding: 10px 10px 24px; }
+  .page-hd { flex-direction: column; align-items: stretch; gap: 10px; }
+  .page-hd h2 { font-size: 17px; flex-wrap: wrap; }
+  .page-hd > .row, .page-hd .row { flex-wrap: wrap; gap: 6px; }
+  .split, .lb-wrap { grid-template-columns: minmax(0, 1fr) !important; }
+  .page-root .grid[style*="grid-template-columns"] { grid-template-columns: minmax(0, 1fr) !important; }
+  .profile-hd { flex-direction: column; align-items: flex-start; gap: 10px; padding: 12px; }
+  .profile-hd .meta { gap: 8px 12px; }
+  .sched { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .perm-tree .pg-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .perm-tree .pg-row .pr-name { width: auto; }
+  .report-paper { padding: 20px 14px; }
+}
