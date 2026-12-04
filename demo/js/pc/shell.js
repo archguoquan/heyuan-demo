@@ -45,8 +45,9 @@
       { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名审核" }, { path: "enroll/schools", title: "生源学校" }, { path: "enroll/admit", title: "录取通知" }] },
 
     { key: "cms", domain: "五、门户融媒与后勤财务", owner: "党政办×各系", title: "门户与融媒", icon: "article-line", children: [
-      { path: "cms/articles", title: "新闻与通知" }, { path: "cms/review", title: "三审三校" }, { path: "cms/banners", title: "焦点图与栏目" },
-      { path: "cms/depts", title: "专业部展示页" }, { path: "cms/guides", title: "办事指南" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库" }] },
+      { path: "cms/layout", title: "首页装修与皮肤" }, { path: "cms/nav", title: "栏目与导航树" }, { path: "cms/articles", title: "新闻与公示" },
+      { path: "cms/review", title: "三审三校" }, { path: "cms/topics", title: "专题专栏建站" }, { path: "cms/media", title: "宣传片与大屏总控" },
+      { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "快速通道与站点" }, { path: "cms/vr-ai", title: "VR 与 AI 知识库" }] },
     { key: "svc", domain: "五、门户融媒与后勤财务", owner: "总务科", title: "后勤服务", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
     { key: "fee", domain: "五、门户融媒与后勤财务", owner: "财务科", title: "收费管理", icon: "wallet-3-line", ext: true, children: [
@@ -300,7 +301,7 @@
 
   App.view("pc", {
     label: "PC 管理端", icon: "computer-line", group: "product",
-    mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk|job|agreement|cms|app):/.test(ev)) renderSide(); }); },
+    mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk|job|agreement|cms|screen|app):/.test(ev)) renderSide(); }); },
     show(el, sub) { if (sub && (INDEX[sub] || PAGES[sub])) open(sub); }
   });
 })();

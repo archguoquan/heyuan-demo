@@ -145,30 +145,122 @@
 
   const INTERN_SCORES = []; // 实习考评一键回写教务成绩库
 
-  // ---------- 门户与融媒 CMS 共享数据（PC cms/* 编辑 → 官网 portal.js & 小程序实时同步） ----------
+  // ---------- 门户与融媒 CMS 共享数据（对齐 www.hylgxx.net 实测结构，PC cms/* 编辑 → 官网 & 小程序 & 大屏实时同步） ----------
   const S = DATA.SCHOOL;
   const PORTAL = {
+    siteConfig: {
+      name: S.name,
+      shortName: S.shortName,
+      english: S.english,
+      badge: S.nationalTitle,
+      subTitle: S.title,
+      motto: "精益求精",
+      schoolSpirit: "崇德尚技",
+      teachStyle: "厚生乐教",
+      studyStyle: "善学笃行",
+      philosophy: "品质成就人生，技能改变命运",
+      goal: "人品佳、就好业、上大学",
+      address: "河源市东环路大学城河源理工学校",
+      telEnroll: "0762-3692345 / 3692678（招生咨询及实习反馈）",
+      telTrain: "0762-3692301（社会培训与技能认定）",
+      icp: "粤ICP备16061726号",
+      police: "粤公网安备 44160202000310号",
+      domain: "www.hylgxx.net",
+      theme: "default", // default | enroll | festive
+      showAi: true,
+      showVr: true,
+      showFloatNotice: false,
+      floatNotice: "2027 年秋季招生简章与专业计划已更新，欢迎在线咨询或扫码登记"
+    },
+    // 首页楼层编排（后台可拖拽/上下移动排序与逐项开关）
+    floors: [
+      { id: "hero", name: "首屏焦点轮播图", desc: "实景校门与重点宣传大图轮播（支持多套皮肤）", enabled: true, order: 1 },
+      { id: "quick", name: "快捷直达条", desc: "招生报名 / VR 看校 / 招生小程序 / 办事指南 / 统一认证 / 校园宣传片", enabled: true, order: 2 },
+      { id: "news", name: "新闻动态与公示通知", desc: "左栏图文新闻轮播 + 右栏公示通知（免学费/助学金/实习名单等）", enabled: true, order: 3 },
+      { id: "about", name: "走进校园 · 39 年办学", desc: "建校历程、1366 育人文化、实景风貌与办学规模", enabled: true, order: 4 },
+      { id: "admission", name: "招生专栏与 5 大专业部", desc: "6 大招生直达入口 + 5 大专业部 26 个专业与培养层次", enabled: true, order: 5 },
+      { id: "topics", name: "专题专栏", desc: "虚拟仿真基地验收、国家示范校、教学诊改、省成果奖、名班主任工作室等", enabled: true, order: 6 },
+      { id: "eduParty", name: "教学教研 · 党群建设 · 校园文化", desc: "三栏融合展示教研成果、党建团建与校园影音记录", enabled: true, order: 7 },
+      { id: "vr", name: "VR 全景看校与校园宣传片", desc: "720° 校园漫游与校方高清宣传片在线点播", enabled: true, order: 8 },
+      { id: "channels", name: "快速通道与 9 大科室办事指南", desc: "原 9 大系统 SSO 统一收口 + 各科室办事清单", enabled: true, order: 9 }
+    ],
+    // 对齐 hylgxx.net 7 大一级栏目 + 17 个二级子栏目
     nav: [
-      { key: "home", label: "首页", enabled: true }, { key: "about", label: "学校概况", enabled: true },
-      { key: "news", label: "新闻动态", enabled: true }, { key: "notice", label: "通知公告", enabled: true },
-      { key: "majors", label: "专业设置", enabled: true }, { key: "admission", label: "招生就业", enabled: true },
-      { key: "guide", label: "办事指南", enabled: true }, { key: "open", label: "信息公开", enabled: true }
+      { key: "home", label: "首页", type: "home", owner: "党政办公室", enabled: true, children: [] },
+      { key: "about", label: "学校概况", type: "single", owner: "党政办公室", enabled: true, children: [
+        { key: "about-intro", label: "学校简介", enabled: true }, { key: "about-leader", label: "现任领导", enabled: true },
+        { key: "about-honor", label: "成果荣誉", enabled: true }, { key: "about-history", label: "发展历程", enabled: true },
+        { key: "about-org", label: "组织架构", enabled: true }, { key: "about-fac", label: "设施设备", enabled: true },
+        { key: "about-contact", label: "联系方式", enabled: true }
+      ] },
+      { key: "news", label: "新闻动态", type: "list", owner: "党政办公室", enabled: true, children: [
+        { key: "news-campus", label: "校园要闻", enabled: true }, { key: "news-notice", label: "公示通知", enabled: true },
+        { key: "news-dept", label: "专业部动态", enabled: true }
+      ] },
+      { key: "party", label: "党群建设", type: "list", owner: "党政办公室 / 团委", enabled: true, children: [
+        { key: "party-work", label: "党务动态", enabled: true }, { key: "party-youth", label: "团委工作", enabled: true }
+      ] },
+      { key: "admission", label: "招生就业", type: "list", owner: "招生与就业指导科", enabled: true, children: [
+        { key: "adm-guide", label: "招生简章", enabled: true }, { key: "adm-major", label: "专业介绍", enabled: true },
+        { key: "adm-qa", label: "招生咨询", enabled: true }, { key: "adm-grad", label: "毕业生风采", enabled: true }
+      ] },
+      { key: "edu", label: "教学教研", type: "list", owner: "教务科", enabled: true, children: [
+        { key: "edu-news", label: "教研动态", enabled: true }, { key: "edu-result", label: "教学教研成果", enabled: true },
+        { key: "edu-proj", label: "课题申报", enabled: true }, { key: "edu-dl", label: "资料下载", enabled: true }
+      ] },
+      { key: "culture", label: "校园文化", type: "gallery", owner: "学生科 / 团委", enabled: true, children: [
+        { key: "cul-photo", label: "校园掠影", enabled: true }, { key: "cul-role", label: "师生典型", enabled: true },
+        { key: "cul-video", label: "影音记录", enabled: true }
+      ] }
     ],
     slides: [
-      { id: "BN01", tag: "招生", title: "2027 年招生咨询通道开放", sub: `${DEPTS.length} 个专业部 · ${S.majors} 个专业 · ${S.enrollItems} 个招生项目，含 3+4 中本贯通、三二分段`, art: 0, btns: [["admission", "招生入口", "primary"], ["vr", "VR 看校", ""]], enabled: true, order: 1 },
-      { id: "BN02", tag: "技能", title: "市职业院校技能大赛获一等奖 6 项", sub: "工业机器人技术应用、新能源汽车检修、电子商务运营等赛项取得佳绩", art: 1, btns: [["news", "查看新闻", "primary"]], enabled: true, order: 2 },
-      { id: "BN03", tag: "就业", title: "产教融合 · 工学结合", sub: `与 ${S.partnerCompanies} 家企业开展合作，2027 届 ${DATA.fmt(S.internsOnDuty)} 名学生在岗实习，就业率 ${S.employmentRate}%`, art: 2, btns: [["admission", "就业信息", "primary"]], enabled: true, order: 3 }
+      { id: "BN01", tag: "国家级示范中职学校", title: "精益求精 · 品质成就人生，技能改变命运", sub: `河源理工学校坐落于东环路大学城，占地 ${S.areaMu} 亩，设 5 大专业部 26 个专业，打造粤东北职教标杆`, art: "gate", img: "assets/campus-gate.jpg", btns: [["about", "走进校园", "primary"], ["vr", "VR 720°看校", ""], ["video", "观看宣传片", ""]], enabled: true, order: 1 },
+      { id: "BN02", tag: "2027 招生专栏", title: "3+4 中本贯通 · 三二分段 · 技能成才立交桥", sub: `${DEPTS.length} 个专业部 · ${S.majors} 个专业 · ${S.enrollItems} 个招生项目，畅通“人品佳、就好业、上大学”成长路径`, art: "3d", img: "assets/campus-3d.jpg", btns: [["admission", "招生简章", "primary"], ["ai", "AI 招生咨询", ""]], enabled: true, order: 2 },
+      { id: "BN03", tag: "产教融合", title: "对接河源高新区 · 133 间智慧实训室赋能高技能培养", sub: `与 ${S.partnerCompanies} 家企业深度合作，2027 届 ${DATA.fmt(S.internsOnDuty)} 名学生在岗顶岗实习，毕业生就业率 ${S.employmentRate}%`, art: "lab", img: "assets/campus-lab.jpg", btns: [["topics", "虚拟仿真专栏", "primary"]], enabled: true, order: 3 }
+    ],
+    // 专题专栏（完整承接 hylgxx.net 现有 5 大专题 + 新增百千万工程）
+    topics: [
+      { id: "TP01", title: "虚拟仿真实训基地验收专栏", tag: "国家级项目", owner: "实训中心", desc: "集中展示智能制造、工业机器人、新能源汽车三电等虚拟仿真教学资源建设、运行成效与验收佐证材料。", cover: "assets/campus-lab.jpg", articles: 18, enabled: true, home: true, updated: "2026-11-28" },
+      { id: "TP02", title: "国家中等职业教育改革发展示范学校建设", tag: "示范校", owner: "党政办公室", desc: "记录学校国家级示范中职建设历程、重点专业群改革方案、特色项目成果与验收评估报告。", cover: "assets/campus-gate.jpg", articles: 42, enabled: true, home: true, updated: "2026-11-15" },
+      { id: "TP03", title: "教学诊断与改进专栏", tag: "质量保证", owner: "教务科", desc: "推进“五纵五横一平台”内部质量保证体系建设，实时发布教学诊改报告、专业剖析与课程诊改案例。", cover: "assets/campus-3d.jpg", articles: 29, enabled: true, home: true, updated: "2026-11-20" },
+      { id: "TP04", title: "广东省教育教学成果奖申报专栏", tag: "成果奖", owner: "教务科", desc: "展示“岗课赛证”综合育人模式创新、校企双元教材与省级教育教学成果奖申报材料公示。", cover: "assets/campus-lab.jpg", articles: 15, enabled: true, home: true, updated: "2026-11-10" },
+      { id: "TP05", title: "河源市骆渊名班主任工作室", tag: "德育标杆", owner: "学生科", desc: "聚焦中职班主任专业成长、德育量化育人实践、家校协同与心理健康教育典型案例分享。", cover: "assets/campus-gate.jpg", articles: 34, enabled: true, home: true, updated: "2026-11-25" },
+      { id: "TP06", title: "“百千万工程”职教助农专栏", tag: "服务地方", owner: "商务管理专业部", desc: "发挥直播电商与烹饪食品专业优势，组织学生团队开展河源特色农产品助农直播与乡村技能培训。", cover: "assets/campus-3d.jpg", articles: 12, enabled: true, home: true, updated: "2026-12-02" }
+    ],
+    // 快速通道（完整承接 hylgxx.net 现有 9 大入口，升级为 SSO 收口可控）
+    channels: [
+      { id: "CH01", name: "校园系统集成平台", icon: "dashboard-3-line", desc: "统一身份认证进入智慧校园全业务后台", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 1 },
+      { id: "CH02", name: "新 OA 办公系统", icon: "government-line", desc: "教职工公文流转、会议与协同审批", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 2 },
+      { id: "CH03", name: "教务管理系统", icon: "book-open-line", desc: "课表查询、成绩审核、1+X 证书与教学评价", target: "pc:edu/timetable", sso: true, audience: "校内", enabled: true, order: 3 },
+      { id: "CH04", name: "招生报名系统", icon: "graduation-cap-line", desc: "自主招生在线登记、录取查询与电子通知书", target: "mp:student", sso: false, audience: "公众", enabled: true, order: 4 },
+      { id: "CH05", name: "心理健康测评系统", icon: "heart-pulse-line", desc: "学生匿名心理普测与心理中心预约咨询", target: "pc:xg/psy-batch", sso: true, audience: "校内", enabled: true, order: 5 },
+      { id: "CH06", name: "校企合作企业端", icon: "building-line", desc: "合作企业入驻、岗位发布、简历筛选与协议签章", target: "ent", sso: false, audience: "公众", enabled: true, order: 6 },
+      { id: "CH07", name: "数字图书资源", icon: "book-2-line", desc: "馆藏检索、职教电子教材与技能题库", target: "toast:数字图书资源已对接校内统一认证", sso: true, audience: "校内", enabled: true, order: 7 },
+      { id: "CH08", name: "家长委员会专栏", icon: "parent-line", desc: "家校协同育人、假条确认与协议监护人签字", target: "mp:parent", sso: false, audience: "公众", enabled: true, order: 8 },
+      { id: "CH09", name: "河源理工学术委员会", icon: "award-line", desc: "专业群建设论证、课题评审与教科研动态", target: "pc:edu/contest", sso: true, audience: "校内", enabled: true, order: 9 }
+    ],
+    friendLinks: [
+      { name: "河源市人民政府", url: "https://www.heyuan.gov.cn/" },
+      { name: "中华人民共和国教育部", url: "http://www.moe.gov.cn/" },
+      { name: "广东省教育厅", url: "https://edu.gd.gov.cn/" },
+      { name: "河源市教育局", url: "https://www.heyuan.gov.cn/bmjy/hysjyj/" },
+      { name: "河源市民商事务调解中心", url: "#" }
     ],
     articles: [
-      { id: "ART01", cat: "新闻动态", title: "我校举行 2026 年秋季学期技能节开幕式", sum: "本届技能节设数控车削、工业机器人编程、中餐热菜、直播电商等 18 个赛项，全校 2,100 余名学生报名参赛。", body: "12 月 3 日上午，我校 2026 年秋季学期技能节在实训中心广场开幕。本次技能节紧扣 5 大专业部核心技能，设置 18 个竞赛项目，全面检验“岗课赛证”综合育人成效。", from: "党政办公室", author: "刘*明", date: "2026-12-03", status: "已发布", top: true, channels: ["门户官网", "微信小程序", "PC工作台"], logs: ["12-03 09:10 投稿 · 党政办公室", "12-03 10:00 一审通过 · 科室负责人", "12-03 11:20 二审通过 · 宣传干事", "12-03 14:00 三审签发上线 · 分管校领导"] },
-      { id: "ART02", cat: "新闻动态", title: "市教育局专家组来校开展高水平中职学校建设中期检查", sum: "专家组实地考察实训中心与智慧校园驾驶舱，对学校产教融合与数字化建设给予肯定。", body: "市教育局专家组听取了学校高水平中职建设汇报，并深入智能制造实训基地、电子信息实训楼实地核验。", from: "党政办公室", author: "刘*明", date: "2026-12-01", status: "已发布", top: false, channels: ["门户官网"], logs: ["12-01 16:30 三审签发上线"] },
-      { id: "ART03", cat: "系部动态", title: "智能制造专业部与河源高新区精密智造有限公司共建产业学院", sum: "双方围绕五轴数控与工业机器人开展现代学徒制培养，共建企业真实产线实训室。", body: "校企双方签署合作协议，共建现代学徒制订单班，实行校内导师与企业师傅双导师带教。", from: "智能制造专业部", author: "陈*国", date: "2026-11-28", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["11-28 15:00 三审签发上线"] },
-      { id: "ART04", cat: "新闻动态", title: "我校学子在河源市职业院校技能大赛中获一等奖 6 项", sum: "涵盖工业机器人、新能源汽车检修、中餐烹饪、电子商务等重点赛项。", body: "经过激烈角逐，我校代表队斩获一等奖 6 项、二等奖 11 项，充分展示高水平中职教学成果。", from: "教务科", author: "吴*平", date: "2026-11-26", status: "已发布", top: false, channels: ["门户官网"], logs: ["11-26 17:10 三审签发上线"] },
-      { id: "ART05", cat: "新闻动态", title: `2027 届顶岗实习双选会举行，${S.partnerCompanies} 家合作企业进校招聘`, sum: "提供对口实习岗位 2,400 余个，学生通过小程序 1+X 电子简历一键投递。", body: "本次双选会首次全面启用智慧校园线上双选与三方协议电子签章流程，实现岗位审核、投递与签约全闭环。", from: "招生与就业指导科", author: "谢*军", date: "2026-11-20", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["11-20 18:00 三审签发上线"] },
-      { id: "ART06", cat: "新闻动态", title: "学校开展冬季消防安全疏散演练", sum: "全校 5,300 余名师生在 3 分 40 秒内完成有序疏散。", body: "总务科联合学生科组织全校消防应急疏散演练与灭火器实操培训，筑牢校园安全防线。", from: "总务科", author: "张*华", date: "2026-11-15", status: "已发布", top: false, channels: ["门户官网"], logs: ["11-15 16:00 三审签发上线"] },
-      { id: "ART07", cat: "通知公告", title: "关于开展 2026 年冬季“助农电商直播”社会实践的通知", sum: "商务管理专业部牵头，面向全校招募直播电商志愿团队，助力河源“百千万工程”。", body: "拟于 12 月中旬依托崇德楼直播实训基地开展河源特色农产品专场直播，请各班于 12 月 8 日前报名。", from: "商务管理专业部", author: "罗*芬", date: "2026-12-04", status: "待二审(党政办)", top: false, channels: ["门户官网", "微信小程序", "PC工作台"], logs: ["12-04 11:20 投稿 · 商务管理专业部", "12-04 14:10 一审通过 · 商务管理专业部主任"] },
-      { id: "ART08", cat: "系部动态", title: "交通旅游专业部新能源汽车三电实训室完成安全升级验收", sum: "新增 380V 高压断电保护联锁与在线安全准入考核终端。", body: "升级后学生在小程序通过高压安全准入考试方可刷卡入室实训，进一步提升实训教学安全系数。", from: "交通旅游专业部", author: "邓*勇", date: "2026-12-04", status: "待三审(校领导)", top: false, channels: ["门户官网", "微信小程序"], logs: ["12-04 09:05 投稿 · 交通旅游专业部", "12-04 10:15 一审通过 · 系部主任", "12-04 13:40 二审通过 · 党政办宣传干事"] },
-      { id: "ART09", cat: "通知公告", title: "关于 2026 年秋季学期期末考试及实训周安排的通知", sum: "第 19 周为全校期末考核周，请各教学部门提前完成成绩录入准备。", body: "各任课教师须于考核结束后 3 日内通过智慧校园 PC 或小程序录入成绩，经系部初审、教务科终审后向学生及家长发布。", from: "教务科", author: "吴*平", date: "2026-12-04", status: "待一审(部门)", top: false, channels: ["门户官网", "微信小程序", "PC工作台"], logs: ["12-04 15:30 投稿 · 教务科"] }
+      { id: "ART01", cat: "新闻动态", title: "互学互鉴 共谋发展——河源技师学院到我校开展工作交流", sum: "双方围绕高水平中职学校建设、产教融合实训基地运营及智慧校园数字化转型开展深入交流与实地观摩。", body: "10 月 29 日上午，兄弟院校领导一行莅临我校参观智慧校园展厅大屏、智能制造实训中心与直播电商基地，并就高水平专业群建设、数字化治理经验进行座谈交流。", from: "党政办公室", author: "刘*明", date: "2026-12-03", img: "assets/campus-gate.jpg", status: "已发布", top: true, channels: ["门户官网", "微信小程序", "PC工作台", "展厅大屏"], logs: ["12-03 09:10 投稿 · 党政办公室", "12-03 10:00 一审通过", "12-03 11:20 二审通过", "12-03 14:00 三审签发上线"] },
+      { id: "ART02", cat: "新闻动态", title: "我校举行 2026 年秋季学期技能节暨产教融合成果展", sum: "本届技能节设数控车削、工业机器人编程、新能源汽车检修、直播电商等 18 个赛项，2,100 余名学生参赛。", body: "技能节紧扣 5 大专业部核心技能，邀请河源高新区 30 余家合作企业工程师担任裁判，现场检验“岗课赛证”综合育人成效。", from: "教务科", author: "吴*平", date: "2026-12-01", img: "assets/campus-lab.jpg", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["12-01 16:30 三审签发上线"] },
+      { id: "ART03", cat: "校园文化", title: "歌以咏志，报以载道——我校举行校歌试唱快闪暨《河源理工学校报》发刊仪式", sum: "围绕“唱响校歌·精益求精”与“文明校园·校报启航”主题，展示“崇德尚技”育人风采。", body: "全校师生齐聚中心广场唱响校歌，首期《河源理工学校报》同步上线学校官网与小程序。", from: "团委", author: "邱*莹", date: "2026-11-28", img: "assets/campus-gate.jpg", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["11-28 15:00 三审签发上线"] },
+      { id: "ART04", cat: "新闻动态", title: "智能制造专业部与河源高新区精密智造有限公司共建产业学院", sum: "双方围绕五轴数控与工业机器人开展现代学徒制培养，共建企业真实产线实训室。", body: "校企双方签署合作协议，共建现代学徒制订单班，实行校内导师与企业师傅双导师带教。", from: "智能制造专业部", author: "陈*国", date: "2026-11-26", img: "assets/campus-lab.jpg", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["11-26 17:10 三审签发上线"] },
+      { id: "ART05", cat: "公示通知", title: "河源理工学校 2026–2027 学年秋季学期免学费学生名单公示", sum: "根据国家和广东省中职免学费政策，现将本学期拟享受免学费政策学生名单予以公示，公示期 5 个工作日。", body: "经班级初审、学生科复核，全校符合免学费资助条件学生名单已汇总核验，如有异议请向学生科反映。", from: "学生科", author: "周*敏", date: "2026-11-30", status: "已发布", top: true, expireAt: "2026-12-15", channels: ["门户官网", "微信小程序", "PC工作台"], logs: ["11-30 10:00 三审签发上线"] },
+      { id: "ART06", cat: "公示通知", title: "河源理工学校 2026–2027 学年秋季学期国家助学金受助名单公示", sum: "按照公平、公正、公开原则，现将本学期国家助学金初审名单面向全校师生及家长公示。", body: "公示期间如有异议，可通过官网办事指南或电话联系学生科核实。", from: "学生科", author: "周*敏", date: "2026-11-30", status: "已发布", top: false, expireAt: "2026-12-15", channels: ["门户官网", "微信小程序"], logs: ["11-30 11:00 三审签发上线"] },
+      { id: "ART07", cat: "公示通知", title: "河源理工学校 2026–2027 学年第一学期顶岗实习合作单位名单公示", sum: `本学期经专业部对口初审与招就科实地考察，确定 ${S.partnerCompanies} 家合规企业纳入实习合作单位名单。`, body: "全部合作企业均已完成营业执照、安全生产资质核验并投保实习责任险，接受学生与家长监督。", from: "招生与就业指导科", author: "谢*军", date: "2026-11-25", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["11-25 16:00 三审签发上线"] },
+      { id: "ART08", cat: "教学教研", title: "河源理工学校 2026 级各专业人才培养方案公示及诊改研讨", sum: "围绕 5 大专业部 26 个在招专业，全面落实新修订专业教学标准与“岗课赛证”融合课程体系。", body: "各专业教研室结合河源本地产业升级与高职贯通要求，完成 26 个专业人才培养方案修订与专家论证。", from: "教务科", author: "吴*平", date: "2026-11-22", status: "已发布", top: false, channels: ["门户官网"], logs: ["11-22 15:00 三审签发上线"] },
+      { id: "ART09", cat: "教学教研", title: "我校举办电子商务专业群高水平建设项目人才培养专题论证会", sum: "邀请行业专家与合作企业代表对直播电商实训课程与“百千万工程”实践模块提出优化建议。", body: "论证会围绕真项目进课堂、校企双导师授课及 1+X 考证融通形成阶段性建设方案。", from: "商务管理专业部", author: "罗*芬", date: "2026-11-18", status: "已发布", top: false, channels: ["门户官网"], logs: ["11-18 14:20 三审签发上线"] },
+      { id: "ART10", cat: "党群建设", title: "党建引领高质量发展——学校党委召开高水平中职建设推进专题会", sum: "坚持党建与教育教学深度融合，发挥党员示范岗在技能大赛指导、顶岗实习护航中的先锋作用。", body: "会议强调要把清廉校园建设与教学诊改、安全闭环管理统筹推进，打造省内一流中职示范校。", from: "党政办公室", author: "刘*明", date: "2026-11-27", status: "已发布", top: false, channels: ["门户官网"], logs: ["11-27 17:00 三审签发上线"] },
+      { id: "ART11", cat: "党群建设", title: "校团委开展“青春志愿行·技能进社区”家电维修与义诊志愿服务", sum: "电子信息部与艺术教育部 60 余名青年志愿者走进东江社区开展便民维修与康养服务。", body: "同学们用专业技能服务周边居民，累计服务群众 300 余人次，志愿时长实时记入德育成长档案。", from: "团委", author: "邱*莹", date: "2026-11-21", status: "已发布", top: false, channels: ["门户官网", "微信小程序"], logs: ["11-21 16:40 三审签发上线"] },
+      { id: "ART12", cat: "公示通知", title: "关于开展 2026 年冬季“助农电商直播”社会实践的通知", sum: "商务管理专业部牵头，面向全校招募直播电商志愿团队，助力河源“百千万工程”。", body: "拟于 12 月中旬依托崇德楼直播实训基地开展河源特色农产品专场直播，请各班于 12 月 8 日前报名。", from: "商务管理专业部", author: "罗*芬", date: "2026-12-04", status: "待二审(党政办)", top: false, channels: ["门户官网", "微信小程序", "PC工作台"], logs: ["12-04 11:20 投稿 · 商务管理专业部", "12-04 14:10 一审通过 · 商务管理专业部主任"] },
+      { id: "ART13", cat: "专业部动态", title: "交通旅游专业部新能源汽车三电实训室完成安全升级验收", sum: "新增 380V 高压断电保护联锁与在线安全准入考核终端。", body: "升级后学生在小程序通过高压安全准入考试方可刷卡入室实训，进一步提升实训教学安全系数。", from: "交通旅游专业部", author: "邓*勇", date: "2026-12-04", status: "待三审(校领导)", top: false, channels: ["门户官网", "微信小程序", "展厅大屏"], logs: ["12-04 09:05 投稿 · 交通旅游专业部", "12-04 10:15 一审通过 · 系部主任", "12-04 13:40 二审通过 · 党政办宣传干事"] },
+      { id: "ART14", cat: "公示通知", title: "关于 2026 年秋季学期期末考试及实训周安排的通知", sum: "第 19 周为全校期末考核周，请各教学部门提前完成成绩录入准备。", body: "各任课教师须于考核结束后 3 日内通过智慧校园 PC 或小程序录入成绩，经系部初审、教务科终审后向学生及家长发布。", from: "教务科", author: "吴*平", date: "2026-12-04", status: "待一审(部门)", top: false, channels: ["门户官网", "微信小程序", "PC工作台"], logs: ["12-04 15:30 投稿 · 教务科"] }
     ],
     deptIntros: {
       "智能制造专业部": { alias: "智能制造系", intro: "聚焦河源高新区先进装备与智能制造产业，建有五轴加工中心、工业机器人等 32 间专业实训室，开设数控技术应用 3+4 中本贯通班。", highlight: "省高水平专业群 · 3+4 中本贯通" },
@@ -180,17 +272,17 @@
     guides: [
       { id: "GD01", name: "党政办公室", icon: "government-line", place: "行政楼 2 楼", items: [["公文收发与用印申请", "OA 线上办理", "1 个工作日"], ["门户投稿与三审三校", "PC 门户与融媒", "1 个工作日"], ["信息公开申请", "线上提交", "15 个工作日"]] },
       { id: "GD02", name: "教务科", icon: "book-open-line", place: "行政楼 3 楼", items: [["成绩证明 / 在读证明", "小程序申请", "2 个工作日"], ["补考与重修报名", "小程序申请", "按通知时间"], ["1+X 证书报名", "小程序申请", "按批次"]] },
-      { id: "GD03", name: "学生科", icon: "user-star-line", place: "行政楼 1 楼", items: [["请假（超过 5 天）终审", "小程序电子假条", "1 个工作日"], ["学生证补办", "现场办理", "3 个工作日"], ["资助申请", "小程序申请", "按批次"]] },
-      { id: "GD04", name: "招生与就业指导科", icon: "graduation-cap-line", place: "行政楼 1 楼", items: [["招生咨询", "电话 / 在线咨询", "当日"], ["企业入驻与岗位备案", "企业 Web 端提交", "2 个工作日"], ["三方协议线上签约备案", "多端电子签章", "3 个工作日"]] },
+      { id: "GD03", name: "学生科", icon: "user-star-line", place: "行政楼 1 楼", items: [["请假（超过 5 天）终审", "小程序电子假条", "1 个工作日"], ["学生证补办", "现场办理", "3 个工作日"], ["资助与免学费核验", "小程序申请", "按批次"]] },
+      { id: "GD04", name: "招生与就业指导科", icon: "graduation-cap-line", place: "行政楼 1 楼", items: [["招生咨询", "0762-3692345 / 在线咨询", "当日"], ["企业入驻与岗位备案", "企业 Web 端提交", "2 个工作日"], ["三方协议线上签约备案", "多端电子签章", "3 个工作日"]] },
       { id: "GD05", name: "实训中心", icon: "settings-5-line", place: "实训中心 1 楼", items: [["实训室预约", "小程序 / PC 预约", "即时"], ["安全准入考试", "小程序在线考试", "即时"], ["实训设备报修", "扫码报修", "3 小时内响应"]] },
       { id: "GD06", name: "总务科", icon: "tools-line", place: "行政楼 1 楼", items: [["校园设施报修", "小程序扫码报修", "3 小时内响应"], ["安全隐患上报", "随手拍", "当日处置"], ["场地借用", "OA 申请", "2 个工作日"]] },
       { id: "GD07", name: "财务室", icon: "wallet-3-line", place: "行政楼 2 楼", items: [["缴费查询与电子票据", "小程序查询", "即时"], ["报销业务", "财务系统", "5 个工作日"], ["退费申请", "现场办理", "10 个工作日"]] },
-      { id: "GD08", name: "培训科", icon: "presentation-line", place: "实训楼 4 楼", items: [["社会培训报名", "线上 / 现场", "按班次"], ["职业技能等级认定", "线上报名", "按批次"], ["培训证明开具", "现场办理", "2 个工作日"]] },
+      { id: "GD08", name: "培训科", icon: "presentation-line", place: "实训楼 4 楼", items: [["社会培训报名", "0762-3692301 / 线上", "按班次"], ["职业技能等级认定", "线上报名", "按批次"], ["培训证明开具", "现场办理", "2 个工作日"]] },
       { id: "GD09", name: "团委", icon: "flag-line", place: "崇德楼 1 楼", items: [["志愿服务时长认定", "小程序申报", "5 个工作日"], ["社团成立与年审", "现场提交", "按学期"], ["团员组织关系转接", "线上办理", "5 个工作日"]] }
     ],
     vrSpots: [
-      { id: "VR01", name: "校南门广场", x: 180, building: "校门及主干道", hotspots: "迎宾屏、人脸识别闸机通道", enabled: true },
-      { id: "VR02", name: "行政楼 · 图书馆", x: 660, building: "行政综合楼", hotspots: "一站式师生服务中心、阅览大厅", enabled: true },
+      { id: "VR01", name: "校南门广场", x: 180, building: "校门及中轴草坪", hotspots: "校名石碑、人脸识别闸机通道、迎宾屏", enabled: true },
+      { id: "VR02", name: "行政楼 · 图书馆", x: 660, building: "行政综合楼", hotspots: "一站式师生服务中心、数字阅览大厅", enabled: true },
       { id: "VR03", name: "实训中心", x: 1180, building: "尚技楼 / 实训楼", hotspots: "五轴数控实训室、工业机器人、新能源汽车三电实训室", enabled: true },
       { id: "VR04", name: "教学区", x: 1700, building: "崇德楼 / 明德楼", hotspots: "智慧教室、直播电商实训基地、心理咨询室", enabled: true },
       { id: "VR05", name: "学生宿舍区", x: 2140, building: "1–6 栋宿舍", hotspots: "宿舍人脸门禁、洗衣房、生活服务区", enabled: true }
@@ -200,10 +292,66 @@
       { id: "QA02", k: "fee", q: "学费和资助政策是怎样的？", keywords: "学费,费用,收费,资助,助学金,多少钱", answer: "全日制中职学生按国家和广东省中职免学费政策执行，三二分段、3+4 中本贯通在中职阶段同样适用。住宿费、教材费按物价部门核定标准收取；符合条件可申请国家助学金及校级奖学金。", hits: 392, enabled: true },
       { id: "QA03", k: "dorm", q: "住宿条件怎么样？", keywords: "住宿,宿舍,住校,寝室", answer: `学校有学生宿舍 ${S.dormBuildings} 栋、${S.dormRooms} 间，住校生约 ${DATA.fmt(S.boarders)} 人。实行宿管员 24 小时值班、门禁考勤与归寝提醒，家长可在小程序实时查看孩子进出与归寝记录。`, hits: 285, enabled: true },
       { id: "QA04", k: "path", q: "3+4 和三二分段有什么区别？", keywords: "3+4,三二,分段,贯通,升学,本科,大专,高职", answer: "3+4 中本贯通为“中职 3 年 + 本科 4 年”，开设数控技术应用、电子技术应用；三二分段为“中职 3 年 + 高职 2 年”，覆盖 10 个重点专业，均通过中考志愿择优录取。", hits: 314, enabled: true },
-      { id: "QA05", k: "flow", q: "录取流程是什么？", keywords: "录取,流程,报名,怎么报,分数,志愿,报到", answer: `1. 中考志愿填报或自主招生登记；2. 按成绩与志愿择优录取；3. 官网或招生小程序查询结果并领取电子录取通知书；4. 按期报到分班。2026 年自主招生登记 ${DATA.fmt(S.enroll2026)} 人，覆盖 ${S.feederSchools} 所初中。`, hits: 261, enabled: true }
+      { id: "QA05", k: "flow", q: "录取流程和咨询电话是什么？", keywords: "录取,流程,报名,怎么报,分数,志愿,报到,电话,地址", answer: `1. 中考志愿填报或自主招生登记；2. 择优录取并领取电子录取通知书；3. 按期报到分班。招生咨询与实习反馈电话：0762-3692345 / 3692678，校址：河源市东环路大学城。`, hits: 261, enabled: true }
     ]
   };
 
-  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, PORTAL };
+  // ---------- 展厅多大屏与宣传片总控共享数据（PC cms/media 与 领导驾驶舱/官网影音 实时联动） ----------
+  const SCREEN = {
+    defaultScheme: "A", // A: 3D航拍生态总览 | B: 3D实景+监控物联 | C: 迎宾宣传剧场
+    welcomeEnabled: false,
+    welcomeOrg: "兄弟院校及上级领导考察团",
+    welcomeText: "热烈欢迎 各位领导与兄弟院校同仁莅临河源理工学校考察指导",
+    autoTour: false,
+    tourSeconds: 20,
+    privacyMask: false,
+    activeVideoId: "VID01",
+    videos: [
+      {
+        id: "VID01", title: "精益求精 · 河源理工学校高水平中职建设宣传片", duration: "04:30", tag: "校形象片", cover: "assets/campus-gate.jpg", isDefault: true,
+        summary: "全景呈现学校 39 年办学积淀、东江教育城 600 亩现代化校园风貌与“品质成就人生，技能改变命运”育人成果。",
+        chapters: [
+          { t: "00:00", title: "校门启幕 · 三十九载职教初心", img: "assets/campus-gate.jpg", cap: "河源理工学校创办于 1987 年，坐落于东环路大学城，占地 600 亩，是国家中等职业教育改革发展示范学校。" },
+          { t: "01:15", title: "智慧鸟瞰 · 五大专业部协同布局", img: "assets/campus-3d.jpg", cap: "20.3 万㎡现代化建筑群，133 间高标准实训室与 12 个校内实训基地有序衔接，服务河源先进制造业发展。" },
+          { t: "02:35", title: "产教融合 · 真实产线进校园", img: "assets/campus-lab.jpg", cap: "与 126 家企业共建产业学院与订单班，五轴数控、工业机器人、新能源汽车三电实训对接高新区岗位标准。" },
+          { t: "03:45", title: "技能成才 · 人品佳、就好业、上大学", img: "assets/campus-gate.jpg", cap: "3+4 中本贯通与三二分段畅通升学路，毕业生去向落实率 96.4%，省级以上技能大赛屡获佳绩。" }
+        ]
+      },
+      {
+        id: "VID02", title: "产教融合 · 河源高新区现代学徒制纪实", duration: "03:15", tag: "产教融合", cover: "assets/campus-lab.jpg", isDefault: false,
+        summary: "记录智能制造、电子信息与新能源专业学生在企业真实车间跟岗实训与双导师带教日常。",
+        chapters: [
+          { t: "00:00", title: "双导师带教 · 车间里的第一课", img: "assets/campus-lab.jpg", cap: "企业工程师与校内指导教师联合授课，实现实训安全准入、过程打卡与 AI 风险护航全闭环。" },
+          { t: "01:40", title: "高新区联动 · 1,842 名学子在岗成长", img: "assets/campus-3d.jpg", cap: "覆盖精密智造、比亚迪新能源、中兴新支点等 126 家优质企业，专业对口率达 84.2%。" }
+        ]
+      },
+      {
+        id: "VID03", title: "技能大赛高光集锦 · 匠心筑梦", duration: "02:48", tag: "竞赛成果", cover: "assets/campus-lab.jpg", isDefault: false,
+        summary: "回顾我校代表队在广东省及河源市职业院校技能大赛中斩获 36 项省级奖、128 项市级奖的拼搏瞬间。",
+        chapters: [
+          { t: "00:00", title: "赛场砺剑 · 精益求精", img: "assets/campus-lab.jpg", cap: "以赛促教、以赛促学，1+X 职业技能等级证书持证率达 78.6%。" },
+          { t: "01:25", title: "荣耀时刻 · 领奖台上的河源理工人", img: "assets/campus-gate.jpg", cap: "在工业机器人、新能源汽车检修、中餐烹饪与电子商务赛项持续保持全市领先。" }
+        ]
+      },
+      {
+        id: "VID04", title: "“百千万工程”助农电商直播专题片", duration: "03:05", tag: "服务地方", cover: "assets/campus-3d.jpg", isDefault: false,
+        summary: "商务管理专业部师生依托崇德楼直播实训基地，开展河源米粉、紫金蝉茶等特色农产品助农直播。",
+        chapters: [
+          { t: "00:00", title: "真商品 · 真直播 · 服务河源乡村振兴", img: "assets/campus-3d.jpg", cap: "把专业实训课堂搬到助农一线，年累计助农直播超 120 场，展现中职青年社会担当。" },
+          { t: "01:40", title: "产训一体 · 校政企协同赋能", img: "assets/campus-gate.jpg", cap: "形成“校园实训基地 + 本地农企 + 青年志愿队”可复制推广的职教服务样本。" }
+        ]
+      }
+    ],
+    cameras: [
+      { id: "CAM01", name: "校南门广场 · 人脸闸机", zone: "南门闸机", img: "assets/campus-gate.jpg", status: "在线", metric: "今日通行 12,680 人次", alert: false },
+      { id: "CAM02", name: "尚技楼 · 智能制造实训基地", zone: "实训中心", img: "assets/campus-lab.jpg", status: "在线", metric: "在训 1,420 人 · 准入核验正常", alert: false },
+      { id: "CAM03", name: "崇德楼 · 教学主干道", zone: "教学区", img: "assets/campus-3d.jpg", status: "在线", metric: "今日到课率 97.6%", alert: false },
+      { id: "CAM04", name: "学生宿舍 1–6 栋入口", zone: "学生宿舍区", img: "assets/campus-3d.jpg", status: "预警", metric: "昨日归寝 99.2% · 1 人待核", alert: true },
+      { id: "CAM05", name: "标准田径运动场", zone: "运动场", img: "assets/campus-3d.jpg", status: "在线", metric: "体育课 4 个班在场", alert: false },
+      { id: "CAM06", name: "学生食堂 · 明厨亮灶", zone: "学生食堂", img: "assets/campus-gate.jpg", status: "在线", metric: "今日就餐 8,960 人次 · 卫检正常", alert: false }
+    ]
+  };
+
+  window.DOMAIN = { LEAVES, ALERTS, MORAL_RULES, MORAL_RECORDS, COMPANIES, RISKS, LABS, REPAIRS, REPAIR_CATS, NOTICES, JOBS, APPLICATIONS, AGREEMENTS, REASSIGN_REQS, INTERN_SCORES, PORTAL, SCREEN };
   window.DOMAIN.findLeave = id => LEAVES.find(l => l.id === id);
 })();
