@@ -53,6 +53,19 @@
   }
   .card.full .btn { background: #E8710A; }
   .btn:hover { opacity: .9; }
+  .arch-links {
+    display: flex; flex-wrap: wrap; gap: 6px; padding-top: 10px;
+    border-top: 1px dashed #DDE5F0; align-items: center;
+  }
+  .arch-lbl { font-size: 12px; color: #64748B; font-weight: 600; margin-right: 2px; }
+  .arch-a {
+    display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 4px;
+    font-size: 12px; font-weight: 600; text-decoration: none;
+    background: #F1F5FB; color: #1B4B8A; border: 1px solid #D6E2F3; transition: all .15s;
+  }
+  .arch-a:hover { background: #1B4B8A; color: #fff; border-color: #1B4B8A; }
+  .card.full .arch-a { background: #FFF6ED; color: #C75D04; border-color: #F8D8B8; }
+  .card.full .arch-a:hover { background: #E8710A; color: #fff; border-color: #E8710A; }
   .ft { text-align: center; margin-top: 26px; font-size: 12px; color: #96B3D4; }
 </style>
 </head>
@@ -75,6 +88,12 @@
         <li>学校财务全流程（按日统计收费/预算报销/收支总账）、门户安全 5 年运维、等保二级与 128 台正版化</li>
       </ul>
       <a class="btn" href="./standard.html">进入标准版（不超纲）</a>
+      <div class="arch-links">
+        <span class="arch-lbl">标准版业务架构图：</span>
+        <a class="arch-a" href="./arch-standard.html">交互全景页</a>
+        <a class="arch-a" href="./docs/architecture/standard/business-architecture-standard.png" target="_blank">高清图 PNG</a>
+        <a class="arch-a" href="https://github.com/archguoquan/heyuan-demo/blob/main/docs/architecture/standard/business-architecture-standard.md" target="_blank">Markdown 文档</a>
+      </div>
     </section>
     <section class="card full">
       <span class="tag full">拓展完整版 · 含超纲规划</span>
@@ -83,10 +102,16 @@
       <ul>
         <li>含全部 6 大展厅驾驶舱：3D 校园航拍、6 路实景监控、带真人播音与配乐宣传片剧场</li>
         <li>强可控门户 CMS（多皮肤装修、三审三校、专题建站）、VR 看校与 AI 招生问答</li>
-        <li>拓展实训室与耗材仓库、心理健康、深度宿舍管理与 1+X / 技能竞赛</li>
+        <li>拓展实训室、独立仓库管理（调拨/盘点/总流水）与全 Excel 批导导出、宿舍心理与 1+X / 竞赛</li>
         <li>统一后台整合企业代维护，预算外企业协同权限可一键切换体验</li>
       </ul>
       <a class="btn" href="./full.html">进入完整版（含超纲）</a>
+      <div class="arch-links">
+        <span class="arch-lbl">完整版业务架构图：</span>
+        <a class="arch-a" href="./arch-full.html">交互全景页</a>
+        <a class="arch-a" href="./docs/architecture/full/business-architecture-full.png" target="_blank">高清图 PNG</a>
+        <a class="arch-a" href="https://github.com/archguoquan/heyuan-demo/blob/main/docs/architecture/full/business-architecture-full.md" target="_blank">Markdown 文档</a>
+      </div>
     </section>
   </div>
   <div class="ft">提示：标准版与完整版已物理隔离为两个独立链接，彼此不提供跨版跳转</div>

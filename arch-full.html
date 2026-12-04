@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>河源理工学校智慧校园 · 项目业务架构全景图（完整版 · 拓展完整方案）</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root {
+      --bg: #f4f7fb; --card: #ffffff; --soft: #f8fafd; --border: #dde5f0;
+      --ink: #0f1f3a; --muted: #52637d; --primary: #165dff; --primary-bg: #edf4ff;
+      --teal: #0e8a7d; --teal-bg: #e7f8f5; --amber: #c26d06; --amber-bg: #fff6e6;
+      --indigo: #4640de; --indigo-bg: #f1f0ff;
+      --shadow: 0 2px 10px rgba(15, 31, 58, 0.05); --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); font-size: 13px; line-height: 1.55; }
+    .wrap { max-width: 1340px; margin: 0 auto; padding: 20px 20px 44px; }
+    .topbar { background: linear-gradient(135deg, #102a5c 0%, #17469c 55%, #b8560a 100%); color: #fff; border-radius: 14px; padding: 22px 24px; box-shadow: 0 10px 26px rgba(16, 42, 92, 0.22); margin-bottom: 18px; }
+    .topbar-row { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px; }
+    .topbar-tag { display: inline-block; background: rgba(255, 193, 94, 0.22); border: 1px solid rgba(255, 214, 145, 0.48); color: #fff3dc; padding: 3px 10px; border-radius: 99px; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+    .topbar h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: 0.3px; }
+    .topbar p { margin: 6px 0 0; font-size: 13px; color: rgba(255,255,255,0.88); max-width: 820px; }
+    .top-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 1px solid var(--border); background: var(--card); color: var(--ink); padding: 7px 13px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn.primary { background: #e8710a; color: #fff; border-color: #e8710a; }
+    .btn.primary:hover { opacity: 0.92; color: #fff; }
+    .btn.blue { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.ghost-white { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.34); }
+    .btn.ghost-white:hover, .btn.ghost-white.active { background: #fff; color: #102a5c; border-color: #fff; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+    .kpi { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; padding: 11px 14px; }
+    .kpi-l { font-size: 12px; color: rgba(255,255,255,0.8); }
+    .kpi-v { font-size: 17px; font-weight: 700; margin-top: 2px; }
+    .kpi-s { font-size: 12px; color: rgba(255,255,255,0.8); margin-top: 2px; }
+
+    .filter-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab { border: 1px solid var(--border); background: var(--card); color: var(--muted); padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: var(--shadow); }
+    .tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .ed-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ed-bar .btn.active { background: #0f1f3a; color: #fff; border-color: #0f1f3a; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .overview-grid { display: grid; grid-template-columns: 1fr 340px; gap: 16px; align-items: start; }
+    .layer { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); margin-bottom: 10px; }
+    .layer.l1 { border-left: 5px solid var(--primary); }
+    .layer.l2 { border-left: 5px solid var(--teal); }
+    .layer.l3 { border-left: 5px solid var(--indigo); }
+    .layer-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .layer-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; }
+    .pill-num { padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; }
+    .l1 .pill-num { background: var(--primary-bg); color: var(--primary); }
+    .l2 .pill-num { background: var(--teal-bg); color: var(--teal); }
+    .l3 .pill-num { background: var(--indigo-bg); color: var(--indigo); }
+    .layer-sub { font-size: 12px; color: var(--muted); }
+    .sec-cap { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .split-2 { display: grid; grid-template-columns: 3fr 1fr; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--border); }
+
+    .node { background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; cursor: pointer; text-align: left; width: 100%; transition: all 0.15s; }
+    .node:hover { border-color: var(--primary); transform: translateY(-1px); background: #fff; }
+    .node.selected { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 2px rgba(22, 93, 255, 0.2); }
+    .node.dimmed { opacity: 0.34; }
+    .node.ext-hi { border: 1.5px dashed var(--amber); background: var(--amber-bg); }
+    .node-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+    .node-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .node-tag { font-size: 12px; font-weight: 600; color: var(--primary); margin-top: 3px; }
+    .node-desc { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .badge { display: inline-block; padding: 1px 7px; border-radius: 5px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .b-std { background: var(--teal-bg); color: var(--teal); }
+    .b-ext { background: var(--amber-bg); color: var(--amber); }
+
+    .arrow-bar { text-align: center; margin: 6px 0 10px; font-size: 12px; color: var(--muted); }
+    .arrow-bar span { display: inline-block; background: var(--card); border: 1px solid var(--border); border-radius: 99px; padding: 3px 14px; }
+
+    .detail { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); position: sticky; top: 16px; }
+    .detail-hd { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .detail h3 { margin: 0 0 4px; font-size: 15px; }
+    .detail-box { background: var(--soft); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 12px; }
+    .detail ul { margin: 6px 0 12px; padding-left: 16px; }
+    .detail li { margin-bottom: 5px; font-size: 12px; }
+
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+    .flow-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .flow-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+    .step-card { background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; }
+    .step-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .step-no { background: var(--primary-bg); color: var(--primary); font-weight: 700; font-size: 12px; padding: 2px 8px; border-radius: 6px; }
+    .step-role { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .step-title { font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    .step-desc { font-size: 12px; color: var(--muted); margin: 0; }
+    .step-next { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--primary); }
+    .step-done { margin-top: 10px; font-size: 12px; font-weight: 600; color: var(--teal); }
+    .hl-box { margin-top: 14px; background: var(--teal-bg); border: 1px solid #b5e7de; color: #0a5a51; border-radius: 8px; padding: 11px 14px; font-size: 12px; }
+
+    .tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; margin-top: 12px; }
+    table { width: 100%; border-collapse: collapse; min-width: 860px; font-size: 12px; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    thead th { background: var(--soft); font-weight: 700; }
+    tbody tr:last-child td { border-bottom: none; }
+    .raci-r { background: var(--primary-bg); color: var(--primary); padding: 2px 6px; border-radius: 4px; font-weight: 600; display: inline-block; }
+    .raci-a { background: var(--amber-bg); color: var(--amber); padding: 2px 6px; border-radius: 4px; font-weight: 600; display: inline-block; }
+    .raci-c { background: var(--teal-bg); color: var(--teal); padding: 2px 6px; border-radius: 4px; font-weight: 600; display: inline-block; }
+    .raci-i { background: #eef2f7; color: var(--muted); padding: 2px 6px; border-radius: 4px; font-weight: 500; display: inline-block; }
+    .dim-col { opacity: 0.28; }
+    .hi-col { background: #f2f7ff; }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+    .ed-card { background: var(--soft); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .ed-card h4 { margin: 0 0 10px; font-size: 13px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .ed-card ul { margin: 6px 0 10px; padding-left: 16px; }
+    .ed-card li { font-size: 12px; margin-bottom: 4px; }
+
+    @media (max-width: 1080px) { .overview-grid, .split-2 { grid-template-columns: 1fr; } .grid-3, .grid-5, .flow-grid, .grid-4, .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .detail { position: static; } }
+    @media (max-width: 640px) { .grid-3, .grid-5, .flow-grid, .grid-4, .grid-2, .kpi-grid { grid-template-columns: 1fr; } }
+    @media print { body { background: #fff; } .filter-row, .top-actions { display: none !important; } .panel { display: block !important; page-break-after: always; } .overview-grid { grid-template-columns: 1fr; } .detail { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="topbar-row">
+        <div>
+          <span class="topbar-tag">拓展完整版 · 含实训仓库 / 宿舍心理 / 强控 CMS / 展厅多大屏</span>
+          <h1>河源理工学校智慧校园 · 完整版业务架构全景图</h1>
+          <p>在标准版 7 项核心建设之上，完整纳入展厅多大屏领导驾驶舱、门户融媒三审三校与 VR/AI 问答、实训安全准入与独立仓库耗材管理（6 模块全量 Excel 导入导出）、宿舍/心理/文明班/1+X 与 AI 实习周记风控。</p>
+        </div>
+        <div class="top-actions">
+          <a class="btn ghost-white" href="./full.html">进入完整版 Demo</a>
+          <a class="btn ghost-white" href="./docs/architecture/full/business-architecture-full.png" target="_blank">高清图 PNG</a>
+          <a class="btn ghost-white" href="https://github.com/archguoquan/heyuan-demo/blob/main/docs/architecture/full/business-architecture-full.md" target="_blank">Markdown 文档</a>
+          <button onclick="window.print()" class="btn primary">打印 / 导出 PDF</button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi"><div class="kpi-l">前端触达矩阵</div><div class="kpi-v">4 主端 + 1 选配</div><div class="kpi-s">小程序 / 融媒门户 / 展厅多屏 / PC后台</div></div>
+        <div class="kpi"><div class="kpi-l">条块治理架构</div><div class="kpi-v">8 科室 × 5 专业部</div><div class="kpi-s">14 业务域 · 15 类切岗 · 4 级隔离</div></div>
+        <div class="kpi"><div class="kpi-l">教学与实训仓储</div><div class="kpi-v">133 实训室 + 27+ 仓库</div><div class="kpi-s">16公用/120班室 · 调拨盘点 · 全Excel批导</div></div>
+        <div class="kpi"><div class="kpi-l">核心业务闭环</div><div class="kpi-v">7 大端到端链路</div><div class="kpi-s">招生/调替课/实训仓库/OA/实习/报修/融媒</div></div>
+      </div>
+    </header>
+
+    <div class="filter-row">
+      <nav class="tabs">
+        <button data-tab="overview" class="tab active">1. 总体三层业务架构图</button>
+        <button data-tab="flows" class="tab">2. 七大核心业务闭环</button>
+        <button data-tab="raci" class="tab">3. 角色权限与 RACI 矩阵</button>
+        <button data-tab="editions" class="tab">4. 标准版 vs 完整版口径对照</button>
+      </nav>
+      <div class="ed-bar">
+        <button data-ed="all" class="btn active">全部模块</button>
+        <button data-ed="std" class="btn">弱化拓展（聚焦标准7项）</button>
+        <button data-ed="ext" class="btn">高亮拓展能力</button>
+      </div>
+    </div>
+
+    <section id="panel-overview" class="panel active">
+      <div class="overview-grid">
+        <div>
+          <div class="layer l1">
+            <div class="layer-hd">
+              <div class="layer-title"><span class="pill-num">第一层</span>多端前端触达层（点击任意模块在右侧下钻查看详情）</div>
+              <div class="layer-sub">UnionID 免密互跳 · 定时窗口控流 · 展厅多屏同步</div>
+            </div>
+            <div id="layer-front" class="grid-3"></div>
+          </div>
+
+          <div class="arrow-bar"><span>双向实时同步：公文签批 / 招生控窗 / 4 模式调替课 / 实训准入拦截 / 仓储总流水 / 门户三审三校 / 自定义模块热挂载</span></div>
+
+          <div class="layer l2">
+            <div class="layer-hd">
+              <div class="layer-title"><span class="pill-num">第二层</span>PC 统一管理后台 ·「8 大职能科室（条）× 5 大专业部（块）」双维治理</div>
+              <div class="layer-sub">14 业务域 · 15 类角色视角一键切岗 · 单开手风琴导航</div>
+            </div>
+            <p class="sec-cap">横向条线 · 8 大职能科室业务域（管标准、管全校汇总、管终审）</p>
+            <div id="layer-strips" class="grid-3"></div>
+            <div class="split-2">
+              <div>
+                <p class="sec-cap">纵向板块 · 5 大专业系部（本系数据严格隔离 · 请假/调停课/岗位/实训二级审批）</p>
+                <div id="layer-blocks" class="grid-5"></div>
+              </div>
+              <div>
+                <p class="sec-cap">基层执行 & 预算外选配</p>
+                <div id="layer-base-units" style="display:flex;flex-direction:column;gap:8px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="arrow-bar"><span>统一主数据总线 · 四级数据权限（全校/系部/班级/本人+企业隔离） · 全模块真实 Excel 批量导入导出</span></div>
+
+          <div class="layer l3">
+            <div class="layer-hd">
+              <div class="layer-title"><span class="pill-num">第三层</span>统一数据中台、安全等保底座与外部既有系统集成</div>
+              <div class="layer-sub">等保二级三员分立 · 128 台办公正版化 · 职教状态数据上报</div>
+            </div>
+            <div id="layer-base" class="grid-3"></div>
+          </div>
+        </div>
+
+        <aside class="detail">
+          <div class="detail-hd">
+            <strong style="font-size:13px;color:var(--muted);">节点下钻详情</strong>
+            <span id="detail-badge"></span>
+          </div>
+          <div id="detail-body"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="panel-flows" class="panel">
+      <div class="card">
+        <div id="flow-pills" class="flow-pills"></div>
+        <div id="flow-canvas"></div>
+      </div>
+    </section>
+
+    <section id="panel-raci" class="panel">
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+          <div>
+            <strong style="font-size:15px;">完整版全校核心事项 × 多角色参与矩阵（RACI）</strong>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">点击下方角色标签可高亮该角色在全校业务中的职责边界</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:12px;">
+            <span class="raci-r">R 发起/执行</span>
+            <span class="raci-a">A 审批/督办</span>
+            <span class="raci-c">C 协同/确认</span>
+            <span class="raci-i">I 知情查看</span>
+          </div>
+        </div>
+        <div id="raci-bar" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        <div class="tbl-wrap"><table id="raci-table"></table></div>
+        <div class="grid-4">
+          <div class="ed-card"><strong style="color:var(--primary);">一级 · 全校条线权限</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px;">校领导、8大职能科室及招生办专岗；仅开放本科室业务域菜单，查看与终审本条线全校数据。</p></div>
+          <div class="ed-card"><strong style="color:var(--teal);">二级 · 专业部数据隔离</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px;">5大专业部主任；数据严格锁定本专业部，拥有请假/调停课/岗位对口/实训/德育二级审批权。</p></div>
+          <div class="ed-card"><strong style="color:var(--indigo);">三级 · 班级严格锁定</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px;">120位班主任；数据锁定所带班级，Excel 批量导入学生/成绩/家长严禁越班。</p></div>
+          <div class="ed-card"><strong style="color:var(--amber);">四级 · 本人 / 企业隔离</strong><p style="margin:6px 0 0;color:var(--muted);font-size:12px;">任课教师仅见本人课表/调停课/成绩/OA/实训预约/授课班通讯录；企业选配账号仅见本企业。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-editions" class="panel">
+      <div class="card">
+        <strong style="font-size:15px;">标准版（不超纲 7 项需求）vs 完整版（拓展完整方案）口径对照</strong>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">清晰标示一期基础交付与二期拓展边界，便于方案汇报与商务报价</div>
+        <div id="edition-grid" class="grid-2"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const NODES = {
+      front: [
+        { id: "mp-enroll", title: "小程序 · 招生服务大厅", tag: "免登录 · 定时窗口", edition: "std", owner: "招就科 / 招生办", summary: "4 页签免登录服务：招生计划 / 在线预报名 / 查录取 / 新生注册报到（生成电子报到二维码 BD2026xxxx）。", modules: ["招生计划与名额余量实时展示", "5-6月在线预报名（窗口关闭自动拦截）", "7-8月录取结果查询与电子通知书", "8月下旬在线注册采集（监护人/住校/尺码/缴费确认）"], links: ["受 PC enroll/plan 定时开关实时控制", "注册提交同步 PC enroll/admit 一键分班建档"] },
+        { id: "mp-student", title: "小程序 · 学生端", tag: "全校在校生", edition: "std", owner: "学生科 / 教务科 / 实训中心", summary: "覆盖学习、假条、报修、求职实习、实训安全准入考试与宿舍心理拓展服务。", modules: ["个人课表 / 成绩 / 评教 / 假条 / 一卡通 / 扫码报修", "岗位双选与 1+X 电子简历 / 实习打卡周记 / 实习在线测评 / 分级通讯录内聊", "〔完整版〕实训室预约与线上人脸安全准入考试", "〔完整版〕宿舍归寝考勤 / 匿名心理普测 / 安全隐患随手拍"], links: ["实训预约实时校验安全准入，未通过自动拦截", "调停课生效自动刷新学生课表"] },
+        { id: "mp-teacher", title: "小程序 · 教职工端", tag: "岗位动态叠加", edition: "std", owner: "全校教职工 / 班主任", summary: "按身份动态叠加：OA 公文签批与自定义审批 + 教学调停替课 + 班主任宿舍与风控处置。", modules: ["OA 公文签批/签收/转发 + 自定义模块(t-custom)热加载", "课表 / 成绩录入 / 4 模式调停课与跨科替课 / 扫码报修 / 分层通讯录建群", "班主任叠加：审假条 / 德育量化 / 班级催缴", "〔完整版〕查寝打分与文明班 / 实习 AI 高危风险预警处置"], links: ["OA 与自定义审批由 PC 后台实时驱动", "调停课与实训预约同步 PC 二级审批"] },
+        { id: "mp-parent", title: "小程序 · 家长端", tag: "家校协同", edition: "std", owner: "学生科 / 财务科", summary: "监护人微信确认假条与三方协议，随时掌握考勤成绩德育并在线缴费。", modules: ["电子假条确认 / 顶岗实习三方协议监护人签字", "考勤 / 成绩 / 德育分与宿舍归寝动态查看", "学费杂费代缴与一卡通代充 / 联系班主任"], links: ["家长绑定支持按班 Excel 批量导入", "签字结果实时回写招就科"] },
+        { id: "mp-worker", title: "小程序 · 维修工端", tag: "后勤一线", edition: "std", owner: "总务科（后勤）", summary: "接收按区域×工种自动派发的常规及实训设备报修工单，扫码完工。", modules: ["待接单 / 维修中 / 已完工工单流转", "现场维修领料登记与拍照扫码完工", "实训设备扫码报修工单联动处置与满意度绩效"], links: ["联动 PC svc/repair 与 lab/device 设备台账维修状态"] },
+        { id: "portal-cockpit", title: "融媒门户官网 + 展厅多大屏驾驶舱", tag: "强控 CMS · 参观视察", edition: "ext", owner: "党政办 / 校领导", summary: "门户支持首页多皮肤装修、三审三校、VR 看校与 AI 招生问答；展厅 6 大屏含 3D 航拍与播音宣传片。", modules: ["门户基础：新闻公示 / 5大专业部与办事指南 / 招生与快速通道", "〔完整版门户〕首页多皮肤装修 / 三审三校 / 专题建站 / VR 720°看校 / AI 招生问答", "〔完整版展厅〕3D 航拍总览 / 教学与133实训室 / 学工实习 / 6 路实景监控 / 带真人播音与配乐宣传片剧场"], links: ["门户皮肤、栏目、VR 热点与宣传片全部由 PC cms/* 实时调控"] }
+      ],
+      strips: [
+        { id: "d-oa", title: "党政办 · 办公 OA 与门户融媒 CMS", tag: "公文流转 + 三审三校 + 控屏", edition: "std", owner: "党政办公室 / 宣传", summary: "校内公文审批与对外融媒宣传统一平台，支持自定义审批模块直达小程序与大屏总控。", modules: ["公文全流转（拟稿→核稿→签批→印发→多选送达→签收/转发/归档）", "流程审批 / 会议日程 / 会议室管理 / 校内知识库 / 自定义模块中心", "门户基础运维：新闻公示 / 栏目导航 / 专业部与办事指南 / 5 年安全运维", "〔完整版〕首页装修与皮肤 / 三审三校审核台 / 专题建站 / 宣传片与大屏总控 / VR 与 AI 知识库"], links: ["一稿多发同步官网、小程序与 PC 公告栏", "自定义模块发布即挂载前端"] },
+        { id: "d-xg", title: "学生科 · 学籍德育与宿舍心理", tag: "一人一档 + 宿舍/心理〔拓〕", edition: "std", owner: "学生科 / 团委", summary: "贯通招生入籍、120 班固定课室、请假德育与宿舍心理健康预警全闭环。", modules: ["学籍一人一档（含招生三号溯源）/ 120 班固定课室 / 学籍异动 / 家长绑定", "请假审批统计 / 德育量化统计 / 奖惩处分（全量按权 Excel 导入）", "〔完整版〕学业报告单 / 文明班评比 / 心理健康普测关注与干预 / 安全隐患随手拍 / 班主任考核", "〔完整版〕宿舍管理（楼栋房间 / 床位调整 / 查寝评分 / 归寝考勤 / 优秀宿舍）"], links: ["招生建档实时写入学生档案", "班主任导入数据严格锁定本班"] },
+        { id: "d-edu", title: "教务科 · 教务教学与师资管理", tag: "课师联动 + 4 模式调替课 + 师资增删改", edition: "std", owner: "教务科", summary: "实现课程自动关联教师、公用/班级课室分治、4 模式调停替课与教师完整增删改查。", modules: ["课程管理（自动关联授课教师） / 班级课表录入 / 上课地点分治（16公用 + 120班室）", "调停课管理（4 模式）：两节对调 / 调至空节 / 同科代授与跨科替课（不动原课） / 停课", "成绩管理（Excel 导入） / 教师管理（单条与批量修改/删除及 Excel 导入导出） / 教学评价", "〔完整版〕1+X 职业技能等级证书 / 师生技能竞赛管理"], links: ["教师增删改自动同步课程授课关系", "调停课实时校验双向教师与场地冲突"] },
+        { id: "d-lab", title: "实训中心 · 实训管理与仓库管理〔拓展〕", tag: "133 实训室 + 独立仓库 + 6 模块全 Excel", edition: "ext", owner: "实训中心 × 5大专业部", summary: "完整覆盖实训室、安全准入拦截、设备扫码报修与独立仓库管理（调拨/盘点/总流水），6 模块全量支持真实 Excel 导入导出。", modules: ["〔完整版〕实训室档案（133 间） / 预约排期（周历视图 + 安全准入强制拦截）", "〔完整版〕安全准入（题库/场次/成绩/规则，支持题库与补考成绩 Excel 导入）", "〔完整版〕设备台账（资产二维码扫码直连报修工单）", "〔完整版〕独立「仓库管理」（27+ 库房 CRUD / 库间调拨 / 实盘调账盘点 / 出入库总流水）", "〔完整版〕「耗材库存」（与库房树实时同步，支持 Excel 导入物料与批量出入库单，全 6 模块真实 Excel 导出）"], links: ["仓库新增/调拨/盘点与耗材库存实时双向记账", "设备扫码报修直通总务科 svc/repair"] },
+        { id: "d-zjc", title: "招就科（含招生办）· 招生与实习就业", tag: "全周期招生 + 校方代维 + AI 风控", edition: "std", owner: "招生与就业指导科 / 招生办", summary: "前端定时控窗与入籍建档闭环；实习就业以校方代维为主并辅以 Excel 批量安排与 AI 周记风控。", modules: ["全周期招生：3 通道定时开放控制 / 报名审核录取 / 生源学校库 / 查录取 / 在线注册电子码与批量分班建档", "实习就业：实习批次 / 校方代维企业（单企&混合 Excel 批量导入）/ 岗位录用 / 家长签字三方协议", "过程考勤 / 校企分级通讯录与建群 / 实习在线测评 / 考评 / 就业跟踪与质量报告", "〔完整版〕AI 实习周记语义分析与高危风险预警队列"], links: ["招生建档直写学生一人一档", "AI 风险队列推送班主任与招就科处置"] },
+        { id: "d-fin-it", title: "财务 · 总务 · 信息中心（中台与等保）", tag: "多对象财务 + 报修 + 等保正版化", edition: "std", owner: "财务科 / 总务科 / 信息中心", summary: "支撑多对象按日财务统计、后勤智能派单报修、全校数据汇集与等保二级三员合规。", modules: ["财务管理：学生/教职工/科室多对象收费、批次导入与按日统计、对账催缴、部门预算报销与收支总账", "后勤报修：报修工单 / 派单规则 / 维修人员 / 满意度统计", "数据中台与系统底座：5 大子系统汇集 / 组织架构（含招生办专岗） / 四级数据权限 / 三员·等保二级与 128 台正版化", "〔完整版〕实训专题分析 / 国家与省职教状态数据上报 / 流程引擎配置 / 消息模板"], links: ["数据中台实时供给展厅多大屏驾驶舱"] }
+      ],
+      blocks: [
+        { id: "b-zz", title: "智能制造专业部", desc: "数控/机器人/模具/机电", edition: "std", owner: "专业部主任", summary: "本系数据严格隔离，负责本系请假、调停课、实训室与分仓、实习岗位对口二级审批。", modules: ["锁定本系班级/师生/课表/实训室/分仓库数据", "请假/调停课/岗位对口/德育二级审批", "本系门户动态与专业展示维护"], links: ["Excel 导入自动拦截跨专业部越权数据"] },
+        { id: "b-dz", title: "电子信息专业部", desc: "电子/网络/物联网/无人机", edition: "std", owner: "专业部主任", summary: "纵向板块二级治理节点，统管本专业部教学、实训、仓库与实习管理。", modules: ["本专业部数据严格隔离", "调停课与实训准入复核", "电子元器件与无人机备件分仓管理"], links: ["支持顶部一键切换本系工作台"] },
+        { id: "b-jt", title: "交通旅游(汽修)部", desc: "汽修/新能源/酒店/烹饪", edition: "std", owner: "专业部主任", summary: "纵向板块二级治理节点，统管汽修、新能源与烹饪酒店类教学、实训与分仓。", modules: ["本专业部数据严格隔离", "汽修/烹饪高风险实训准入管控", "汽修仓与冷库耗材盘点调拨"], links: ["与教务科、实训中心、招就科条块协同"] },
+        { id: "b-sw", title: "商务(工商)管理部", desc: "电商/直播/物流/会计", edition: "std", owner: "专业部主任", summary: "纵向板块二级治理节点，统管电商物流与商贸类教学、考证、竞赛与实习。", modules: ["本专业部数据严格隔离", "调停课/假条/德育二级审批", "电商摄影与直播道具库管理"], links: ["与教务科、学生科、招就科条块协同"] },
+        { id: "b-ys", title: "艺术教育专业部", desc: "幼保/艺设/建装/服装", edition: "std", owner: "专业部主任", summary: "纵向板块二级治理节点，统管艺术教育、幼保与建装类排课、公用场地与实训。", modules: ["本专业部数据严格隔离", "16 间公用场地排课与跨科替课初审", "美术与服装面料分仓耗材管理"], links: ["与教务科场地分治与实训中心协同"] }
+      ],
+      baseUnits: [
+        { id: "u-class", title: "120 班主任 & 任课教师", desc: "本班锁定 · 课表/调替课/成绩/OA/建群", edition: "std", owner: "基层教学单元", summary: "班主任严格锁定本班（Excel 导入防越班）；任课教师开放课表、调停替课、成绩录入、OA、报修、实训预约与授课班建群。", modules: ["班主任：本班学籍/假条/德育/宿舍/课表录入", "任课教师：本人课表/调停课/成绩/OA/实训预约/通讯录建群"], links: ["PC.perm 精确控制每页按钮与导入权限"] },
+        { id: "u-ent", title: "企业协同账号〔预算外选配〕", desc: "免建独立企业端 · 统一后台按需配权", edition: "ext", owner: "合作企业（按需开通）", summary: "日常默认由招就科在 PC 后台代维；若合作企业可派专人维护，仅在统一 PC 后台开通「仅本企业数据隔离账号」，零额外建设成本。", modules: ["仅见本企业岗位、简历与在岗实习生", "完全隔离校内其他业务模块"], links: ["明确标注为预算外选配能力"] }
+      ],
+      base: [
+        { id: "base-sso", title: "统一身份认证 SSO & 四级数据权限", tag: "等保二级 · 三员分立", edition: "std", owner: "信息中心", summary: "打通微信 UnionID 与学校 OA，落地等保二级三员分立、四级权限与 128 台正版化。", modules: ["统一身份认证 SSO + 微信 UnionID 免密互跳", "系统员 / 安全保密员 / 安全审计员三员分立审计", "全校 / 专业部 / 班级 / 本人（+企业）数据隔离引擎", "128 台办公电脑正版化台账"], links: ["贯穿 PC 全部模块、Excel 批导校验与小程序"] },
+        { id: "base-bus", title: "核心业务与主数据中台", tag: "同源驱动 · 全量 Excel", edition: "std", owner: "信息中心 / 各科室", summary: "保证一人一档、课程教师、场地课表、实训仓储流水与招生窗口全端同源一致。", modules: ["学生一人一档主数据总线 & 教师-课程双向同步引擎", "16公用/120班级课室池 & 27+实训仓库实时流水总线", "通用流程引擎 / 动态自定义模块渲染引擎", "全站搜索多选控件 & 全模块真实 Excel 批量导入导出引擎"], links: ["实时驱动小程序、门户官网与展厅多大屏"] },
+        { id: "base-ext", title: "外部既有系统对接与职教上报", tag: "一网统筹 · 平滑迁移", edition: "std", owner: "信息中心", summary: "利旧对接学校既有系统，并支持完整版国家/省职教状态数据一键汇总上报。", modules: ["学校既有 OA 组织架构与待办同步", "智威一卡通 / 校园门禁（假条审批通过联动放行）", "既有财务收缴与银行对账通道", "〔完整版〕国家 / 省中等职业学校状态数据平台一键上报"], links: ["汇聚至「数据中台与分析(stat/hub)」与展厅大屏"] }
+      ]
+    };
+
+    const FLOWS = [
+      { id: "enroll", title: "1. 全周期招生入籍闭环", subtitle: "定时开放窗口控制 → 预报名 → 审核录取 → 查录取 → 在线注册电子码 → 分班建档入籍", steps: [
+        { no: "01", role: "PC · 招就科", title: "定时开放窗口控制", desc: "按季配置 3 个独立通道起止日期（5-6月预报名、7-8月查录取、8月下旬在线注册），支持一键开关。" },
+        { no: "02", role: "小程序 · 考生/家长", title: "浏览计划 & 预报名", desc: "免登录进入「招生服务大厅」预报名；窗口关闭时前端自动拦截提示。" },
+        { no: "03", role: "PC · 招就科/招生办", title: "审核录取 & 电子通知书", desc: "单条或批量审核通过并录取，自动生成电子录取通知书编号。" },
+        { no: "04", role: "小程序 · 查录取", title: "录取结果秒查", desc: "姓名 + 准考证/手机号实时核验，预览电子通知书并一键跳注册。" },
+        { no: "05", role: "小程序 · 注册报到", title: "采集信息 & 电子报到码", desc: "填报监护人、住址、住校/走读、校服尺码，提交生成专属二维码报到凭证（BD2026xxxx）。" },
+        { no: "06", role: "PC · 分班建档", title: "一键写入学生一人一档", desc: "单人或批量分班建档写入 DATA.STUDENTS 正式学号，一人一档完整溯源报名/通知书/报到单号。" }
+      ], highlight: "前端定期开放与后台学籍建档全线打通，新生入学零重复录入。" },
+      { id: "adjust", title: "2. 调停课与跨科替课 4 模式闭环", subtitle: "精准区分「两节对调」「调至空节」「同科代授/跨科替课」「停课」", steps: [
+        { no: "01", role: "小程序 / PC 教师端", title: "选班选节自动读课表", desc: "自动带出原课程、授课教师与默认班级固定课室，支持搜索课程联动授课教师。" },
+        { no: "02", role: "模式 A · 对调", title: "两节课程双向互换", desc: "如周二 1-2 艺术 ⇄ 周四 1-2 英语；双向预览 + 双向教师/场地冲突校验，审批后两边互换。" },
+        { no: "03", role: "模式 B · 调至空节", title: "单向挪课 + 防覆盖拦截", desc: "目标节次已有课则阻止覆盖，并提供「一键转为对调」快捷切换。" },
+        { no: "04", role: "模式 C · 代课/替课", title: "只替当前节，绝不动原课", desc: "分同科代授与跨科替课（如周四 1-2 英语改由艺术老师替上艺术）：隐藏目标节次，绝不动周二原艺术课。" },
+        { no: "05", role: "模式 D · 停课", title: "停课登记 & 补课计划", desc: "自动隐藏无关字段，仅填写停课原因与后续补课安排。" },
+        { no: "06", role: "专业部 → 教务科", title: "二级审批 & 全端课表刷新", desc: "校验 16 间公用场地/120 间班级课室冲突后落盘，同步刷新全端课表。" }
+      ], highlight: "课师联动 + 场地分治收敛，彻底解决对调与跨科替课混淆问题。" },
+      { id: "lab", title: "3. 实训安全准入与仓库耗材闭环〔拓展〕", subtitle: "133 实训室 → 安全准入强制拦截 → 周历预约 → 设备报修 → 独立仓库管理（调拨/盘点/总流水）→ 全量 Excel 批导导出", steps: [
+        { no: "01", role: "实训室档案 & 题库", title: "安全等级定准入 + Excel 批导", desc: "133 间实训室按高/中/低风险匹配准入题库，支持实训室、题库与补考成绩真实 Excel 批量导入导出。" },
+        { no: "02", role: "预约排期（PC/小程序）", title: "安全准入强制拦截", desc: "PC 周历、小程序预约及 Excel 批量导入排期均实时校验班级准入名单，未通过自动拦截并记入拦截台账。" },
+        { no: "03", role: "设备台账", title: "资产二维码直连后勤报修", desc: "支持 Excel 批量入账设备并自动生成资产二维码，师生扫码一键生成后勤报修工单。" },
+        { no: "04", role: "独立「仓库管理」", title: "27+ 库房档案 & 库间调拨", desc: "全校总仓、专业部分仓、刀具危化专库完整 CRUD 维护；总仓 ⇄ 分仓调拨自动双边记账。" },
+        { no: "05", role: "独立「仓库管理」", title: "库存实盘调账 & 出入库总流水", desc: "按库房发起盘点录入实盘数，自动核算盘盈/盘亏校准库存，全校所有变动汇总至总流水台账。" },
+        { no: "06", role: "「耗材库存」联动", title: "Excel 批导物料/出入库与采购", desc: "与仓库树实时同步，支持 Excel 批量导入物料及出入库单（防负库存），低库存一键导出采购申请 Excel。" }
+      ], highlight: "完整补齐实训中心人、机、料、库四要素闭环，全部 6 个子模块均支持真实 Excel 批导与导出。" },
+      { id: "oa", title: "4. OA 公文流转 & 自定义模块闭环", subtitle: "拟稿→核稿→签批→印发→多选送达→签收转发归档 + 自定义模块热加载前端", steps: [
+        { no: "01", role: "拟稿人", title: "公文拟稿与选人流转", desc: "选文种/密级/紧急度，搜索多选核稿人与签批领导。" },
+        { no: "02", role: "党政办/负责人", title: "核稿复核与退修留痕", desc: "核对格式与业务内容，支持退回修改或呈送签批。" },
+        { no: "03", role: "校领导", title: "在线签批与字号签发", desc: "PC 或小程序完成批示与签发，自动编号。" },
+        { no: "04", role: "党政办", title: "精准送达与签收统计", desc: "按科室/系部/多选推送至 PC 与小程序，实时统计签收率。" },
+        { no: "05", role: "收文人", title: "批办转发 & 知识库归档", desc: "支持二次批办转发给经办人，办结归档知识库。" },
+        { no: "06", role: "信息中心", title: "自定义模块热加载前端", desc: "可视化配置表单与审批流并上架，即时挂载至 PC 菜单与小程序(t-custom)。" }
+      ], highlight: "规范行政流转与零代码业务扩展双轮驱动。" },
+      { id: "intern", title: "5. 实习就业校方代维 + AI 风控闭环", subtitle: "校方统一代维 + 单企/混合企业 Excel 批量导入 + 家长签字 + AI 周记预警", steps: [
+        { no: "01", role: "招就科 PC 端", title: "企业库与岗位代维", desc: "招就科统一代维（预算外可按需给企业配仅本企业隔离账号），专业部审核专业对口。" },
+        { no: "02", role: "学生端 / Excel 批导", title: "双选投递 & 批量安排", desc: "学生投递 1+X 电子简历；支持单企业与工作台混合企业 Excel 批量安排名单。" },
+        { no: "03", role: "学生+家长+招就科", title: "三方协议监护人签字", desc: "家长小程序微信签字确认，招就科备案进入在岗批次。" },
+        { no: "04", role: "AI 风控 + 指导教师", title: "打卡周记 / 通讯录 / AI 预警", desc: "定位打卡、在线测评、分级通讯录建群；AI 自动识别周记欠薪/离岗风险推送高危预警队列。" },
+        { no: "05", role: "招就科 / 教务科", title: "考评回写 & 就业质量报告", desc: "实习考评回写教务成绩，就业去向批导自动生成年度就业质量报告。" }
+      ], highlight: "校方代维务实落地，AI 风险提前兜底学生顶岗安全。" },
+      { id: "repair", title: "6. 校园报修 5 角色智能闭环", subtitle: "师生/宿管/设备扫码报修 → 智能派单 → 维修工完工 → 超时督办 → 评价回访", steps: [
+        { no: "01", role: "师生 / 宿管 / 设备码", title: "全员扫码报修", desc: "小程序首页或实训设备资产二维码一键扫码报修并拍照。" },
+        { no: "02", role: "总务科派单引擎", title: "区域 × 工种自动分派", desc: "按规则自动分派对应维修工，未命中转调度台。" },
+        { no: "03", role: "维修工小程序端", title: "接单 → 领料 → 扫码完工", desc: "现场维修登记领料并拍照扫码完工，同步更新实训设备状态。" },
+        { no: "04", role: "总务科调度台", title: "超时标红升级督办", desc: "超 3 小时未完工自动标红预警并支持一键改派。" },
+        { no: "05", role: "报修人 → 总务科", title: "五星评价 & 差评回访", desc: "≤3 星自动触发总务科回访工单，考核闭环。" }
+      ], highlight: "打通后勤报修与实训设备维护双通道。" },
+      { id: "cms", title: "7. 门户融媒三审三校 & 大屏总控闭环", subtitle: "投稿 → 初审/复审/终审 → 官网/小程序/PC 一稿多发 + 皮肤/VR/AI/大屏统控", steps: [
+        { no: "01", role: "各科室 / 5 大专业部", title: "统一后台采编投稿", desc: "投稿新闻公示与专业动态，专业与招生计划同源引用主库。" },
+        { no: "02", role: "三审三校审核台", title: "初审 → 复审 → 终审签发", desc: "部门负责人初审、党政办复审、校领导终审，全程留痕防错敏词。" },
+        { no: "03", role: "官网 + 小程序 + PC", title: "一稿多发多端同步", desc: "审核通过自动发布官网、推送小程序消息并同步 PC 公告栏。" },
+        { no: "04", role: "党政办 / 宣传", title: "皮肤 / VR / AI / 大屏总控", desc: "在 PC 后台可视化切换官网皮肤、建专题、管 VR 热点、更新 AI 问答与调控展厅大屏宣传片。" }
+      ], highlight: "真正实现学校门户、移动宣传与展厅大屏“一处维护、全端联动”。" }
+    ];
+
+    const RACI_ROLES = [
+      { key: "stu", label: "学生" }, { key: "tea", label: "任课教师" }, { key: "ht", label: "班主任" },
+      { key: "wrk", label: "维修工/宿管" }, { key: "dept", label: "5大专业部" },
+      { key: "office", label: "归口职能科室" }, { key: "lead", label: "校领导" }, { key: "par", label: "家长" }
+    ];
+    const RACI_ROWS = [
+      { item: "OA 公文流转 & 自定义审批模块", stu: "-", tea: "R 发起/I 签收", ht: "R 发起/初审", wrk: "I 签收", dept: "R 拟稿/A 审批", office: "A 党政办/信息中心", lead: "A 签批终审", par: "-" },
+      { item: "全周期招生（控窗/查录/注册/建档）", stu: "R 新生查录注册", tea: "C 招生宣传", ht: "I 接收分班名单", wrk: "-", dept: "C 专业确认", office: "A 招就科/招生办", lead: "I 驾驶舱汇总", par: "R 代查录/填监护人" },
+      { item: "学籍档案 / 假条 / 德育 / 宿舍心理〔拓〕", stu: "R 请假/归寝/普测", tea: "R 课堂违纪", ht: "A 审批/查寝/导入", wrk: "R 宿管查寝打分", dept: "A 本系复核审批", office: "A 学生科终审", lead: "I 汇总", par: "C 确认/查成长" },
+      { item: "课程/课表/4模式调停替课/教师增删改", stu: "I 查新课表", tea: "R 发起调/代/替课", ht: "R 录本班课表", wrk: "-", dept: "A 系部初审", office: "A 教务科终审维护", lead: "I 汇总", par: "I 查课表" },
+      { item: "实训室/准入/设备/仓库调拨盘点〔拓〕", stu: "R 准入考试", tea: "R 实训预约/领料", ht: "C 督促补考", wrk: "R 设备报修完工", dept: "A 本系实训与分仓", office: "A 实训中心总仓统筹", lead: "I 展厅实训屏", par: "-" },
+      { item: "实习就业（代维/批导/协议/AI风控〔拓〕）", stu: "R 投简历/打卡测评", tea: "R 指导/建群/风控", ht: "C 风险处置", wrk: "-", dept: "A 岗位对口初审", office: "A 招就科代维结案", lead: "I 质量报告", par: "C 三方协议签字" },
+      { item: "多对象财务收费与预算总账", stu: "R 自助缴费", tea: "R 个人查缴/报销", ht: "C 本班催缴", wrk: "R 个人查缴", dept: "C 预算申报", office: "A 财务科按日对账", lead: "A 预算审批", par: "R 代缴/领票据" },
+      { item: "校园报修系统", stu: "R 扫码报修/评价", tea: "R 扫码报修/评价", ht: "R 报修", wrk: "R 接单扫码完工", dept: "C 设施协同", office: "A 总务科派单督办", lead: "I 满意度", par: "-" },
+      { item: "融媒门户三审三校 & 展厅多大屏〔拓〕", stu: "I 浏览/VR/AI问答", tea: "I 浏览公告", ht: "I 浏览公告", wrk: "-", dept: "R 投稿/一审", office: "A 党政办二审控屏", lead: "A 三审终审/视察", par: "I 官网咨询" }
+    ];
+
+    const EDITIONS = [
+      { domain: "一、工作台 · 办公 OA · 数据中台", std: ["工作台首页与预警中心", "完整办公 OA：公文全流转、流程审批、会议与会议室管理、知识库、自定义模块中心热加载前端", "系统集成数据汇集、学生/实习/报修专题分析"], ext: ["实训专题分析", "国家/省职教状态数据一键上报"] },
+      { domain: "二、学生与学工德育", std: ["学籍一人一档（含招生溯源）、120 班固定课室、学籍异动、家长绑定（全量按权 Excel 导入）", "请假审批统计、德育量化统计、奖惩处分"], ext: ["学业报告单、文明班评比与周期管理", "心理健康普测、关注名单与干预记录、安全隐患随手拍、班主任考核", "宿舍全流程管理（楼栋/床位/查寝/归寝/优秀宿舍）"] },
+      { domain: "三、教学教务与实训仓库", std: ["课程自动关联教师、班级课表、4 模式调停/跨科替课、16 公用+120 班室分治", "成绩管理（Excel 导入）、教师管理（单条与批量修改/删除+Excel 导入导出）、教学评价"], ext: ["1+X 职业技能等级证书、师生技能竞赛", "实训室档案（133间）、周历预约排期、安全准入强制拦截、设备台账与扫码报修", "独立「仓库管理」（27+ 库房 CRUD / 库间调拨 / 实盘调账盘点 / 出入库总流水）与「耗材库存」，6 模块全量真实 Excel 批量导入导出"] },
+      { domain: "四、实习就业与全周期招生", std: ["实习全流程（校方代维企业、单企/混合 Excel 批量导入、家长签字三方协议、分级通讯录建群、在线测评、考评与质量报告）", "全周期招生（定时开放控窗、报名审核录取、查录取、在线注册电子报到码、分班入籍建档）"], ext: ["AI 实习周记语义分析与高危风险预警队列", "预算外选配：企业协同账号（统一 PC 后台按需分配本企业数据隔离权限）"] },
+      { domain: "五、智慧门户 · 报修 · 财务", std: ["智慧门户运维（新闻公示/导航/专业部与办事指南/快速通道/5年安全运维）", "校园报修全流程、多对象财务收费（学生/教职工/科室）+ 按日统计 + 预算报销总账"], ext: ["门户首页可视化装修与多皮肤切换、三审三校审核台、专题专栏建站", "宣传片与展厅大屏总控、VR 720°全景看校 & AI 招生问答知识库"] },
+      { domain: "六、组织权限 · 安全等保 · 领导驾驶舱", std: ["组织架构（含招生办专岗）、四级数据权限、三员分立·等保二级审计、128 台办公电脑正版化", "4 屏图形化领导驾驶舱（标准版指标口径）"], ext: ["可视化流程配置、消息模板统一管理", "展厅 6 大屏全量扩展指标、6 路实景监控与带真人播音配乐宣传片剧场"] }
+    ];
+
+    let curEd = "all", curTab = "overview", selId = "d-lab", curFlow = "lab", curRaci = "all";
+    const map = {};
+    Object.values(NODES).flat().forEach(n => map[n.id] = n);
+    const badge = ed => ed === "ext" ? '<span class="badge b-ext">完整版拓展</span>' : '<span class="badge b-std">标准+完整</span>';
+    const nCls = n => "node" + (n.id === selId ? " selected" : "") + (curEd === "std" && n.edition === "ext" ? " dimmed" : "") + (curEd === "ext" && n.edition === "ext" ? " ext-hi" : "");
+
+    function renderOverview() {
+      document.getElementById("layer-front").innerHTML = NODES.front.map(n => `<button data-node="${n.id}" class="${nCls(n)}"><div class="node-top"><span class="node-name">${n.title}</span>${badge(n.edition)}</div><div class="node-tag">${n.tag}</div><div class="node-desc">${n.summary}</div></button>`).join("");
+      document.getElementById("layer-strips").innerHTML = NODES.strips.map(n => `<button data-node="${n.id}" class="${nCls(n)}"><div class="node-top"><span class="node-name">${n.title}</span>${badge(n.edition)}</div><div class="node-tag">${n.tag}</div><div class="node-desc">${n.summary}</div></button>`).join("");
+      document.getElementById("layer-blocks").innerHTML = NODES.blocks.map(n => `<button data-node="${n.id}" class="${nCls(n)}"><div class="node-name">${n.title}</div><div class="node-desc">${n.desc}</div></button>`).join("");
+      document.getElementById("layer-base-units").innerHTML = NODES.baseUnits.map(n => `<button data-node="${n.id}" class="${nCls(n)}"><div class="node-top"><span class="node-name">${n.title}</span>${badge(n.edition)}</div><div class="node-desc">${n.desc}</div></button>`).join("");
+      document.getElementById("layer-base").innerHTML = NODES.base.map(n => `<button data-node="${n.id}" class="${nCls(n)}"><div class="node-top"><span class="node-name">${n.title}</span>${badge(n.edition)}</div><div class="node-tag" style="color:var(--indigo);">${n.tag}</div><div class="node-desc">${n.summary}</div></button>`).join("");
+      document.querySelectorAll("[data-node]").forEach(b => b.onclick = () => { selId = b.dataset.node; renderOverview(); });
+      renderDetail();
+    }
+
+    function renderDetail() {
+      const n = map[selId] || NODES.strips[3];
+      document.getElementById("detail-badge").innerHTML = badge(n.edition);
+      document.getElementById("detail-body").innerHTML = `
+        <h3>${n.title}</h3>
+        <div style="font-size:12px;color:var(--muted);">归口责任：${n.owner}</div>
+        <div class="detail-box">${n.summary}</div>
+        <strong style="font-size:12px;">核心功能与能力清单</strong>
+        <ul>${n.modules.map(m => {
+          const isExt = m.includes("〔完整版〕");
+          const st = curEd === "std" && isExt ? "opacity:0.34;" : curEd === "ext" && isExt ? "color:var(--amber);font-weight:600;" : "";
+          return `<li style="${st}">${m}</li>`;
+        }).join("")}</ul>
+        <strong style="font-size:12px;">跨端联动与闭环关系</strong>
+        <ul>${n.links.map(l => `<li style="color:var(--muted);">${l}</li>`).join("")}</ul>
+      `;
+    }
+
+    function renderFlows() {
+      document.getElementById("flow-pills").innerHTML = FLOWS.map(f => `<button data-flow="${f.id}" class="btn ${f.id === curFlow ? "blue" : ""}">${f.title}</button>`).join("");
+      const f = FLOWS.find(x => x.id === curFlow) || FLOWS[0];
+      document.getElementById("flow-canvas").innerHTML = `
+        <strong style="font-size:15px;">${f.title}</strong>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${f.subtitle}</div>
+        <div class="flow-grid">${f.steps.map((s, i) => `
+          <div class="step-card">
+            <div>
+              <div class="step-top"><span class="step-no">STEP ${s.no}</span><span class="step-role">${s.role}</span></div>
+              <div class="step-title">${s.title}</div>
+              <p class="step-desc">${s.desc}</p>
+            </div>
+            ${i < f.steps.length - 1 ? `<div class="step-next">流转至 STEP ${f.steps[i + 1].no} →</div>` : `<div class="step-done">闭环完成 · 数据回写主库</div>`}
+          </div>
+        `).join("")}</div>
+        <div class="hl-box"><strong>闭环价值：</strong>${f.highlight}</div>
+      `;
+      document.querySelectorAll("[data-flow]").forEach(b => b.onclick = () => { curFlow = b.dataset.flow; renderFlows(); });
+    }
+
+    function raciCell(v) {
+      if (v === "-") return '<span style="color:#9aa8bd;">—</span>';
+      const c = v[0];
+      const cls = c === "R" ? "raci-r" : c === "A" ? "raci-a" : c === "C" ? "raci-c" : "raci-i";
+      return `<span class="${cls}">${v}</span>`;
+    }
+    function renderRaci() {
+      document.getElementById("raci-bar").innerHTML = [{ key: "all", label: "全部角色" }, ...RACI_ROLES].map(r => `<button data-raci="${r.key}" class="btn ${curRaci === r.key ? "blue" : ""}">${r.label}</button>`).join("");
+      document.getElementById("raci-table").innerHTML = `
+        <thead><tr><th>核心业务事项</th>${RACI_ROLES.map(r => `<th class="${curRaci !== "all" && curRaci !== r.key ? "dim-col" : ""}">${r.label}</th>`).join("")}</tr></thead>
+        <tbody>${RACI_ROWS.map(row => `<tr><td><strong>${row.item}</strong></td>${RACI_ROLES.map(r => `<td class="${curRaci !== "all" && curRaci !== r.key ? "dim-col" : curRaci === r.key && row[r.key] !== "-" ? "hi-col" : ""}">${raciCell(row[r.key])}</td>`).join("")}</tr>`).join("")}</tbody>
+      `;
+      document.querySelectorAll("[data-raci]").forEach(b => b.onclick = () => { curRaci = b.dataset.raci; renderRaci(); });
+    }
+
+    function renderEditions() {
+      document.getElementById("edition-grid").innerHTML = EDITIONS.map(e => `
+        <div class="ed-card">
+          <h4>${e.domain}</h4>
+          <div style="font-size:12px;font-weight:700;color:var(--teal);">标准版（对照需求书 7 项 · 不超纲）</div>
+          <ul>${e.std.map(s => `<li>${s}</li>`).join("")}</ul>
+          <div style="font-size:12px;font-weight:700;color:var(--amber);padding-top:6px;border-top:1px dashed var(--border);${curEd === "std" ? "opacity:0.32;" : ""}">完整版新增拓展能力</div>
+          <ul style="${curEd === "std" ? "opacity:0.32;" : ""}">${e.ext.map(s => `<li style="color:var(--muted);">${s}</li>`).join("")}</ul>
+        </div>
+      `).join("");
+    }
+
+    document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => {
+      curTab = b.dataset.tab;
+      document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab === curTab));
+      ["overview", "flows", "raci", "editions"].forEach(id => document.getElementById("panel-" + id).classList.toggle("active", id === curTab));
+    });
+    document.querySelectorAll("[data-ed]").forEach(b => b.onclick = () => {
+      curEd = b.dataset.ed;
+      document.querySelectorAll("[data-ed]").forEach(x => x.classList.toggle("active", x.dataset.ed === curEd));
+      renderOverview(); renderEditions();
+    });
+
+    renderOverview(); renderFlows(); renderRaci(); renderEditions();
+  </script>
+</body>
+</html>

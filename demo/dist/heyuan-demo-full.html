@@ -17819,6 +17819,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     });
     syncCoursesToTeachers();
   }
+  function removeTeacherFromCourses(teacherName) {
+    if (!teacherName) return;
+    COURSES.forEach(c => {
+      if (Array.isArray(c.teachers)) c.teachers = c.teachers.filter(n => n !== teacherName);
+    });
+  }
+  function replaceTeacherCourses(oldName, newName, coursesStr) {
+    removeTeacherFromCourses(oldName);
+    if (newName && newName !== oldName) removeTeacherFromCourses(newName);
+    syncTeacherToCourses(newName || oldName, coursesStr);
+  }
   syncCoursesToTeachers();
   DOMAIN.COURSES = COURSES;
   DOMAIN.courseTeachers = courseTeachers;
@@ -20149,72 +20160,217 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   PC.page("edu/teacher", {
     render(el) {
+      const TITLES = ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"];
+      const POSTS = ["任课教师", "班主任", "行政"];
+      const T_STATUS = ["在岗", "外派研修", "请假", "离职"];
+      const T_ST_TONE = { "在岗": "ok", "外派研修": "brand", "请假": "warn", "离职": "danger" };
+      const teacherExportCols = [
+        { key: "no", label: "工号", width: 100 }, { key: "name", label: "姓名", width: 90 },
+        { key: "gender", label: "性别", width: 65 }, { key: "dept", label: "所属科室/专业部", width: 150 },
+        { key: "post", label: "岗位", width: 90 }, { key: "title", label: "职称", width: 120 },
+        { key: "dual", label: "双师型", width: 80, get: r => r.dual ? "是" : "否" },
+        { key: "courses", label: "任教课程", width: 200 }, { key: "weekHours", label: "周课时", width: 75 },
+        { key: "evalScore", label: "评教均分", width: 85 }, { key: "phone", label: "联系电话", width: 120 },
+        { key: "status", label: "状态", width: 80, get: r => r.status || "在岗" }
+      ];
       const scopedTeachers = () => PC.scope.level === "dept"
         ? TEACHER_ROWS.filter(t => t.dept === PC.scope.dept || t.teachDept === PC.scope.dept)
         : TEACHER_ROWS;
-      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出师资名册</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      const allowDepts = () => PC.scope.level === "school"
+        ? deptOpts.concat(["教务科", "学生科", "招生与就业指导科", "党政办公室", "总务科", "财务科", "信息中心"])
+        : PC.perm.allowedDepts().map(d => d.name);
+
+      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总；支持单个与批量修改、删除及 Excel 导入导出", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出 Excel</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedTeachers();
         const dualN = L.filter(t => t.dual).length;
         const avgEval = L.length ? (L.reduce((s, t) => s + t.evalScore, 0) / L.length).toFixed(1) : "0.0";
         el.querySelector("[data-kpi]").innerHTML = kpis([
-          { label: "教职工总数", value: PC.scopeNum(SCHOOL.teachers, L.length), unit: "人", icon: "team-line", foot: `当前名册样本 ${L.length} 人` },
-          { label: "“双师型”教师占比", value: L.length ? DATA.pct(dualN, L.length) : "0.0", unit: "%", icon: "award-line", foot: `样本双师 ${dualN} 人` },
-          { label: "班主任岗位", value: PC.scopeNum(SCHOOL.headTeachers, 1), unit: "人", icon: "user-star-line" },
+          { label: "教职工总数", value: L.length, unit: "人", icon: "team-line", foot: `全校编制口径 ${PC.scopeNum(SCHOOL.teachers, L.length)} 人` },
+          { label: "“双师型”教师占比", value: L.length ? DATA.pct(dualN, L.length) : "0.0", unit: "%", icon: "award-line", foot: `双师型 ${dualN} 人` },
+          { label: "班主任岗位", value: L.filter(t => t.post === "班主任").length, unit: "人", icon: "user-star-line", foot: `全校口径 ${PC.scopeNum(SCHOOL.headTeachers, 1)} 人` },
           { label: "平均评教得分", value: avgEval, unit: "分", icon: "star-line", foot: "与教学评价模块联动" }
         ], 4);
       };
       renderKpi();
+
+      function editTeacher(r) {
+        const isNew = !r;
+        const allowD = allowDepts();
+        if (r && !allowD.includes(r.dept)) allowD.unshift(r.dept);
+        const curCourses = r ? String(r.courses || "").split(/[、,，;；\s]+/).map(s => s.trim()).filter(Boolean) : [];
+        const courseOpts = COURSES.map(c => ({ value: c.name, label: `${c.name} · ${c.dept}` }));
+        curCourses.forEach(cn => { if (!courseOpts.some(o => o.value === cn)) courseOpts.unshift({ value: cn, label: cn }); });
+        const fs = [
+          ...(r ? [{ key: "no", label: "工号", type: "readonly", value: r.no }] : []),
+          { key: "name", label: "教师姓名", required: true, value: r ? r.name : "" },
+          { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: r ? (r.gender || "男") : "男" },
+          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: allowD, value: r ? r.dept : allowD[0] },
+          { key: "title", label: "职称", type: "select", required: true, options: TITLES, value: r ? (TITLES.includes(r.title) ? r.title : TITLES[0]) : TITLES[1] },
+          { key: "post", label: "岗位类型", type: "select", required: true, options: POSTS, value: r ? (POSTS.includes(r.post) ? r.post : POSTS[0]) : POSTS[0] },
+          { key: "dual", label: "双师型认定", type: "radio", options: ["是", "否"], value: r ? (r.dual ? "是" : "否") : "否" },
+          { key: "phone", label: "联系电话", value: r ? (r.phone || "") : "138****" + pad(1000 + TEACHER_ROWS.length) },
+          { key: "weekHours", label: "本学期周课时", type: "number", value: r ? r.weekHours : 14 },
+          { key: "status", label: "在岗状态", type: "select", options: T_STATUS, value: r ? (r.status || "在岗") : "在岗" },
+          { key: "courses", label: "任教课程（可搜索多选，自动联动课程管理）", type: "select", multiple: true, joinSep: "、", full: true, required: true, options: courseOpts, value: curCourses, placeholder: "搜索并多选该教师任教课程" }
+        ];
+        drawer({
+          title: isNew ? "新增教师档案" : `编辑教师档案 · ${esc(r.name)}（${r.no}）`, width: 640, body: form(fs),
+          footer: [{ text: "取消" }, {
+            text: isNew ? "保存档案" : "保存修改", type: "primary", onClick: d => {
+              const v = readForm(d.body, fs); if (!v) return false;
+              if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
+              if (isNew) {
+                const no = "T2026" + pad(TEACHER_ROWS.length + 10);
+                const masked = maskName(v.name);
+                TEACHER_ROWS.unshift({
+                  id: no, no, name: masked, gender: v.gender || "男", dept: v.dept,
+                  teachDept: deptOpts.includes(v.dept) ? v.dept : deptOpts[0], title: v.title, post: v.post,
+                  phone: v.phone || ("138****" + pad(1000 + TEACHER_ROWS.length)),
+                  dual: v.dual === "是", courses: v.courses, cls: "", evalScore: 94.5,
+                  weekHours: Math.max(0, +v.weekHours || 14), status: v.status || "在岗"
+                });
+                syncTeacherToCourses(masked, v.courses);
+                STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
+                toast("教师档案已录入并自动关联至对应课程", "ok");
+              } else {
+                const oldName = r.name;
+                const newName = v.name.includes("*") ? v.name : maskName(v.name);
+                Object.assign(r, {
+                  name: newName, gender: v.gender || r.gender, dept: v.dept,
+                  teachDept: deptOpts.includes(v.dept) ? v.dept : r.teachDept,
+                  title: v.title, post: v.post, dual: v.dual === "是",
+                  phone: v.phone || r.phone, weekHours: Math.max(0, +v.weekHours || 0),
+                  status: v.status || "在岗", courses: v.courses
+                });
+                replaceTeacherCourses(oldName, newName, v.courses);
+                STORE.log(ME, "修改教师档案", `${r.no} ${r.name}`);
+                toast(`已更新教师「${r.name}」档案并同步课程关联`, "ok");
+              }
+              t.reload(); renderKpi();
+            }
+          }]
+        });
+      }
+
+      function deleteTeachers(rows, api) {
+        if (!rows || !rows.length) return;
+        if (PC.scope.level !== "school") {
+          const bad = rows.find(r => PC.perm.allowDept(r.dept));
+          if (bad) { toast(PC.perm.allowDept(bad.dept), "danger"); return; }
+        }
+        const preview = rows.slice(0, 5).map(r => `${r.name}（${r.no}）`).join("、") + (rows.length > 5 ? ` 等 ${rows.length} 人` : "");
+        confirm(
+          rows.length === 1
+            ? `确定删除教师档案「${esc(preview)}」？删除后将同步解除该教师在课程管理中的授课关联。`
+            : `确定批量删除选中的 ${rows.length} 名教师档案（${esc(preview)}）？删除后将同步解除对应课程授课关联。`,
+          () => {
+            const ids = new Set(rows.map(r => r.id));
+            rows.forEach(r => removeTeacherFromCourses(r.name));
+            for (let i = TEACHER_ROWS.length - 1; i >= 0; i--) {
+              if (ids.has(TEACHER_ROWS[i].id)) TEACHER_ROWS.splice(i, 1);
+            }
+            STORE.log(ME, rows.length === 1 ? "删除教师档案" : "批量删除教师档案", preview);
+            toast(`已删除 ${rows.length} 条教师档案`, "ok");
+            api && api.clearSelection();
+            t.reload(); renderKpi();
+          },
+          { danger: true, okText: rows.length === 1 ? "确认删除" : `批量删除（${rows.length}人）` }
+        );
+      }
+
+      function batchEditTeachers(rows, api) {
+        if (!rows || !rows.length) return;
+        if (PC.scope.level !== "school") {
+          const bad = rows.find(r => PC.perm.allowDept(r.dept));
+          if (bad) { toast(PC.perm.allowDept(bad.dept), "danger"); return; }
+        }
+        const allowD = allowDepts();
+        const KEEP = "__KEEP__";
+        const fs = [
+          { key: "dept", label: "调整所属专业部 / 科室", type: "select", options: [{ value: KEEP, label: "— 保持原部门不变 —" }, ...allowD.map(d => ({ value: d, label: d }))], value: KEEP },
+          { key: "title", label: "调整职称", type: "select", options: [{ value: KEEP, label: "— 保持原职称不变 —" }, ...TITLES.map(x => ({ value: x, label: x }))], value: KEEP },
+          { key: "post", label: "调整岗位类型", type: "select", options: [{ value: KEEP, label: "— 保持原岗位不变 —" }, ...POSTS.map(x => ({ value: x, label: x }))], value: KEEP },
+          { key: "dual", label: "双师型认定", type: "select", options: [{ value: KEEP, label: "— 保持原认定不变 —" }, { value: "1", label: "认定为双师型" }, { value: "0", label: "取消双师型认定" }], value: KEEP },
+          { key: "status", label: "调整在岗状态", type: "select", options: [{ value: KEEP, label: "— 保持原状态不变 —" }, ...T_STATUS.map(x => ({ value: x, label: x }))], value: KEEP },
+          { key: "addCourses", label: "批量追加任教课程（留空则不追加）", type: "select", multiple: true, joinSep: "、", full: true, options: COURSES.map(c => ({ value: c.name, label: `${c.name} · ${c.dept}` })), placeholder: "可选：为所选教师统一追加授课课程" }
+        ];
+        modal({
+          title: `批量修改教师档案（已选 ${rows.length} 人）`, width: 680,
+          body: `<div class="muted" style="font-size:12.5px;margin-bottom:10px;">仅修改你选定的字段，保持「不变」的字段将保留每位教师原有信息。涉及人员：${esc(rows.slice(0, 6).map(r => r.name).join("、"))}${rows.length > 6 ? ` 等 ${rows.length} 人` : ""}</div>${form(fs)}`,
+          footer: [{ text: "取消" }, {
+            text: `应用至 ${rows.length} 名教师`, type: "primary", onClick: m => {
+              const v = readForm(m.body, fs); if (!v) return false;
+              const changes = [];
+              if (v.dept !== KEEP) changes.push(`部门→${v.dept}`);
+              if (v.title !== KEEP) changes.push(`职称→${v.title}`);
+              if (v.post !== KEEP) changes.push(`岗位→${v.post}`);
+              if (v.dual !== KEEP) changes.push(`双师型→${v.dual === "1" ? "是" : "否"}`);
+              if (v.status !== KEEP) changes.push(`状态→${v.status}`);
+              if (v.addCourses) changes.push(`追加课程→${v.addCourses}`);
+              if (!changes.length) { toast("请至少选择一项需要批量修改的字段", "warn"); return false; }
+              rows.forEach(r => {
+                if (v.dept !== KEEP) { r.dept = v.dept; if (deptOpts.includes(v.dept)) r.teachDept = v.dept; }
+                if (v.title !== KEEP) r.title = v.title;
+                if (v.post !== KEEP) r.post = v.post;
+                if (v.dual !== KEEP) r.dual = v.dual === "1";
+                if (v.status !== KEEP) r.status = v.status;
+                if (v.addCourses) {
+                  const merged = [...new Set(String(r.courses || "").split(/[、,，;；\s]+/).concat(String(v.addCourses).split(/[、,，;；\s]+/)).map(s => s.trim()).filter(Boolean))].join("、");
+                  r.courses = merged;
+                  syncTeacherToCourses(r.name, merged);
+                }
+              });
+              STORE.log(ME, "批量修改教师档案", `${rows.length} 人（${changes.join("；")}）`);
+              toast(`已批量修改 ${rows.length} 名教师档案（${changes.join("；")}）`, "ok");
+              api && api.clearSelection();
+              t.reload(); renderKpi();
+            }
+          }]
+        });
+      }
+
       const t = table(el.querySelector("[data-tbl]"), {
-        rowKey: "id", pageSize: 10, dataFn: scopedTeachers,
+        rowKey: "id", pageSize: 10, dataFn: scopedTeachers, selectable: true,
         filters: [
           { key: "q", placeholder: "工号 / 姓名 / 任教课程", width: 200, match: (r, v) => (r.no + r.name + r.courses).includes(v) },
           { key: "dept", label: "所属部门", type: "select", options: [...new Set(TEACHER_ROWS.map(x => x.dept))], width: 150 },
-          { key: "dual", label: "双师型", type: "select", options: [{ value: "1", label: "是" }, { value: "0", label: "否" }], width: 90, match: (r, v) => (v === "1") === r.dual }
+          { key: "dual", label: "双师型", type: "select", options: [{ value: "1", label: "是" }, { value: "0", label: "否" }], width: 90, match: (r, v) => (v === "1") === r.dual },
+          { key: "status", label: "状态", type: "select", options: T_STATUS, width: 95, match: (r, v) => (r.status || "在岗") === v }
+        ],
+        batchActions: [
+          { text: "批量修改", icon: "edit-box-line", onClick: (rows, api) => batchEditTeachers(rows, api) },
+          { text: "批量删除", icon: "delete-bin-line", danger: true, onClick: (rows, api) => deleteTeachers(rows, api) },
+          { text: "导出勾选 Excel", icon: "file-excel-2-line", onClick: (rows, api) => { UI.exportExcel({ fileName: "教职工师资名册（已勾选）", columns: teacherExportCols, rows, onExport: (fn, n) => STORE.log(ME, "Excel 导出教师名册", `${fn}（${n} 条）`) }); api.clearSelection(); } }
         ],
         columns: [
           { title: "工号", width: 92, render: r => `<span class="num">${r.no}</span>` },
           { title: "姓名", render: r => `<b>${esc(r.name)}</b>` },
           { title: "所属科室 / 专业部", render: r => esc(r.dept) },
-          { title: "职称", render: r => esc(r.title) },
+          { title: "职称 / 岗位", render: r => `${esc(r.title)} <span class="muted">· ${esc(r.post)}</span>` },
           { title: "双师型", render: r => r.dual ? tag("双师型", "ok") : `<span class="muted">常规</span>` },
-          { title: "任教课程", render: r => `<span class="ellipsis" style="max-width:190px;display:inline-block;">${esc(r.courses)}</span>` },
+          { title: "任教课程", render: r => `<span class="ellipsis" style="max-width:170px;display:inline-block;" title="${esc(r.courses)}">${esc(r.courses)}</span>` },
           { title: "周课时", align: "right", render: r => `<span class="num">${r.weekHours} 节</span>` },
-          { title: "评教均分", align: "right", render: r => `<span class="num" style="color:var(--brand);font-weight:600;">${r.evalScore}</span>` },
-          { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "档案" }]) }
+          { title: "状态", render: r => tag(r.status || "在岗", T_ST_TONE[r.status || "在岗"] || "ok") },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "view", text: "档案" }, { op: "edit", text: "编辑" }, { op: "del", text: "删除", danger: true }]) }
         ],
         onRowClick: r => openTeacher(r),
-        onOp: (op, r) => openTeacher(r)
+        onOp: (op, r) => op === "edit" ? editTeacher(r) : op === "del" ? deleteTeachers([r]) : openTeacher(r)
       });
       function openTeacher(r) {
-        drawer({
+        const d = drawer({
           title: `教师业务档案 · ${esc(r.name)}`, width: 660,
-          body: `${desc([["工号", r.no], ["姓名", esc(r.name)], ["性别", r.gender], ["所属部门", esc(r.dept)], ["岗位类型", esc(r.post)], ["专业技术职称", esc(r.title)], ["双师型认定", r.dual ? tag("已认定双师型", "ok") : "未认定"], ["联系电话", r.phone], ["任教课程", esc(r.courses), true], ["本学期周课时", r.weekHours + " 节"], ["学生评教均分", r.evalScore + " 分"]])}`,
-          footer: [{ text: "关闭" }, { text: "查看评教明细", type: "primary", onClick: () => PC.go("edu/eval") }]
+          body: `${desc([["工号", r.no], ["姓名", esc(r.name)], ["性别", r.gender], ["所属部门", esc(r.dept)], ["岗位类型", esc(r.post)], ["专业技术职称", esc(r.title)], ["双师型认定", r.dual ? tag("已认定双师型", "ok") : "未认定"], ["在岗状态", tag(r.status || "在岗", T_ST_TONE[r.status || "在岗"] || "ok")], ["联系电话", r.phone], ["任教课程", esc(r.courses), true], ["本学期周课时", r.weekHours + " 节"], ["学生评教均分", r.evalScore + " 分"]])}`,
+          footer: [
+            { text: "关闭" },
+            { text: "删除档案", type: "danger", onClick: () => { d.close(); deleteTeachers([r]); } },
+            { text: "编辑档案", onClick: () => { d.close(); editTeacher(r); } },
+            { text: "查看评教明细", type: "primary", onClick: () => PC.go("edu/eval") }
+          ]
         });
       }
-      UI.on(el, "click", "[data-add]", () => {
-        const allowD = PC.scope.level === "school" ? deptOpts.concat(["教务科", "学生科", "招生与就业指导科"]) : PC.perm.allowedDepts().map(d => d.name);
-        const fs = [
-          { key: "name", label: "教师姓名", required: true },
-          { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: allowD, value: allowD[0] },
-          { key: "title", label: "职称", type: "select", required: true, options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"] },
-          { key: "post", label: "岗位", type: "select", options: ["任课教师", "班主任", "行政"] },
-          { key: "courses", label: "任教课程（可搜索多选，自动关联课程管理）", type: "select", multiple: true, joinSep: "、", full: true, required: true, options: COURSES.map(c => ({ value: c.name, label: `${c.name} · ${c.dept}` })), placeholder: "搜索并多选该教师任教课程" }
-        ];
-        drawer({ title: "新增教师档案", width: 600, body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
-          const v = readForm(d.body, fs); if (!v) return false;
-          if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
-          const no = "T2026" + pad(TEACHER_ROWS.length + 10);
-          const masked = maskName(v.name);
-          TEACHER_ROWS.unshift({ id: no, no, name: masked, gender: "男", dept: v.dept, teachDept: v.dept, title: v.title, post: v.post, phone: "138****" + pad(1000 + TEACHER_ROWS.length), dual: v.title.includes("高级"), courses: v.courses, cls: "", evalScore: 94.5, weekHours: 14, status: "在岗" });
-          syncTeacherToCourses(masked, v.courses);
-          STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
-          toast("教师档案已录入并自动关联至对应课程", "ok"); t.reload(); renderKpi();
-        } }] });
-      });
+      UI.on(el, "click", "[data-add]", () => editTeacher(null));
       UI.on(el, "click", "[data-import]", () => {
-        const TITLES = ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"];
         const myDept = PC.scope.level === "school" ? deptOpts[0] : (PC.perm.allowedDepts()[0] || { name: deptOpts[0] }).name;
         const outDept = deptOpts.find(d => d !== myDept);
         const cols = [
@@ -20276,7 +20432,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           }
         });
       });
-      UI.on(el, "click", "[data-exp]", () => exp("全校教职工师资名册"));
+      UI.on(el, "click", "[data-exp]", () => UI.exportExcel({
+        fileName: "全校教职工师资名册",
+        columns: teacherExportCols,
+        rows: scopedTeachers(),
+        onExport: (fn, n) => STORE.log(ME, "Excel 导出教师名册", `${fn}（${n} 条）`)
+      }));
     }
   });
 })();

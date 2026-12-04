@@ -1,4 +1,5 @@
 *.md
+!docs/architecture/**/*.md
 *.har
 *.pdf
 *.mov
