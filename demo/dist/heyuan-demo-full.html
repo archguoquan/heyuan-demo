@@ -15904,6 +15904,142 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const DAYS = ["周一", "周二", "周三", "周四", "周五"];
   const tname = (rng) => maskName(genName(rng));
 
+  // ---------- 教师名册与课程自动关联引擎（课程管理 ↔ 教师管理 ↔ 课表管理双向同步） ----------
+  const CORE_EDU_TEACHERS = [
+    { no: PERSONS.headTeacher.no, name: PERSONS.headTeacher.name, gender: "男", dept: "智能制造专业部", title: "高级讲师", post: "班主任", phone: PERSONS.headTeacher.phone, dual: true },
+    { no: "T2020041", name: "陈*强", gender: "男", dept: "智能制造专业部", title: "讲师", post: "专任教师", phone: "138****5509", dual: true },
+    { no: "T2017016", name: "李*文", gender: "男", dept: "智能制造专业部", title: "高级讲师", post: "专任教师", phone: "138****4129", dual: true },
+    { no: "T2015019", name: "罗*辉", gender: "男", dept: "智能制造专业部", title: "高级实习指导教师", post: "专任教师", phone: "138****7452", dual: true },
+    { no: "T2014027", name: "钟*明", gender: "男", dept: "实训中心", title: "高级实习指导教师", post: "专任教师", phone: "136****5198", dual: true },
+    { no: "T2018065", name: "王*健", gender: "男", dept: "智能制造专业部", title: "工程师", post: "专任教师", phone: "139****3816", dual: true },
+    { no: "T2018032", name: "黄*婷", gender: "女", dept: "教务科", title: "讲师", post: "专任教师", phone: "137****6603", dual: false },
+    { no: "T2016044", name: "邓*", gender: "男", dept: "教务科", title: "高级讲师", post: "专任教师", phone: "139****2084", dual: false },
+    { no: "T2019051", name: "谢*雅", gender: "女", dept: "教务科", title: "讲师", post: "专任教师", phone: "135****9317", dual: false },
+    { no: "T2016078", name: "曾*强", gender: "男", dept: "学生科", title: "讲师", post: "专任教师", phone: "137****8540", dual: false },
+    { no: "T2017083", name: "何*平", gender: "男", dept: "党政办公室", title: "讲师", post: "专任教师", phone: "138****1162", dual: false },
+    { no: "T2019092", name: "温*", gender: "男", dept: "电子信息专业部", title: "讲师", post: "专任教师", phone: "135****6471", dual: true }
+  ];
+
+  const TEACHER_ROWS = (() => {
+    const rng = makeRng(1602);
+    const out = [];
+    const seen = new Set();
+    CORE_EDU_TEACHERS.forEach((t, i) => {
+      seen.add(t.name);
+      const td = deptOpts.includes(t.dept) ? t.dept : "智能制造专业部";
+      out.push({
+        id: t.no, no: t.no, name: t.name, gender: t.gender, dept: t.dept,
+        teachDept: td, title: t.title, post: t.post, phone: t.phone,
+        dual: t.dual, courses: "", cls: t.name === PERSONS.headTeacher.name ? PERSONS.headTeacher.cls : "",
+        evalScore: +(93.2 + (i % 5) * 1.1).toFixed(1), weekHours: 14 + (i % 4), status: "在岗"
+      });
+    });
+    TEACHERS.forEach((t, i) => {
+      if (seen.has(t.name)) return;
+      seen.add(t.name);
+      const dept = deptOpts.includes(t.org) ? t.org : rng.pick(deptOpts);
+      const cls = (CLASSES.find(c => c.dept === dept && c.headTeacher === t.name) || {}).name || "";
+      const dual = t.title.includes("实习") || i % 3 === 0;
+      out.push({
+        id: t.no, no: t.no, name: t.name, gender: t.gender, dept: t.org,
+        teachDept: dept, title: t.title, post: t.post, phone: t.phone,
+        dual, courses: "", cls, evalScore: +(91.2 + rng.next() * 7.8).toFixed(1),
+        weekHours: t.post === "行政" ? rng.int(4, 8) : rng.int(12, 18), status: "在岗"
+      });
+    });
+    return out;
+  })();
+
+  const PINNED_COURSE_TEACHERS = {
+    "语文": ["黄*婷", PERSONS.headTeacher.name],
+    "数学": ["邓*"],
+    "英语": ["谢*雅"],
+    "思想政治": ["何*平"],
+    "体育与健康": ["曾*强"],
+    "机械制图": ["李*文", "陈*强"],
+    "数控车削编程与加工": [PERSONS.headTeacher.name, "陈*强", "罗*辉"],
+    "数控铣削编程与加工": ["钟*明", "王*健"],
+    "CAD/CAM 应用": ["罗*辉", "陈*强"],
+    "电工电子技术": ["温*", "陈*强"]
+  };
+
+  function autoMatchTeachers(courseName, dept, count = 2) {
+    const pinned = PINNED_COURSE_TEACHERS[courseName] ? PINNED_COURSE_TEACHERS[courseName].slice() : [];
+    const pool = dept === "全校公共"
+      ? TEACHER_ROWS.filter(t => t.post !== "后勤")
+      : TEACHER_ROWS.filter(t => t.dept === dept || t.teachDept === dept);
+    const list = pool.length ? pool : TEACHER_ROWS;
+    const rng = makeRng(hash(`${courseName}|${dept}`));
+    const result = [...pinned];
+    const start = list.length ? rng.int(0, list.length - 1) : 0;
+    for (let k = 0; k < list.length && result.length < Math.max(count, pinned.length); k++) {
+      const cand = list[(start + k * 3) % list.length];
+      if (cand && !result.includes(cand.name)) result.push(cand.name);
+    }
+    return result.slice(0, Math.max(count, pinned.length, 2));
+  }
+
+  const COURSES = (() => {
+    const out = [];
+    let seq = 1;
+    PUBLIC.forEach((name, i) => out.push({
+      id: "KC" + pad(seq++), name, cat: "公共基础课", dept: "全校公共", hours: i < 3 ? 72 : 36, credit: i < 3 ? 4 : 2,
+      term: "2026–2027 第一学期", book: `中等职业学校《${name}》（高等教育出版社）`, status: "开课中",
+      teachers: autoMatchTeachers(name, "全校公共", 2)
+    }));
+    Object.entries(MAJOR).forEach(([dept, list]) => {
+      list.forEach((name, i) => {
+        const isLab = PRACTICE.test(name);
+        out.push({
+          id: "KC" + pad(seq++), name, cat: isLab ? "专业实训课" : "专业核心课", dept,
+          hours: isLab ? 96 : 64, credit: isLab ? 5 : 4, term: "2026–2027 第一学期",
+          book: `国家规划教材《${name}》`, status: i === list.length - 1 ? "待排课" : "开课中",
+          teachers: autoMatchTeachers(name, dept, isLab ? 3 : 2)
+        });
+      });
+    });
+    return out;
+  })();
+
+  function courseTeachers(courseName) {
+    const c = COURSES.find(x => x.name === courseName);
+    if (c && Array.isArray(c.teachers) && c.teachers.length) return c.teachers.slice();
+    return autoMatchTeachers(courseName, "全校公共", 1);
+  }
+
+  function teacherOptions() {
+    return TEACHER_ROWS.map(t => ({ value: t.name, label: `${t.name} · ${t.dept} · ${t.title}` }));
+  }
+
+  function syncCoursesToTeachers() {
+    const map = new Map();
+    COURSES.forEach(c => {
+      (c.teachers || []).forEach(tn => {
+        if (!map.has(tn)) map.set(tn, []);
+        if (!map.get(tn).includes(c.name)) map.get(tn).push(c.name);
+      });
+    });
+    TEACHER_ROWS.forEach(t => {
+      const assigned = map.get(t.name);
+      if (assigned && assigned.length) {
+        t.courses = assigned.join("、");
+      } else if (!t.courses) {
+        t.courses = (MAJOR[t.teachDept] || PUBLIC).slice(0, 2).join("、");
+      }
+    });
+  }
+  function syncTeacherToCourses(teacherName, coursesStr) {
+    String(coursesStr || "").split(/[、,，;；\s]+/).map(s => s.trim()).filter(Boolean).forEach(cn => {
+      const c = COURSES.find(x => x.name === cn || x.name.includes(cn));
+      if (c) {
+        c.teachers = c.teachers || [];
+        if (!c.teachers.includes(teacherName)) c.teachers.push(teacherName);
+      }
+    });
+    syncCoursesToTeachers();
+  }
+  syncCoursesToTeachers();
+
   // ---------- 课表 ----------
   const TT_CACHE = {}, TT_OVERRIDE = {};
   function timetable(cls) {
@@ -15912,7 +16048,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const rng = makeRng(hash(cls));
     const labs = DOMAIN.LABS.filter(l => l.dept === dept);
     const teachers = {};
-    const tOf = c => teachers[c] || (teachers[c] = c === "语文" && cls === PERSONS.student.cls ? PERSONS.headTeacher.name : tname(rng));
+    const tOf = c => teachers[c] || (teachers[c] = (() => {
+      const list = courseTeachers(c);
+      if (c === "语文" && cls === PERSONS.student.cls) return "黄*婷";
+      if (c === "数控车削编程与加工" && cls === PERSONS.student.cls) return PERSONS.headTeacher.name;
+      return list.length ? list[hash(cls + c) % list.length] : tname(rng);
+    })());
     const majors = MAJOR[dept];
     const grid = DAYS.map((d, di) => BLOCKS.map((b, bi) => {
       if (bi === 4) return { course: "晚自习", teacher: "值班教师", room: "本班教室", kind: "pub" };
@@ -15978,17 +16119,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const allowCls = PC.perm.allowedClasses().map(c => c.name);
         const curDept = clsDept(st.cls);
         const courseOpts = [...new Set(COURSES.filter(c => c.dept === "全校公共" || !curDept || c.dept === curDept).map(c => c.name))];
-        const teacherOpts = TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` }));
-        const defT = isHT ? PERSONS.headTeacher.name : (TEACHERS[0] ? TEACHERS[0].name : "陈*强");
+        const tOpts = teacherOptions();
+        const defCourse = courseOpts[0] || "语文";
+        const defTeachers = courseTeachers(defCourse);
         const f = [
           { key: "cls", label: "排课班级", type: "select", multiple: true, required: true, options: allowCls, value: [allowCls.includes(st.cls) ? st.cls : allowCls[0]], placeholder: "搜索班级（支持合班多选）" },
           { key: "day", label: "星期", type: "select", required: true, options: DAYS, value: presetDi != null ? DAYS[presetDi] : "周一" },
           { key: "block", label: "节次", type: "select", required: true, options: BLOCKS.map(b => b[0]), value: presetBi != null ? BLOCKS[presetBi][0] : BLOCKS[0][0] },
-          { key: "course", label: "课程（关联课程库）", type: "select", required: true, options: courseOpts, value: courseOpts[0] || "语文" },
-          { key: "teacher", label: "授课教师", type: "select", multiple: true, joinSep: "、", required: true, options: teacherOpts, value: [defT], placeholder: "搜索教师姓名 / 部门（支持多选双师）" },
+          { key: "course", label: "课程（选课自动带出关联授课教师）", type: "select", required: true, options: courseOpts, value: defCourse },
+          { key: "teacher", label: "授课教师（自动关联 · 可调整）", type: "select", multiple: true, joinSep: "、", required: true, options: tOpts, value: defTeachers, placeholder: "搜索教师姓名 / 部门（支持多选双师）" },
           { key: "room", label: "授课地点", type: "input", required: true, value: "崇德楼 305", placeholder: "例：崇德楼 305 / 数控实训室 201" }
         ];
-        modal({ title: `排入班级课程 · ${st.cls}`, width: 700, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
+        const mRef = modal({ title: `排入班级课程 · ${st.cls}`, width: 700, body: form(f), footer: [{ text: "取消" }, { text: "保存排课", type: "primary", onClick: m => {
           const v = readForm(m.body, f); if (!v) return false;
           const clsList = Array.isArray(v.cls) ? v.cls : [v.cls];
           for (const cName of clsList) { const ce = PC.perm.allowClass(cName); if (ce) { toast(ce, "danger"); return false; } }
@@ -16008,6 +16150,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           toast(`已将「${v.course}」排入 ${clsList.join("、")} ${v.day} ${v.block}`, "ok");
           draw(); renderKpi();
         } }] });
+        const cSel = mRef.body.querySelector("select[name='course']");
+        const tSel = mRef.body.querySelector("select[name='teacher']");
+        if (cSel && tSel) {
+          cSel.addEventListener("change", () => {
+            const linked = courseTeachers(cSel.value);
+            UI.setValues(tSel, linked, false);
+            toast(`已自动关联「${cSel.value}」授课教师：${linked.join("、")}`, "info");
+          });
+        }
       }
       UI.on(el, "change", "[data-dept]", () => { fillCls(); draw(); });
       UI.on(el, "change", "[data-cls]", (e, s) => { st.cls = s.value; draw(); });
@@ -16140,7 +16291,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const course = major ? rng.pick(MAJOR[c.dept]) : rng.pick(["语文", "数学", "英语", "思想政治", "信息技术"]);
         const exam = major && PRACTICE.test(course) ? "实训考核" : !major && rng.chance(.3) ? "学业水平测试" : "期中考试";
         const status = rng.weighted([["published", 5], ["review", 2], ["approved", 1], ["draft", 2], ["returned", .5]]);
-        SHEETS.push({ id: `CJ${2026}${pad(i)}${k}`, cls: c.name, dept: c.dept, size: c.size, course, exam, teacher: c.name === PERSONS.student.cls && course === "语文" ? PERSONS.headTeacher.name : tname(rng), deadline: fmtDate(daysAgo(-rng.int(1, 7))), status, logs: [{ time: fmtDate(daysAgo(rng.int(5, 12), 9, 0), true), text: `${JW} 下发录入任务` }] });
+        SHEETS.push({ id: `CJ${2026}${pad(i)}${k}`, cls: c.name, dept: c.dept, size: c.size, course, exam, teacher: courseTeachers(course)[0] || tname(rng), deadline: fmtDate(daysAgo(-rng.int(1, 7))), status, logs: [{ time: fmtDate(daysAgo(rng.int(5, 12), 9, 0), true), text: `${JW} 下发录入任务` }] });
       });
     });
     SHEETS.forEach(sh => { if (sh.status !== "draft") sh.logs.push({ time: fmtDate(daysAgo(3, 16, 20), true), text: `${esc(sh.teacher)} 提交审核` }); if (sh.status === "returned") sh.logs.push({ time: fmtDate(daysAgo(2, 10, 0), true), text: "教研组长退回：第 12 号学生期末成绩与试卷不符，请核对", tone: "danger" }); if (["approved", "published"].includes(sh.status)) sh.logs.push({ time: fmtDate(daysAgo(2, 11, 0), true), text: "教研组长审核通过", tone: "ok" }); if (sh.status === "published") { sh.logs.push({ time: fmtDate(daysAgo(1, 9, 0), true), text: `${JW} 发布成绩，学生 / 家长端可查`, tone: "ok" }); pushMakeup(sh); } });
@@ -16263,14 +16414,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           goProfile(bd);
         } }
       ]);
+      const defScCourse = COURSES[0] ? COURSES[0].name : "语文";
       const f = [
         { key: "cls", label: "班级", type: "select", multiple: true, required: true, options: scopedClasses().map(c => c.name), placeholder: "搜索并选择班级（支持多选批量下发）" },
-        { key: "course", label: "课程", type: "select", required: true, options: COURSES.map(c => c.name), placeholder: "搜索选择课程" },
+        { key: "course", label: "课程（选课自动带出授课教师）", type: "select", required: true, options: COURSES.map(c => c.name), value: defScCourse, placeholder: "搜索选择课程" },
         { key: "exam", label: "考试类型", type: "select", options: EXAMS, value: "期末考试" },
-        { key: "teacher", label: "任课教师", type: "select", multiple: true, joinSep: "、", required: true, options: TEACHERS.map(t => ({ value: t.name, label: `${t.name} · ${t.org} · ${t.post}` })), placeholder: "搜索并选择任课教师（支持多选）" },
+        { key: "teacher", label: "任课教师（自动关联）", type: "select", multiple: true, joinSep: "、", required: true, options: teacherOptions(), value: courseTeachers(defScCourse), placeholder: "搜索并选择任课教师（支持多选）" },
         { key: "deadline", label: "录入截止", type: "date", required: true, value: "2026-12-18" }
       ];
-      UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const clsList = Array.isArray(v.cls) ? v.cls : [v.cls]; clsList.forEach(cName => { const c = CLASSES.find(x => x.name === cName); if (!c) return; const sh = { id: STORE.seq("CJ2026"), cls: cName, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); }); STORE.log(ME, "下发成绩录入任务", `${clsList.join("、")} ${v.course}`); toast(`已向 ${clsList.length} 个班下发录入任务，${v.teacher} 将收到提醒`, "ok"); reload(); } }] }));
+      UI.on(el, "click", "[data-new]", () => {
+        const dr = drawer({ title: "下发成绩录入任务", width: 580, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const clsList = Array.isArray(v.cls) ? v.cls : [v.cls]; clsList.forEach(cName => { const c = CLASSES.find(x => x.name === cName); if (!c) return; const sh = { id: STORE.seq("CJ2026"), cls: cName, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); }); STORE.log(ME, "下发成绩录入任务", `${clsList.join("、")} ${v.course}`); toast(`已向 ${clsList.length} 个班下发录入任务，${v.teacher} 将收到提醒`, "ok"); reload(); } }] });
+        const cs = dr.body.querySelector("select[name='course']");
+        const ts = dr.body.querySelector("select[name='teacher']");
+        if (cs && ts) cs.addEventListener("change", () => UI.setValues(ts, courseTeachers(cs.value), false));
+      });
       UI.on(el, "click", "[data-import]", () => {
         const cls0 = (scopedClasses().find(c => c.name === PERSONS.student.cls) || scopedClasses()[0] || CLASSES[0]);
         const realStu = STUDENTS.filter(s => s.cls === cls0.name).slice(0, 6);
@@ -16504,40 +16661,22 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   });
 
   // =========================================================
-  // 课程管理（对照需求书第 1 项：课程管理模块）
+  // 课程管理（对照需求书第 1 项：课程管理模块 — 自动关联授课教师并与课表/教师档案双向同步）
   // =========================================================
-  const COURSES = (() => {
-    const out = [];
-    let seq = 1;
-    PUBLIC.forEach((name, i) => out.push({
-      id: "KC" + pad(seq++), name, cat: "公共基础课", dept: "全校公共", hours: i < 3 ? 72 : 36, credit: i < 3 ? 4 : 2,
-      term: "2026–2027 第一学期", book: `中等职业学校《${name}》（高等教育出版社）`, status: "开课中"
-    }));
-    Object.entries(MAJOR).forEach(([dept, list]) => {
-      list.forEach((name, i) => {
-        const isLab = PRACTICE.test(name);
-        out.push({
-          id: "KC" + pad(seq++), name, cat: isLab ? "专业实训课" : "专业核心课", dept,
-          hours: isLab ? 96 : 64, credit: isLab ? 5 : 4, term: "2026–2027 第一学期",
-          book: `国家规划教材《${name}》`, status: i === list.length - 1 ? "待排课" : "开课中"
-        });
-      });
-    });
-    return out;
-  })();
-
   PC.page("edu/course", {
     render(el) {
       const scopedCourses = () => PC.scope.level === "dept"
         ? COURSES.filter(c => c.dept === PC.scope.dept || c.dept === "全校公共")
         : COURSES;
-      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护全校与专业部课程标准库（学时、学分、教材）；具体每个班级的开课与周课表请在「课表管理」按班排入或 Excel 批量导入`, actions: `<button class="btn" data-go-tt>${icon("calendar-schedule-line")}去班级课表排课</button><button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护课程标准库并自动关联每门课程的授课教师团队（与教师档案、班级排课及成绩任务双向同步）`, actions: `<button class="btn" data-go-tt>${icon("calendar-schedule-line")}去班级课表排课</button><button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedCourses();
+        const linkedCourses = L.filter(c => c.teachers && c.teachers.length).length;
+        const uniqTeachers = new Set(L.flatMap(c => c.teachers || [])).size;
         el.querySelector("[data-kpi]").innerHTML = kpis([
           { label: "开设课程总数", value: L.length, unit: "门", icon: "book-open-line", foot: `开课中 ${L.filter(c => c.status === "开课中").length} 门` },
-          { label: "公共基础课", value: L.filter(c => c.cat === "公共基础课").length, unit: "门", icon: "book-2-line" },
-          { label: "专业核心课", value: L.filter(c => c.cat === "专业核心课").length, unit: "门", icon: "bookmark-line" },
+          { label: "已关联授课老师", value: `${linkedCourses}/${L.length}`, unit: "门", icon: "user-star-line", foot: `覆盖授课教师 ${uniqTeachers} 位（100% 关联）` },
+          { label: "专业核心课", value: L.filter(c => c.cat === "专业核心课").length, unit: "门", icon: "bookmark-line", foot: `公共基础课 ${L.filter(c => c.cat === "公共基础课").length} 门` },
           { label: "专业实训课", value: L.filter(c => c.cat === "专业实训课").length, unit: "门", icon: "settings-5-line", foot: "与实训教学排期衔接" }
         ], 4);
       };
@@ -16545,46 +16684,81 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const t = table(el.querySelector("[data-tbl]"), {
         rowKey: "id", pageSize: 12, dataFn: scopedCourses,
         filters: [
-          { key: "q", placeholder: "课程编码 / 名称 / 教材", width: 200, match: (r, v) => (r.id + r.name + r.book).includes(v) },
-          { key: "cat", label: "类别", type: "select", options: ["公共基础课", "专业核心课", "专业实训课"], width: 130 },
-          { key: "dept", label: "开课部门", type: "select", options: ["全校公共"].concat(deptOpts), width: 150 }
+          { key: "q", placeholder: "课程编码 / 名称 / 授课老师 / 教材", width: 220, match: (r, v) => (r.id + r.name + (r.teachers || []).join("、") + r.book).includes(v) },
+          { key: "teacher", label: "授课老师", type: "select", options: [...new Set(scopedCourses().flatMap(c => c.teachers || []))], width: 130, match: (r, v) => (r.teachers || []).includes(v) },
+          { key: "cat", label: "类别", type: "select", options: ["公共基础课", "专业核心课", "专业实训课"], width: 120 },
+          { key: "dept", label: "开课部门", type: "select", options: ["全校公共"].concat(deptOpts), width: 145 }
         ],
         columns: [
-          { title: "课程编码", width: 88, render: r => `<span class="num">${r.id}</span>` },
+          { title: "课程编码", width: 82, render: r => `<span class="num">${r.id}</span>` },
           { title: "课程名称", render: r => `<b>${esc(r.name)}</b>` },
-          { title: "类别", render: r => tag(r.cat, r.cat === "专业实训课" ? "accent" : r.cat === "专业核心课" ? "brand" : "") },
-          { title: "归属专业部", render: r => esc(r.dept) },
-          { title: "总学时", align: "right", render: r => `<span class="num">${r.hours}</span>` },
-          { title: "学分", align: "right", render: r => `<span class="num">${r.credit}</span>` },
-          { title: "选用教材", render: r => `<span class="muted ellipsis" style="max-width:220px;display:inline-block;">${esc(r.book)}</span>` },
-          { title: "状态", render: r => tag(r.status, r.status === "开课中" ? "ok" : "warn") },
-          { title: "操作", cls: "c-ops", render: () => ops([{ op: "edit", text: "编辑" }, { op: "tt", text: "看课表" }]) }
+          { title: "类别", width: 98, render: r => tag(r.cat, r.cat === "专业实训课" ? "accent" : r.cat === "专业核心课" ? "brand" : "") },
+          { title: "归属专业部", width: 128, render: r => esc(r.dept) },
+          {
+            title: "关联授课老师", width: 210,
+            render: r => {
+              const list = r.teachers && r.teachers.length ? r.teachers : autoMatchTeachers(r.name, r.dept, 2);
+              return `<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;">${list.map((tn, idx) => tag(idx === 0 ? `${tn}·主讲` : tn, idx === 0 ? "brand" : "")).join("")}</div>`;
+            }
+          },
+          { title: "学时 / 学分", width: 88, align: "right", render: r => `<span class="num">${r.hours} / ${r.credit}</span>` },
+          { title: "选用教材", render: r => `<span class="muted ellipsis" style="max-width:170px;display:inline-block;">${esc(r.book)}</span>` },
+          { title: "状态", width: 76, render: r => tag(r.status, r.status === "开课中" ? "ok" : "warn") },
+          { title: "操作", cls: "c-ops", render: () => ops([{ op: "edit", text: "编辑/配师" }, { op: "tt", text: "看课表" }]) }
         ],
         onRowClick: r => openCourse(r),
         onOp: (op, r) => op === "tt" ? PC.go("edu/timetable") : openCourse(r)
       });
       function openCourse(r) {
         const allowD = PC.scope.level === "school" ? ["全校公共"].concat(deptOpts) : PC.perm.allowedDepts().map(d => d.name);
+        const initDept = r ? r.dept : allowD[0];
+        const initTeachers = r && r.teachers && r.teachers.length ? r.teachers : autoMatchTeachers(r ? r.name : "", initDept, 2);
         const fs = [
           { key: "name", label: "课程名称", required: true, value: r ? r.name : "" },
           { key: "cat", label: "课程类别", type: "select", required: true, options: ["公共基础课", "专业核心课", "专业实训课"], value: r ? r.cat : "专业核心课" },
-          { key: "dept", label: "归属专业部", type: "select", required: true, options: allowD, value: r ? r.dept : allowD[0] },
+          { key: "dept", label: "归属专业部（切换自动推荐教师）", type: "select", required: true, options: allowD, value: initDept },
+          { key: "status", label: "开课状态", type: "select", options: ["开课中", "待排课", "已停开"], value: r ? r.status : "开课中" },
           { key: "hours", label: "总学时", type: "number", required: true, value: r ? r.hours : 64 },
           { key: "credit", label: "学分", type: "number", required: true, value: r ? r.credit : 4 },
-          { key: "status", label: "开课状态", type: "select", options: ["开课中", "待排课", "已停开"], value: r ? r.status : "开课中" },
+          { key: "teachers", label: "关联授课老师（可搜索多选，首位为主讲教师）", type: "select", multiple: true, required: true, full: true, options: teacherOptions(), value: initTeachers, placeholder: "搜索姓名或专业部，多选本课程授课教师团队" },
           { key: "book", label: "选用教材", full: true, value: r ? r.book : "" }
         ];
-        drawer({
-          title: r ? `编辑课程 · ${r.id}` : "新增课程", width: 640, body: form(fs),
+        const dr = drawer({
+          title: r ? `编辑课程与关联教师 · ${r.id}` : "新增课程（自动关联授课教师）", width: 660,
+          body: `<div style="margin-bottom:12px;padding:9px 12px;border-radius:6px;background:var(--brand-50);border:1px solid var(--brand-100);font-size:12.5px;color:var(--brand-deep);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <span>${icon("user-star-line")} 每门课程自动关联本专业部授课教师（首位为主讲），保存后实时同步至「教师管理」与「班级排课」默认教师。</span>
+            <button type="button" class="btn sm" data-auto-match>按专业部重新匹配</button>
+          </div>${form(fs)}`,
           footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
             const v = readForm(d.body, fs); if (!v) return false;
             if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
             v.hours = +v.hours; v.credit = +v.credit;
-            if (r) { Object.assign(r, v); STORE.log(ME, "编辑课程", `${r.id} ${r.name}`); }
-            else { const id = "KC" + pad(COURSES.length + 1); COURSES.unshift({ id, term: SCHOOL.term, ...v }); STORE.log(ME, "新增课程", `${id} ${v.name}`); }
-            toast("课程信息已保存", "ok"); t.reload(); renderKpi();
+            v.teachers = Array.isArray(v.teachers) && v.teachers.length ? v.teachers : autoMatchTeachers(v.name, v.dept, 2);
+            if (r) {
+              Object.assign(r, v);
+              STORE.log(ME, "编辑课程及授课教师", `${r.id} ${r.name}（${r.teachers.join("、")}）`);
+            } else {
+              const id = "KC" + pad(COURSES.length + 1);
+              COURSES.unshift({ id, term: SCHOOL.term, ...v });
+              STORE.log(ME, "新增课程并关联教师", `${id} ${v.name}（${v.teachers.join("、")}）`);
+            }
+            syncCoursesToTeachers();
+            toast(`课程已保存，已关联授课老师：${v.teachers.join("、")}`, "ok");
+            t.reload(); renderKpi();
           } }]
         });
+        const deptSel = dr.body.querySelector("select[name='dept']");
+        const nameIn = dr.body.querySelector("input[name='name']");
+        const tSel = dr.body.querySelector("select[name='teachers']");
+        const rematch = () => {
+          if (!deptSel || !tSel) return;
+          const picked = autoMatchTeachers(nameIn ? nameIn.value.trim() : "", deptSel.value, 2);
+          UI.setValues(tSel, picked, false);
+          toast(`已按「${deptSel.value}」自动关联教师：${picked.join("、")}`, "info");
+        };
+        if (!r && deptSel) deptSel.addEventListener("change", rematch);
+        const autoBtn = dr.body.querySelector("[data-auto-match]");
+        if (autoBtn) autoBtn.onclick = rematch;
       }
       UI.on(el, "click", "[data-go-tt]", () => PC.go("edu/timetable"));
       UI.on(el, "click", "[data-add]", () => openCourse(null));
@@ -16595,31 +16769,32 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         const myDept = allowD[0] || deptOpts[0];
         const outDept = deptOpts.find(d => d !== myDept);
         const cols = [
-          { key: "name", label: "课程名称", required: true, width: 160, note: "课程全称，不可重复", example: "智能制造检测技术" },
-          { key: "cat", label: "课程类别", required: true, width: 110, note: CATS.join(" / "), example: "专业核心课" },
-          { key: "dept", label: "归属专业部", required: true, width: 140, note: allowD.join(" / "), example: myDept },
-          { key: "hours", label: "总学时", required: true, width: 80, note: "正整数，如 64", example: "64" },
-          { key: "credit", label: "学分", required: true, width: 70, note: "数字，如 4", example: "4" },
-          { key: "book", label: "选用教材", width: 180, note: "国家规划教材或校本教材名称", example: "国家规划教材《智能制造检测技术》" },
+          { key: "name", label: "课程名称", required: true, width: 155, note: "课程全称，不可重复", example: "智能制造检测技术" },
+          { key: "cat", label: "课程类别", required: true, width: 105, note: CATS.join(" / "), example: "专业核心课" },
+          { key: "dept", label: "归属专业部", required: true, width: 135, note: allowD.join(" / "), example: myDept },
+          { key: "teachers", label: "授课老师（留空自动匹配）", width: 145, note: "多人用顿号隔开；留空将按归属专业部自动关联", example: "陈*华、陈*强" },
+          { key: "hours", label: "总学时", required: true, width: 75, note: "正整数，如 64", example: "64" },
+          { key: "credit", label: "学分", required: true, width: 65, note: "数字，如 4", example: "4" },
+          { key: "book", label: "选用教材", width: 170, note: "国家规划教材或校本教材名称", example: "国家规划教材《智能制造检测技术》" },
           { key: "status", label: "开课状态", width: 85, note: "开课中 / 待排课 / 已停开，默认开课中", example: "开课中" }
         ];
         UI.excelImport({
-          title: "Excel 批量导入课程标准",
+          title: "Excel 批量导入课程标准（自动关联授课老师）",
           fileName: "课程标准导入模板",
           scopeSubject: "课程目录",
-          desc: "支持按学期教学计划批量导入公共基础课、专业核心课与实训课程目录。",
+          desc: "支持批量导入课程目录；若「授课老师」列未填写，系统将按归属专业部自动匹配关联授课教师。",
           columns: cols,
           templateSamples: [
-            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
-            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, hours: "96", credit: "5", book: "校企共建活页教材《专业综合岗位实训》", status: "待排课" }
+            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, teachers: "陈*华、李*文", hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, teachers: "", hours: "96", credit: "5", book: "校企共建活页教材《专业综合岗位实训》", status: "待排课" }
           ],
           demoFileName: "2026秋_新增专业课程目录.xlsx",
           demoRows: () => [
-            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
-            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, hours: "96", credit: "5", book: "校企共建教材《专业综合岗位实训》", status: "待排课" },
-            { name: "跨境电商实务", cat: "专业核心课", dept: PC.scope.level === "school" ? "商务管理专业部" : (outDept || myDept), hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
-            { name: "AI 办公应用基础", cat: "公共基础课", dept: PC.scope.level === "school" ? "全校公共" : myDept, hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
-            { name: "异常课时测试课", cat: "未知分类", dept: myDept, hours: "-10", credit: "3", book: "", status: "开课中" }
+            { name: "智能制造检测技术", cat: "专业核心课", dept: myDept, teachers: "陈*华、李*文", hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "专业综合岗位实训", cat: "专业实训课", dept: myDept, teachers: "", hours: "96", credit: "5", book: "校企共建教材《专业综合岗位实训》", status: "待排课" },
+            { name: "跨境电商实务", cat: "专业核心课", dept: PC.scope.level === "school" ? "商务管理专业部" : (outDept || myDept), teachers: "", hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
+            { name: "AI 办公应用基础", cat: "公共基础课", dept: PC.scope.level === "school" ? "全校公共" : myDept, teachers: "", hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
+            { name: "异常课时测试课", cat: "未知分类", dept: myDept, teachers: "", hours: "-10", credit: "3", book: "", status: "开课中" }
           ],
           validate(r, { seen }) {
             const errs = [];
@@ -16641,36 +16816,24 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           onCommit(validRows, { fileName, badCount }) {
             validRows.forEach(r => {
               const id = "KC" + pad(COURSES.length + 1);
-              COURSES.unshift({ id, name: r.name, cat: r.cat, dept: r.dept, hours: +r.hours, credit: +r.credit, term: SCHOOL.term, book: r.book || `校本教材《${r.name}》`, status: ["开课中", "待排课", "已停开"].includes(r.status) ? r.status : "开课中" });
+              const parsedT = String(r.teachers || "").split(/[、,，;；]+/).map(s => s.trim()).filter(Boolean);
+              const teachers = parsedT.length ? parsedT : autoMatchTeachers(r.name, r.dept, 2);
+              COURSES.unshift({ id, name: r.name, cat: r.cat, dept: r.dept, teachers, hours: +r.hours, credit: +r.credit, term: SCHOOL.term, book: r.book || `校本教材《${r.name}》`, status: ["开课中", "待排课", "已停开"].includes(r.status) ? r.status : "开课中" });
             });
-            STORE.log(ME, "Excel 批量导入课程", `${validRows.length} 门（${fileName}）`);
+            syncCoursesToTeachers();
+            STORE.log(ME, "Excel 批量导入课程", `${validRows.length} 门（${fileName}，已自动关联授课教师）`);
             t.reload(); renderKpi();
-            return `已导入 ${validRows.length} 门课程${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+            return `已导入 ${validRows.length} 门课程并自动关联授课老师${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
           }
         });
       });
-      UI.on(el, "click", "[data-exp]", () => exp("课程标准与开课目录"));
+      UI.on(el, "click", "[data-exp]", () => exp("课程标准与授课教师关联目录"));
     }
   });
 
   // =========================================================
-  // 教师管理（对照需求书第 1 项：教师管理模块）
+  // 教师管理（对照需求书第 1 项：教师管理模块 — 与课程管理双向同步）
   // =========================================================
-  const TEACHER_ROWS = (() => {
-    const rng = makeRng(1602);
-    return TEACHERS.map((t, i) => {
-      const dept = deptOpts.includes(t.org) ? t.org : rng.pick(deptOpts);
-      const courses = (MAJOR[dept] || PUBLIC).slice(0, 2);
-      const cls = (CLASSES.find(c => c.dept === dept && c.headTeacher === t.name) || {}).name || "";
-      const dual = t.title.includes("实习") || i % 3 === 0;
-      return {
-        id: t.no, no: t.no, name: t.name, gender: t.gender, dept: t.org,
-        teachDept: dept, title: t.title, post: t.post, phone: t.phone,
-        dual, courses: courses.join("、"), cls, evalScore: +(91.2 + rng.next() * 7.8).toFixed(1),
-        weekHours: t.post === "行政" ? rng.int(4, 8) : rng.int(12, 18), status: "在岗"
-      };
-    });
-  })();
 
   PC.page("edu/teacher", {
     render(el) {
@@ -16725,15 +16888,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { key: "dept", label: "所属专业部 / 科室", type: "select", required: true, options: allowD, value: allowD[0] },
           { key: "title", label: "职称", type: "select", required: true, options: ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"] },
           { key: "post", label: "岗位", type: "select", options: ["任课教师", "班主任", "行政"] },
-          { key: "courses", label: "任教课程", full: true, required: true, placeholder: "例：数控车削编程与加工、机械制图" }
+          { key: "courses", label: "任教课程（可搜索多选，自动关联课程管理）", type: "select", multiple: true, joinSep: "、", full: true, required: true, options: COURSES.map(c => ({ value: c.name, label: `${c.name} · ${c.dept}` })), placeholder: "搜索并多选该教师任教课程" }
         ];
         drawer({ title: "新增教师档案", width: 600, body: form(fs), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => {
           const v = readForm(d.body, fs); if (!v) return false;
           if (PC.scope.level !== "school") { const de = PC.perm.allowDept(v.dept); if (de) { toast(de, "danger"); return false; } }
           const no = "T2026" + pad(TEACHER_ROWS.length + 10);
-          TEACHER_ROWS.unshift({ id: no, no, name: maskName(v.name), gender: "男", dept: v.dept, teachDept: v.dept, title: v.title, post: v.post, phone: "138****" + pad(1000 + TEACHER_ROWS.length), dual: v.title.includes("高级"), courses: v.courses, cls: "", evalScore: 94.5, weekHours: 14, status: "在岗" });
+          const masked = maskName(v.name);
+          TEACHER_ROWS.unshift({ id: no, no, name: masked, gender: "男", dept: v.dept, teachDept: v.dept, title: v.title, post: v.post, phone: "138****" + pad(1000 + TEACHER_ROWS.length), dual: v.title.includes("高级"), courses: v.courses, cls: "", evalScore: 94.5, weekHours: 14, status: "在岗" });
+          syncTeacherToCourses(masked, v.courses);
           STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
-          toast("教师档案已录入", "ok"); t.reload(); renderKpi();
+          toast("教师档案已录入并自动关联至对应课程", "ok"); t.reload(); renderKpi();
         } }] });
       });
       UI.on(el, "click", "[data-import]", () => {
@@ -16784,12 +16949,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           onCommit(validRows, { fileName, badCount }) {
             validRows.forEach(r => {
               const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
+              const masked = maskName(r.name);
               TEACHER_ROWS.unshift({
-                id: r.no, no: r.no, name: maskName(r.name), gender: r.gender || "男", dept: r.dept,
+                id: r.no, no: r.no, name: masked, gender: r.gender || "男", dept: r.dept,
                 teachDept: deptOpts.includes(r.dept) ? r.dept : deptOpts[0], title: r.title,
                 post: r.post || "任课教师", phone: ph, dual: r.dual === "是" || r.title.includes("高级"),
                 courses: r.courses, cls: "", evalScore: 94.0, weekHours: 14, status: "在岗"
               });
+              syncTeacherToCourses(masked, r.courses);
             });
             STORE.log(ME, "Excel 批量导入教师", `${validRows.length} 人（${fileName}）`);
             t.reload(); renderKpi();
