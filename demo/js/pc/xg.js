@@ -538,7 +538,7 @@
     render(el, ctx) {
       const all = () => PC.scopeFilter(D.MORAL_RECORDS).slice().sort((a, b) => b.time.localeCompare(a.time));
       el.innerHTML = `
-        ${PC.header({ title: "德育量化 · 加分扣分", desc: `按《学生德育量化考核细则》录入，个人分值实时计入一人一档，并按系数 ${CIVIL.k} 折算进文明班 12 维评分`, actions: `<button class="btn" data-go="xg/moral-rule">${icon("list-settings-line")}量化规则</button>${btnExp}<button class="btn primary" data-new>${icon("add-line")}新增记录</button>` })}
+        ${PC.header({ title: "德育量化 · 加分扣分", desc: `按《学生德育量化考核细则》录入或 Excel 批量导入，个人分值实时计入一人一档并更新学期德育统计`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-go="xg/moral-rule">${icon("list-settings-line")}量化规则</button>${btnExp}<button class="btn primary" data-new>${icon("add-line")}新增记录</button>` })}
         <div data-notice></div>
         <div data-kpi></div>
         <div class="card" data-tbl></div>`;
@@ -586,6 +586,62 @@
       listen(el, "moral:add moral:update", (p, ev) => { refresh(); if (ev === "moral:add" && p && p.record) showNote(p.record); });
       const openNew = (preset = {}) => openMoralForm(preset);
       UI.on(el, "click", "[data-new]", () => openNew());
+      UI.on(el, "click", "[data-import]", () => {
+        const refStus = PC.scopeFilter(STUDENTS).slice(0, 5);
+        const r0 = D.MORAL_RULES[0], r1 = D.MORAL_RULES.find(x => x.points > 0) || D.MORAL_RULES[1] || r0;
+        const cols = [
+          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refStus[0] ? refStus[0].no : "2024010315" },
+          { key: "name", label: "学生姓名", width: 85, note: "用于人工核对（系统以学号匹配）", example: refStus[0] ? refStus[0].name : "黄*明", aliases: ["姓名"] },
+          { key: "ruleName", label: "量化项目", required: true, width: 160, note: "填写量化规则中的项目名称或编号，如：" + r0.name, example: r1.name, aliases: ["项目名称", "规则编号"] },
+          { key: "count", label: "次数", width: 64, note: "正整数，默认 1", example: "1" },
+          { key: "time", label: "发生时间", width: 130, note: "YYYY-MM-DD HH:mm，默认当前时间", example: nowStr() },
+          { key: "place", label: "发生地点", width: 120, note: "如 崇德楼 / 实训中心 / 宿舍楼", example: "崇德楼 204" },
+          { key: "by", label: "记录人", width: 90, note: "学生科 / 值周教师 / 班主任 / 任课教师", example: "值周教师" },
+          { key: "remark", label: "情况说明", width: 180, note: "选填，同步推送班主任与家长", example: "值周检查表现突出" }
+        ];
+        const findRule = v => D.MORAL_RULES.find(x => x.id === v || x.name === v);
+        UI.excelImport({
+          title: "Excel 批量导入德育量化记录",
+          fileName: "德育量化加扣分导入模板",
+          desc: "支持值周教师或班主任按周汇总德育加扣分记录批量导入，系统按量化规则自动算分并同步更新学生一人一档。",
+          columns: cols,
+          templateSamples: refStus.slice(0, 2).map((s, i) => ({
+            no: s.no, name: s.name, ruleName: i ? r0.name : r1.name, count: "1",
+            time: nowStr(), place: i ? "教学楼南门" : "崇德楼 204", by: "值周教师", remark: i ? "早读迟到 5 分钟" : "积极参加志愿服务"
+          })),
+          demoFileName: "第14周_德育量化加扣分汇总表.xlsx",
+          demoRows: () => [
+            { no: refStus[0].no, name: refStus[0].name, ruleName: r1.name, count: "1", time: nowStr(), place: "实训楼 201", by: "值周教师", remark: "主动整理实训工位" },
+            { no: (refStus[1] || refStus[0]).no, name: (refStus[1] || refStus[0]).name, ruleName: r0.name, count: "1", time: nowStr(), place: "教学楼南门", by: "值周教师", remark: "早读迟到登记" },
+            { no: (refStus[2] || refStus[0]).no, name: (refStus[2] || refStus[0]).name, ruleName: r1.name, count: "1", time: nowStr(), place: "田径场", by: "班主任", remark: "升旗仪式纪律优良" },
+            { no: "2099999999", name: "异常行", ruleName: "不存在的量化项", count: "1", time: nowStr(), place: "", by: "值周教师", remark: "" }
+          ],
+          validate(r) {
+            const errs = [];
+            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」不存在`);
+            if (r.ruleName && !findRule(r.ruleName)) errs.push(`量化项目「${r.ruleName}」未匹配到规则`);
+            if (r.count && (isNaN(+r.count) || +r.count < 1)) errs.push("次数须为正整数");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载德育量化导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            let lastRec = null;
+            validRows.forEach(r => {
+              const s = stuOf(r.no), rule = findRule(r.ruleName);
+              if (!s || !rule) return;
+              const cnt = Math.max(1, +r.count || 1);
+              const rec = { id: STORE.seq("DY2026N"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: rule.id, cat: rule.cat, item: rule.name, points: rule.points * cnt, count: cnt, by: r.by || "值周教师", time: r.time || nowStr(), place: r.place || "", remark: r.remark || "", evidence: false, status: "有效", createdBy: ME, createdAt: nowStr() };
+              D.MORAL_RECORDS.unshift(rec);
+              s.moral = Math.max(0, Math.min(100, s.moral + rec.points));
+              lastRec = rec;
+            });
+            STORE.log(ME, "Excel 批量导入德育量化", `${validRows.length} 条（${fileName}）`);
+            if (lastRec) STORE.emit("moral:add", { record: lastRec });
+            refresh();
+            return `已导入 ${validRows.length} 条德育量化记录${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-go]", (e, b) => PC.go(b.dataset.go));
       bindProfile(el);
       bindExport(el, "德育量化记录");

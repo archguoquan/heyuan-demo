@@ -141,19 +141,50 @@
           { title: "原因", render: r => esc(r.reason) }, { title: "登记人", key: "by" }, { title: "登记时间", render: r => `<span class="num">${r.time}</span>` }] }) }
       ]);
       UI.on(el, "click", "[data-import]", () => {
-        const f = [
-          { key: "src", label: "数据来源", type: "select", options: ["正方教务系统（接口）", "Excel 模板"], value: "正方教务系统（接口）" },
-          { key: "term", label: "学期", type: "select", options: [SCHOOL.term] },
-          { key: "mode", label: "导入方式", type: "radio", options: ["增量更新", "整学期覆盖"], value: "增量更新" },
-          { key: "file", label: "课表文件", type: "upload", placeholder: "接口方式可不上传", full: true }
+        const cls0 = scopedClasses()[0] ? scopedClasses()[0].name : CLASSES[0].name;
+        const cols = [
+          { key: "cls", label: "班级", required: true, width: 120, note: "须与系统班级名称一致，如：" + cls0, example: cls0 },
+          { key: "day", label: "星期", required: true, width: 70, note: "周一 / 周二 / 周三 / 周四 / 周五", example: "周一" },
+          { key: "block", label: "节次", required: true, width: 90, note: "第1-2节 / 第3-4节 / 第5-6节 / 第7-8节", example: "第1-2节" },
+          { key: "course", label: "课程名称", required: true, width: 150, note: "对应课程库中的课程名称", example: "数控车削编程与加工" },
+          { key: "teacher", label: "任课教师", required: true, width: 90, note: "授课教师姓名", example: "陈*国" },
+          { key: "room", label: "授课地点", required: true, width: 120, note: "教学楼教室或实训室", example: "数控实训室 201" },
+          { key: "weeks", label: "周次", width: 90, note: "如 1-16周，默认1-18周", example: "1-18周" }
         ];
-        modal({ title: "导入教务课表", width: 720, body: form(f) + `<div class="mt12 muted" style="font-size:12px;">导入时自动校验：教师同一时段冲突、实训室同一时段冲突、班级周课时上限。冲突条目将列入导入报告，不覆盖已登记的调停课。</div>`, footer: [{ text: "取消" }, { text: "开始导入", type: "primary", onClick: m => {
-          const v = readForm(m.body, f); if (!v) return false;
-          const rec = { id: STORE.seq("DR"), time: nowStr(), source: v.src.startsWith("正方") ? "正方教务系统" : "Excel 模板", term: v.term, classes: SCHOOL.classes, lessons: 3296, conflict: 2, by: ME, status: "成功" };
-          IMPORTS.unshift(rec); STORE.log(ME, "导入教务课表", `${rec.source} ${rec.classes} 个班 ${rec.lessons} 条`);
-          STORE.emit("timetable:update", { import: rec });
-          toast(`导入完成：${rec.classes} 个班 ${fmt(rec.lessons)} 条课时，发现冲突 2 处`, "ok"); renderKpi(); tabs.show("imp");
-        } }] });
+        UI.excelImport({
+          title: "Excel 导入教务课表",
+          fileName: "教务课表导入模板",
+          desc: "支持从正方教务导出或按标准模板整理后批量导入课表；自动检测同教师/同场地时间冲突。",
+          columns: cols,
+          templateSamples: [
+            { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
+            { cls: cls0, day: "周二", block: "第3-4节", course: "机械制图", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" }
+          ],
+          demoFileName: `${SCHOOL.term.slice(0, 9)}_全校课表导入.xlsx`,
+          demoRows: () => [
+            { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
+            { cls: cls0, day: "周一", block: "第3-4节", course: "CAD/CAM 应用", teacher: "李*华", room: "信息实训 402", weeks: "1-18周" },
+            { cls: cls0, day: "周二", block: "第1-2节", course: "语文", teacher: PERSONS.headTeacher.name, room: "崇德楼 204", weeks: "1-18周" },
+            { cls: cls0, day: "周三", block: "第5-6节", course: "机械基础", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" },
+            { cls: "26不存在班", day: "周四", block: "第1-2节", course: "数学", teacher: "周*强", room: "崇德楼 201", weeks: "1-18周" }
+          ],
+          validate(r) {
+            const errs = [];
+            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.day && !DAYS.includes(r.day)) errs.push("星期须为周一至周五");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载课表导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            const clsSet = new Set(validRows.map(r => r.cls));
+            const rec = { id: STORE.seq("DR"), time: nowStr(), source: "Excel 模板", term: SCHOOL.term, classes: clsSet.size, lessons: validRows.length, conflict: badCount, by: ME, status: "成功" };
+            IMPORTS.unshift(rec);
+            STORE.log(ME, "Excel 导入教务课表", `${fileName} ${clsSet.size} 个班 ${validRows.length} 条`);
+            STORE.emit("timetable:update", { import: rec });
+            renderKpi(); tabs.show("imp");
+            return `已导入 ${clsSet.size} 个班共 ${validRows.length} 条课时记录`;
+          }
+        });
       });
       UI.on(el, "click", "[data-exp]", () => exp(`${st.cls} 第${st.week}周课表`));
       UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印课表", st.cls); toast("已发送至打印队列", "info"); });
@@ -200,7 +231,7 @@
   PC.page("edu/score", {
     render(el, ctx) {
       const all = () => PC.scopeFilter(sheetData());
-      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "任课教师录入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "支持任课教师在线录入与 Excel 批量导入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入成绩</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
       const renderKpi = () => { const a = all(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "成绩单", value: a.length, unit: "份", icon: "file-list-3-line", foot: SCHOOL.term },
         { label: "录入中", value: a.filter(s => ["draft", "returned"].includes(s.status)).length, unit: "份", icon: "edit-line" },
@@ -223,8 +254,47 @@
               <div class="mt16">${desc([["班级", esc(sh.cls)], ["课程", esc(sh.course)], ["考试类型", sh.exam], ["任课教师", esc(sh.teacher)], ["已录入", `${st.done} / ${sheetStudents(sh).length}`], ["平均分 / 及格率", `${st.avg} / ${st.pass}%`], ["录入截止", sh.deadline], ["状态", tag(SC_ST[sh.status][0], SC_ST[sh.status][1])]], 2)}</div><div class="mt12" data-t></div>`;
             UI.tabs(el2.querySelector("[data-t]"), [
               { key: "s", label: "学生成绩", render: bd => {
-                bd.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="tbl"><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>平时（30%）</th><th>考试（70%）</th><th>总评</th><th>备注</th></tr></thead><tbody>${sheetStudents(sh).map((s, i) => { const tt = total(s); return `<tr><td class="num">${i + 1}</td><td class="num">${s.no}</td><td><span class="ed-link" data-profile="${s.no}">${esc(s.name)}</span></td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="daily" value="${s.daily}">` : `<span class="num">${s.daily}</span>`}</td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="exam" value="${s.exam}" placeholder="未录">` : `<span class="num">${s.exam}</span>`}</td><td class="num ${tt !== "" && tt < 60 ? "ed-fail" : ""}">${tt}</td><td>${tt !== "" && tt < 60 ? tag("补考", "danger") : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+                const renderGrid = () => {
+                  bd.innerHTML = `${editable ? `<div class="row between mb8"><span class="muted" style="font-size:12px;">可直接单元格修改，或下载本班预填名单模板批量导入</span><button class="btn sm" data-sh-imp>${icon("file-excel-2-line")}Excel 导入本班成绩</button></div>` : ""}
+                    <div class="tbl-wrap" style="max-height:480px;"><table class="tbl"><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>平时（30%）</th><th>考试（70%）</th><th>总评</th><th>备注</th></tr></thead><tbody>${sheetStudents(sh).map((s, i) => { const tt = total(s); return `<tr><td class="num">${i + 1}</td><td class="num">${s.no}</td><td><span class="ed-link" data-profile="${s.no}">${esc(s.name)}</span></td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="daily" value="${s.daily}">` : `<span class="num">${s.daily}</span>`}</td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="exam" value="${s.exam}" placeholder="未录">` : `<span class="num">${s.exam}</span>`}</td><td class="num ${tt !== "" && tt < 60 ? "ed-fail" : ""}">${tt}</td><td>${tt !== "" && tt < 60 ? tag("补考", "danger") : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+                };
+                renderGrid();
                 UI.on(bd, "change", ".ed-in", (e, inp) => { const v = inp.value.trim(); const s = sheetStudents(sh)[+inp.dataset.i]; if (v !== "" && (isNaN(+v) || +v < 0 || +v > 100)) { toast("成绩应为 0~100 的数字", "warn"); inp.value = s[inp.dataset.k]; return; } s[inp.dataset.k] = v === "" ? "" : +v; const tt = total(s); const td = inp.closest("tr").children[5]; td.textContent = tt; td.classList.toggle("ed-fail", tt !== "" && tt < 60); });
+                UI.on(bd, "click", "[data-sh-imp]", () => {
+                  const stuList = sheetStudents(sh);
+                  UI.excelImport({
+                    title: `Excel 导入本班成绩 · ${sh.cls} ${sh.course}`,
+                    fileName: `${sh.cls}_${sh.course}_${sh.exam}_成绩导入模板`,
+                    desc: "下载的模板已自动预填本班学号与姓名，填写平时成绩与考试成绩后直接上传即可覆盖写入。",
+                    columns: [
+                      { key: "no", label: "学号", required: true, width: 120, note: "本班学生学号" },
+                      { key: "name", label: "姓名", required: true, width: 90, note: "学生姓名" },
+                      { key: "daily", label: "平时成绩", required: true, width: 90, note: "0-100数字（占30%）", aliases: ["平时", "平时成绩30"] },
+                      { key: "exam", label: "考试成绩", required: true, width: 90, note: "0-100数字（占70%）", aliases: ["考试", "卷面成绩", "期末成绩"] }
+                    ],
+                    templateSamples: stuList.slice(0, 5).map(s => ({ no: s.no, name: s.name, daily: s.daily || 85, exam: s.exam === "" ? 82 : s.exam })),
+                    demoFileName: `${sh.cls}_${sh.course}_成绩单.xlsx`,
+                    demoRows: () => stuList.slice(0, 8).map((s, i) => ({ no: s.no, name: s.name, daily: 78 + (i * 3) % 20, exam: i === 5 ? 108 : (54 + (i * 7) % 42) })),
+                    validate(r) {
+                      const errs = [];
+                      if (r.no && !stuList.some(x => x.no === r.no)) errs.push("该学号不在本班名单中");
+                      if (r.daily !== "" && (isNaN(+r.daily) || +r.daily < 0 || +r.daily > 100)) errs.push("平时成绩须为 0-100");
+                      if (r.exam !== "" && (isNaN(+r.exam) || +r.exam < 0 || +r.exam > 100)) errs.push("考试成绩须为 0-100");
+                      return errs;
+                    },
+                    onTemplateDownload: fn => STORE.log(ME, "下载本班成绩模板", fn),
+                    onCommit(validRows, { fileName }) {
+                      validRows.forEach(r => {
+                        const tStu = stuList.find(x => x.no === r.no);
+                        if (tStu) { tStu.daily = +r.daily; tStu.exam = +r.exam; }
+                      });
+                      sh.logs.push({ time: nowStr(), text: `${ME} 通过 Excel 导入本班成绩 ${validRows.length} 人` });
+                      STORE.log(ME, "Excel 导入本班成绩", `${sh.cls} ${sh.course} ${validRows.length} 人（${fileName}）`);
+                      renderGrid(); reload();
+                      return `已更新 ${sh.cls} ${validRows.length} 名学生的成绩`;
+                    }
+                  });
+                });
               } },
               { key: "d", label: "分数段分布", render: bd => { const t2 = sheetStudents(sh).map(total).filter(x => x !== ""); const seg = [[0, 59], [60, 69], [70, 79], [80, 89], [90, 100]]; bd.innerHTML = chart.bar({ labels: ["<60", "60-69", "70-79", "80-89", "90+"], series: [{ name: "人数", data: seg.map(([a, b]) => t2.filter(x => x >= a && x <= b).length) }], height: 220, unit: " 人" }); } },
               { key: "l", label: "流转记录", render: bd => (bd.innerHTML = timeline(sh.logs)) }
@@ -278,6 +348,86 @@
         { key: "deadline", label: "录入截止", type: "date", required: true, value: "2026-12-18" }
       ];
       UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CLASSES.find(x => x.name === v.cls); const sh = { id: STORE.seq("CJ2026"), cls: v.cls, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); STORE.log(ME, "下发成绩录入任务", `${v.cls} ${v.course}`); toast(`已下发，${v.teacher} 将在教师端收到录入提醒`, "ok"); reload(); } }] }));
+      UI.on(el, "click", "[data-import]", () => {
+        const cls0 = (scopedClasses().find(c => c.name === PERSONS.student.cls) || scopedClasses()[0] || CLASSES[0]);
+        const realStu = STUDENTS.filter(s => s.cls === cls0.name).slice(0, 6);
+        const course0 = (MAJOR[cls0.dept] || PUBLIC)[0];
+        const cols = [
+          { key: "cls", label: "班级", required: true, width: 115, note: "须与系统班级名称一致，如：" + cls0.name, example: cls0.name },
+          { key: "course", label: "课程", required: true, width: 150, note: "课程名称", example: course0 },
+          { key: "exam", label: "考试类型", required: true, width: 100, note: EXAMS.join(" / "), example: "期末考试" },
+          { key: "no", label: "学号", required: true, width: 120, note: "学生学籍学号", example: realStu[0] ? realStu[0].no : PERSONS.student.no },
+          { key: "name", label: "姓名", required: true, width: 85, note: "学生姓名", example: realStu[0] ? realStu[0].name : PERSONS.student.name },
+          { key: "daily", label: "平时成绩", required: true, width: 85, note: "0-100分（占30%）", example: "88" },
+          { key: "examScore", label: "考试成绩", required: true, width: 85, note: "0-100分（占70%）", example: "84", aliases: ["卷面成绩", "期末成绩"] },
+          { key: "teacher", label: "任课教师", width: 90, note: "选填，默认当前操作人", example: PERSONS.headTeacher.name }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入学生成绩",
+          fileName: "学生成绩导入模板",
+          desc: "支持按班级、课程与考试类型批量导入学生平时及考试成绩；自动按 30%+70% 计算总评并生成/更新成绩单，不及格成绩发布后自动转入补考名单。",
+          columns: cols,
+          templateSamples: (realStu.length ? realStu : [PERSONS.student]).slice(0, 2).map((s, i) => ({
+            cls: cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
+            daily: 88 - i * 4, examScore: 84 - i * 5, teacher: PERSONS.headTeacher.name
+          })),
+          demoFileName: `${cls0.name}_${course0}_期末成绩导入表.xlsx`,
+          demoRows: () => {
+            const list = (realStu.length >= 4 ? realStu : STUDENTS.slice(0, 6)).slice(0, 7);
+            return list.map((s, i) => ({
+              cls: cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
+              daily: 76 + (i * 4) % 22,
+              examScore: i === 4 ? "115" : (i === 5 ? "52" : String(68 + (i * 7) % 28)),
+              teacher: PERSONS.headTeacher.name
+            }));
+          },
+          validate(r) {
+            const errs = [];
+            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.exam && !EXAMS.includes(r.exam)) errs.push(`考试类型须为：${EXAMS.join("/")}`);
+            if (r.daily !== "" && (isNaN(+r.daily) || +r.daily < 0 || +r.daily > 100)) errs.push("平时成绩须在 0~100 之间");
+            if (r.examScore !== "" && (isNaN(+r.examScore) || +r.examScore < 0 || +r.examScore > 100)) errs.push("考试成绩须在 0~100 之间");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载学生成绩导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            const groups = new Map();
+            validRows.forEach(r => {
+              const k = `${r.cls}||${r.course}||${r.exam}`;
+              if (!groups.has(k)) groups.set(k, []);
+              groups.get(k).push(r);
+            });
+            let sheetCount = 0;
+            groups.forEach((rows, k) => {
+              const [clsName, course, exam] = k.split("||");
+              const c = CLASSES.find(x => x.name === clsName) || CLASSES[0];
+              let sh = sheetData().find(x => x.cls === clsName && x.course === course && x.exam === exam);
+              if (!sh) {
+                sh = {
+                  id: STORE.seq("CJ2026"), cls: clsName, dept: c.dept, size: Math.max(c.size, rows.length),
+                  course, exam, teacher: rows[0].teacher || ME, deadline: fmtDate(daysAgo(-5)),
+                  status: "review",
+                  students: rows.map(r => ({ no: r.no, name: maskName(r.name), daily: +r.daily, exam: +r.examScore })),
+                  logs: [{ time: nowStr(), text: `${ME} 通过 Excel 批量导入成绩 ${rows.length} 人（${fileName}）`, tone: "ok" }]
+                };
+                sheetData().unshift(sh);
+              } else {
+                const stus = sheetStudents(sh);
+                rows.forEach(r => {
+                  const found = stus.find(x => x.no === r.no);
+                  if (found) { found.daily = +r.daily; found.exam = +r.examScore; }
+                  else stus.unshift({ no: r.no, name: maskName(r.name), daily: +r.daily, exam: +r.examScore });
+                });
+                sh.logs.push({ time: nowStr(), text: `${ME} 通过 Excel 追加导入成绩 ${rows.length} 人`, tone: "ok" });
+              }
+              sheetCount++;
+            });
+            STORE.log(ME, "Excel 批量导入学生成绩", `${sheetCount} 份成绩单 / ${validRows.length} 条（${fileName}）`);
+            reload();
+            return `已导入 ${validRows.length} 条成绩（更新/生成 ${sheetCount} 份成绩单）${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-exp]", () => exp("成绩汇总表"));
     }
   });
@@ -457,7 +607,7 @@
       const scopedCourses = () => PC.scope.level === "dept"
         ? COURSES.filter(c => c.dept === PC.scope.dept || c.dept === "全校公共")
         : COURSES;
-      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护公共基础课、专业核心课与实训实践课程标准、学时学分及教材选用，与课表与成绩模块联动`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护公共基础课、专业核心课与实训实践课程标准、学时学分及教材选用，与课表与成绩模块联动`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedCourses();
         el.querySelector("[data-kpi]").innerHTML = kpis([
@@ -511,6 +661,60 @@
         });
       }
       UI.on(el, "click", "[data-add]", () => openCourse(null));
+      UI.on(el, "click", "[data-import]", () => {
+        const CATS = ["公共基础课", "专业核心课", "专业实训课"];
+        const deptsAll = ["全校公共"].concat(deptOpts);
+        const cols = [
+          { key: "name", label: "课程名称", required: true, width: 160, note: "课程全称，不可重复", example: "智能制造检测技术" },
+          { key: "cat", label: "课程类别", required: true, width: 110, note: CATS.join(" / "), example: "专业核心课" },
+          { key: "dept", label: "归属专业部", required: true, width: 140, note: deptsAll.join(" / "), example: deptOpts[0] },
+          { key: "hours", label: "总学时", required: true, width: 80, note: "正整数，如 64", example: "64" },
+          { key: "credit", label: "学分", required: true, width: 70, note: "数字，如 4", example: "4" },
+          { key: "book", label: "选用教材", width: 180, note: "国家规划教材或校本教材名称", example: "国家规划教材《智能制造检测技术》" },
+          { key: "status", label: "开课状态", width: 85, note: "开课中 / 待排课 / 已停开，默认开课中", example: "开课中" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入课程标准",
+          fileName: "课程标准导入模板",
+          desc: "支持按学期教学计划批量导入公共基础课、专业核心课与实训课程目录。",
+          columns: cols,
+          templateSamples: [
+            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建活页教材《新能源汽车三电实训》", status: "待排课" }
+          ],
+          demoFileName: "2026秋_新增专业课程目录.xlsx",
+          demoRows: () => [
+            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建教材《新能源汽车三电实训》", status: "待排课" },
+            { name: "跨境电商实务", cat: "专业核心课", dept: "商务管理专业部", hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
+            { name: "AI 办公应用基础", cat: "公共基础课", dept: "全校公共", hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
+            { name: "异常课时测试课", cat: "未知分类", dept: deptOpts[0], hours: "-10", credit: "3", book: "", status: "开课中" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.name) {
+              if (COURSES.some(c => c.name === r.name)) errs.push("课程名称已存在");
+              else if (seen.has(r.name)) errs.push("表内课程名称重复");
+              else seen.add(r.name);
+            }
+            if (r.cat && !CATS.includes(r.cat)) errs.push(`类别须为：${CATS.join("/")}`);
+            if (r.dept && !deptsAll.includes(r.dept)) errs.push("归属专业部不在组织目录中");
+            if (r.hours && (isNaN(+r.hours) || +r.hours <= 0)) errs.push("总学时须为正数");
+            if (r.credit && (isNaN(+r.credit) || +r.credit <= 0)) errs.push("学分须为正数");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载课程导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const id = "KC" + pad(COURSES.length + 1);
+              COURSES.unshift({ id, name: r.name, cat: r.cat, dept: r.dept, hours: +r.hours, credit: +r.credit, term: SCHOOL.term, book: r.book || `校本教材《${r.name}》`, status: ["开课中", "待排课", "已停开"].includes(r.status) ? r.status : "开课中" });
+            });
+            STORE.log(ME, "Excel 批量导入课程", `${validRows.length} 门（${fileName}）`);
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 门课程${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-exp]", () => exp("课程标准与开课目录"));
     }
   });
@@ -539,7 +743,7 @@
       const scopedTeachers = () => PC.scope.level === "dept"
         ? TEACHER_ROWS.filter(t => t.dept === PC.scope.dept || t.teachDept === PC.scope.dept)
         : TEACHER_ROWS;
-      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出师资名册</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出师资名册</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedTeachers();
         const dualN = L.filter(t => t.dual).length;
@@ -595,6 +799,63 @@
           STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
           toast("教师档案已录入", "ok"); t.reload(); renderKpi();
         } }] });
+      });
+      UI.on(el, "click", "[data-import]", () => {
+        const TITLES = ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"];
+        const cols = [
+          { key: "no", label: "工号", required: true, width: 100, note: "教职工唯一工号，如 T2026501", example: "T2026501" },
+          { key: "name", label: "姓名", required: true, width: 85, note: "教师真实姓名", example: "林建国" },
+          { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
+          { key: "dept", label: "所属部门", required: true, width: 140, note: "专业部或行政科室名称", example: deptOpts[0] },
+          { key: "title", label: "职称", required: true, width: 120, note: TITLES.join(" / "), example: "高级讲师" },
+          { key: "post", label: "岗位", width: 90, note: "任课教师 / 班主任 / 行政，默认任课教师", example: "任课教师" },
+          { key: "dual", label: "是否双师型", width: 85, note: "是 / 否", example: "是" },
+          { key: "courses", label: "任教课程", required: true, width: 170, note: "多门课程用顿号隔开", example: "数控车削编程与加工、机械制图" },
+          { key: "phone", label: "手机号", width: 115, note: "11位手机号", example: "13829306611" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入教师档案",
+          fileName: "教师名册导入模板",
+          desc: "支持新入职教职工与外聘企业兼职教师批量入库，自动校验证件工号与双师型资格。",
+          columns: cols,
+          templateSamples: [
+            { no: "T2026501", name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T2026502", name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" }
+          ],
+          demoFileName: "2026秋_新入职教师名册.xlsx",
+          demoRows: () => [
+            { no: "T20265" + pad(TEACHER_ROWS.length + 1), name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 2), name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 3), name: "黄俊杰", gender: "男", dept: "电子信息专业部", title: "高级工程师", post: "任课教师", dual: "是", courses: "工业机器人编程、PLC 应用技术", phone: "13829306613" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 4), name: "张校验", gender: "男", dept: deptOpts[0], title: "讲师", post: "任课教师", dual: "否", courses: "数学", phone: "138001" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.no) {
+              if (TEACHER_ROWS.some(x => x.no === r.no)) errs.push("工号已存在");
+              else if (seen.has(r.no)) errs.push("表内工号重复");
+              else seen.add(r.no);
+            }
+            if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载教师导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
+              TEACHER_ROWS.unshift({
+                id: r.no, no: r.no, name: maskName(r.name), gender: r.gender || "男", dept: r.dept,
+                teachDept: deptOpts.includes(r.dept) ? r.dept : deptOpts[0], title: r.title,
+                post: r.post || "任课教师", phone: ph, dual: r.dual === "是" || r.title.includes("高级"),
+                courses: r.courses, cls: "", evalScore: 94.0, weekHours: 14, status: "在岗"
+              });
+            });
+            STORE.log(ME, "Excel 批量导入教师", `${validRows.length} 人（${fileName}）`);
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 名教师档案${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
       });
       UI.on(el, "click", "[data-exp]", () => exp("全校教职工师资名册"));
     }

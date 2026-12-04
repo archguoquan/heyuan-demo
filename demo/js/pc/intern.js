@@ -465,7 +465,7 @@
         { label: "资质临期", value: list().filter(expSoon).length, unit: "家", icon: "file-shield-2-line", tone: list().some(expSoon) ? "warn" : "", foot: "60 日内到期" },
         { label: "存在风险", value: list().filter(c => riskOf(c)).length, unit: "家", icon: "alarm-warning-line", tone: list().some(c => riskOf(c)) ? "danger" : "", foot: "AI 风险未结案" }
       ], 5);
-      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；评级结果用于岗位分配优先级", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
+      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；评级结果用于岗位分配优先级", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
@@ -496,6 +496,69 @@
         onOp: (op, r) => op === "rate" ? rateCompany(r, () => { t.reload(); renderKpi(); }) : PC.go("intern/company-detail", { id: r.id })
       });
       UI.on(el, "click", "[data-new]", () => newCompany(c => { t.reload(); renderKpi(); }));
+      UI.on(el, "click", "[data-import]", () => {
+        const INDS = Object.keys(IND_DEPT);
+        const cols = [
+          { key: "name", label: "企业名称", required: true, width: 190, note: "与营业执照全称一致，不可重复", example: "河源市东江智控科技有限公司" },
+          { key: "credit", label: "统一社会信用代码", required: true, width: 165, note: "18位数字或大写字母", example: "91441600MA5688123X" },
+          { key: "industry", label: "所属行业", required: true, width: 110, note: INDS.join(" / "), example: INDS[0] },
+          { key: "area", label: "所在区域", required: true, width: 100, note: "如 河源高新区 / 源城区 / 江东新区 / 深圳", example: "河源高新区" },
+          { key: "contact", label: "联系人", required: true, width: 85, note: "企业对接联系人姓名", example: "刘经理" },
+          { key: "phone", label: "联系电话", required: true, width: 115, note: "11位手机号", example: "13829307711" },
+          { key: "scale", label: "企业规模", width: 95, note: "50–99 人 / 100–299 人 / 300–999 人 / 1000 人以上", example: "100–299 人" },
+          { key: "rating", label: "初始评级", width: 80, note: "A / B / C / D / 未评级，默认未评级", example: "A" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入合作企业",
+          fileName: "合作企业导入模板",
+          desc: "支持招就科批量导入校企合作单位名录，自动校验企业重名与统一社会信用代码格式。",
+          columns: cols,
+          templateSamples: [
+            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: INDS[0], area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
+            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: INDS[2] || INDS[0], area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" }
+          ],
+          demoFileName: "2026秋_新增校企合作企业名录.xlsx",
+          demoRows: () => [
+            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: INDS[0], area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
+            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: INDS[2] || INDS[0], area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" },
+            { name: "河源万绿湖跨境电商产业园有限公司", credit: "91441600MA5700345P", industry: INDS[3] || INDS[0], area: "江东新区", contact: "周丽华", phone: "13829307713", scale: "300–999 人", rating: "A" },
+            { name: "代码错误测试企业", credit: "91441600", industry: INDS[0], area: "源城区", contact: "王某", phone: "1382930", scale: "50–99 人", rating: "未评级" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.name) {
+              if (companyByName(r.name)) errs.push("企业名称已存在");
+              else if (seen.has(r.name)) errs.push("表内企业名称重复");
+              else seen.add(r.name);
+            }
+            if (r.credit && !/^[0-9A-Z]{18}$/.test(r.credit.toUpperCase())) errs.push("信用代码应为18位");
+            if (r.industry && !IND_DEPT[r.industry]) errs.push(`行业须为：${INDS.join("/")}`);
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载合作企业导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const c = {
+                id: "QY" + String(COMPANIES.length + 1).padStart(3, "0"),
+                name: r.name, industry: r.industry, area: r.area, interns: 0, agreement: 0,
+                rating: ["A", "B", "C", "D", "未评级"].includes(r.rating) ? r.rating : "未评级",
+                risk: 0, contact: maskName(r.contact),
+                phone: r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+                credit: r.credit.toUpperCase(), scale: r.scale || "100–299 人", legal: "",
+                licExpire: "2029-12-31", since: 2026, depts: IND_DEPT[r.industry] || [DEPT_NAMES[0]],
+                mentors: ["待指定"], hist: [], visits: [],
+                logs: [{ time: nowStr(), text: `${ME} 通过 Excel 批量导入企业库` }],
+                insurer: INSURERS[0], policy: "待投保", capital: "—", address: r.area
+              };
+              COMPANIES.unshift(c);
+            });
+            STORE.log(ME, "Excel 批量导入合作企业", `${validRows.length} 家（${fileName}）`, "成功", "联系电话已脱敏");
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 家合作企业${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出企业库", ctx.scope.label); toast(`已导出《合作企业库.xlsx》（${list().length} 家）`, "ok"); });
     }
   });
@@ -1651,7 +1714,7 @@
   PC.page("intern/destination", {
     render(el, ctx) {
       const list = () => PC.scopeFilter(GRADS);
-      el.innerHTML = `${PC.header({ title: "就业去向", desc: "毕业生去向登记与跟踪回访，实时汇入企业留用转正 Offer 与学生 1+X 双选简历同步记录", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
+      el.innerHTML = `${PC.header({ title: "就业去向", desc: "毕业生去向登记、Excel 批量导入与跟踪回访，实时汇入企业留用转正 Offer 与学生电子简历记录", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
         <div data-kpi></div>
         <div class="card" data-tbl></div>`;
       const renderKpi = () => {
@@ -1686,6 +1749,68 @@
       UI.on(el, "click", "[data-new]", () => {
         const f = [{ key: "name", label: "姓名", required: true }, { key: "no", label: "学号", required: true }, { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name.replace(/^24/, "23")) }, { key: "type", label: "去向类型", type: "select", options: DEST_TYPES.map(x => x[0]), required: true }, { key: "unit", label: "单位 / 院校", required: true, full: true }, { key: "match", label: "专业对口", type: "radio", options: ["是", "否"], value: "是" }, { key: "salary", label: "月薪（元）", type: "number" }];
         drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); renderKpi(); } }] });
+      });
+      UI.on(el, "click", "[data-import]", () => {
+        const TYPES = DEST_TYPES.map(x => x[0]);
+        const FOLLOWS = ["已半年回访", "待一年回访", "留用转正已发", "双选跟进中", "失联"];
+        const sampleCls = (G24[0] ? G24[0].name.replace(/^24/, "23") : "23数控1班");
+        const sampleCls2 = (G24[1] ? G24[1].name.replace(/^24/, "23") : "23汽修1班");
+        const cols = [
+          { key: "no", label: "学号", required: true, width: 120, note: "毕业生学籍学号", example: "2023010801" },
+          { key: "name", label: "姓名", required: true, width: 85, note: "毕业生真实姓名（入库脱敏）", example: "张子轩" },
+          { key: "cls", label: "班级", required: true, width: 110, note: "毕业班级名称，如 " + sampleCls, example: sampleCls },
+          { key: "type", label: "去向类型", required: true, width: 115, note: TYPES.join(" / "), example: "直接就业" },
+          { key: "unit", label: "单位或院校", required: true, width: 190, note: "就业企业全称或升学高职院校名称", example: "河源高新区精密智造有限公司", aliases: ["单位 / 院校", "就业单位"] },
+          { key: "match", label: "专业对口", width: 80, note: "是 / 否，默认是", example: "是" },
+          { key: "salary", label: "月薪", width: 80, note: "纯数字（元），升学/待就业可留空", example: "4500", aliases: ["月薪（元）", "起薪"] },
+          { key: "local", label: "本地就业", width: 80, note: "是（河源市内）/ 否（市外）", example: "是" },
+          { key: "follow", label: "回访状态", width: 105, note: FOLLOWS.join(" / "), example: "已半年回访" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入毕业生就业去向",
+          fileName: "毕业生就业去向导入模板",
+          desc: "支持班主任与招就科按届别汇总表批量导入就业去向与回访结果，自动同步至就业统计与毕业生质量年度报告。",
+          columns: cols,
+          templateSamples: [
+            { no: "2023010801", name: "张子轩", cls: sampleCls, type: "直接就业", unit: "河源高新区精密智造有限公司", match: "是", salary: "4600", local: "是", follow: "已半年回访" },
+            { no: "2023030802", name: "李欣怡", cls: sampleCls2, type: TYPES[1] || "升学（高职）", unit: "河源职业技术学院", match: "是", salary: "", local: "是", follow: "已半年回访" }
+          ],
+          demoFileName: "2026届毕业生就业跟踪台账.xlsx",
+          demoRows: () => [
+            { no: "2023010901", name: "张子轩", cls: sampleCls, type: "直接就业", unit: "河源高新区精密智造有限公司", match: "是", salary: "4600", local: "是", follow: "已半年回访" },
+            { no: "2023010902", name: "陈俊杰", cls: sampleCls, type: "直接就业", unit: "农夫山泉广东万绿湖有限公司", match: "是", salary: "4300", local: "是", follow: "待一年回访" },
+            { no: "2023030903", name: "李欣怡", cls: sampleCls2, type: TYPES[1] || "升学（高职）", unit: "河源职业技术学院", match: "是", salary: "", local: "是", follow: "已半年回访" },
+            { no: "2023040904", name: "吴佳琪", cls: sampleCls2, type: "直接就业", unit: "深圳比亚迪精密制造事业部", match: "是", salary: "5800", local: "否", follow: "已半年回访" },
+            { no: "2023010905", name: "林某", cls: sampleCls, type: "其他去向", unit: "测试单位", match: "是", salary: "-500", local: "是", follow: "待一年回访" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.no) {
+              if (seen.has(r.no)) errs.push("表内学号重复");
+              else seen.add(r.no);
+            }
+            if (r.type && !TYPES.includes(r.type)) errs.push(`去向类型须为：${TYPES.join("/")}`);
+            if (r.salary && (isNaN(+r.salary) || +r.salary < 0)) errs.push("月薪须为非负数字");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载就业去向导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const cl = G24.find(c => c.name === r.cls.replace(/^23/, "24")) || CLASSES.find(c => c.name === r.cls);
+              GRADS.unshift({
+                id: "JY" + (2026500 + GRADS.length),
+                no: r.no, name: maskName(r.name), cls: r.cls,
+                dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "数控技术应用",
+                type: r.type, unit: r.unit, match: r.match !== "否",
+                salary: r.salary ? +r.salary : null, local: r.local !== "否",
+                follow: FOLLOWS.includes(r.follow) ? r.follow : "待一年回访", time: TODAY
+              });
+            });
+            STORE.log(ME, "Excel 批量导入就业去向", `${validRows.length} 人（${fileName}）`, "成功", "姓名已脱敏");
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 条毕业生就业去向${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出就业去向", ctx.scope.label, "成功", "身份证号、手机号已脱敏"); toast("已导出《2026 届毕业生去向表.xlsx》", "ok"); });
       bindStore(el, ["offer:retention", "resume:sync"], () => { t.reload(); renderKpi(); });

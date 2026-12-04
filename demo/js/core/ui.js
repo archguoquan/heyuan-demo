@@ -370,5 +370,453 @@
     const s = document.createElement("style"); s.id = "st-" + id; s.setAttribute("data-module-style", id); s.textContent = css; document.head.appendChild(s);
   }
 
-  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style };
+  // ---------- 通用 Excel 导入模板下载 + 离线解析 + 三步导入向导（零依赖） ----------
+  const xmlEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const normHead = s => String(s == null ? "" : s).replace(/[\s*＊()（）:：]/g, "").trim();
+
+  function buildExcelXml({ sheetTitle, columns, rows, includeGuide = true }) {
+    const colXml = columns.map(c => `<Column ss:AutoFitWidth="0" ss:Width="${c.width || 110}"/>`).join("");
+    const banner = `<Row ss:Height="28"><Cell ss:MergeAcross="${Math.max(0, columns.length - 1)}" ss:StyleID="sBanner"><Data ss:Type="String">${xmlEsc(sheetTitle || "河源理工学校智慧校园 · 数据导入模板（请从第 3 行开始填写，标 * 为必填项）")}</Data></Cell></Row>`;
+    const header = `<Row ss:Height="24">${columns.map(c => `<Cell ss:StyleID="${c.required ? "sHeadReq" : "sHead"}"><Data ss:Type="String">${xmlEsc((c.required ? "*" : "") + c.label)}</Data></Cell>`).join("")}</Row>`;
+    const body = (rows || []).map(r => `<Row ss:Height="21">${columns.map(c => {
+      const v = r[c.key] != null ? r[c.key] : (r[c.label] != null ? r[c.label] : "");
+      return `<Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(v)}</Data></Cell>`;
+    }).join("")}</Row>`).join("");
+    const guideSheet = includeGuide ? `
+      <Worksheet ss:Name="填写说明">
+        <Table>
+          <Column ss:Width="64"/><Column ss:Width="130"/><Column ss:Width="80"/><Column ss:Width="260"/><Column ss:Width="160"/>
+          <Row ss:Height="24">
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">列序号</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">字段名称</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">是否必填</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">填写规范与可选字典</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">填写示例</Data></Cell>
+          </Row>
+          ${columns.map((c, idx) => `<Row ss:Height="21">
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">第 ${idx + 1} 列</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(c.label)}</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${c.required ? "必填" : "选填"}</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(c.note || "按标准文本填写")}</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(c.example != null ? c.example : (rows && rows[0] ? (rows[0][c.key] ?? "") : ""))}</Data></Cell>
+          </Row>`).join("")}
+        </Table>
+      </Worksheet>` : "";
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Color="#1E2633"/></Style>
+    <Style ss:ID="sBanner"><Font ss:FontName="Microsoft YaHei" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1B4B8A" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+    <Style ss:ID="sHead"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Bold="1" ss:Color="#0F2E57"/><Interior ss:Color="#EAF1FB" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B9CBE3"/></Borders></Style>
+    <Style ss:ID="sHeadReq"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Bold="1" ss:Color="#B42318"/><Interior ss:Color="#FEF3F2" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#F3B8B2"/></Borders></Style>
+    <Style ss:ID="sCell"><Alignment ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5EAF1"/></Borders></Style>
+  </Styles>
+  <Worksheet ss:Name="导入数据">
+    <Table>${colXml}${banner}${header}${body}</Table>
+  </Worksheet>${guideSheet}
+</Workbook>`;
+  }
+
+  function triggerDownload(content, filename, mime = "application/vnd.ms-excel;charset=utf-8") {
+    const blob = new Blob(["\uFEFF" + content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 400);
+  }
+
+  function downloadExcelTemplate({ fileName, sheetTitle, columns, samples, onDownload }) {
+    const fn = (fileName || "数据导入模板").replace(/\.(xlsx?|csv)$/i, "") + ".xls";
+    const xml = buildExcelXml({
+      sheetTitle: sheetTitle || `河源理工学校智慧校园 · ${fileName || "数据导入模板"}（请从第 3 行起填写，标 * 为必填项）`,
+      columns,
+      rows: samples || []
+    });
+    triggerDownload(xml, fn);
+    onDownload && onDownload(fn);
+    toast(`已下载《${fn}》（含导入示例与填写说明）`, "ok");
+  }
+
+  function parseCsvText(text) {
+    const rows = []; let row = [], cell = "", inQ = false;
+    const s = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inQ) {
+        if (ch === '"' && s[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cell += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ",") { row.push(cell.trim()); cell = ""; }
+        else if (ch === "\n") { row.push(cell.trim()); if (row.some(x => x !== "")) rows.push(row); row = []; cell = ""; }
+        else cell += ch;
+      }
+    }
+    if (cell !== "" || row.length) { row.push(cell.trim()); if (row.some(x => x !== "")) rows.push(row); }
+    return rows;
+  }
+
+  function parseXmlGrid(text) {
+    const doc = new DOMParser().parseFromString(text, "text/xml");
+    const ws = doc.getElementsByTagName("Worksheet")[0] || doc.getElementsByTagNameNS("*", "Worksheet")[0];
+    if (!ws) return null;
+    const rowEls = ws.getElementsByTagName("Row").length ? ws.getElementsByTagName("Row") : ws.getElementsByTagNameNS("*", "Row");
+    const out = [];
+    for (const r of rowEls) {
+      const cells = r.getElementsByTagName("Cell").length ? r.getElementsByTagName("Cell") : r.getElementsByTagNameNS("*", "Cell");
+      const line = []; let colIdx = 0;
+      for (const c of cells) {
+        const idxAttr = c.getAttribute("ss:Index") || c.getAttribute("Index");
+        if (idxAttr) colIdx = Math.max(colIdx, parseInt(idxAttr, 10) - 1);
+        const d = c.getElementsByTagName("Data")[0] || c.getElementsByTagNameNS("*", "Data")[0];
+        line[colIdx++] = d ? d.textContent.trim() : "";
+      }
+      if (line.some(x => x)) out.push(line.map(x => x || ""));
+    }
+    return out;
+  }
+
+  function parseHtmlTableGrid(text) {
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    const trs = doc.querySelectorAll("table tr");
+    if (!trs.length) return null;
+    return Array.from(trs).map(tr => Array.from(tr.querySelectorAll("th,td")).map(td => td.textContent.trim())).filter(r => r.some(Boolean));
+  }
+
+  async function unzipXlsxEntries(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return null;
+    const cdOffset = dv.getUint32(eocd + 16, true), cdCount = dv.getUint16(eocd + 10, true);
+    const entries = {}; let off = cdOffset;
+    const td = new TextDecoder("utf-8");
+    for (let i = 0; i < cdCount && off < u8.length; i++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      const method = dv.getUint16(off + 10, true);
+      const compSize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const cmtLen = dv.getUint16(off + 32, true);
+      const localOff = dv.getUint32(off + 42, true);
+      const name = td.decode(u8.subarray(off + 46, off + 46 + nameLen));
+      off += 46 + nameLen + extraLen + cmtLen;
+      if (name === "xl/sharedStrings.xml" || name === "xl/worksheets/sheet1.xml") {
+        const lhNameLen = dv.getUint16(localOff + 26, true);
+        const lhExtraLen = dv.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + lhNameLen + lhExtraLen;
+        const slice = u8.subarray(dataStart, dataStart + compSize);
+        if (method === 0) entries[name] = td.decode(slice);
+        else if (method === 8 && typeof DecompressionStream !== "undefined") {
+          const ds = new DecompressionStream("deflate-raw");
+          const outBuf = await new Response(new Blob([slice]).stream().pipeThrough(ds)).arrayBuffer();
+          entries[name] = td.decode(outBuf);
+        }
+      }
+    }
+    return entries;
+  }
+
+  function colLettersToIndex(ref) {
+    const m = String(ref || "").match(/^([A-Z]+)/i);
+    if (!m) return -1;
+    let n = 0;
+    for (const ch of m[1].toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  }
+
+  async function parseXlsxGrid(buf) {
+    const entries = await unzipXlsxEntries(buf);
+    if (!entries || !entries["xl/worksheets/sheet1.xml"]) return null;
+    const shared = [];
+    if (entries["xl/sharedStrings.xml"]) {
+      const sdoc = new DOMParser().parseFromString(entries["xl/sharedStrings.xml"], "text/xml");
+      for (const si of sdoc.getElementsByTagName("si")) {
+        shared.push(Array.from(si.getElementsByTagName("t")).map(t => t.textContent).join(""));
+      }
+    }
+    const wdoc = new DOMParser().parseFromString(entries["xl/worksheets/sheet1.xml"], "text/xml");
+    const rows = [];
+    for (const r of wdoc.getElementsByTagName("row")) {
+      const line = [];
+      for (const c of r.getElementsByTagName("c")) {
+        const idx = colLettersToIndex(c.getAttribute("r"));
+        const t = c.getAttribute("t");
+        let val = "";
+        if (t === "s") { const v = c.getElementsByTagName("v")[0]; val = v ? (shared[+v.textContent] || "") : ""; }
+        else if (t === "inlineStr") { val = Array.from(c.getElementsByTagName("t")).map(x => x.textContent).join(""); }
+        else { const v = c.getElementsByTagName("v")[0]; val = v ? v.textContent : ""; }
+        if (idx >= 0) line[idx] = val.trim();
+        else line.push(val.trim());
+      }
+      if (line.some(Boolean)) rows.push(line.map(x => x || ""));
+    }
+    return rows;
+  }
+
+  async function parseSpreadsheetFile(file) {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    // ZIP magic bytes PK\x03\x04 -> real .xlsx
+    if (u8.length > 4 && u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 0x03 && u8[3] === 0x04) {
+      const grid = await parseXlsxGrid(buf);
+      if (grid && grid.length) return grid;
+    }
+    let text = new TextDecoder("utf-8").decode(u8);
+    if (text.includes("\uFFFD")) {
+      try { text = new TextDecoder("gb18030").decode(u8); } catch (_) {}
+    }
+    if (/<Workbook[\s>]/i.test(text) && /<Worksheet[\s>]/i.test(text)) {
+      const grid = parseXmlGrid(text);
+      if (grid && grid.length) return grid;
+    }
+    if (/<table[\s>]/i.test(text)) {
+      const grid = parseHtmlTableGrid(text);
+      if (grid && grid.length) return grid;
+    }
+    return parseCsvText(text);
+  }
+
+  function mapGridToObjects(grid, columns) {
+    if (!grid || !grid.length) return [];
+    const colMap = new Map();
+    columns.forEach(c => {
+      colMap.set(normHead(c.label), c.key);
+      colMap.set(normHead(c.key), c.key);
+      (c.aliases || []).forEach(a => colMap.set(normHead(a), c.key));
+    });
+    let headerIdx = 0, bestScore = -1;
+    for (let i = 0; i < Math.min(5, grid.length); i++) {
+      const score = grid[i].reduce((s, cell) => s + (colMap.has(normHead(cell)) ? 1 : 0), 0);
+      if (score > bestScore) { bestScore = score; headerIdx = i; }
+    }
+    const headers = bestScore > 0 ? grid[headerIdx].map(h => colMap.get(normHead(h)) || null) : columns.map(c => c.key);
+    const startRow = bestScore > 0 ? headerIdx + 1 : 0;
+    const out = [];
+    for (let i = startRow; i < grid.length; i++) {
+      const line = grid[i];
+      if (!line || !line.some(x => String(x || "").trim() !== "")) continue;
+      const obj = {};
+      headers.forEach((k, ci) => { if (k) obj[k] = String(line[ci] == null ? "" : line[ci]).trim(); });
+      if (Object.values(obj).some(v => v !== "")) out.push(obj);
+    }
+    return out;
+  }
+
+  function excelImport(opts) {
+    style("excel-import", `
+      .ex-tpl-box { border: 1px solid var(--line); border-radius: var(--r-pc); background: var(--surface-2); padding: 12px 14px; }
+      .ex-tpl-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      .ex-tpl-hd b { font-size: 13px; color: var(--fg); display: flex; align-items: center; gap: 6px; }
+      .ex-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+      .ex-field { font-size: 12px; padding: 3px 8px; border-radius: 3px; background: #fff; border: 1px solid var(--line); color: var(--fg-2); }
+      .ex-field.req { border-color: #F3B8B2; background: #FFF8F7; color: #9F2017; font-weight: 500; }
+      .ex-field.req i { font-style: normal; color: var(--danger); margin-right: 2px; }
+      .ex-drop { border: 1.5px dashed var(--line); border-radius: var(--r-pc); padding: 24px 16px; text-align: center; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+      .ex-drop:hover, .ex-drop.over { border-color: var(--brand); background: var(--brand-50); }
+      .ex-drop.done { border-style: solid; border-color: var(--ok); background: var(--ok-50); }
+      .ex-drop .ex-ic { font-size: 28px; color: var(--brand); margin-bottom: 6px; }
+      .ex-drop.done .ex-ic { color: var(--ok); }
+      .ex-drop p { margin: 4px 0 0; font-size: 12px; color: var(--fg-3); }
+      .ex-demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px; background: var(--surface-2); border-radius: var(--r-pc); font-size: 12px; color: var(--fg-2); }
+      .ex-sum { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: var(--r-pc); border: 1px solid var(--brand-100); background: var(--brand-50); font-size: 13px; margin-bottom: 10px; }
+      .ex-sum.has-err { border-color: #F7D6B8; background: var(--accent-50); }
+      .ex-pv { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-pc); }
+      .ex-pv .tbl th, .ex-pv .tbl td { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+      .ex-pv tr.ex-bad td { background: var(--danger-50); }
+    `);
+
+    const st = { step: 0, fileName: "", rawRows: [], checked: [], dropErr: true, extra: {} };
+    const cols = opts.columns || [];
+    const pvCols = cols.slice(0, 6);
+
+    function runValidate() {
+      const seen = new Set();
+      st.checked = st.rawRows.map((raw, idx) => {
+        const errs = [];
+        cols.forEach(c => {
+          const val = String(raw[c.key] == null ? "" : raw[c.key]).trim();
+          if (c.required && !val) errs.push(`缺少「${c.label}」`);
+        });
+        if (opts.validate) {
+          const res = opts.validate(raw, { idx, seen, extra: st.extra, all: st.rawRows });
+          if (Array.isArray(res)) res.filter(Boolean).forEach(x => errs.push(x));
+          else if (res) errs.push(res);
+        }
+        return { rowNo: idx + 1, data: raw, errs };
+      });
+    }
+
+    const d = drawer({
+      title: opts.title || "Excel 批量导入",
+      width: 820,
+      body: el => render(el)
+    });
+
+    function render(el) {
+      const stLabels = [
+        { label: "下载模板并上传", state: st.step === 0 ? "cur" : "done" },
+        { label: "自动校验预览", state: st.step === 1 ? "cur" : st.step > 1 ? "done" : "" },
+        { label: "确认批量入库", state: st.step === 2 ? "cur" : "" }
+      ];
+      let body = "";
+      if (st.step === 0) {
+        body = `
+          ${opts.desc ? `<p class="muted" style="font-size:13px;margin:0 0 12px;">${esc(opts.desc)}</p>` : ""}
+          ${opts.extraTop ? `<div class="mb12" data-extra-wrap>${opts.extraTop(st.extra)}</div>` : ""}
+          <div class="ex-tpl-box">
+            <div class="ex-tpl-hd">
+              <b>${icon("file-excel-2-line")}标准导入模板（共 ${cols.length} 个字段，标红 * 为必填）</b>
+              <button class="btn sm" type="button" data-dl-tpl>${icon("download-2-line")}下载导入模板（.xls）</button>
+            </div>
+            <div class="ex-fields">
+              ${cols.map(c => `<span class="ex-field ${c.required ? "req" : ""}" title="${esc(c.note || "")}">${c.required ? "<i>*</i>" : ""}${esc(c.label)}</span>`).join("")}
+            </div>
+          </div>
+          <div class="mt12">
+            <input type="file" accept=".xlsx,.xls,.csv" style="display:none" data-file-in>
+            <div class="ex-drop ${st.fileName ? "done" : ""}" data-drop>
+              <div class="ex-ic">${icon(st.fileName ? "file-excel-2-line" : "upload-2-line")}</div>
+              <div><b>${st.fileName ? `${esc(st.fileName)}（已解析 ${st.rawRows.length} 行数据）` : "点击选择或拖拽 Excel 文件到此区域"}</b></div>
+              <p>${st.fileName ? "点击可重新选择文件，或点击右下角「下一步：校验数据」" : "支持 .xlsx / .xls / .csv 格式，自动识别模板表头与 GBK/UTF-8 编码"}</p>
+            </div>
+          </div>
+          ${opts.demoRows ? `<div class="ex-demo-bar">
+            <span>${icon("information-line")} 演示快捷入口：手头暂无文件时，可直接加载一份内置 Excel 样本走完整校验入库流程</span>
+            <button class="btn sm" type="button" data-load-demo>${icon("file-list-3-line")}加载演示样本</button>
+          </div>` : ""}`;
+      } else if (st.step === 1) {
+        const okRows = st.checked.filter(x => !x.errs.length);
+        const badRows = st.checked.filter(x => x.errs.length);
+        body = `
+          <div class="ex-sum ${badRows.length ? "has-err" : ""}">
+            ${icon(badRows.length ? "error-warning-line" : "checkbox-circle-line")}
+            <span class="grow">文件 <b>${esc(st.fileName)}</b> 共解析 <b>${st.checked.length}</b> 行：校验通过 <b style="color:var(--ok)">${okRows.length}</b> 行，异常 <b style="color:${badRows.length ? "var(--danger)" : "var(--fg-3)"}">${badRows.length}</b> 行</span>
+            ${badRows.length ? `<button class="btn sm" type="button" data-dl-err>${icon("download-2-line")}下载异常修正表</button>` : ""}
+          </div>
+          <div class="ex-pv">
+            <table class="tbl">
+              <thead><tr><th>行号</th>${pvCols.map(c => `<th>${esc(c.label)}</th>`).join("")}<th>校验结果</th></tr></thead>
+              <tbody>${st.checked.map(r => `<tr class="${r.errs.length ? "ex-bad" : ""}">
+                <td class="num">${r.rowNo}</td>
+                ${pvCols.map(c => `<td>${esc(r.data[c.key] || "—")}</td>`).join("")}
+                <td>${r.errs.length ? tag(r.errs.join("；"), "danger") : tag("通过", "ok")}</td>
+              </tr>`).join("")}</tbody>
+            </table>
+          </div>
+          ${badRows.length ? `<label class="chk mt12"><input type="checkbox" data-drop-err ${st.dropErr ? "checked" : ""}>自动剔除 ${badRows.length} 条异常行，其余 ${okRows.length} 条校验通过数据继续导入</label>` : ""}`;
+      } else {
+        const valid = st.checked.filter(x => !x.errs.length);
+        const bad = st.checked.filter(x => x.errs.length);
+        body = `
+          ${desc([
+            ["导入模块", esc(opts.title || "Excel 批量导入")],
+            ["源文件名", esc(st.fileName)],
+            ["待入库记录", `<b class="num" style="color:var(--ok)">${valid.length}</b> 条`],
+            ["已剔除异常", bad.length ? `<span class="num" style="color:var(--danger)">${bad.length} 条</span>` : "0 条"],
+            ["模板字段", `${cols.length} 项（已按字段名自动映射）`],
+            ["写入方式", "增量入库并同步刷新统计与审计日志"]
+          ], 2)}
+          <div class="mt12 muted" style="font-size:12px;">${icon("information-line")} 确认后将立即写入当前模块业务台账，可在系统管理「三员与审计」中追溯本次导入批次。</div>`;
+      }
+
+      const okCount = st.checked.filter(x => !x.errs.length).length;
+      const canCommit = okCount > 0 && (st.dropErr || okCount === st.checked.length);
+      el.innerHTML = `${steps(stLabels)}<div class="mt16">${body}</div>
+        <div class="row between mt16" style="padding-top:12px;border-top:1px solid var(--line-2);">
+          <div>${st.step > 0 ? `<button class="btn" type="button" data-prev>上一步</button>` : `<button class="btn" type="button" data-cancel>取消</button>`}</div>
+          <div class="row" style="gap:8px;">
+            ${st.step === 0 ? `<button class="btn primary" type="button" data-next ${st.rawRows.length ? "" : "disabled"}>下一步：校验数据</button>` : ""}
+            ${st.step === 1 ? `<button class="btn primary" type="button" data-next ${canCommit ? "" : "disabled"}>下一步：确认导入（${okCount} 条）</button>` : ""}
+            ${st.step === 2 ? `<button class="btn primary" type="button" data-commit>${icon("check-line")}确认入库（${okCount} 条）</button>` : ""}
+          </div>
+        </div>`;
+
+      const fileIn = el.querySelector("[data-file-in]");
+      const dropZone = el.querySelector("[data-drop]");
+      if (dropZone && fileIn) {
+        const handleFile = async file => {
+          if (!file) return;
+          try {
+            const grid = await parseSpreadsheetFile(file);
+            const objs = mapGridToObjects(grid, cols);
+            if (!objs.length) { toast("未解析到有效数据行，请先下载标准模板填写后再上传", "warn"); return; }
+            st.fileName = file.name;
+            st.rawRows = objs;
+            if (opts.readExtra) st.extra = opts.readExtra(el);
+            toast(`已解析《${file.name}》共 ${objs.length} 行`, "ok");
+            render(el);
+          } catch (err) {
+            toast("文件解析失败，请使用标准 .xls / .xlsx / .csv 模板", "danger");
+          }
+        };
+        dropZone.onclick = () => fileIn.click();
+        fileIn.onchange = () => handleFile(fileIn.files && fileIn.files[0]);
+        dropZone.ondragover = e => { e.preventDefault(); dropZone.classList.add("over"); };
+        dropZone.ondragleave = () => dropZone.classList.remove("over");
+        dropZone.ondrop = e => { e.preventDefault(); dropZone.classList.remove("over"); handleFile(e.dataTransfer && e.dataTransfer.files[0]); };
+      }
+
+      const dlBtn = el.querySelector("[data-dl-tpl]");
+      if (dlBtn) dlBtn.onclick = () => downloadExcelTemplate({
+        fileName: opts.fileName,
+        sheetTitle: opts.sheetTitle,
+        columns: cols,
+        samples: typeof opts.templateSamples === "function" ? opts.templateSamples() : (opts.templateSamples || []),
+        onDownload: opts.onTemplateDownload
+      });
+
+      const demoBtn = el.querySelector("[data-load-demo]");
+      if (demoBtn) demoBtn.onclick = () => {
+        if (opts.readExtra) st.extra = opts.readExtra(el);
+        st.rawRows = typeof opts.demoRows === "function" ? opts.demoRows(st.extra) : (opts.demoRows || []);
+        st.fileName = opts.demoFileName || ((opts.fileName || "导入样本") + "_演示样本.xlsx");
+        toast(`已加载演示文件《${st.fileName}》（${st.rawRows.length} 行）`, "ok");
+        render(el);
+      };
+
+      const dlErr = el.querySelector("[data-dl-err]");
+      if (dlErr) dlErr.onclick = () => {
+        const bad = st.checked.filter(x => x.errs.length).map(x => ({ ...x.data, __err: x.errs.join("；") }));
+        const errCols = cols.concat([{ key: "__err", label: "异常原因", width: 220 }]);
+        const xml = buildExcelXml({ sheetTitle: `${opts.fileName || "数据"} · 异常行修正清单（修改后可重新上传）`, columns: errCols, rows: bad, includeGuide: false });
+        triggerDownload(xml, `${opts.fileName || "导入"}_异常修正清单.xls`);
+        toast(`已导出 ${bad.length} 条异常修正清单`, "info");
+      };
+
+      const dropChk = el.querySelector("[data-drop-err]");
+      if (dropChk) dropChk.onchange = () => { st.dropErr = dropChk.checked; render(el); };
+
+      const prevBtn = el.querySelector("[data-prev]");
+      if (prevBtn) prevBtn.onclick = () => { st.step--; render(el); };
+      const cancelBtn = el.querySelector("[data-cancel]");
+      if (cancelBtn) cancelBtn.onclick = () => d.close();
+      const nextBtn = el.querySelector("[data-next]");
+      if (nextBtn) nextBtn.onclick = () => {
+        if (st.step === 0) {
+          if (opts.readExtra) st.extra = opts.readExtra(el);
+          runValidate();
+        }
+        st.step++; render(el);
+      };
+      const commitBtn = el.querySelector("[data-commit]");
+      if (commitBtn) commitBtn.onclick = () => {
+        const validRows = st.checked.filter(x => !x.errs.length).map(x => x.data);
+        const badCount = st.checked.length - validRows.length;
+        const msg = opts.onCommit && opts.onCommit(validRows, { fileName: st.fileName, badCount, extra: st.extra });
+        toast(typeof msg === "string" ? msg : `成功导入 ${validRows.length} 条数据${badCount ? `（已跳过 ${badCount} 条异常行）` : ""}`, "ok");
+        d.close();
+      };
+    }
+    return d;
+  }
+
+  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport };
 })();

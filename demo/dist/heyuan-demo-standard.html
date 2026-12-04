@@ -4862,7 +4862,455 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const s = document.createElement("style"); s.id = "st-" + id; s.setAttribute("data-module-style", id); s.textContent = css; document.head.appendChild(s);
   }
 
-  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style };
+  // ---------- 通用 Excel 导入模板下载 + 离线解析 + 三步导入向导（零依赖） ----------
+  const xmlEsc = s => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const normHead = s => String(s == null ? "" : s).replace(/[\s*＊()（）:：]/g, "").trim();
+
+  function buildExcelXml({ sheetTitle, columns, rows, includeGuide = true }) {
+    const colXml = columns.map(c => `<Column ss:AutoFitWidth="0" ss:Width="${c.width || 110}"/>`).join("");
+    const banner = `<Row ss:Height="28"><Cell ss:MergeAcross="${Math.max(0, columns.length - 1)}" ss:StyleID="sBanner"><Data ss:Type="String">${xmlEsc(sheetTitle || "河源理工学校智慧校园 · 数据导入模板（请从第 3 行开始填写，标 * 为必填项）")}</Data></Cell></Row>`;
+    const header = `<Row ss:Height="24">${columns.map(c => `<Cell ss:StyleID="${c.required ? "sHeadReq" : "sHead"}"><Data ss:Type="String">${xmlEsc((c.required ? "*" : "") + c.label)}</Data></Cell>`).join("")}</Row>`;
+    const body = (rows || []).map(r => `<Row ss:Height="21">${columns.map(c => {
+      const v = r[c.key] != null ? r[c.key] : (r[c.label] != null ? r[c.label] : "");
+      return `<Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(v)}</Data></Cell>`;
+    }).join("")}</Row>`).join("");
+    const guideSheet = includeGuide ? `
+      <Worksheet ss:Name="填写说明">
+        <Table>
+          <Column ss:Width="64"/><Column ss:Width="130"/><Column ss:Width="80"/><Column ss:Width="260"/><Column ss:Width="160"/>
+          <Row ss:Height="24">
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">列序号</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">字段名称</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">是否必填</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">填写规范与可选字典</Data></Cell>
+            <Cell ss:StyleID="sHead"><Data ss:Type="String">填写示例</Data></Cell>
+          </Row>
+          ${columns.map((c, idx) => `<Row ss:Height="21">
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">第 ${idx + 1} 列</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(c.label)}</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${c.required ? "必填" : "选填"}</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(c.note || "按标准文本填写")}</Data></Cell>
+            <Cell ss:StyleID="sCell"><Data ss:Type="String">${xmlEsc(c.example != null ? c.example : (rows && rows[0] ? (rows[0][c.key] ?? "") : ""))}</Data></Cell>
+          </Row>`).join("")}
+        </Table>
+      </Worksheet>` : "";
+    return `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Color="#1E2633"/></Style>
+    <Style ss:ID="sBanner"><Font ss:FontName="Microsoft YaHei" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1B4B8A" ss:Pattern="Solid"/><Alignment ss:Vertical="Center"/></Style>
+    <Style ss:ID="sHead"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Bold="1" ss:Color="#0F2E57"/><Interior ss:Color="#EAF1FB" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B9CBE3"/></Borders></Style>
+    <Style ss:ID="sHeadReq"><Font ss:FontName="Microsoft YaHei" ss:Size="10" ss:Bold="1" ss:Color="#B42318"/><Interior ss:Color="#FEF3F2" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#F3B8B2"/></Borders></Style>
+    <Style ss:ID="sCell"><Alignment ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E5EAF1"/></Borders></Style>
+  </Styles>
+  <Worksheet ss:Name="导入数据">
+    <Table>${colXml}${banner}${header}${body}</Table>
+  </Worksheet>${guideSheet}
+</Workbook>`;
+  }
+
+  function triggerDownload(content, filename, mime = "application/vnd.ms-excel;charset=utf-8") {
+    const blob = new Blob(["\uFEFF" + content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename; document.body.appendChild(a); a.click();
+    setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 400);
+  }
+
+  function downloadExcelTemplate({ fileName, sheetTitle, columns, samples, onDownload }) {
+    const fn = (fileName || "数据导入模板").replace(/\.(xlsx?|csv)$/i, "") + ".xls";
+    const xml = buildExcelXml({
+      sheetTitle: sheetTitle || `河源理工学校智慧校园 · ${fileName || "数据导入模板"}（请从第 3 行起填写，标 * 为必填项）`,
+      columns,
+      rows: samples || []
+    });
+    triggerDownload(xml, fn);
+    onDownload && onDownload(fn);
+    toast(`已下载《${fn}》（含导入示例与填写说明）`, "ok");
+  }
+
+  function parseCsvText(text) {
+    const rows = []; let row = [], cell = "", inQ = false;
+    const s = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (inQ) {
+        if (ch === '"' && s[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') inQ = false;
+        else cell += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === ",") { row.push(cell.trim()); cell = ""; }
+        else if (ch === "\n") { row.push(cell.trim()); if (row.some(x => x !== "")) rows.push(row); row = []; cell = ""; }
+        else cell += ch;
+      }
+    }
+    if (cell !== "" || row.length) { row.push(cell.trim()); if (row.some(x => x !== "")) rows.push(row); }
+    return rows;
+  }
+
+  function parseXmlGrid(text) {
+    const doc = new DOMParser().parseFromString(text, "text/xml");
+    const ws = doc.getElementsByTagName("Worksheet")[0] || doc.getElementsByTagNameNS("*", "Worksheet")[0];
+    if (!ws) return null;
+    const rowEls = ws.getElementsByTagName("Row").length ? ws.getElementsByTagName("Row") : ws.getElementsByTagNameNS("*", "Row");
+    const out = [];
+    for (const r of rowEls) {
+      const cells = r.getElementsByTagName("Cell").length ? r.getElementsByTagName("Cell") : r.getElementsByTagNameNS("*", "Cell");
+      const line = []; let colIdx = 0;
+      for (const c of cells) {
+        const idxAttr = c.getAttribute("ss:Index") || c.getAttribute("Index");
+        if (idxAttr) colIdx = Math.max(colIdx, parseInt(idxAttr, 10) - 1);
+        const d = c.getElementsByTagName("Data")[0] || c.getElementsByTagNameNS("*", "Data")[0];
+        line[colIdx++] = d ? d.textContent.trim() : "";
+      }
+      if (line.some(x => x)) out.push(line.map(x => x || ""));
+    }
+    return out;
+  }
+
+  function parseHtmlTableGrid(text) {
+    const doc = new DOMParser().parseFromString(text, "text/html");
+    const trs = doc.querySelectorAll("table tr");
+    if (!trs.length) return null;
+    return Array.from(trs).map(tr => Array.from(tr.querySelectorAll("th,td")).map(td => td.textContent.trim())).filter(r => r.some(Boolean));
+  }
+
+  async function unzipXlsxEntries(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) return null;
+    const cdOffset = dv.getUint32(eocd + 16, true), cdCount = dv.getUint16(eocd + 10, true);
+    const entries = {}; let off = cdOffset;
+    const td = new TextDecoder("utf-8");
+    for (let i = 0; i < cdCount && off < u8.length; i++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      const method = dv.getUint16(off + 10, true);
+      const compSize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const cmtLen = dv.getUint16(off + 32, true);
+      const localOff = dv.getUint32(off + 42, true);
+      const name = td.decode(u8.subarray(off + 46, off + 46 + nameLen));
+      off += 46 + nameLen + extraLen + cmtLen;
+      if (name === "xl/sharedStrings.xml" || name === "xl/worksheets/sheet1.xml") {
+        const lhNameLen = dv.getUint16(localOff + 26, true);
+        const lhExtraLen = dv.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + lhNameLen + lhExtraLen;
+        const slice = u8.subarray(dataStart, dataStart + compSize);
+        if (method === 0) entries[name] = td.decode(slice);
+        else if (method === 8 && typeof DecompressionStream !== "undefined") {
+          const ds = new DecompressionStream("deflate-raw");
+          const outBuf = await new Response(new Blob([slice]).stream().pipeThrough(ds)).arrayBuffer();
+          entries[name] = td.decode(outBuf);
+        }
+      }
+    }
+    return entries;
+  }
+
+  function colLettersToIndex(ref) {
+    const m = String(ref || "").match(/^([A-Z]+)/i);
+    if (!m) return -1;
+    let n = 0;
+    for (const ch of m[1].toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+    return n - 1;
+  }
+
+  async function parseXlsxGrid(buf) {
+    const entries = await unzipXlsxEntries(buf);
+    if (!entries || !entries["xl/worksheets/sheet1.xml"]) return null;
+    const shared = [];
+    if (entries["xl/sharedStrings.xml"]) {
+      const sdoc = new DOMParser().parseFromString(entries["xl/sharedStrings.xml"], "text/xml");
+      for (const si of sdoc.getElementsByTagName("si")) {
+        shared.push(Array.from(si.getElementsByTagName("t")).map(t => t.textContent).join(""));
+      }
+    }
+    const wdoc = new DOMParser().parseFromString(entries["xl/worksheets/sheet1.xml"], "text/xml");
+    const rows = [];
+    for (const r of wdoc.getElementsByTagName("row")) {
+      const line = [];
+      for (const c of r.getElementsByTagName("c")) {
+        const idx = colLettersToIndex(c.getAttribute("r"));
+        const t = c.getAttribute("t");
+        let val = "";
+        if (t === "s") { const v = c.getElementsByTagName("v")[0]; val = v ? (shared[+v.textContent] || "") : ""; }
+        else if (t === "inlineStr") { val = Array.from(c.getElementsByTagName("t")).map(x => x.textContent).join(""); }
+        else { const v = c.getElementsByTagName("v")[0]; val = v ? v.textContent : ""; }
+        if (idx >= 0) line[idx] = val.trim();
+        else line.push(val.trim());
+      }
+      if (line.some(Boolean)) rows.push(line.map(x => x || ""));
+    }
+    return rows;
+  }
+
+  async function parseSpreadsheetFile(file) {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    // ZIP magic bytes PK\x03\x04 -> real .xlsx
+    if (u8.length > 4 && u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 0x03 && u8[3] === 0x04) {
+      const grid = await parseXlsxGrid(buf);
+      if (grid && grid.length) return grid;
+    }
+    let text = new TextDecoder("utf-8").decode(u8);
+    if (text.includes("\uFFFD")) {
+      try { text = new TextDecoder("gb18030").decode(u8); } catch (_) {}
+    }
+    if (/<Workbook[\s>]/i.test(text) && /<Worksheet[\s>]/i.test(text)) {
+      const grid = parseXmlGrid(text);
+      if (grid && grid.length) return grid;
+    }
+    if (/<table[\s>]/i.test(text)) {
+      const grid = parseHtmlTableGrid(text);
+      if (grid && grid.length) return grid;
+    }
+    return parseCsvText(text);
+  }
+
+  function mapGridToObjects(grid, columns) {
+    if (!grid || !grid.length) return [];
+    const colMap = new Map();
+    columns.forEach(c => {
+      colMap.set(normHead(c.label), c.key);
+      colMap.set(normHead(c.key), c.key);
+      (c.aliases || []).forEach(a => colMap.set(normHead(a), c.key));
+    });
+    let headerIdx = 0, bestScore = -1;
+    for (let i = 0; i < Math.min(5, grid.length); i++) {
+      const score = grid[i].reduce((s, cell) => s + (colMap.has(normHead(cell)) ? 1 : 0), 0);
+      if (score > bestScore) { bestScore = score; headerIdx = i; }
+    }
+    const headers = bestScore > 0 ? grid[headerIdx].map(h => colMap.get(normHead(h)) || null) : columns.map(c => c.key);
+    const startRow = bestScore > 0 ? headerIdx + 1 : 0;
+    const out = [];
+    for (let i = startRow; i < grid.length; i++) {
+      const line = grid[i];
+      if (!line || !line.some(x => String(x || "").trim() !== "")) continue;
+      const obj = {};
+      headers.forEach((k, ci) => { if (k) obj[k] = String(line[ci] == null ? "" : line[ci]).trim(); });
+      if (Object.values(obj).some(v => v !== "")) out.push(obj);
+    }
+    return out;
+  }
+
+  function excelImport(opts) {
+    style("excel-import", `
+      .ex-tpl-box { border: 1px solid var(--line); border-radius: var(--r-pc); background: var(--surface-2); padding: 12px 14px; }
+      .ex-tpl-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+      .ex-tpl-hd b { font-size: 13px; color: var(--fg); display: flex; align-items: center; gap: 6px; }
+      .ex-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+      .ex-field { font-size: 12px; padding: 3px 8px; border-radius: 3px; background: #fff; border: 1px solid var(--line); color: var(--fg-2); }
+      .ex-field.req { border-color: #F3B8B2; background: #FFF8F7; color: #9F2017; font-weight: 500; }
+      .ex-field.req i { font-style: normal; color: var(--danger); margin-right: 2px; }
+      .ex-drop { border: 1.5px dashed var(--line); border-radius: var(--r-pc); padding: 24px 16px; text-align: center; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; }
+      .ex-drop:hover, .ex-drop.over { border-color: var(--brand); background: var(--brand-50); }
+      .ex-drop.done { border-style: solid; border-color: var(--ok); background: var(--ok-50); }
+      .ex-drop .ex-ic { font-size: 28px; color: var(--brand); margin-bottom: 6px; }
+      .ex-drop.done .ex-ic { color: var(--ok); }
+      .ex-drop p { margin: 4px 0 0; font-size: 12px; color: var(--fg-3); }
+      .ex-demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; padding: 8px 12px; background: var(--surface-2); border-radius: var(--r-pc); font-size: 12px; color: var(--fg-2); }
+      .ex-sum { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: var(--r-pc); border: 1px solid var(--brand-100); background: var(--brand-50); font-size: 13px; margin-bottom: 10px; }
+      .ex-sum.has-err { border-color: #F7D6B8; background: var(--accent-50); }
+      .ex-pv { max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: var(--r-pc); }
+      .ex-pv .tbl th, .ex-pv .tbl td { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+      .ex-pv tr.ex-bad td { background: var(--danger-50); }
+    `);
+
+    const st = { step: 0, fileName: "", rawRows: [], checked: [], dropErr: true, extra: {} };
+    const cols = opts.columns || [];
+    const pvCols = cols.slice(0, 6);
+
+    function runValidate() {
+      const seen = new Set();
+      st.checked = st.rawRows.map((raw, idx) => {
+        const errs = [];
+        cols.forEach(c => {
+          const val = String(raw[c.key] == null ? "" : raw[c.key]).trim();
+          if (c.required && !val) errs.push(`缺少「${c.label}」`);
+        });
+        if (opts.validate) {
+          const res = opts.validate(raw, { idx, seen, extra: st.extra, all: st.rawRows });
+          if (Array.isArray(res)) res.filter(Boolean).forEach(x => errs.push(x));
+          else if (res) errs.push(res);
+        }
+        return { rowNo: idx + 1, data: raw, errs };
+      });
+    }
+
+    const d = drawer({
+      title: opts.title || "Excel 批量导入",
+      width: 820,
+      body: el => render(el)
+    });
+
+    function render(el) {
+      const stLabels = [
+        { label: "下载模板并上传", state: st.step === 0 ? "cur" : "done" },
+        { label: "自动校验预览", state: st.step === 1 ? "cur" : st.step > 1 ? "done" : "" },
+        { label: "确认批量入库", state: st.step === 2 ? "cur" : "" }
+      ];
+      let body = "";
+      if (st.step === 0) {
+        body = `
+          ${opts.desc ? `<p class="muted" style="font-size:13px;margin:0 0 12px;">${esc(opts.desc)}</p>` : ""}
+          ${opts.extraTop ? `<div class="mb12" data-extra-wrap>${opts.extraTop(st.extra)}</div>` : ""}
+          <div class="ex-tpl-box">
+            <div class="ex-tpl-hd">
+              <b>${icon("file-excel-2-line")}标准导入模板（共 ${cols.length} 个字段，标红 * 为必填）</b>
+              <button class="btn sm" type="button" data-dl-tpl>${icon("download-2-line")}下载导入模板（.xls）</button>
+            </div>
+            <div class="ex-fields">
+              ${cols.map(c => `<span class="ex-field ${c.required ? "req" : ""}" title="${esc(c.note || "")}">${c.required ? "<i>*</i>" : ""}${esc(c.label)}</span>`).join("")}
+            </div>
+          </div>
+          <div class="mt12">
+            <input type="file" accept=".xlsx,.xls,.csv" style="display:none" data-file-in>
+            <div class="ex-drop ${st.fileName ? "done" : ""}" data-drop>
+              <div class="ex-ic">${icon(st.fileName ? "file-excel-2-line" : "upload-2-line")}</div>
+              <div><b>${st.fileName ? `${esc(st.fileName)}（已解析 ${st.rawRows.length} 行数据）` : "点击选择或拖拽 Excel 文件到此区域"}</b></div>
+              <p>${st.fileName ? "点击可重新选择文件，或点击右下角「下一步：校验数据」" : "支持 .xlsx / .xls / .csv 格式，自动识别模板表头与 GBK/UTF-8 编码"}</p>
+            </div>
+          </div>
+          ${opts.demoRows ? `<div class="ex-demo-bar">
+            <span>${icon("information-line")} 演示快捷入口：手头暂无文件时，可直接加载一份内置 Excel 样本走完整校验入库流程</span>
+            <button class="btn sm" type="button" data-load-demo>${icon("file-list-3-line")}加载演示样本</button>
+          </div>` : ""}`;
+      } else if (st.step === 1) {
+        const okRows = st.checked.filter(x => !x.errs.length);
+        const badRows = st.checked.filter(x => x.errs.length);
+        body = `
+          <div class="ex-sum ${badRows.length ? "has-err" : ""}">
+            ${icon(badRows.length ? "error-warning-line" : "checkbox-circle-line")}
+            <span class="grow">文件 <b>${esc(st.fileName)}</b> 共解析 <b>${st.checked.length}</b> 行：校验通过 <b style="color:var(--ok)">${okRows.length}</b> 行，异常 <b style="color:${badRows.length ? "var(--danger)" : "var(--fg-3)"}">${badRows.length}</b> 行</span>
+            ${badRows.length ? `<button class="btn sm" type="button" data-dl-err>${icon("download-2-line")}下载异常修正表</button>` : ""}
+          </div>
+          <div class="ex-pv">
+            <table class="tbl">
+              <thead><tr><th>行号</th>${pvCols.map(c => `<th>${esc(c.label)}</th>`).join("")}<th>校验结果</th></tr></thead>
+              <tbody>${st.checked.map(r => `<tr class="${r.errs.length ? "ex-bad" : ""}">
+                <td class="num">${r.rowNo}</td>
+                ${pvCols.map(c => `<td>${esc(r.data[c.key] || "—")}</td>`).join("")}
+                <td>${r.errs.length ? tag(r.errs.join("；"), "danger") : tag("通过", "ok")}</td>
+              </tr>`).join("")}</tbody>
+            </table>
+          </div>
+          ${badRows.length ? `<label class="chk mt12"><input type="checkbox" data-drop-err ${st.dropErr ? "checked" : ""}>自动剔除 ${badRows.length} 条异常行，其余 ${okRows.length} 条校验通过数据继续导入</label>` : ""}`;
+      } else {
+        const valid = st.checked.filter(x => !x.errs.length);
+        const bad = st.checked.filter(x => x.errs.length);
+        body = `
+          ${desc([
+            ["导入模块", esc(opts.title || "Excel 批量导入")],
+            ["源文件名", esc(st.fileName)],
+            ["待入库记录", `<b class="num" style="color:var(--ok)">${valid.length}</b> 条`],
+            ["已剔除异常", bad.length ? `<span class="num" style="color:var(--danger)">${bad.length} 条</span>` : "0 条"],
+            ["模板字段", `${cols.length} 项（已按字段名自动映射）`],
+            ["写入方式", "增量入库并同步刷新统计与审计日志"]
+          ], 2)}
+          <div class="mt12 muted" style="font-size:12px;">${icon("information-line")} 确认后将立即写入当前模块业务台账，可在系统管理「三员与审计」中追溯本次导入批次。</div>`;
+      }
+
+      const okCount = st.checked.filter(x => !x.errs.length).length;
+      const canCommit = okCount > 0 && (st.dropErr || okCount === st.checked.length);
+      el.innerHTML = `${steps(stLabels)}<div class="mt16">${body}</div>
+        <div class="row between mt16" style="padding-top:12px;border-top:1px solid var(--line-2);">
+          <div>${st.step > 0 ? `<button class="btn" type="button" data-prev>上一步</button>` : `<button class="btn" type="button" data-cancel>取消</button>`}</div>
+          <div class="row" style="gap:8px;">
+            ${st.step === 0 ? `<button class="btn primary" type="button" data-next ${st.rawRows.length ? "" : "disabled"}>下一步：校验数据</button>` : ""}
+            ${st.step === 1 ? `<button class="btn primary" type="button" data-next ${canCommit ? "" : "disabled"}>下一步：确认导入（${okCount} 条）</button>` : ""}
+            ${st.step === 2 ? `<button class="btn primary" type="button" data-commit>${icon("check-line")}确认入库（${okCount} 条）</button>` : ""}
+          </div>
+        </div>`;
+
+      const fileIn = el.querySelector("[data-file-in]");
+      const dropZone = el.querySelector("[data-drop]");
+      if (dropZone && fileIn) {
+        const handleFile = async file => {
+          if (!file) return;
+          try {
+            const grid = await parseSpreadsheetFile(file);
+            const objs = mapGridToObjects(grid, cols);
+            if (!objs.length) { toast("未解析到有效数据行，请先下载标准模板填写后再上传", "warn"); return; }
+            st.fileName = file.name;
+            st.rawRows = objs;
+            if (opts.readExtra) st.extra = opts.readExtra(el);
+            toast(`已解析《${file.name}》共 ${objs.length} 行`, "ok");
+            render(el);
+          } catch (err) {
+            toast("文件解析失败，请使用标准 .xls / .xlsx / .csv 模板", "danger");
+          }
+        };
+        dropZone.onclick = () => fileIn.click();
+        fileIn.onchange = () => handleFile(fileIn.files && fileIn.files[0]);
+        dropZone.ondragover = e => { e.preventDefault(); dropZone.classList.add("over"); };
+        dropZone.ondragleave = () => dropZone.classList.remove("over");
+        dropZone.ondrop = e => { e.preventDefault(); dropZone.classList.remove("over"); handleFile(e.dataTransfer && e.dataTransfer.files[0]); };
+      }
+
+      const dlBtn = el.querySelector("[data-dl-tpl]");
+      if (dlBtn) dlBtn.onclick = () => downloadExcelTemplate({
+        fileName: opts.fileName,
+        sheetTitle: opts.sheetTitle,
+        columns: cols,
+        samples: typeof opts.templateSamples === "function" ? opts.templateSamples() : (opts.templateSamples || []),
+        onDownload: opts.onTemplateDownload
+      });
+
+      const demoBtn = el.querySelector("[data-load-demo]");
+      if (demoBtn) demoBtn.onclick = () => {
+        if (opts.readExtra) st.extra = opts.readExtra(el);
+        st.rawRows = typeof opts.demoRows === "function" ? opts.demoRows(st.extra) : (opts.demoRows || []);
+        st.fileName = opts.demoFileName || ((opts.fileName || "导入样本") + "_演示样本.xlsx");
+        toast(`已加载演示文件《${st.fileName}》（${st.rawRows.length} 行）`, "ok");
+        render(el);
+      };
+
+      const dlErr = el.querySelector("[data-dl-err]");
+      if (dlErr) dlErr.onclick = () => {
+        const bad = st.checked.filter(x => x.errs.length).map(x => ({ ...x.data, __err: x.errs.join("；") }));
+        const errCols = cols.concat([{ key: "__err", label: "异常原因", width: 220 }]);
+        const xml = buildExcelXml({ sheetTitle: `${opts.fileName || "数据"} · 异常行修正清单（修改后可重新上传）`, columns: errCols, rows: bad, includeGuide: false });
+        triggerDownload(xml, `${opts.fileName || "导入"}_异常修正清单.xls`);
+        toast(`已导出 ${bad.length} 条异常修正清单`, "info");
+      };
+
+      const dropChk = el.querySelector("[data-drop-err]");
+      if (dropChk) dropChk.onchange = () => { st.dropErr = dropChk.checked; render(el); };
+
+      const prevBtn = el.querySelector("[data-prev]");
+      if (prevBtn) prevBtn.onclick = () => { st.step--; render(el); };
+      const cancelBtn = el.querySelector("[data-cancel]");
+      if (cancelBtn) cancelBtn.onclick = () => d.close();
+      const nextBtn = el.querySelector("[data-next]");
+      if (nextBtn) nextBtn.onclick = () => {
+        if (st.step === 0) {
+          if (opts.readExtra) st.extra = opts.readExtra(el);
+          runValidate();
+        }
+        st.step++; render(el);
+      };
+      const commitBtn = el.querySelector("[data-commit]");
+      if (commitBtn) commitBtn.onclick = () => {
+        const validRows = st.checked.filter(x => !x.errs.length).map(x => x.data);
+        const badCount = st.checked.length - validRows.length;
+        const msg = opts.onCommit && opts.onCommit(validRows, { fileName: st.fileName, badCount, extra: st.extra });
+        toast(typeof msg === "string" ? msg : `成功导入 ${validRows.length} 条数据${badCount ? `（已跳过 ${badCount} 条异常行）` : ""}`, "ok");
+        d.close();
+      };
+    }
+    return d;
+  }
+
+  window.UI = { $, $$, esc, icon, emblem, on, toast, drawer, modal, confirm, tag, ext, dot, kpis, steps, timeline, desc, progress, card, empty, tabs, table, ops, form, readForm, chart, style, downloadExcelTemplate, excelImport };
 })();
 
 </script>
@@ -8932,7 +9380,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const all = () => PC.scopeFilter(STUDENTS);
       const grades = ["2026级", "2025级", "2024级"];
       el.innerHTML = `
-        ${PC.header({ title: "学籍档案", desc: `数据来源：中职学籍系统同步（每日 02:00），在校生口径 ${fmt(SCHOOL.students)} 人；列表为演示样本，点击任一学生打开一人一档`, actions: `<button class="btn" data-import>${icon("file-upload-line")}导入</button>${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增学生</button>` })}
+        ${PC.header({ title: "学籍档案", desc: `数据来源：中职学籍系统同步（每日 02:00），在校生口径 ${fmt(SCHOOL.students)} 人；列表为演示样本，点击任一学生打开一人一档`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button>${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增学生</button>` })}
         <div data-kpi></div>
         <div class="card" data-tbl></div>`;
       const renderKpi = () => {
@@ -9008,32 +9456,95 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     } }] });
   }
   function openImport(onDone) {
-    const rng = makeRng(2026120);
     const pool = CLASSES.filter(c => c.grade === "2026级");
-    const rows = Array.from({ length: 12 }, (_, i) => { const c = rng.pick(pool); const full = genName(rng); return { i: i + 1, no: `2026${String(DEPTS.findIndex(d => d.name === c.dept) + 1).padStart(2, "0")}${String(8800 + i)}`, full, name: maskName(full), cls: c.name, c, gender: rng.chance(0.55) ? "男" : "女", err: i === 4 ? "身份证号校验位错误" : i === 9 ? "班级「26数控3班」不存在" : "" }; });
-    let checked = false;
-    const m = modal({ title: "批量导入学生", width: 720, body: `
-      ${steps([{ label: "下载模板", state: "done" }, { label: "上传文件", state: "cur" }, { label: "数据校验" }, { label: "确认导入" }])}
-      <div class="mt16 row" style="gap:12px;"><button class="btn" data-tpl>${icon("file-excel-2-line")}下载导入模板</button><span class="muted" style="font-size:12px;">字段：学号、姓名、性别、身份证号、班级、宿舍、监护人、监护人电话</span></div>
-      <div class="mt12"><div class="upload-box" data-up>${icon("upload-2-line")} 点击选择文件（.xlsx，单次不超过 2,000 行）</div></div>
-      <div data-result class="mt12"></div>`,
-      footer: [{ text: "取消" }, { text: "校验数据", type: "primary", onClick: mm => {
-        if (!checked) {
-          if (!mm.body.querySelector("[data-up]").dataset.done) { toast("请先选择文件", "warn"); return false; }
-          checked = true;
-          mm.body.querySelector(".steps").outerHTML = steps([{ label: "下载模板", state: "done" }, { label: "上传文件", state: "done" }, { label: "数据校验", state: "done" }, { label: "确认导入", state: "cur" }]);
-          mm.body.querySelector("[data-result]").innerHTML = `<div class="stu-note">${icon("information-line")}<span>共 <b>${rows.length}</b> 行，校验通过 <b>${rows.filter(r => !r.err).length}</b> 行，失败 <b style="color:var(--danger)">${rows.filter(r => r.err).length}</b> 行（失败行不导入，可下载错误报告修改后重新导入）</span></div>
-            <div style="max-height:240px;overflow:auto;margin-top:8px;"><table class="stu-mini"><thead><tr><th>行</th><th>学号</th><th>姓名</th><th>班级</th><th>校验结果</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.err ? "bad" : ""}"><td class="num">${r.i}</td><td class="num">${r.no}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${r.err ? `<span style="color:var(--danger)">${esc(r.err)}</span>` : tag("通过", "ok")}</td></tr>`).join("")}</tbody></table></div>`;
-          mm.el.querySelector('[data-fi="1"]').textContent = `确认导入 ${rows.filter(r => !r.err).length} 人`;
-          return false;
+    const sampleCls = (pool[0] || CLASSES[0]).name;
+    const sampleCls2 = (pool[1] || CLASSES[1] || CLASSES[0]).name;
+    const cols = [
+      { key: "no", label: "学号", required: true, width: 120, note: "8-12位学籍学号，系统内唯一不可重复", example: "2026018801" },
+      { key: "fullName", label: "姓名", required: true, width: 90, note: "学生真实姓名，入库后前端按脱敏策略展示", example: "林嘉豪", aliases: ["学生姓名"] },
+      { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
+      { key: "cls", label: "班级", required: true, width: 120, note: "须与系统内班级名称完全一致，如：" + sampleCls, example: sampleCls },
+      { key: "dorm", label: "宿舍", width: 100, note: "填楼栋房号（如 5栋402）或“走读”", example: "5栋402" },
+      { key: "status", label: "学籍状态", width: 90, note: "在校 / 在岗实习 / 休学 / 保留学籍，默认在校", example: "在校" },
+      { key: "origin", label: "生源地", width: 90, note: "源城区/东源县/龙川县/紫金县/和平县/连平县/江东新区/市直", example: "源城区" },
+      { key: "phone", label: "联系电话", width: 115, note: "11位手机号（选填）", example: "13800138801" },
+      { key: "idcard", label: "身份证号", width: 165, note: "18位身份证号，SM4加密存储", example: "441602201008152316" },
+      { key: "parent", label: "监护人姓名", width: 95, note: "填写后自动初始化家长绑定记录", example: "林志强", aliases: ["监护人"] },
+      { key: "parentPhone", label: "监护人电话", width: 115, note: "11位手机号，用于家长绑定验证", example: "13900139901", aliases: ["家长电话"] }
+    ];
+    UI.excelImport({
+      title: "批量导入学生（Excel）",
+      fileName: "学籍档案_学生导入模板",
+      desc: "下载标准学生导入模板并按规范填写后上传，系统自动校验学号唯一性、班级归属与证件格式，入库后同步初始化一卡通与家长绑定信息。",
+      columns: cols,
+      templateSamples: [
+        { no: "2026018801", fullName: "林嘉豪", gender: "男", cls: sampleCls, dorm: "5栋402", status: "在校", origin: "源城区", phone: "13800138801", idcard: "441602201008152316", parent: "林志强", parentPhone: "13900139901" },
+        { no: "2026018802", fullName: "陈思琪", gender: "女", cls: sampleCls2, dorm: "3栋218", status: "在校", origin: "东源县", phone: "13800138802", idcard: "44162520101106452X", parent: "陈丽华", parentPhone: "13900139902" }
+      ],
+      demoFileName: "2026级新生插班生学籍名单.xlsx",
+      demoRows: () => {
+        const rng = makeRng(2026120 + STUDENTS.length);
+        const list = Array.from({ length: 8 }, (_, i) => {
+          const c = rng.pick(pool.length ? pool : CLASSES);
+          const full = genName(rng);
+          const no = `2026${String(DEPTS.findIndex(d => d.name === c.dept) + 1).padStart(2, "0")}${String(8900 + STUDENTS.length + i).slice(-4)}`;
+          return {
+            no, fullName: full, gender: rng.chance(0.55) ? "男" : "女",
+            cls: i === 6 ? "26数控99班" : c.name,
+            dorm: rng.chance(0.8) ? `${rng.int(1, 6)}栋${rng.int(101, 520)}` : "走读",
+            status: "在校", origin: rng.pick(["源城区", "东源县", "龙川县", "紫金县"]),
+            phone: `138${String(10000000 + rng.int(0, 89999999))}`,
+            idcard: i === 3 ? "441602201099" : `44160220100${rng.int(1, 9)}${pad(rng.int(1, 28))}${rng.int(1000, 9999)}`,
+            parent: full[0] + rng.pick(["志强", "丽华", "建国", "秀英"]),
+            parentPhone: `139${String(10000000 + rng.int(0, 89999999))}`
+          };
+        });
+        return list;
+      },
+      validate(r, { seen }) {
+        const errs = [];
+        if (r.no) {
+          if (stuOf(r.no)) errs.push("学号已存在");
+          else if (seen.has(r.no)) errs.push("表格内学号重复");
+          else seen.add(r.no);
         }
-        const ok = rows.filter(r => !r.err && !stuOf(r.no));
-        ok.forEach(r => STUDENTS.unshift({ no: r.no, fullName: r.full, name: r.name, gender: r.gender, dept: r.c.dept, deptShort: r.c.deptShort, cls: r.c.name, major: r.c.major, grade: r.c.grade, dorm: "走读", moral: 100, parentBound: false, card: "未激活", status: "在校", phone: "", origin: "源城区", psych: "正常" }));
-        STORE.log(ME, "批量导入学生", `${ok.length} 人（2026级插班生名单.xlsx）`, "成功", "身份证号脱敏存储");
-        STORE.emit("stu:update", {}); toast(`已导入 ${ok.length} 人，失败 ${rows.length - ok.length} 行`, "ok"); onDone && onDone();
-      } }] });
-    UI.on(m.el, "click", "[data-tpl]", () => toast("已下载《学生信息导入模板.xlsx》", "ok"));
-    UI.on(m.el, "click", "[data-up]", (e, u) => setTimeout(() => { u.innerHTML = `${icon("file-excel-2-line")} 2026级插班生名单.xlsx（12 行） <span class="tag ok" style="margin-left:6px;">已选择</span>`; }, 0));
+        if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+        if (r.cls && !clsOf(r.cls)) errs.push(`班级「${r.cls}」不存在`);
+        if (r.idcard && !/^\d{17}[\dXx]$/.test(r.idcard)) errs.push("身份证号格式应为18位");
+        if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("学生手机号须为11位");
+        if (r.parentPhone && !/^1\d{10}$/.test(r.parentPhone)) errs.push("监护人电话须为11位");
+        return errs;
+      },
+      onTemplateDownload: fn => STORE.log(ME, "下载学生导入模板", fn),
+      onCommit(validRows, { fileName, badCount }) {
+        validRows.forEach(r => {
+          const c = clsOf(r.cls) || CLASSES[0];
+          const maskedPhone = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "";
+          const hasParent = !!(r.parent && r.parentPhone);
+          const stu = {
+            no: r.no, fullName: r.fullName, name: maskName(r.fullName), gender: r.gender || "男",
+            dept: c.dept, deptShort: c.deptShort, cls: c.name, major: c.major, grade: c.grade,
+            dorm: r.dorm || "走读", moral: 100, parentBound: hasParent, card: "未激活",
+            status: ["在校", "在岗实习", "休学", "保留学籍"].includes(r.status) ? r.status : "在校",
+            phone: maskedPhone, origin: r.origin || "源城区", psych: "正常"
+          };
+          STUDENTS.unshift(stu);
+          if (hasParent) {
+            BIND[r.no] = {
+              no: r.no, sname: stu.name, cls: stu.cls, dept: stu.dept,
+              parent: maskName(r.parent), rel: "父亲",
+              phone: r.parentPhone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+              status: "已绑定", at: fmtDate(DATA.TODAY), way: "Excel 批量导入", second: "",
+              logs: [{ time: nowStr(), text: `${ME} 随学籍批量导入初始化绑定` }]
+            };
+          }
+        });
+        STORE.log(ME, "Excel 批量导入学生", `${validRows.length} 人（${fileName}）`, "成功", "身份证号、手机号已脱敏存储");
+        STORE.emit("stu:update", {});
+        onDone && onDone();
+        return `已成功导入 ${validRows.length} 名学生${badCount ? `，跳过 ${badCount} 条异常行` : ""}`;
+      }
+    });
   }
 
   /* ---------------- 一人一档 ---------------- */
@@ -9339,7 +9850,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   PC.page("stu/parent", {
     render(el) {
       const all = () => PC.scopeFilter(STUDENTS).map(bindOf).map(b => { const s = stuOf(b.no); if (s) { b.sname = s.name; b.cls = s.cls; b.dept = s.dept; } return b; });
-      el.innerHTML = `${PC.header({ title: "家长绑定", desc: "家长通过微信公众号或小程序绑定学生，绑定后可确认假条、查看考勤德育与成绩；一名学生最多绑定 3 位监护人", actions: `${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增绑定</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "家长绑定", desc: "家长通过微信公众号或小程序绑定学生，支持按标准 Excel 模板批量导入家长联系方式；一名学生最多绑定 3 位监护人", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button>${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增绑定</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = all(), c = s => R.filter(b => b.status === s).length; el.querySelector("[data-kpi]").innerHTML = kpis([{ label: "绑定率", value: R.length ? (c("已绑定") / R.length * 100).toFixed(1) : "0", unit: "%", icon: "parent-line" }, { label: "已绑定", value: c("已绑定"), icon: "checkbox-circle-line" }, { label: "待审核", value: c("待审核"), icon: "time-line", tone: c("待审核") ? "warn" : "" }, { label: "未绑定", value: c("未绑定") + c("已邀请"), icon: "error-warning-line", foot: `已邀请 ${c("已邀请")}` }], 4); };
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
@@ -9361,6 +9872,66 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-add]", () => {
         const f = [{ key: "no", label: "学生", type: "select", required: true, placeholder: "请选择", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.cls}` })) }, { key: "name", label: "监护人姓名", type: "input", required: true }, { key: "rel", label: "关系", type: "select", options: ["父亲", "母亲", "祖父", "祖母", "其他监护人"] }, { key: "phone", label: "手机号", type: "input", required: true }];
         drawer({ title: "新增家长绑定", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存并发送验证短信", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (!/^1\d{10}$/.test(v.phone)) { toast("请输入 11 位手机号", "warn"); return false; } const s = stuOf(v.no); const b = bindOf(s); const ph = v.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"); if (b.status === "已绑定") b.second = `${v.rel} · ${ph}`; else Object.assign(b, { parent: maskName(v.name), rel: v.rel, phone: ph, status: "待审核" }); b.logs.push({ time: nowStr(), text: `${ME} 新增监护人 ${esc(maskName(v.name))}（${v.rel}）` }); STORE.log(ME, "新增家长绑定", `${s.name} ${v.rel}`, "成功", "手机号脱敏存储"); toast("已保存，家长完成短信验证后生效", "ok"); t.reload(); renderKpi(); } }] });
+      });
+      UI.on(el, "click", "[data-import]", () => {
+        const unb = PC.scopeFilter(STUDENTS).filter(s => !s.parentBound);
+        const refList = (unb.length >= 2 ? unb : PC.scopeFilter(STUDENTS)).slice(0, 6);
+        const RELS = ["父亲", "母亲", "祖父", "祖母", "其他监护人"];
+        const cols = [
+          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refList[0] ? refList[0].no : "2024010315" },
+          { key: "sname", label: "学生姓名", width: 90, note: "用于人工核对（系统以学号匹配）", example: refList[0] ? refList[0].name : "黄*明" },
+          { key: "parent", label: "监护人姓名", required: true, width: 100, note: "填写真实姓名，入库后按脱敏策略展示", example: "黄志强" },
+          { key: "rel", label: "与学生关系", required: true, width: 95, note: "父亲 / 母亲 / 祖父 / 祖母 / 其他监护人", example: "父亲", aliases: ["关系"] },
+          { key: "phone", label: "监护人手机号", required: true, width: 125, note: "11位有效手机号，用于微信绑定及假条通知", example: "13829301122", aliases: ["手机号", "联系电话"] },
+          { key: "mode", label: "导入方式", width: 100, note: "直接生效 / 待审核，默认直接生效", example: "直接生效" }
+        ];
+        UI.excelImport({
+          title: "批量导入家长绑定（Excel）",
+          fileName: "家长绑定导入模板",
+          desc: "支持按班主任收集的家校联系表批量导入家长手机号；系统按学号匹配学籍库，导入后自动更新家长绑定率。",
+          columns: cols,
+          templateSamples: refList.slice(0, 2).map((s, i) => ({
+            no: s.no, sname: s.name, parent: (s.name[0] || "张") + (i ? "丽芳" : "建华"),
+            rel: i ? "母亲" : "父亲", phone: `1382930${1122 + i * 11}`, mode: "直接生效"
+          })),
+          demoFileName: "2026秋_家长联系方式绑定汇总表.xlsx",
+          demoRows: () => refList.map((s, i) => ({
+            no: i === refList.length - 1 ? "2099999999" : s.no,
+            sname: s.name,
+            parent: (s.name[0] || "李") + ["志强", "秀兰", "伟明", "桂英", "建国", "玉梅"][i % 6],
+            rel: RELS[i % 2],
+            phone: i === 2 ? "1382930" : `1382930${2100 + i * 17}`,
+            mode: i % 3 === 1 ? "待审核" : "直接生效"
+          })),
+          validate(r) {
+            const errs = [];
+            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」在学籍库中不存在`);
+            if (r.rel && !RELS.includes(r.rel)) errs.push("关系须为父亲/母亲/祖父/祖母/其他监护人");
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载家长绑定导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const s = stuOf(r.no); if (!s) return;
+              const b = bindOf(s);
+              const ph = r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+              const pName = maskName(r.parent);
+              const active = r.mode !== "待审核";
+              if (b.status === "已绑定" && b.parent !== pName) {
+                b.second = `${r.rel} · ${ph}`;
+              } else {
+                Object.assign(b, { parent: pName, rel: r.rel, phone: ph, status: active ? "已绑定" : "待审核", at: active ? fmtDate(DATA.TODAY) : "", way: "Excel 批量导入" });
+                if (active) s.parentBound = true;
+              }
+              b.logs.push({ time: nowStr(), text: `${ME} 通过 Excel 批量导入绑定 ${esc(pName)}（${r.rel}）` });
+            });
+            STORE.log(ME, "Excel 批量导入家长绑定", `${validRows.length} 条（${fileName}）`, "成功", "手机号已脱敏存储");
+            STORE.emit("stu:update", {});
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 条家长绑定记录${badCount ? `，跳过 ${badCount} 条异常行` : ""}`;
+          }
+        });
       });
       bindExport(el, "家长绑定名单", "手机号已脱敏");
     }
@@ -9971,7 +10542,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     render(el, ctx) {
       const all = () => PC.scopeFilter(D.MORAL_RECORDS).slice().sort((a, b) => b.time.localeCompare(a.time));
       el.innerHTML = `
-        ${PC.header({ title: "德育量化 · 加分扣分", desc: `按《学生德育量化考核细则》录入，个人分值实时计入一人一档，并按系数 ${CIVIL.k} 折算进文明班 12 维评分`, actions: `<button class="btn" data-go="xg/moral-rule">${icon("list-settings-line")}量化规则</button>${btnExp}<button class="btn primary" data-new>${icon("add-line")}新增记录</button>` })}
+        ${PC.header({ title: "德育量化 · 加分扣分", desc: `按《学生德育量化考核细则》录入或 Excel 批量导入，个人分值实时计入一人一档并更新学期德育统计`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-go="xg/moral-rule">${icon("list-settings-line")}量化规则</button>${btnExp}<button class="btn primary" data-new>${icon("add-line")}新增记录</button>` })}
         <div data-notice></div>
         <div data-kpi></div>
         <div class="card" data-tbl></div>`;
@@ -10019,6 +10590,62 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       listen(el, "moral:add moral:update", (p, ev) => { refresh(); if (ev === "moral:add" && p && p.record) showNote(p.record); });
       const openNew = (preset = {}) => openMoralForm(preset);
       UI.on(el, "click", "[data-new]", () => openNew());
+      UI.on(el, "click", "[data-import]", () => {
+        const refStus = PC.scopeFilter(STUDENTS).slice(0, 5);
+        const r0 = D.MORAL_RULES[0], r1 = D.MORAL_RULES.find(x => x.points > 0) || D.MORAL_RULES[1] || r0;
+        const cols = [
+          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refStus[0] ? refStus[0].no : "2024010315" },
+          { key: "name", label: "学生姓名", width: 85, note: "用于人工核对（系统以学号匹配）", example: refStus[0] ? refStus[0].name : "黄*明", aliases: ["姓名"] },
+          { key: "ruleName", label: "量化项目", required: true, width: 160, note: "填写量化规则中的项目名称或编号，如：" + r0.name, example: r1.name, aliases: ["项目名称", "规则编号"] },
+          { key: "count", label: "次数", width: 64, note: "正整数，默认 1", example: "1" },
+          { key: "time", label: "发生时间", width: 130, note: "YYYY-MM-DD HH:mm，默认当前时间", example: nowStr() },
+          { key: "place", label: "发生地点", width: 120, note: "如 崇德楼 / 实训中心 / 宿舍楼", example: "崇德楼 204" },
+          { key: "by", label: "记录人", width: 90, note: "学生科 / 值周教师 / 班主任 / 任课教师", example: "值周教师" },
+          { key: "remark", label: "情况说明", width: 180, note: "选填，同步推送班主任与家长", example: "值周检查表现突出" }
+        ];
+        const findRule = v => D.MORAL_RULES.find(x => x.id === v || x.name === v);
+        UI.excelImport({
+          title: "Excel 批量导入德育量化记录",
+          fileName: "德育量化加扣分导入模板",
+          desc: "支持值周教师或班主任按周汇总德育加扣分记录批量导入，系统按量化规则自动算分并同步更新学生一人一档。",
+          columns: cols,
+          templateSamples: refStus.slice(0, 2).map((s, i) => ({
+            no: s.no, name: s.name, ruleName: i ? r0.name : r1.name, count: "1",
+            time: nowStr(), place: i ? "教学楼南门" : "崇德楼 204", by: "值周教师", remark: i ? "早读迟到 5 分钟" : "积极参加志愿服务"
+          })),
+          demoFileName: "第14周_德育量化加扣分汇总表.xlsx",
+          demoRows: () => [
+            { no: refStus[0].no, name: refStus[0].name, ruleName: r1.name, count: "1", time: nowStr(), place: "实训楼 201", by: "值周教师", remark: "主动整理实训工位" },
+            { no: (refStus[1] || refStus[0]).no, name: (refStus[1] || refStus[0]).name, ruleName: r0.name, count: "1", time: nowStr(), place: "教学楼南门", by: "值周教师", remark: "早读迟到登记" },
+            { no: (refStus[2] || refStus[0]).no, name: (refStus[2] || refStus[0]).name, ruleName: r1.name, count: "1", time: nowStr(), place: "田径场", by: "班主任", remark: "升旗仪式纪律优良" },
+            { no: "2099999999", name: "异常行", ruleName: "不存在的量化项", count: "1", time: nowStr(), place: "", by: "值周教师", remark: "" }
+          ],
+          validate(r) {
+            const errs = [];
+            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」不存在`);
+            if (r.ruleName && !findRule(r.ruleName)) errs.push(`量化项目「${r.ruleName}」未匹配到规则`);
+            if (r.count && (isNaN(+r.count) || +r.count < 1)) errs.push("次数须为正整数");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载德育量化导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            let lastRec = null;
+            validRows.forEach(r => {
+              const s = stuOf(r.no), rule = findRule(r.ruleName);
+              if (!s || !rule) return;
+              const cnt = Math.max(1, +r.count || 1);
+              const rec = { id: STORE.seq("DY2026N"), no: s.no, name: s.name, cls: s.cls, dept: s.dept, ruleId: rule.id, cat: rule.cat, item: rule.name, points: rule.points * cnt, count: cnt, by: r.by || "值周教师", time: r.time || nowStr(), place: r.place || "", remark: r.remark || "", evidence: false, status: "有效", createdBy: ME, createdAt: nowStr() };
+              D.MORAL_RECORDS.unshift(rec);
+              s.moral = Math.max(0, Math.min(100, s.moral + rec.points));
+              lastRec = rec;
+            });
+            STORE.log(ME, "Excel 批量导入德育量化", `${validRows.length} 条（${fileName}）`);
+            if (lastRec) STORE.emit("moral:add", { record: lastRec });
+            refresh();
+            return `已导入 ${validRows.length} 条德育量化记录${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-go]", (e, b) => PC.go(b.dataset.go));
       bindProfile(el);
       bindExport(el, "德育量化记录");
@@ -11390,19 +12017,50 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { title: "原因", render: r => esc(r.reason) }, { title: "登记人", key: "by" }, { title: "登记时间", render: r => `<span class="num">${r.time}</span>` }] }) }
       ]);
       UI.on(el, "click", "[data-import]", () => {
-        const f = [
-          { key: "src", label: "数据来源", type: "select", options: ["正方教务系统（接口）", "Excel 模板"], value: "正方教务系统（接口）" },
-          { key: "term", label: "学期", type: "select", options: [SCHOOL.term] },
-          { key: "mode", label: "导入方式", type: "radio", options: ["增量更新", "整学期覆盖"], value: "增量更新" },
-          { key: "file", label: "课表文件", type: "upload", placeholder: "接口方式可不上传", full: true }
+        const cls0 = scopedClasses()[0] ? scopedClasses()[0].name : CLASSES[0].name;
+        const cols = [
+          { key: "cls", label: "班级", required: true, width: 120, note: "须与系统班级名称一致，如：" + cls0, example: cls0 },
+          { key: "day", label: "星期", required: true, width: 70, note: "周一 / 周二 / 周三 / 周四 / 周五", example: "周一" },
+          { key: "block", label: "节次", required: true, width: 90, note: "第1-2节 / 第3-4节 / 第5-6节 / 第7-8节", example: "第1-2节" },
+          { key: "course", label: "课程名称", required: true, width: 150, note: "对应课程库中的课程名称", example: "数控车削编程与加工" },
+          { key: "teacher", label: "任课教师", required: true, width: 90, note: "授课教师姓名", example: "陈*国" },
+          { key: "room", label: "授课地点", required: true, width: 120, note: "教学楼教室或实训室", example: "数控实训室 201" },
+          { key: "weeks", label: "周次", width: 90, note: "如 1-16周，默认1-18周", example: "1-18周" }
         ];
-        modal({ title: "导入教务课表", width: 720, body: form(f) + `<div class="mt12 muted" style="font-size:12px;">导入时自动校验：教师同一时段冲突、实训室同一时段冲突、班级周课时上限。冲突条目将列入导入报告，不覆盖已登记的调停课。</div>`, footer: [{ text: "取消" }, { text: "开始导入", type: "primary", onClick: m => {
-          const v = readForm(m.body, f); if (!v) return false;
-          const rec = { id: STORE.seq("DR"), time: nowStr(), source: v.src.startsWith("正方") ? "正方教务系统" : "Excel 模板", term: v.term, classes: SCHOOL.classes, lessons: 3296, conflict: 2, by: ME, status: "成功" };
-          IMPORTS.unshift(rec); STORE.log(ME, "导入教务课表", `${rec.source} ${rec.classes} 个班 ${rec.lessons} 条`);
-          STORE.emit("timetable:update", { import: rec });
-          toast(`导入完成：${rec.classes} 个班 ${fmt(rec.lessons)} 条课时，发现冲突 2 处`, "ok"); renderKpi(); tabs.show("imp");
-        } }] });
+        UI.excelImport({
+          title: "Excel 导入教务课表",
+          fileName: "教务课表导入模板",
+          desc: "支持从正方教务导出或按标准模板整理后批量导入课表；自动检测同教师/同场地时间冲突。",
+          columns: cols,
+          templateSamples: [
+            { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
+            { cls: cls0, day: "周二", block: "第3-4节", course: "机械制图", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" }
+          ],
+          demoFileName: `${SCHOOL.term.slice(0, 9)}_全校课表导入.xlsx`,
+          demoRows: () => [
+            { cls: cls0, day: "周一", block: "第1-2节", course: "数控车削编程与加工", teacher: "陈*国", room: "数控实训室 201", weeks: "1-18周" },
+            { cls: cls0, day: "周一", block: "第3-4节", course: "CAD/CAM 应用", teacher: "李*华", room: "信息实训 402", weeks: "1-18周" },
+            { cls: cls0, day: "周二", block: "第1-2节", course: "语文", teacher: PERSONS.headTeacher.name, room: "崇德楼 204", weeks: "1-18周" },
+            { cls: cls0, day: "周三", block: "第5-6节", course: "机械基础", teacher: "吴*平", room: "崇德楼 305", weeks: "1-18周" },
+            { cls: "26不存在班", day: "周四", block: "第1-2节", course: "数学", teacher: "周*强", room: "崇德楼 201", weeks: "1-18周" }
+          ],
+          validate(r) {
+            const errs = [];
+            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.day && !DAYS.includes(r.day)) errs.push("星期须为周一至周五");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载课表导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            const clsSet = new Set(validRows.map(r => r.cls));
+            const rec = { id: STORE.seq("DR"), time: nowStr(), source: "Excel 模板", term: SCHOOL.term, classes: clsSet.size, lessons: validRows.length, conflict: badCount, by: ME, status: "成功" };
+            IMPORTS.unshift(rec);
+            STORE.log(ME, "Excel 导入教务课表", `${fileName} ${clsSet.size} 个班 ${validRows.length} 条`);
+            STORE.emit("timetable:update", { import: rec });
+            renderKpi(); tabs.show("imp");
+            return `已导入 ${clsSet.size} 个班共 ${validRows.length} 条课时记录`;
+          }
+        });
       });
       UI.on(el, "click", "[data-exp]", () => exp(`${st.cls} 第${st.week}周课表`));
       UI.on(el, "click", "[data-print]", () => { STORE.log(ME, "打印课表", st.cls); toast("已发送至打印队列", "info"); });
@@ -11449,7 +12107,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   PC.page("edu/score", {
     render(el, ctx) {
       const all = () => PC.scopeFilter(sheetData());
-      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "任课教师录入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
+      el.innerHTML = `${PC.header({ title: "成绩管理", desc: "支持任课教师在线录入与 Excel 批量导入 → 教研组长审核 → 教务科发布；总评 = 平时 30% + 考试 70%，不及格自动进入补考名单", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入成绩</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}下发录入任务</button>` })}<div data-kpi></div><div class="card" data-tabs style="padding:0 16px 12px;"></div>`;
       const renderKpi = () => { const a = all(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "成绩单", value: a.length, unit: "份", icon: "file-list-3-line", foot: SCHOOL.term },
         { label: "录入中", value: a.filter(s => ["draft", "returned"].includes(s.status)).length, unit: "份", icon: "edit-line" },
@@ -11472,8 +12130,47 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               <div class="mt16">${desc([["班级", esc(sh.cls)], ["课程", esc(sh.course)], ["考试类型", sh.exam], ["任课教师", esc(sh.teacher)], ["已录入", `${st.done} / ${sheetStudents(sh).length}`], ["平均分 / 及格率", `${st.avg} / ${st.pass}%`], ["录入截止", sh.deadline], ["状态", tag(SC_ST[sh.status][0], SC_ST[sh.status][1])]], 2)}</div><div class="mt12" data-t></div>`;
             UI.tabs(el2.querySelector("[data-t]"), [
               { key: "s", label: "学生成绩", render: bd => {
-                bd.innerHTML = `<div class="tbl-wrap" style="max-height:520px;"><table class="tbl"><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>平时（30%）</th><th>考试（70%）</th><th>总评</th><th>备注</th></tr></thead><tbody>${sheetStudents(sh).map((s, i) => { const tt = total(s); return `<tr><td class="num">${i + 1}</td><td class="num">${s.no}</td><td><span class="ed-link" data-profile="${s.no}">${esc(s.name)}</span></td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="daily" value="${s.daily}">` : `<span class="num">${s.daily}</span>`}</td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="exam" value="${s.exam}" placeholder="未录">` : `<span class="num">${s.exam}</span>`}</td><td class="num ${tt !== "" && tt < 60 ? "ed-fail" : ""}">${tt}</td><td>${tt !== "" && tt < 60 ? tag("补考", "danger") : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+                const renderGrid = () => {
+                  bd.innerHTML = `${editable ? `<div class="row between mb8"><span class="muted" style="font-size:12px;">可直接单元格修改，或下载本班预填名单模板批量导入</span><button class="btn sm" data-sh-imp>${icon("file-excel-2-line")}Excel 导入本班成绩</button></div>` : ""}
+                    <div class="tbl-wrap" style="max-height:480px;"><table class="tbl"><thead><tr><th>序号</th><th>学号</th><th>姓名</th><th>平时（30%）</th><th>考试（70%）</th><th>总评</th><th>备注</th></tr></thead><tbody>${sheetStudents(sh).map((s, i) => { const tt = total(s); return `<tr><td class="num">${i + 1}</td><td class="num">${s.no}</td><td><span class="ed-link" data-profile="${s.no}">${esc(s.name)}</span></td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="daily" value="${s.daily}">` : `<span class="num">${s.daily}</span>`}</td><td>${editable ? `<input class="ed-in" data-i="${i}" data-k="exam" value="${s.exam}" placeholder="未录">` : `<span class="num">${s.exam}</span>`}</td><td class="num ${tt !== "" && tt < 60 ? "ed-fail" : ""}">${tt}</td><td>${tt !== "" && tt < 60 ? tag("补考", "danger") : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+                };
+                renderGrid();
                 UI.on(bd, "change", ".ed-in", (e, inp) => { const v = inp.value.trim(); const s = sheetStudents(sh)[+inp.dataset.i]; if (v !== "" && (isNaN(+v) || +v < 0 || +v > 100)) { toast("成绩应为 0~100 的数字", "warn"); inp.value = s[inp.dataset.k]; return; } s[inp.dataset.k] = v === "" ? "" : +v; const tt = total(s); const td = inp.closest("tr").children[5]; td.textContent = tt; td.classList.toggle("ed-fail", tt !== "" && tt < 60); });
+                UI.on(bd, "click", "[data-sh-imp]", () => {
+                  const stuList = sheetStudents(sh);
+                  UI.excelImport({
+                    title: `Excel 导入本班成绩 · ${sh.cls} ${sh.course}`,
+                    fileName: `${sh.cls}_${sh.course}_${sh.exam}_成绩导入模板`,
+                    desc: "下载的模板已自动预填本班学号与姓名，填写平时成绩与考试成绩后直接上传即可覆盖写入。",
+                    columns: [
+                      { key: "no", label: "学号", required: true, width: 120, note: "本班学生学号" },
+                      { key: "name", label: "姓名", required: true, width: 90, note: "学生姓名" },
+                      { key: "daily", label: "平时成绩", required: true, width: 90, note: "0-100数字（占30%）", aliases: ["平时", "平时成绩30"] },
+                      { key: "exam", label: "考试成绩", required: true, width: 90, note: "0-100数字（占70%）", aliases: ["考试", "卷面成绩", "期末成绩"] }
+                    ],
+                    templateSamples: stuList.slice(0, 5).map(s => ({ no: s.no, name: s.name, daily: s.daily || 85, exam: s.exam === "" ? 82 : s.exam })),
+                    demoFileName: `${sh.cls}_${sh.course}_成绩单.xlsx`,
+                    demoRows: () => stuList.slice(0, 8).map((s, i) => ({ no: s.no, name: s.name, daily: 78 + (i * 3) % 20, exam: i === 5 ? 108 : (54 + (i * 7) % 42) })),
+                    validate(r) {
+                      const errs = [];
+                      if (r.no && !stuList.some(x => x.no === r.no)) errs.push("该学号不在本班名单中");
+                      if (r.daily !== "" && (isNaN(+r.daily) || +r.daily < 0 || +r.daily > 100)) errs.push("平时成绩须为 0-100");
+                      if (r.exam !== "" && (isNaN(+r.exam) || +r.exam < 0 || +r.exam > 100)) errs.push("考试成绩须为 0-100");
+                      return errs;
+                    },
+                    onTemplateDownload: fn => STORE.log(ME, "下载本班成绩模板", fn),
+                    onCommit(validRows, { fileName }) {
+                      validRows.forEach(r => {
+                        const tStu = stuList.find(x => x.no === r.no);
+                        if (tStu) { tStu.daily = +r.daily; tStu.exam = +r.exam; }
+                      });
+                      sh.logs.push({ time: nowStr(), text: `${ME} 通过 Excel 导入本班成绩 ${validRows.length} 人` });
+                      STORE.log(ME, "Excel 导入本班成绩", `${sh.cls} ${sh.course} ${validRows.length} 人（${fileName}）`);
+                      renderGrid(); reload();
+                      return `已更新 ${sh.cls} ${validRows.length} 名学生的成绩`;
+                    }
+                  });
+                });
               } },
               { key: "d", label: "分数段分布", render: bd => { const t2 = sheetStudents(sh).map(total).filter(x => x !== ""); const seg = [[0, 59], [60, 69], [70, 79], [80, 89], [90, 100]]; bd.innerHTML = chart.bar({ labels: ["<60", "60-69", "70-79", "80-89", "90+"], series: [{ name: "人数", data: seg.map(([a, b]) => t2.filter(x => x >= a && x <= b).length) }], height: 220, unit: " 人" }); } },
               { key: "l", label: "流转记录", render: bd => (bd.innerHTML = timeline(sh.logs)) }
@@ -11527,6 +12224,86 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { key: "deadline", label: "录入截止", type: "date", required: true, value: "2026-12-18" }
       ];
       UI.on(el, "click", "[data-new]", () => drawer({ title: "下发成绩录入任务", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "下发", type: "primary", onClick: dd => { const v = readForm(dd.body, f); if (!v) return false; const c = CLASSES.find(x => x.name === v.cls); const sh = { id: STORE.seq("CJ2026"), cls: v.cls, dept: c.dept, size: c.size, course: v.course, exam: v.exam, teacher: v.teacher, deadline: v.deadline, status: "draft", logs: [{ time: nowStr(), text: `${ME} 下发录入任务` }] }; sheetStudents(sh).forEach(s => (s.exam = "")); sheetData().unshift(sh); STORE.log(ME, "下发成绩录入任务", `${v.cls} ${v.course}`); toast(`已下发，${v.teacher} 将在教师端收到录入提醒`, "ok"); reload(); } }] }));
+      UI.on(el, "click", "[data-import]", () => {
+        const cls0 = (scopedClasses().find(c => c.name === PERSONS.student.cls) || scopedClasses()[0] || CLASSES[0]);
+        const realStu = STUDENTS.filter(s => s.cls === cls0.name).slice(0, 6);
+        const course0 = (MAJOR[cls0.dept] || PUBLIC)[0];
+        const cols = [
+          { key: "cls", label: "班级", required: true, width: 115, note: "须与系统班级名称一致，如：" + cls0.name, example: cls0.name },
+          { key: "course", label: "课程", required: true, width: 150, note: "课程名称", example: course0 },
+          { key: "exam", label: "考试类型", required: true, width: 100, note: EXAMS.join(" / "), example: "期末考试" },
+          { key: "no", label: "学号", required: true, width: 120, note: "学生学籍学号", example: realStu[0] ? realStu[0].no : PERSONS.student.no },
+          { key: "name", label: "姓名", required: true, width: 85, note: "学生姓名", example: realStu[0] ? realStu[0].name : PERSONS.student.name },
+          { key: "daily", label: "平时成绩", required: true, width: 85, note: "0-100分（占30%）", example: "88" },
+          { key: "examScore", label: "考试成绩", required: true, width: 85, note: "0-100分（占70%）", example: "84", aliases: ["卷面成绩", "期末成绩"] },
+          { key: "teacher", label: "任课教师", width: 90, note: "选填，默认当前操作人", example: PERSONS.headTeacher.name }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入学生成绩",
+          fileName: "学生成绩导入模板",
+          desc: "支持按班级、课程与考试类型批量导入学生平时及考试成绩；自动按 30%+70% 计算总评并生成/更新成绩单，不及格成绩发布后自动转入补考名单。",
+          columns: cols,
+          templateSamples: (realStu.length ? realStu : [PERSONS.student]).slice(0, 2).map((s, i) => ({
+            cls: cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
+            daily: 88 - i * 4, examScore: 84 - i * 5, teacher: PERSONS.headTeacher.name
+          })),
+          demoFileName: `${cls0.name}_${course0}_期末成绩导入表.xlsx`,
+          demoRows: () => {
+            const list = (realStu.length >= 4 ? realStu : STUDENTS.slice(0, 6)).slice(0, 7);
+            return list.map((s, i) => ({
+              cls: cls0.name, course: course0, exam: "期末考试", no: s.no, name: s.name,
+              daily: 76 + (i * 4) % 22,
+              examScore: i === 4 ? "115" : (i === 5 ? "52" : String(68 + (i * 7) % 28)),
+              teacher: PERSONS.headTeacher.name
+            }));
+          },
+          validate(r) {
+            const errs = [];
+            if (r.cls && !CLASSES.some(c => c.name === r.cls)) errs.push(`班级「${r.cls}」不存在`);
+            if (r.exam && !EXAMS.includes(r.exam)) errs.push(`考试类型须为：${EXAMS.join("/")}`);
+            if (r.daily !== "" && (isNaN(+r.daily) || +r.daily < 0 || +r.daily > 100)) errs.push("平时成绩须在 0~100 之间");
+            if (r.examScore !== "" && (isNaN(+r.examScore) || +r.examScore < 0 || +r.examScore > 100)) errs.push("考试成绩须在 0~100 之间");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载学生成绩导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            const groups = new Map();
+            validRows.forEach(r => {
+              const k = `${r.cls}||${r.course}||${r.exam}`;
+              if (!groups.has(k)) groups.set(k, []);
+              groups.get(k).push(r);
+            });
+            let sheetCount = 0;
+            groups.forEach((rows, k) => {
+              const [clsName, course, exam] = k.split("||");
+              const c = CLASSES.find(x => x.name === clsName) || CLASSES[0];
+              let sh = sheetData().find(x => x.cls === clsName && x.course === course && x.exam === exam);
+              if (!sh) {
+                sh = {
+                  id: STORE.seq("CJ2026"), cls: clsName, dept: c.dept, size: Math.max(c.size, rows.length),
+                  course, exam, teacher: rows[0].teacher || ME, deadline: fmtDate(daysAgo(-5)),
+                  status: "review",
+                  students: rows.map(r => ({ no: r.no, name: maskName(r.name), daily: +r.daily, exam: +r.examScore })),
+                  logs: [{ time: nowStr(), text: `${ME} 通过 Excel 批量导入成绩 ${rows.length} 人（${fileName}）`, tone: "ok" }]
+                };
+                sheetData().unshift(sh);
+              } else {
+                const stus = sheetStudents(sh);
+                rows.forEach(r => {
+                  const found = stus.find(x => x.no === r.no);
+                  if (found) { found.daily = +r.daily; found.exam = +r.examScore; }
+                  else stus.unshift({ no: r.no, name: maskName(r.name), daily: +r.daily, exam: +r.examScore });
+                });
+                sh.logs.push({ time: nowStr(), text: `${ME} 通过 Excel 追加导入成绩 ${rows.length} 人`, tone: "ok" });
+              }
+              sheetCount++;
+            });
+            STORE.log(ME, "Excel 批量导入学生成绩", `${sheetCount} 份成绩单 / ${validRows.length} 条（${fileName}）`);
+            reload();
+            return `已导入 ${validRows.length} 条成绩（更新/生成 ${sheetCount} 份成绩单）${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-exp]", () => exp("成绩汇总表"));
     }
   });
@@ -11706,7 +12483,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const scopedCourses = () => PC.scope.level === "dept"
         ? COURSES.filter(c => c.dept === PC.scope.dept || c.dept === "全校公共")
         : COURSES;
-      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护公共基础课、专业核心课与实训实践课程标准、学时学分及教材选用，与课表与成绩模块联动`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "课程管理", desc: `${SCHOOL.term} · 维护公共基础课、专业核心课与实训实践课程标准、学时学分及教材选用，与课表与成绩模块联动`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出课程库</button><button class="btn primary" data-add>${icon("add-line")}新增课程</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedCourses();
         el.querySelector("[data-kpi]").innerHTML = kpis([
@@ -11760,6 +12537,60 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         });
       }
       UI.on(el, "click", "[data-add]", () => openCourse(null));
+      UI.on(el, "click", "[data-import]", () => {
+        const CATS = ["公共基础课", "专业核心课", "专业实训课"];
+        const deptsAll = ["全校公共"].concat(deptOpts);
+        const cols = [
+          { key: "name", label: "课程名称", required: true, width: 160, note: "课程全称，不可重复", example: "智能制造检测技术" },
+          { key: "cat", label: "课程类别", required: true, width: 110, note: CATS.join(" / "), example: "专业核心课" },
+          { key: "dept", label: "归属专业部", required: true, width: 140, note: deptsAll.join(" / "), example: deptOpts[0] },
+          { key: "hours", label: "总学时", required: true, width: 80, note: "正整数，如 64", example: "64" },
+          { key: "credit", label: "学分", required: true, width: 70, note: "数字，如 4", example: "4" },
+          { key: "book", label: "选用教材", width: 180, note: "国家规划教材或校本教材名称", example: "国家规划教材《智能制造检测技术》" },
+          { key: "status", label: "开课状态", width: 85, note: "开课中 / 待排课 / 已停开，默认开课中", example: "开课中" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入课程标准",
+          fileName: "课程标准导入模板",
+          desc: "支持按学期教学计划批量导入公共基础课、专业核心课与实训课程目录。",
+          columns: cols,
+          templateSamples: [
+            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建活页教材《新能源汽车三电实训》", status: "待排课" }
+          ],
+          demoFileName: "2026秋_新增专业课程目录.xlsx",
+          demoRows: () => [
+            { name: "智能制造检测技术", cat: "专业核心课", dept: deptOpts[0], hours: "64", credit: "4", book: "国家规划教材《智能制造检测技术》", status: "开课中" },
+            { name: "新能源汽车三电实训", cat: "专业实训课", dept: "交通旅游专业部", hours: "96", credit: "5", book: "校企共建教材《新能源汽车三电实训》", status: "待排课" },
+            { name: "跨境电商实务", cat: "专业核心课", dept: "商务管理专业部", hours: "64", credit: "4", book: "国家规划教材《跨境电商实务》", status: "开课中" },
+            { name: "AI 办公应用基础", cat: "公共基础课", dept: "全校公共", hours: "36", credit: "2", book: "校本教材《AI 办公应用基础》", status: "开课中" },
+            { name: "异常课时测试课", cat: "未知分类", dept: deptOpts[0], hours: "-10", credit: "3", book: "", status: "开课中" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.name) {
+              if (COURSES.some(c => c.name === r.name)) errs.push("课程名称已存在");
+              else if (seen.has(r.name)) errs.push("表内课程名称重复");
+              else seen.add(r.name);
+            }
+            if (r.cat && !CATS.includes(r.cat)) errs.push(`类别须为：${CATS.join("/")}`);
+            if (r.dept && !deptsAll.includes(r.dept)) errs.push("归属专业部不在组织目录中");
+            if (r.hours && (isNaN(+r.hours) || +r.hours <= 0)) errs.push("总学时须为正数");
+            if (r.credit && (isNaN(+r.credit) || +r.credit <= 0)) errs.push("学分须为正数");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载课程导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const id = "KC" + pad(COURSES.length + 1);
+              COURSES.unshift({ id, name: r.name, cat: r.cat, dept: r.dept, hours: +r.hours, credit: +r.credit, term: SCHOOL.term, book: r.book || `校本教材《${r.name}》`, status: ["开课中", "待排课", "已停开"].includes(r.status) ? r.status : "开课中" });
+            });
+            STORE.log(ME, "Excel 批量导入课程", `${validRows.length} 门（${fileName}）`);
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 门课程${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-exp]", () => exp("课程标准与开课目录"));
     }
   });
@@ -11788,7 +12619,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const scopedTeachers = () => PC.scope.level === "dept"
         ? TEACHER_ROWS.filter(t => t.dept === PC.scope.dept || t.teachDept === PC.scope.dept)
         : TEACHER_ROWS;
-      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出师资名册</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "教师管理", desc: "统一维护教职工业务档案、职称与双师型认定、任课安排、周课时统计及教学评价汇总", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出师资名册</button><button class="btn primary" data-add>${icon("user-add-line")}新增教师</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => {
         const L = scopedTeachers();
         const dualN = L.filter(t => t.dual).length;
@@ -11844,6 +12675,63 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           STORE.log(ME, "新增教师档案", `${no} ${v.name}`);
           toast("教师档案已录入", "ok"); t.reload(); renderKpi();
         } }] });
+      });
+      UI.on(el, "click", "[data-import]", () => {
+        const TITLES = ["高级讲师", "讲师", "助理讲师", "高级实习指导教师", "高级工程师"];
+        const cols = [
+          { key: "no", label: "工号", required: true, width: 100, note: "教职工唯一工号，如 T2026501", example: "T2026501" },
+          { key: "name", label: "姓名", required: true, width: 85, note: "教师真实姓名", example: "林建国" },
+          { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
+          { key: "dept", label: "所属部门", required: true, width: 140, note: "专业部或行政科室名称", example: deptOpts[0] },
+          { key: "title", label: "职称", required: true, width: 120, note: TITLES.join(" / "), example: "高级讲师" },
+          { key: "post", label: "岗位", width: 90, note: "任课教师 / 班主任 / 行政，默认任课教师", example: "任课教师" },
+          { key: "dual", label: "是否双师型", width: 85, note: "是 / 否", example: "是" },
+          { key: "courses", label: "任教课程", required: true, width: 170, note: "多门课程用顿号隔开", example: "数控车削编程与加工、机械制图" },
+          { key: "phone", label: "手机号", width: 115, note: "11位手机号", example: "13829306611" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入教师档案",
+          fileName: "教师名册导入模板",
+          desc: "支持新入职教职工与外聘企业兼职教师批量入库，自动校验证件工号与双师型资格。",
+          columns: cols,
+          templateSamples: [
+            { no: "T2026501", name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T2026502", name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" }
+          ],
+          demoFileName: "2026秋_新入职教师名册.xlsx",
+          demoRows: () => [
+            { no: "T20265" + pad(TEACHER_ROWS.length + 1), name: "林建国", gender: "男", dept: deptOpts[0], title: "高级讲师", post: "任课教师", dual: "是", courses: "数控车削编程与加工、机械制图", phone: "13829306611" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 2), name: "曾晓琳", gender: "女", dept: "商务管理专业部", title: "讲师", post: "班主任", dual: "是", courses: "网店运营、电子商务基础", phone: "13829306612" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 3), name: "黄俊杰", gender: "男", dept: "电子信息专业部", title: "高级工程师", post: "任课教师", dual: "是", courses: "工业机器人编程、PLC 应用技术", phone: "13829306613" },
+            { no: "T20265" + pad(TEACHER_ROWS.length + 4), name: "张校验", gender: "男", dept: deptOpts[0], title: "讲师", post: "任课教师", dual: "否", courses: "数学", phone: "138001" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.no) {
+              if (TEACHER_ROWS.some(x => x.no === r.no)) errs.push("工号已存在");
+              else if (seen.has(r.no)) errs.push("表内工号重复");
+              else seen.add(r.no);
+            }
+            if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载教师导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
+              TEACHER_ROWS.unshift({
+                id: r.no, no: r.no, name: maskName(r.name), gender: r.gender || "男", dept: r.dept,
+                teachDept: deptOpts.includes(r.dept) ? r.dept : deptOpts[0], title: r.title,
+                post: r.post || "任课教师", phone: ph, dual: r.dual === "是" || r.title.includes("高级"),
+                courses: r.courses, cls: "", evalScore: 94.0, weekHours: 14, status: "在岗"
+              });
+            });
+            STORE.log(ME, "Excel 批量导入教师", `${validRows.length} 人（${fileName}）`);
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 名教师档案${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
       });
       UI.on(el, "click", "[data-exp]", () => exp("全校教职工师资名册"));
     }
@@ -12320,7 +13208,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { label: "资质临期", value: list().filter(expSoon).length, unit: "家", icon: "file-shield-2-line", tone: list().some(expSoon) ? "warn" : "", foot: "60 日内到期" },
         { label: "存在风险", value: list().filter(c => riskOf(c)).length, unit: "家", icon: "alarm-warning-line", tone: list().some(c => riskOf(c)) ? "danger" : "", foot: "AI 风险未结案" }
       ], 5);
-      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；评级结果用于岗位分配优先级", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
+      el.innerHTML = `${PC.header({ title: "企业库", desc: "实习单位准入、资质、评级与风险档案；评级结果用于岗位分配优先级", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}新增企业</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
@@ -12351,6 +13239,69 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         onOp: (op, r) => op === "rate" ? rateCompany(r, () => { t.reload(); renderKpi(); }) : PC.go("intern/company-detail", { id: r.id })
       });
       UI.on(el, "click", "[data-new]", () => newCompany(c => { t.reload(); renderKpi(); }));
+      UI.on(el, "click", "[data-import]", () => {
+        const INDS = Object.keys(IND_DEPT);
+        const cols = [
+          { key: "name", label: "企业名称", required: true, width: 190, note: "与营业执照全称一致，不可重复", example: "河源市东江智控科技有限公司" },
+          { key: "credit", label: "统一社会信用代码", required: true, width: 165, note: "18位数字或大写字母", example: "91441600MA5688123X" },
+          { key: "industry", label: "所属行业", required: true, width: 110, note: INDS.join(" / "), example: INDS[0] },
+          { key: "area", label: "所在区域", required: true, width: 100, note: "如 河源高新区 / 源城区 / 江东新区 / 深圳", example: "河源高新区" },
+          { key: "contact", label: "联系人", required: true, width: 85, note: "企业对接联系人姓名", example: "刘经理" },
+          { key: "phone", label: "联系电话", required: true, width: 115, note: "11位手机号", example: "13829307711" },
+          { key: "scale", label: "企业规模", width: 95, note: "50–99 人 / 100–299 人 / 300–999 人 / 1000 人以上", example: "100–299 人" },
+          { key: "rating", label: "初始评级", width: 80, note: "A / B / C / D / 未评级，默认未评级", example: "A" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入合作企业",
+          fileName: "合作企业导入模板",
+          desc: "支持招就科批量导入校企合作单位名录，自动校验企业重名与统一社会信用代码格式。",
+          columns: cols,
+          templateSamples: [
+            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: INDS[0], area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
+            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: INDS[2] || INDS[0], area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" }
+          ],
+          demoFileName: "2026秋_新增校企合作企业名录.xlsx",
+          demoRows: () => [
+            { name: "河源市东江智控科技有限公司", credit: "91441600MA5688123X", industry: INDS[0], area: "河源高新区", contact: "刘志明", phone: "13829307711", scale: "100–299 人", rating: "A" },
+            { name: "河源绿能新能源汽车服务有限公司", credit: "91441600MA5699234K", industry: INDS[2] || INDS[0], area: "源城区", contact: "陈晓峰", phone: "13829307712", scale: "50–99 人", rating: "B" },
+            { name: "河源万绿湖跨境电商产业园有限公司", credit: "91441600MA5700345P", industry: INDS[3] || INDS[0], area: "江东新区", contact: "周丽华", phone: "13829307713", scale: "300–999 人", rating: "A" },
+            { name: "代码错误测试企业", credit: "91441600", industry: INDS[0], area: "源城区", contact: "王某", phone: "1382930", scale: "50–99 人", rating: "未评级" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.name) {
+              if (companyByName(r.name)) errs.push("企业名称已存在");
+              else if (seen.has(r.name)) errs.push("表内企业名称重复");
+              else seen.add(r.name);
+            }
+            if (r.credit && !/^[0-9A-Z]{18}$/.test(r.credit.toUpperCase())) errs.push("信用代码应为18位");
+            if (r.industry && !IND_DEPT[r.industry]) errs.push(`行业须为：${INDS.join("/")}`);
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载合作企业导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const c = {
+                id: "QY" + String(COMPANIES.length + 1).padStart(3, "0"),
+                name: r.name, industry: r.industry, area: r.area, interns: 0, agreement: 0,
+                rating: ["A", "B", "C", "D", "未评级"].includes(r.rating) ? r.rating : "未评级",
+                risk: 0, contact: maskName(r.contact),
+                phone: r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+                credit: r.credit.toUpperCase(), scale: r.scale || "100–299 人", legal: "",
+                licExpire: "2029-12-31", since: 2026, depts: IND_DEPT[r.industry] || [DEPT_NAMES[0]],
+                mentors: ["待指定"], hist: [], visits: [],
+                logs: [{ time: nowStr(), text: `${ME} 通过 Excel 批量导入企业库` }],
+                insurer: INSURERS[0], policy: "待投保", capital: "—", address: r.area
+              };
+              COMPANIES.unshift(c);
+            });
+            STORE.log(ME, "Excel 批量导入合作企业", `${validRows.length} 家（${fileName}）`, "成功", "联系电话已脱敏");
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 家合作企业${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出企业库", ctx.scope.label); toast(`已导出《合作企业库.xlsx》（${list().length} 家）`, "ok"); });
     }
   });
@@ -13506,7 +14457,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   PC.page("intern/destination", {
     render(el, ctx) {
       const list = () => PC.scopeFilter(GRADS);
-      el.innerHTML = `${PC.header({ title: "就业去向", desc: "毕业生去向登记与跟踪回访，实时汇入企业留用转正 Offer 与学生 1+X 双选简历同步记录", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
+      el.innerHTML = `${PC.header({ title: "就业去向", desc: "毕业生去向登记、Excel 批量导入与跟踪回访，实时汇入企业留用转正 Offer 与学生电子简历记录", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-new>${icon("add-line")}登记去向</button>` })}
         <div data-kpi></div>
         <div class="card" data-tbl></div>`;
       const renderKpi = () => {
@@ -13541,6 +14492,68 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       UI.on(el, "click", "[data-new]", () => {
         const f = [{ key: "name", label: "姓名", required: true }, { key: "no", label: "学号", required: true }, { key: "cls", label: "班级", type: "select", options: G24.map(c => c.name.replace(/^24/, "23")) }, { key: "type", label: "去向类型", type: "select", options: DEST_TYPES.map(x => x[0]), required: true }, { key: "unit", label: "单位 / 院校", required: true, full: true }, { key: "match", label: "专业对口", type: "radio", options: ["是", "否"], value: "是" }, { key: "salary", label: "月薪（元）", type: "number" }];
         drawer({ title: "登记就业去向", width: 760, body: form(f), footer: [{ text: "取消" }, { text: "保存", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; const cl = G24.find(c => c.name === v.cls.replace(/^23/, "24")); GRADS.unshift({ id: "JY" + (2026001 + GRADS.length), no: v.no, name: maskName(v.name), cls: v.cls, dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "", type: v.type, unit: v.unit, match: v.match === "是", salary: v.salary ? +v.salary : null, local: true, follow: "待一年回访", time: TODAY }); STORE.log(ME, "登记毕业去向", `${maskName(v.name)} ${v.type}`); toast("去向已登记", "ok"); t.reload(); renderKpi(); } }] });
+      });
+      UI.on(el, "click", "[data-import]", () => {
+        const TYPES = DEST_TYPES.map(x => x[0]);
+        const FOLLOWS = ["已半年回访", "待一年回访", "留用转正已发", "双选跟进中", "失联"];
+        const sampleCls = (G24[0] ? G24[0].name.replace(/^24/, "23") : "23数控1班");
+        const sampleCls2 = (G24[1] ? G24[1].name.replace(/^24/, "23") : "23汽修1班");
+        const cols = [
+          { key: "no", label: "学号", required: true, width: 120, note: "毕业生学籍学号", example: "2023010801" },
+          { key: "name", label: "姓名", required: true, width: 85, note: "毕业生真实姓名（入库脱敏）", example: "张子轩" },
+          { key: "cls", label: "班级", required: true, width: 110, note: "毕业班级名称，如 " + sampleCls, example: sampleCls },
+          { key: "type", label: "去向类型", required: true, width: 115, note: TYPES.join(" / "), example: "直接就业" },
+          { key: "unit", label: "单位或院校", required: true, width: 190, note: "就业企业全称或升学高职院校名称", example: "河源高新区精密智造有限公司", aliases: ["单位 / 院校", "就业单位"] },
+          { key: "match", label: "专业对口", width: 80, note: "是 / 否，默认是", example: "是" },
+          { key: "salary", label: "月薪", width: 80, note: "纯数字（元），升学/待就业可留空", example: "4500", aliases: ["月薪（元）", "起薪"] },
+          { key: "local", label: "本地就业", width: 80, note: "是（河源市内）/ 否（市外）", example: "是" },
+          { key: "follow", label: "回访状态", width: 105, note: FOLLOWS.join(" / "), example: "已半年回访" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入毕业生就业去向",
+          fileName: "毕业生就业去向导入模板",
+          desc: "支持班主任与招就科按届别汇总表批量导入就业去向与回访结果，自动同步至就业统计与毕业生质量年度报告。",
+          columns: cols,
+          templateSamples: [
+            { no: "2023010801", name: "张子轩", cls: sampleCls, type: "直接就业", unit: "河源高新区精密智造有限公司", match: "是", salary: "4600", local: "是", follow: "已半年回访" },
+            { no: "2023030802", name: "李欣怡", cls: sampleCls2, type: TYPES[1] || "升学（高职）", unit: "河源职业技术学院", match: "是", salary: "", local: "是", follow: "已半年回访" }
+          ],
+          demoFileName: "2026届毕业生就业跟踪台账.xlsx",
+          demoRows: () => [
+            { no: "2023010901", name: "张子轩", cls: sampleCls, type: "直接就业", unit: "河源高新区精密智造有限公司", match: "是", salary: "4600", local: "是", follow: "已半年回访" },
+            { no: "2023010902", name: "陈俊杰", cls: sampleCls, type: "直接就业", unit: "农夫山泉广东万绿湖有限公司", match: "是", salary: "4300", local: "是", follow: "待一年回访" },
+            { no: "2023030903", name: "李欣怡", cls: sampleCls2, type: TYPES[1] || "升学（高职）", unit: "河源职业技术学院", match: "是", salary: "", local: "是", follow: "已半年回访" },
+            { no: "2023040904", name: "吴佳琪", cls: sampleCls2, type: "直接就业", unit: "深圳比亚迪精密制造事业部", match: "是", salary: "5800", local: "否", follow: "已半年回访" },
+            { no: "2023010905", name: "林某", cls: sampleCls, type: "其他去向", unit: "测试单位", match: "是", salary: "-500", local: "是", follow: "待一年回访" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.no) {
+              if (seen.has(r.no)) errs.push("表内学号重复");
+              else seen.add(r.no);
+            }
+            if (r.type && !TYPES.includes(r.type)) errs.push(`去向类型须为：${TYPES.join("/")}`);
+            if (r.salary && (isNaN(+r.salary) || +r.salary < 0)) errs.push("月薪须为非负数字");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载就业去向导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const cl = G24.find(c => c.name === r.cls.replace(/^23/, "24")) || CLASSES.find(c => c.name === r.cls);
+              GRADS.unshift({
+                id: "JY" + (2026500 + GRADS.length),
+                no: r.no, name: maskName(r.name), cls: r.cls,
+                dept: cl ? cl.dept : DEPT_NAMES[0], major: cl ? cl.major : "数控技术应用",
+                type: r.type, unit: r.unit, match: r.match !== "否",
+                salary: r.salary ? +r.salary : null, local: r.local !== "否",
+                follow: FOLLOWS.includes(r.follow) ? r.follow : "待一年回访", time: TODAY
+              });
+            });
+            STORE.log(ME, "Excel 批量导入就业去向", `${validRows.length} 人（${fileName}）`, "成功", "姓名已脱敏");
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 条毕业生就业去向${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(ME, "导出就业去向", ctx.scope.label, "成功", "身份证号、手机号已脱敏"); toast("已导出《2026 届毕业生去向表.xlsx》", "ok"); });
       bindStore(el, ["offer:retention", "resume:sync"], () => { t.reload(); renderKpi(); });
@@ -15215,7 +16228,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     render(el) {
       const rows = () => scoped(APPS);
       el.innerHTML = `
-        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
+        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、Excel 批量导入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待审核", value: R.filter(a => a.status === "待审核").length, unit: "人", icon: "time-line", tone: "warn" },
@@ -15250,6 +16263,68 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         onOp: (op, r) => op === "pass" ? pass(r, reload) : op === "back" ? back(r, reload) : openApp(r, reload)
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名登记与审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
+      UI.on(el, "click", "[data-import]", () => {
+        const CTYS = COUNTIES.map(c => c[0]);
+        const item0 = ITEMS[0], item1 = ITEMS[1] || ITEMS[0];
+        const cols = [
+          { key: "name", label: "学生姓名", required: true, width: 90, note: "考生真实姓名", example: "黄宇轩", aliases: ["姓名"] },
+          { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
+          { key: "school", label: "毕业初中", required: true, width: 150, note: "毕业初中学校全称", example: "河源市第二中学", aliases: ["毕业学校"] },
+          { key: "county", label: "所属县区", required: true, width: 90, note: CTYS.join(" / "), example: "源城区", aliases: ["县区"] },
+          { key: "score", label: "中考总分", required: true, width: 80, note: "0-750数字", example: "548" },
+          { key: "major", label: "第一志愿专业", required: true, width: 165, note: "填写在招专业名称，如：" + item0.name, example: item0.name, aliases: ["第一志愿", "意向专业"] },
+          { key: "channel", label: "报名渠道", width: 105, note: "招生小程序 / 现场报名 / 初中学校推荐", example: "初中学校推荐" },
+          { key: "parent", label: "家长姓名", required: true, width: 90, note: "监护人姓名", example: "黄建军" },
+          { key: "phone", label: "联系电话", required: true, width: 115, note: "11位手机号", example: "13829308801" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入新生报名名单",
+          fileName: "新生报名导入模板",
+          desc: "支持中招平台导出名单或初中学校批量推荐表导入，自动匹配 35 个招生项目并进入待审核队列。",
+          columns: cols,
+          templateSamples: [
+            { name: "黄宇轩", gender: "男", school: "河源市第二中学", county: "源城区", score: "548", major: item0.name, channel: "初中学校推荐", parent: "黄建军", phone: "13829308801" },
+            { name: "陈语嫣", gender: "女", school: "东源县仙塘中学", county: "东源县", score: "516", major: item1.name, channel: "现场报名", parent: "陈丽梅", phone: "13829308802" }
+          ],
+          demoFileName: "2026中招_第一批新生报名导入名单.xlsx",
+          demoRows: () => [
+            { name: "黄宇轩", gender: "男", school: "河源市第二中学", county: "源城区", score: "548", major: item0.name, channel: "初中学校推荐", parent: "黄建军", phone: "13829308801" },
+            { name: "陈语嫣", gender: "女", school: "东源县仙塘中学", county: "东源县", score: "516", major: item1.name, channel: "现场报名", parent: "陈丽梅", phone: "13829308802" },
+            { name: "刘志豪", gender: "男", school: "龙川县老隆中学", county: "龙川县", score: "492", major: item0.name, channel: "初中学校推荐", parent: "刘伟明", phone: "13829308803" },
+            { name: "周异常", gender: "男", school: "紫金县紫城中学", county: "紫金县", score: "999", major: "不存在的专业", channel: "现场报名", parent: "周某", phone: "138001" }
+          ],
+          validate(r) {
+            const errs = [];
+            if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+            if (r.score !== "" && (isNaN(+r.score) || +r.score < 0 || +r.score > 750)) errs.push("中考总分须在 0~750 之间");
+            if (r.major && !ITEMS.some(x => x.name === r.major || itemLabel(x) === r.major)) errs.push(`专业「${r.major}」不在招生计划中`);
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(OP, "下载新生报名导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const it = ITEMS.find(x => x.name === r.major || itemLabel(x) === r.major) || ITEMS[0];
+              const rec = {
+                id: `BM${YEAR}${String(8200 + APPS.length * 3).slice(-4)}`,
+                name: maskName(r.name), gender: r.gender || "男",
+                idno: `4416022011****${String(1000 + (APPS.length * 19) % 8999)}`,
+                school: r.school, county: CTYS.includes(r.county) ? r.county : "源城区", score: +r.score || 500,
+                item: it, dept: it.dept, alt: ITEMS.find(x => x.dept === it.dept && x !== it) || it,
+                obey: true, channel: ["招生小程序", "现场报名", "初中学校推荐"].includes(r.channel) ? r.channel : "初中学校推荐",
+                time: nowStr(),
+                docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
+                missing: [], parent: maskName(r.parent), phone: r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+                status: "待审核", reason: "", notice: "", noticeNo: ""
+              };
+              APPS.unshift(rec); it.count++;
+            });
+            STORE.log(OP, "Excel 批量导入新生报名", `${validRows.length} 人（${fileName}）`, "成功", "身份证号、电话已脱敏");
+            reload();
+            return `已导入 ${validRows.length} 条新生报名记录进入待审核${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-add-app]", () => {
         const f = [
           { key: "name", label: "学生姓名", type: "input", required: true, placeholder: "请输入学生姓名" },
@@ -15877,7 +16952,25 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         refreshAll();
       });
       UI.on(el, "click", "[data-exp-daily]", () => { STORE.log(OP, "导出按日期财务统计", `${qst.start || "全期"}至${qst.end || todayStr}（${qst.gran}）`); toast("已导出《财务按日期统计汇总表.xlsx》", "ok"); });
-      UI.on(el, "click", "[data-tpl]", () => { STORE.log(OP, "下载导入模板", "缴费名单模板"); toast("已下载《缴费名单导入模板.xlsx》", "ok"); });
+      UI.on(el, "click", "[data-tpl]", () => {
+        UI.downloadExcelTemplate({
+          fileName: "财务缴费名单导入模板",
+          sheetTitle: "河源理工学校财务管理系统 · 学生缴费名单导入模板（请从第 3 行起填写）",
+          columns: [
+            { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: "2024010315" },
+            { key: "name", label: "姓名", required: true, width: 90, note: "学生姓名", example: "黄*明" },
+            { key: "cls", label: "班级", required: true, width: 115, note: "所在班级名称", example: "24数控1班" },
+            { key: "itemCode", label: "收费项目编码", required: true, width: 110, note: "如 SF01(住宿费)/SF02(教材费)/SF05(技能认定)", example: "SF02" },
+            { key: "amount", label: "应缴金额", required: true, width: 90, note: "正数（元）", example: "380" },
+            { key: "remark", label: "减免说明", width: 160, note: "选填，如困难资助减免说明", example: "" }
+          ],
+          samples: [
+            { no: "2024010315", name: "黄*明", cls: "24数控1班", itemCode: "SF02", amount: "380", remark: "" },
+            { no: "2024030108", name: "陈*杰", cls: "24汽修2班", itemCode: "SF02", amount: "380", remark: "家庭经济困难建档立卡" }
+          ],
+          onDownload: fn => STORE.log(OP, "下载财务缴费导入模板", fn)
+        });
+      });
       UI.on(el, "click", "[data-imp]", () => wizard(refreshAll));
     }
   });
@@ -20907,7 +22000,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         ${PC.header({
           title: "用户管理",
           desc: "统一管理教职工、学生、家长与企业导师四类账号，支持启用停用、角色授权与密码重置",
-          actions: `<button class="btn" data-sso>${icon("key-2-line")}统一认证状态</button><button class="btn primary" data-add>${icon("user-add-line")}新增账号</button>`
+          actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-sso>${icon("key-2-line")}统一认证状态</button><button class="btn primary" data-add>${icon("user-add-line")}新增账号</button>`
         })}
         ${kpis([
           { label: "教职工账号", value: fmt(SCHOOL.teachers), icon: "user-star-line", foot: "OA 单点映射 100%" },
@@ -21009,6 +22102,57 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         { key: "mentor", label: "企业导师", render: b => renderUserTab(b, "mentor") }
       ]);
 
+      UI.on(el, "click", "[data-import]", () => {
+        const cols = [
+          { key: "kind", label: "账号类型", required: true, width: 95, note: "教职工 / 企业导师", example: "教职工" },
+          { key: "acct", label: "工号或手机号", required: true, width: 120, note: "教职工填工号，企业导师填11位手机号", example: "T2026601", aliases: ["工号", "账号", "手机号"] },
+          { key: "name", label: "姓名", required: true, width: 85, note: "真实姓名（入库脱敏）", example: "钟文涛" },
+          { key: "org", label: "所属部门或企业", required: true, width: 170, note: "科室/专业部名称或合作企业全称", example: "智能制造专业部", aliases: ["所属部门", "所属企业"] },
+          { key: "role", label: "授权角色", width: 120, note: "如 任课教师 / 班主任 / 科室管理员", example: "任课教师" },
+          { key: "phone", label: "联系电话", width: 115, note: "11位手机号", example: "13829309901" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入系统账号",
+          fileName: "用户账号批量导入模板",
+          desc: "支持批量开通教职工与企业导师账号并初始化角色权限，同步写入统一身份认证中心与安全审计日志。",
+          columns: cols,
+          templateSamples: [
+            { kind: "教职工", acct: "T2026601", name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" }
+          ],
+          demoFileName: "2026秋_教职工与导师账号导入表.xlsx",
+          demoRows: () => [
+            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 1), name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
+            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 2), name: "林美玲", org: "教务科", role: "科室管理员", phone: "13829309903" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" },
+            { kind: "未知类型", acct: "BAD001", name: "校验行", org: "测试部", role: "任课教师", phone: "12345" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.kind && !["教职工", "企业导师"].includes(r.kind)) errs.push("账号类型须为教职工或企业导师");
+            if (r.acct) {
+              if (seen.has(r.acct)) errs.push("表内账号重复");
+              else seen.add(r.acct);
+            }
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ADMIN, "下载用户账号导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
+              if (r.kind === "企业导师") {
+                USER_MENTORS.unshift({ id: STORE.seq("M"), acct: r.acct, name: maskName(r.name), company: r.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
+              } else {
+                STAFF.unshift({ id: r.acct, no: r.acct, fullName: r.name, name: maskName(r.name), gender: "男", org: r.org, post: "专任教师", title: "讲师", phone: ph, oa: true, role: r.role || "任课教师", dual: false, enabled: true });
+              }
+            });
+            STORE.log(ADMIN, "Excel 批量导入系统账号", `${validRows.length} 个（${fileName}）`, "成功", "手机号已脱敏");
+            PC.refreshActive();
+            return `已导入 ${validRows.length} 个系统账号${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-sso]", () => {
         modal({ title: "统一身份认证（SSO）运行状态", width: 560, body: desc([
           ["认证协议", "OAuth 2.0 / OIDC + 微信 UnionID"],

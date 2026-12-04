@@ -336,7 +336,7 @@
         ${PC.header({
           title: "用户管理",
           desc: "统一管理教职工、学生、家长与企业导师四类账号，支持启用停用、角色授权与密码重置",
-          actions: `<button class="btn" data-sso>${icon("key-2-line")}统一认证状态</button><button class="btn primary" data-add>${icon("user-add-line")}新增账号</button>`
+          actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-sso>${icon("key-2-line")}统一认证状态</button><button class="btn primary" data-add>${icon("user-add-line")}新增账号</button>`
         })}
         ${kpis([
           { label: "教职工账号", value: fmt(SCHOOL.teachers), icon: "user-star-line", foot: "OA 单点映射 100%" },
@@ -438,6 +438,57 @@
         { key: "mentor", label: "企业导师", render: b => renderUserTab(b, "mentor") }
       ]);
 
+      UI.on(el, "click", "[data-import]", () => {
+        const cols = [
+          { key: "kind", label: "账号类型", required: true, width: 95, note: "教职工 / 企业导师", example: "教职工" },
+          { key: "acct", label: "工号或手机号", required: true, width: 120, note: "教职工填工号，企业导师填11位手机号", example: "T2026601", aliases: ["工号", "账号", "手机号"] },
+          { key: "name", label: "姓名", required: true, width: 85, note: "真实姓名（入库脱敏）", example: "钟文涛" },
+          { key: "org", label: "所属部门或企业", required: true, width: 170, note: "科室/专业部名称或合作企业全称", example: "智能制造专业部", aliases: ["所属部门", "所属企业"] },
+          { key: "role", label: "授权角色", width: 120, note: "如 任课教师 / 班主任 / 科室管理员", example: "任课教师" },
+          { key: "phone", label: "联系电话", width: 115, note: "11位手机号", example: "13829309901" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入系统账号",
+          fileName: "用户账号批量导入模板",
+          desc: "支持批量开通教职工与企业导师账号并初始化角色权限，同步写入统一身份认证中心与安全审计日志。",
+          columns: cols,
+          templateSamples: [
+            { kind: "教职工", acct: "T2026601", name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" }
+          ],
+          demoFileName: "2026秋_教职工与导师账号导入表.xlsx",
+          demoRows: () => [
+            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 1), name: "钟文涛", org: "智能制造专业部", role: "任课教师", phone: "13829309901" },
+            { kind: "教职工", acct: "T20266" + DATA.pad(STAFF.length + 2), name: "林美玲", org: "教务科", role: "科室管理员", phone: "13829309903" },
+            { kind: "企业导师", acct: "13829309902", name: "何志强", org: "河源高新区精密智造有限公司", role: "企业带教导师", phone: "13829309902" },
+            { kind: "未知类型", acct: "BAD001", name: "校验行", org: "测试部", role: "任课教师", phone: "12345" }
+          ],
+          validate(r, { seen }) {
+            const errs = [];
+            if (r.kind && !["教职工", "企业导师"].includes(r.kind)) errs.push("账号类型须为教职工或企业导师");
+            if (r.acct) {
+              if (seen.has(r.acct)) errs.push("表内账号重复");
+              else seen.add(r.acct);
+            }
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ADMIN, "下载用户账号导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const ph = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "138****0000";
+              if (r.kind === "企业导师") {
+                USER_MENTORS.unshift({ id: STORE.seq("M"), acct: r.acct, name: maskName(r.name), company: r.org, dept: "校企合作", interns: 0, unionId: false, enabled: true, lastLogin: "2026-12-04 16:30" });
+              } else {
+                STAFF.unshift({ id: r.acct, no: r.acct, fullName: r.name, name: maskName(r.name), gender: "男", org: r.org, post: "专任教师", title: "讲师", phone: ph, oa: true, role: r.role || "任课教师", dual: false, enabled: true });
+              }
+            });
+            STORE.log(ADMIN, "Excel 批量导入系统账号", `${validRows.length} 个（${fileName}）`, "成功", "手机号已脱敏");
+            PC.refreshActive();
+            return `已导入 ${validRows.length} 个系统账号${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-sso]", () => {
         modal({ title: "统一身份认证（SSO）运行状态", width: 560, body: desc([
           ["认证协议", "OAuth 2.0 / OIDC + 微信 UnionID"],

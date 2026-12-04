@@ -197,7 +197,7 @@
     render(el) {
       const rows = () => scoped(APPS);
       el.innerHTML = `
-        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
+        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、Excel 批量导入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button><button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待审核", value: R.filter(a => a.status === "待审核").length, unit: "人", icon: "time-line", tone: "warn" },
@@ -232,6 +232,68 @@
         onOp: (op, r) => op === "pass" ? pass(r, reload) : op === "back" ? back(r, reload) : openApp(r, reload)
       });
       UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名登记与审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
+      UI.on(el, "click", "[data-import]", () => {
+        const CTYS = COUNTIES.map(c => c[0]);
+        const item0 = ITEMS[0], item1 = ITEMS[1] || ITEMS[0];
+        const cols = [
+          { key: "name", label: "学生姓名", required: true, width: 90, note: "考生真实姓名", example: "黄宇轩", aliases: ["姓名"] },
+          { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
+          { key: "school", label: "毕业初中", required: true, width: 150, note: "毕业初中学校全称", example: "河源市第二中学", aliases: ["毕业学校"] },
+          { key: "county", label: "所属县区", required: true, width: 90, note: CTYS.join(" / "), example: "源城区", aliases: ["县区"] },
+          { key: "score", label: "中考总分", required: true, width: 80, note: "0-750数字", example: "548" },
+          { key: "major", label: "第一志愿专业", required: true, width: 165, note: "填写在招专业名称，如：" + item0.name, example: item0.name, aliases: ["第一志愿", "意向专业"] },
+          { key: "channel", label: "报名渠道", width: 105, note: "招生小程序 / 现场报名 / 初中学校推荐", example: "初中学校推荐" },
+          { key: "parent", label: "家长姓名", required: true, width: 90, note: "监护人姓名", example: "黄建军" },
+          { key: "phone", label: "联系电话", required: true, width: 115, note: "11位手机号", example: "13829308801" }
+        ];
+        UI.excelImport({
+          title: "Excel 批量导入新生报名名单",
+          fileName: "新生报名导入模板",
+          desc: "支持中招平台导出名单或初中学校批量推荐表导入，自动匹配 35 个招生项目并进入待审核队列。",
+          columns: cols,
+          templateSamples: [
+            { name: "黄宇轩", gender: "男", school: "河源市第二中学", county: "源城区", score: "548", major: item0.name, channel: "初中学校推荐", parent: "黄建军", phone: "13829308801" },
+            { name: "陈语嫣", gender: "女", school: "东源县仙塘中学", county: "东源县", score: "516", major: item1.name, channel: "现场报名", parent: "陈丽梅", phone: "13829308802" }
+          ],
+          demoFileName: "2026中招_第一批新生报名导入名单.xlsx",
+          demoRows: () => [
+            { name: "黄宇轩", gender: "男", school: "河源市第二中学", county: "源城区", score: "548", major: item0.name, channel: "初中学校推荐", parent: "黄建军", phone: "13829308801" },
+            { name: "陈语嫣", gender: "女", school: "东源县仙塘中学", county: "东源县", score: "516", major: item1.name, channel: "现场报名", parent: "陈丽梅", phone: "13829308802" },
+            { name: "刘志豪", gender: "男", school: "龙川县老隆中学", county: "龙川县", score: "492", major: item0.name, channel: "初中学校推荐", parent: "刘伟明", phone: "13829308803" },
+            { name: "周异常", gender: "男", school: "紫金县紫城中学", county: "紫金县", score: "999", major: "不存在的专业", channel: "现场报名", parent: "周某", phone: "138001" }
+          ],
+          validate(r) {
+            const errs = [];
+            if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+            if (r.score !== "" && (isNaN(+r.score) || +r.score < 0 || +r.score > 750)) errs.push("中考总分须在 0~750 之间");
+            if (r.major && !ITEMS.some(x => x.name === r.major || itemLabel(x) === r.major)) errs.push(`专业「${r.major}」不在招生计划中`);
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("联系电话须为11位手机号");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(OP, "下载新生报名导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const it = ITEMS.find(x => x.name === r.major || itemLabel(x) === r.major) || ITEMS[0];
+              const rec = {
+                id: `BM${YEAR}${String(8200 + APPS.length * 3).slice(-4)}`,
+                name: maskName(r.name), gender: r.gender || "男",
+                idno: `4416022011****${String(1000 + (APPS.length * 19) % 8999)}`,
+                school: r.school, county: CTYS.includes(r.county) ? r.county : "源城区", score: +r.score || 500,
+                item: it, dept: it.dept, alt: ITEMS.find(x => x.dept === it.dept && x !== it) || it,
+                obey: true, channel: ["招生小程序", "现场报名", "初中学校推荐"].includes(r.channel) ? r.channel : "初中学校推荐",
+                time: nowStr(),
+                docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
+                missing: [], parent: maskName(r.parent), phone: r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+                status: "待审核", reason: "", notice: "", noticeNo: ""
+              };
+              APPS.unshift(rec); it.count++;
+            });
+            STORE.log(OP, "Excel 批量导入新生报名", `${validRows.length} 人（${fileName}）`, "成功", "身份证号、电话已脱敏");
+            reload();
+            return `已导入 ${validRows.length} 条新生报名记录进入待审核${badCount ? `，跳过 ${badCount} 条异常` : ""}`;
+          }
+        });
+      });
       UI.on(el, "click", "[data-add-app]", () => {
         const f = [
           { key: "name", label: "学生姓名", type: "input", required: true, placeholder: "请输入学生姓名" },

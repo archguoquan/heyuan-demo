@@ -435,7 +435,25 @@
         refreshAll();
       });
       UI.on(el, "click", "[data-exp-daily]", () => { STORE.log(OP, "导出按日期财务统计", `${qst.start || "全期"}至${qst.end || todayStr}（${qst.gran}）`); toast("已导出《财务按日期统计汇总表.xlsx》", "ok"); });
-      UI.on(el, "click", "[data-tpl]", () => { STORE.log(OP, "下载导入模板", "缴费名单模板"); toast("已下载《缴费名单导入模板.xlsx》", "ok"); });
+      UI.on(el, "click", "[data-tpl]", () => {
+        UI.downloadExcelTemplate({
+          fileName: "财务缴费名单导入模板",
+          sheetTitle: "河源理工学校财务管理系统 · 学生缴费名单导入模板（请从第 3 行起填写）",
+          columns: [
+            { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: "2024010315" },
+            { key: "name", label: "姓名", required: true, width: 90, note: "学生姓名", example: "黄*明" },
+            { key: "cls", label: "班级", required: true, width: 115, note: "所在班级名称", example: "24数控1班" },
+            { key: "itemCode", label: "收费项目编码", required: true, width: 110, note: "如 SF01(住宿费)/SF02(教材费)/SF05(技能认定)", example: "SF02" },
+            { key: "amount", label: "应缴金额", required: true, width: 90, note: "正数（元）", example: "380" },
+            { key: "remark", label: "减免说明", width: 160, note: "选填，如困难资助减免说明", example: "" }
+          ],
+          samples: [
+            { no: "2024010315", name: "黄*明", cls: "24数控1班", itemCode: "SF02", amount: "380", remark: "" },
+            { no: "2024030108", name: "陈*杰", cls: "24汽修2班", itemCode: "SF02", amount: "380", remark: "家庭经济困难建档立卡" }
+          ],
+          onDownload: fn => STORE.log(OP, "下载财务缴费导入模板", fn)
+        });
+      });
       UI.on(el, "click", "[data-imp]", () => wizard(refreshAll));
     }
   });

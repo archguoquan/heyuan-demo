@@ -117,7 +117,7 @@
       const all = () => PC.scopeFilter(STUDENTS);
       const grades = ["2026级", "2025级", "2024级"];
       el.innerHTML = `
-        ${PC.header({ title: "学籍档案", desc: `数据来源：中职学籍系统同步（每日 02:00），在校生口径 ${fmt(SCHOOL.students)} 人；列表为演示样本，点击任一学生打开一人一档`, actions: `<button class="btn" data-import>${icon("file-upload-line")}导入</button>${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增学生</button>` })}
+        ${PC.header({ title: "学籍档案", desc: `数据来源：中职学籍系统同步（每日 02:00），在校生口径 ${fmt(SCHOOL.students)} 人；列表为演示样本，点击任一学生打开一人一档`, actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button>${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增学生</button>` })}
         <div data-kpi></div>
         <div class="card" data-tbl></div>`;
       const renderKpi = () => {
@@ -193,32 +193,95 @@
     } }] });
   }
   function openImport(onDone) {
-    const rng = makeRng(2026120);
     const pool = CLASSES.filter(c => c.grade === "2026级");
-    const rows = Array.from({ length: 12 }, (_, i) => { const c = rng.pick(pool); const full = genName(rng); return { i: i + 1, no: `2026${String(DEPTS.findIndex(d => d.name === c.dept) + 1).padStart(2, "0")}${String(8800 + i)}`, full, name: maskName(full), cls: c.name, c, gender: rng.chance(0.55) ? "男" : "女", err: i === 4 ? "身份证号校验位错误" : i === 9 ? "班级「26数控3班」不存在" : "" }; });
-    let checked = false;
-    const m = modal({ title: "批量导入学生", width: 720, body: `
-      ${steps([{ label: "下载模板", state: "done" }, { label: "上传文件", state: "cur" }, { label: "数据校验" }, { label: "确认导入" }])}
-      <div class="mt16 row" style="gap:12px;"><button class="btn" data-tpl>${icon("file-excel-2-line")}下载导入模板</button><span class="muted" style="font-size:12px;">字段：学号、姓名、性别、身份证号、班级、宿舍、监护人、监护人电话</span></div>
-      <div class="mt12"><div class="upload-box" data-up>${icon("upload-2-line")} 点击选择文件（.xlsx，单次不超过 2,000 行）</div></div>
-      <div data-result class="mt12"></div>`,
-      footer: [{ text: "取消" }, { text: "校验数据", type: "primary", onClick: mm => {
-        if (!checked) {
-          if (!mm.body.querySelector("[data-up]").dataset.done) { toast("请先选择文件", "warn"); return false; }
-          checked = true;
-          mm.body.querySelector(".steps").outerHTML = steps([{ label: "下载模板", state: "done" }, { label: "上传文件", state: "done" }, { label: "数据校验", state: "done" }, { label: "确认导入", state: "cur" }]);
-          mm.body.querySelector("[data-result]").innerHTML = `<div class="stu-note">${icon("information-line")}<span>共 <b>${rows.length}</b> 行，校验通过 <b>${rows.filter(r => !r.err).length}</b> 行，失败 <b style="color:var(--danger)">${rows.filter(r => r.err).length}</b> 行（失败行不导入，可下载错误报告修改后重新导入）</span></div>
-            <div style="max-height:240px;overflow:auto;margin-top:8px;"><table class="stu-mini"><thead><tr><th>行</th><th>学号</th><th>姓名</th><th>班级</th><th>校验结果</th></tr></thead><tbody>${rows.map(r => `<tr class="${r.err ? "bad" : ""}"><td class="num">${r.i}</td><td class="num">${r.no}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${r.err ? `<span style="color:var(--danger)">${esc(r.err)}</span>` : tag("通过", "ok")}</td></tr>`).join("")}</tbody></table></div>`;
-          mm.el.querySelector('[data-fi="1"]').textContent = `确认导入 ${rows.filter(r => !r.err).length} 人`;
-          return false;
+    const sampleCls = (pool[0] || CLASSES[0]).name;
+    const sampleCls2 = (pool[1] || CLASSES[1] || CLASSES[0]).name;
+    const cols = [
+      { key: "no", label: "学号", required: true, width: 120, note: "8-12位学籍学号，系统内唯一不可重复", example: "2026018801" },
+      { key: "fullName", label: "姓名", required: true, width: 90, note: "学生真实姓名，入库后前端按脱敏策略展示", example: "林嘉豪", aliases: ["学生姓名"] },
+      { key: "gender", label: "性别", required: true, width: 64, note: "男 / 女", example: "男" },
+      { key: "cls", label: "班级", required: true, width: 120, note: "须与系统内班级名称完全一致，如：" + sampleCls, example: sampleCls },
+      { key: "dorm", label: "宿舍", width: 100, note: "填楼栋房号（如 5栋402）或“走读”", example: "5栋402" },
+      { key: "status", label: "学籍状态", width: 90, note: "在校 / 在岗实习 / 休学 / 保留学籍，默认在校", example: "在校" },
+      { key: "origin", label: "生源地", width: 90, note: "源城区/东源县/龙川县/紫金县/和平县/连平县/江东新区/市直", example: "源城区" },
+      { key: "phone", label: "联系电话", width: 115, note: "11位手机号（选填）", example: "13800138801" },
+      { key: "idcard", label: "身份证号", width: 165, note: "18位身份证号，SM4加密存储", example: "441602201008152316" },
+      { key: "parent", label: "监护人姓名", width: 95, note: "填写后自动初始化家长绑定记录", example: "林志强", aliases: ["监护人"] },
+      { key: "parentPhone", label: "监护人电话", width: 115, note: "11位手机号，用于家长绑定验证", example: "13900139901", aliases: ["家长电话"] }
+    ];
+    UI.excelImport({
+      title: "批量导入学生（Excel）",
+      fileName: "学籍档案_学生导入模板",
+      desc: "下载标准学生导入模板并按规范填写后上传，系统自动校验学号唯一性、班级归属与证件格式，入库后同步初始化一卡通与家长绑定信息。",
+      columns: cols,
+      templateSamples: [
+        { no: "2026018801", fullName: "林嘉豪", gender: "男", cls: sampleCls, dorm: "5栋402", status: "在校", origin: "源城区", phone: "13800138801", idcard: "441602201008152316", parent: "林志强", parentPhone: "13900139901" },
+        { no: "2026018802", fullName: "陈思琪", gender: "女", cls: sampleCls2, dorm: "3栋218", status: "在校", origin: "东源县", phone: "13800138802", idcard: "44162520101106452X", parent: "陈丽华", parentPhone: "13900139902" }
+      ],
+      demoFileName: "2026级新生插班生学籍名单.xlsx",
+      demoRows: () => {
+        const rng = makeRng(2026120 + STUDENTS.length);
+        const list = Array.from({ length: 8 }, (_, i) => {
+          const c = rng.pick(pool.length ? pool : CLASSES);
+          const full = genName(rng);
+          const no = `2026${String(DEPTS.findIndex(d => d.name === c.dept) + 1).padStart(2, "0")}${String(8900 + STUDENTS.length + i).slice(-4)}`;
+          return {
+            no, fullName: full, gender: rng.chance(0.55) ? "男" : "女",
+            cls: i === 6 ? "26数控99班" : c.name,
+            dorm: rng.chance(0.8) ? `${rng.int(1, 6)}栋${rng.int(101, 520)}` : "走读",
+            status: "在校", origin: rng.pick(["源城区", "东源县", "龙川县", "紫金县"]),
+            phone: `138${String(10000000 + rng.int(0, 89999999))}`,
+            idcard: i === 3 ? "441602201099" : `44160220100${rng.int(1, 9)}${pad(rng.int(1, 28))}${rng.int(1000, 9999)}`,
+            parent: full[0] + rng.pick(["志强", "丽华", "建国", "秀英"]),
+            parentPhone: `139${String(10000000 + rng.int(0, 89999999))}`
+          };
+        });
+        return list;
+      },
+      validate(r, { seen }) {
+        const errs = [];
+        if (r.no) {
+          if (stuOf(r.no)) errs.push("学号已存在");
+          else if (seen.has(r.no)) errs.push("表格内学号重复");
+          else seen.add(r.no);
         }
-        const ok = rows.filter(r => !r.err && !stuOf(r.no));
-        ok.forEach(r => STUDENTS.unshift({ no: r.no, fullName: r.full, name: r.name, gender: r.gender, dept: r.c.dept, deptShort: r.c.deptShort, cls: r.c.name, major: r.c.major, grade: r.c.grade, dorm: "走读", moral: 100, parentBound: false, card: "未激活", status: "在校", phone: "", origin: "源城区", psych: "正常" }));
-        STORE.log(ME, "批量导入学生", `${ok.length} 人（2026级插班生名单.xlsx）`, "成功", "身份证号脱敏存储");
-        STORE.emit("stu:update", {}); toast(`已导入 ${ok.length} 人，失败 ${rows.length - ok.length} 行`, "ok"); onDone && onDone();
-      } }] });
-    UI.on(m.el, "click", "[data-tpl]", () => toast("已下载《学生信息导入模板.xlsx》", "ok"));
-    UI.on(m.el, "click", "[data-up]", (e, u) => setTimeout(() => { u.innerHTML = `${icon("file-excel-2-line")} 2026级插班生名单.xlsx（12 行） <span class="tag ok" style="margin-left:6px;">已选择</span>`; }, 0));
+        if (r.gender && !["男", "女"].includes(r.gender)) errs.push("性别须为男/女");
+        if (r.cls && !clsOf(r.cls)) errs.push(`班级「${r.cls}」不存在`);
+        if (r.idcard && !/^\d{17}[\dXx]$/.test(r.idcard)) errs.push("身份证号格式应为18位");
+        if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("学生手机号须为11位");
+        if (r.parentPhone && !/^1\d{10}$/.test(r.parentPhone)) errs.push("监护人电话须为11位");
+        return errs;
+      },
+      onTemplateDownload: fn => STORE.log(ME, "下载学生导入模板", fn),
+      onCommit(validRows, { fileName, badCount }) {
+        validRows.forEach(r => {
+          const c = clsOf(r.cls) || CLASSES[0];
+          const maskedPhone = r.phone ? r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2") : "";
+          const hasParent = !!(r.parent && r.parentPhone);
+          const stu = {
+            no: r.no, fullName: r.fullName, name: maskName(r.fullName), gender: r.gender || "男",
+            dept: c.dept, deptShort: c.deptShort, cls: c.name, major: c.major, grade: c.grade,
+            dorm: r.dorm || "走读", moral: 100, parentBound: hasParent, card: "未激活",
+            status: ["在校", "在岗实习", "休学", "保留学籍"].includes(r.status) ? r.status : "在校",
+            phone: maskedPhone, origin: r.origin || "源城区", psych: "正常"
+          };
+          STUDENTS.unshift(stu);
+          if (hasParent) {
+            BIND[r.no] = {
+              no: r.no, sname: stu.name, cls: stu.cls, dept: stu.dept,
+              parent: maskName(r.parent), rel: "父亲",
+              phone: r.parentPhone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"),
+              status: "已绑定", at: fmtDate(DATA.TODAY), way: "Excel 批量导入", second: "",
+              logs: [{ time: nowStr(), text: `${ME} 随学籍批量导入初始化绑定` }]
+            };
+          }
+        });
+        STORE.log(ME, "Excel 批量导入学生", `${validRows.length} 人（${fileName}）`, "成功", "身份证号、手机号已脱敏存储");
+        STORE.emit("stu:update", {});
+        onDone && onDone();
+        return `已成功导入 ${validRows.length} 名学生${badCount ? `，跳过 ${badCount} 条异常行` : ""}`;
+      }
+    });
   }
 
   /* ---------------- 一人一档 ---------------- */
@@ -524,7 +587,7 @@
   PC.page("stu/parent", {
     render(el) {
       const all = () => PC.scopeFilter(STUDENTS).map(bindOf).map(b => { const s = stuOf(b.no); if (s) { b.sname = s.name; b.cls = s.cls; b.dept = s.dept; } return b; });
-      el.innerHTML = `${PC.header({ title: "家长绑定", desc: "家长通过微信公众号或小程序绑定学生，绑定后可确认假条、查看考勤德育与成绩；一名学生最多绑定 3 位监护人", actions: `${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增绑定</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
+      el.innerHTML = `${PC.header({ title: "家长绑定", desc: "家长通过微信公众号或小程序绑定学生，支持按标准 Excel 模板批量导入家长联系方式；一名学生最多绑定 3 位监护人", actions: `<button class="btn" data-import>${icon("file-excel-2-line")}Excel 导入</button>${btnExp}<button class="btn primary" data-add>${icon("user-add-line")}新增绑定</button>` })}<div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = all(), c = s => R.filter(b => b.status === s).length; el.querySelector("[data-kpi]").innerHTML = kpis([{ label: "绑定率", value: R.length ? (c("已绑定") / R.length * 100).toFixed(1) : "0", unit: "%", icon: "parent-line" }, { label: "已绑定", value: c("已绑定"), icon: "checkbox-circle-line" }, { label: "待审核", value: c("待审核"), icon: "time-line", tone: c("待审核") ? "warn" : "" }, { label: "未绑定", value: c("未绑定") + c("已邀请"), icon: "error-warning-line", foot: `已邀请 ${c("已邀请")}` }], 4); };
       renderKpi();
       const t = table(el.querySelector("[data-tbl]"), {
@@ -546,6 +609,66 @@
       UI.on(el, "click", "[data-add]", () => {
         const f = [{ key: "no", label: "学生", type: "select", required: true, placeholder: "请选择", options: PC.scopeFilter(STUDENTS).map(s => ({ value: s.no, label: `${s.name} · ${s.cls}` })) }, { key: "name", label: "监护人姓名", type: "input", required: true }, { key: "rel", label: "关系", type: "select", options: ["父亲", "母亲", "祖父", "祖母", "其他监护人"] }, { key: "phone", label: "手机号", type: "input", required: true }];
         drawer({ title: "新增家长绑定", width: 560, body: form(f), footer: [{ text: "取消" }, { text: "保存并发送验证短信", type: "primary", onClick: d => { const v = readForm(d.body, f); if (!v) return false; if (!/^1\d{10}$/.test(v.phone)) { toast("请输入 11 位手机号", "warn"); return false; } const s = stuOf(v.no); const b = bindOf(s); const ph = v.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2"); if (b.status === "已绑定") b.second = `${v.rel} · ${ph}`; else Object.assign(b, { parent: maskName(v.name), rel: v.rel, phone: ph, status: "待审核" }); b.logs.push({ time: nowStr(), text: `${ME} 新增监护人 ${esc(maskName(v.name))}（${v.rel}）` }); STORE.log(ME, "新增家长绑定", `${s.name} ${v.rel}`, "成功", "手机号脱敏存储"); toast("已保存，家长完成短信验证后生效", "ok"); t.reload(); renderKpi(); } }] });
+      });
+      UI.on(el, "click", "[data-import]", () => {
+        const unb = PC.scopeFilter(STUDENTS).filter(s => !s.parentBound);
+        const refList = (unb.length >= 2 ? unb : PC.scopeFilter(STUDENTS)).slice(0, 6);
+        const RELS = ["父亲", "母亲", "祖父", "祖母", "其他监护人"];
+        const cols = [
+          { key: "no", label: "学号", required: true, width: 120, note: "须与在校生学籍学号一致", example: refList[0] ? refList[0].no : "2024010315" },
+          { key: "sname", label: "学生姓名", width: 90, note: "用于人工核对（系统以学号匹配）", example: refList[0] ? refList[0].name : "黄*明" },
+          { key: "parent", label: "监护人姓名", required: true, width: 100, note: "填写真实姓名，入库后按脱敏策略展示", example: "黄志强" },
+          { key: "rel", label: "与学生关系", required: true, width: 95, note: "父亲 / 母亲 / 祖父 / 祖母 / 其他监护人", example: "父亲", aliases: ["关系"] },
+          { key: "phone", label: "监护人手机号", required: true, width: 125, note: "11位有效手机号，用于微信绑定及假条通知", example: "13829301122", aliases: ["手机号", "联系电话"] },
+          { key: "mode", label: "导入方式", width: 100, note: "直接生效 / 待审核，默认直接生效", example: "直接生效" }
+        ];
+        UI.excelImport({
+          title: "批量导入家长绑定（Excel）",
+          fileName: "家长绑定导入模板",
+          desc: "支持按班主任收集的家校联系表批量导入家长手机号；系统按学号匹配学籍库，导入后自动更新家长绑定率。",
+          columns: cols,
+          templateSamples: refList.slice(0, 2).map((s, i) => ({
+            no: s.no, sname: s.name, parent: (s.name[0] || "张") + (i ? "丽芳" : "建华"),
+            rel: i ? "母亲" : "父亲", phone: `1382930${1122 + i * 11}`, mode: "直接生效"
+          })),
+          demoFileName: "2026秋_家长联系方式绑定汇总表.xlsx",
+          demoRows: () => refList.map((s, i) => ({
+            no: i === refList.length - 1 ? "2099999999" : s.no,
+            sname: s.name,
+            parent: (s.name[0] || "李") + ["志强", "秀兰", "伟明", "桂英", "建国", "玉梅"][i % 6],
+            rel: RELS[i % 2],
+            phone: i === 2 ? "1382930" : `1382930${2100 + i * 17}`,
+            mode: i % 3 === 1 ? "待审核" : "直接生效"
+          })),
+          validate(r) {
+            const errs = [];
+            if (r.no && !stuOf(r.no)) errs.push(`学号「${r.no}」在学籍库中不存在`);
+            if (r.rel && !RELS.includes(r.rel)) errs.push("关系须为父亲/母亲/祖父/祖母/其他监护人");
+            if (r.phone && !/^1\d{10}$/.test(r.phone)) errs.push("手机号须为11位数字");
+            return errs;
+          },
+          onTemplateDownload: fn => STORE.log(ME, "下载家长绑定导入模板", fn),
+          onCommit(validRows, { fileName, badCount }) {
+            validRows.forEach(r => {
+              const s = stuOf(r.no); if (!s) return;
+              const b = bindOf(s);
+              const ph = r.phone.replace(/^(\d{3})\d{4}(\d{4})$/, "$1****$2");
+              const pName = maskName(r.parent);
+              const active = r.mode !== "待审核";
+              if (b.status === "已绑定" && b.parent !== pName) {
+                b.second = `${r.rel} · ${ph}`;
+              } else {
+                Object.assign(b, { parent: pName, rel: r.rel, phone: ph, status: active ? "已绑定" : "待审核", at: active ? fmtDate(DATA.TODAY) : "", way: "Excel 批量导入" });
+                if (active) s.parentBound = true;
+              }
+              b.logs.push({ time: nowStr(), text: `${ME} 通过 Excel 批量导入绑定 ${esc(pName)}（${r.rel}）` });
+            });
+            STORE.log(ME, "Excel 批量导入家长绑定", `${validRows.length} 条（${fileName}）`, "成功", "手机号已脱敏存储");
+            STORE.emit("stu:update", {});
+            t.reload(); renderKpi();
+            return `已导入 ${validRows.length} 条家长绑定记录${badCount ? `，跳过 ${badCount} 条异常行` : ""}`;
+          }
+        });
       });
       bindExport(el, "家长绑定名单", "手机号已脱敏");
     }
