@@ -23,9 +23,9 @@
     if (window.MEDIA) MEDIA.stopAll();
     const hash = location.hash || "";
     const p = location.pathname;
-    if (location.protocol !== "file:" && /\/(index\.html|standard\.html)?$/.test(p)) {
-      const base = p.replace(/(index\.html|standard\.html)$/, "");
-      location.href = base + (mode === "standard" ? "standard.html" : "index.html") + (internal ? "?internal=1" : "") + hash;
+    if (location.protocol !== "file:" && /\/(full\.html|standard\.html|index\.html)?$/.test(p)) {
+      const base = p.replace(/(full\.html|standard\.html|index\.html)$/, "");
+      location.href = base + (mode === "standard" ? "standard.html" : "full.html") + (internal ? "?internal=1" : "") + hash;
       return;
     }
     const qs = new URLSearchParams(location.search);

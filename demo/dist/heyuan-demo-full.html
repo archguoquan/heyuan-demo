@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>河源理工学校 · 智慧校园集成平台演示</title>
+<title>河源理工学校 · 智慧校园集成平台（拓展完整版）</title>
 <link rel="icon" href="data:,">
+<script>window.__DEFAULT_EDITION__ = "full";</script>
 <style>
 /* css/tokens.css */
 /* =========================================================
@@ -5674,9 +5675,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     if (window.MEDIA) MEDIA.stopAll();
     const hash = location.hash || "";
     const p = location.pathname;
-    if (location.protocol !== "file:" && /\/(index\.html|standard\.html)?$/.test(p)) {
-      const base = p.replace(/(index\.html|standard\.html)$/, "");
-      location.href = base + (mode === "standard" ? "standard.html" : "index.html") + (internal ? "?internal=1" : "") + hash;
+    if (location.protocol !== "file:" && /\/(full\.html|standard\.html|index\.html)?$/.test(p)) {
+      const base = p.replace(/(full\.html|standard\.html|index\.html)$/, "");
+      location.href = base + (mode === "standard" ? "standard.html" : "full.html") + (internal ? "?internal=1" : "") + hash;
       return;
     }
     const qs = new URLSearchParams(location.search);

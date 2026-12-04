@@ -70,7 +70,7 @@ function buildOne({ entry, outFiles, includeAudio, extraHeadScript = "" }) {
   }
 }
 
-buildOne({ entry: "index.html", outFiles: ["heyuan-demo-full.html", "heyuan-demo.html"], includeAudio: true });
+buildOne({ entry: "full.html", outFiles: ["heyuan-demo-full.html", "heyuan-demo.html"], includeAudio: true });
 buildOne({
   entry: "standard.html",
   outFiles: ["heyuan-demo-standard.html"],
