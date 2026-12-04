@@ -63,7 +63,13 @@
       .sort((a, b) => (b.top ? 1 : 0) - (a.top ? 1 : 0) || String(b.date || "").localeCompare(String(a.date || "")));
   }
   const getTopics = () => (getPortal().topics || []).filter(t => t.enabled !== false).slice().sort((a, b) => (b.home ? 1 : 0) - (a.home ? 1 : 0));
-  const getChannels = () => (getPortal().channels || []).filter(c => c.enabled !== false).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+  const getChannels = () => {
+    const base = (getPortal().channels || []).filter(c => c.enabled !== false).slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    const custom = (DOMAIN.CUSTOM_MODULES || [])
+      .filter(m => m.enabled && m.targets && m.targets.portal)
+      .map(m => ({ id: m.id, name: m.name, icon: m.icon || "apps-2-line", desc: m.desc || "自定义业务模块（动态加载）", target: "pc:custom/" + m.id, sso: true, custom: true }));
+    return base.concat(custom);
+  };
   const getOffices = () => (getPortal().guides || []).filter(g => g.enabled !== false);
   const getFriendLinks = () => getPortal().friendLinks || [];
   function getSpots() {
@@ -1100,6 +1106,7 @@
       };
       STORE.on("cms:update", syncPortal);
       STORE.on("screen:update", syncPortal);
+      STORE.on("custom:modules", syncPortal);
 
       // 演示顶栏快捷跳转
       on(el, "click", "[data-cms-go]", (e, b) => PC.go(b.dataset.cmsGo));

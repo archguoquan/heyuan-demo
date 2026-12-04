@@ -1458,40 +1458,173 @@
   const postLabels = () => ["专任教师", S.posts.head ? "班主任 · " + HT.cls : "", S.posts.fin ? "财务审核" : "", S.posts.log ? "后勤管理" : ""].filter(Boolean);
   const classRisks = () => D.RISKS.filter(r => r.cls === STU.cls);
   page("t-home", {
-    title: "", brand: true, tab: true, deps: /^(leave|risk|repair|cms):/,
+    title: "", brand: true, tab: true, deps: /^(leave|risk|repair|cms|oa|custom):/,
     render() {
       const STD = isStd();
       const pl = pendingTeacher().length, rk = classRisks().filter(r => r.status === "todo" && r.level !== "low").length;
       const rp = D.REPAIRS.filter(o => o.status === "待派单").length;
+      const oaPending = D.OA ? (D.OA.FLOWS.filter(x => x.status === "待审批").length + D.OA.DOCS.filter(x => x.status === "待签批").length) : 0;
+      const mpCustoms = (D.CUSTOM_MODULES || []).filter(m => m.enabled && m.targets && m.targets.mp);
       const myRpWait = D.REPAIRS.filter(o => o.reporter === HT.name && o.status === "待评价").length;
       const todos = [];
+      if (oaPending) todos.push(["OA 审批与公文待办", `${oaPending} 项待签批处理`, "t-oa", "government-line"]);
       if (S.posts.head && pl) todos.push(["假条待审批", `${pl} 条 · ${HT.cls}`, "t-leave", "file-list-3-line"]);
       if (!STD && S.posts.head && rk) todos.push(["实习预警待处置", `${rk} 条`, "t-risk", "alarm-warning-line"]);
       if (!S.scoreSubmitted) todos.push(["期中成绩待提交", "数控车削编程 · 12-08 截止", "t-score", "edit-box-line"]);
       if (S.posts.log && rp) todos.push(["报修待派单", `${rp} 单`, "t-repair", "tools-line"]);
       if (myRpWait) todos.push(["报修完工待评价", `${myRpWait} 单`, "t-new-repair", "hammer-line"]);
       const genGrid = STD
-        ? [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["OA 办公", "government-line", "act:oa"], ["校企通讯", "chat-3-line", "s-intern-im"]]
-        : [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "act:oa"]];
+        ? [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["OA 办公", "government-line", "t-oa", oaPending || ""], ["校企通讯", "chat-3-line", "s-intern-im"]]
+        : [["在线报修", "hammer-line", "t-new-repair", myRpWait || ""], ["随手拍", "camera-lens-line", "s-hazard"], ["实训预约", "settings-5-line", "s-lab"], ["OA 办公", "government-line", "t-oa", oaPending || ""]];
       const headGrid = STD
         ? [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["德育录入", "medal-line", "t-moral"], ["实习跟进", "briefcase-4-line", "t-risk", rk || ""]]
         : [["假条审批", "checkbox-multiple-line", "t-leave", pl || ""], ["归寝考勤", "moon-line", "t-dorm"], ["查寝打分", "hotel-bed-line", "t-inspect"], ["德育录入", "medal-line", "t-moral"], ["心理关注", "heart-pulse-line", "t-psych"], ["实习预警", "alarm-warning-line", "t-risk", rk || ""]];
       const postGrid = [S.posts.fin ? ["收缴统计", "wallet-3-line", "t-fee"] : null, S.posts.log ? ["报修派单", "tools-line", "t-repair", rp || ""] : null].filter(Boolean);
+      const customSec = mpCustoms.length
+        ? sec("自定义应用", `<div class="mp-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 6px;">${mpCustoms.map(m => `<button class="mp-gi" style="min-width:0;" data-go="t-custom" data-p='${esc(JSON.stringify({ id: m.id }))}'><span class="mp-gi-ic">${icon(m.icon || "apps-2-line")}</span><span class="mp-gi-tx" style="white-space:normal;line-height:1.3;text-align:center;">${esc(m.name)}</span></button>`).join("")}</div>`, `<span class="mp-sec-ex">PC 动态加载</span>`, "card")
+        : "";
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">${avatar(HT.name, "lg")}<div class="grow"><b>${esc(HT.name)}</b><span>${esc(HT.dept)} · ${esc(HT.no)}</span><div class="mp-posts">${postLabels().map(t => tag(t, "brand")).join("")}</div></div></div>
         ${ticker()}
         ${sec("校园通用", grid(genGrid), `<span class="mp-sec-ex">全员教职工</span>`, "card")}
+        ${customSec}
         ${sec("教学", grid([["我的课表", "calendar-schedule-line", "t-timetable"], ["成绩录入", "edit-box-line", "t-score"], ["调停课", "swap-line", "t-adjust"], ["评教结果", "bar-chart-box-line", "t-evalres"]]), "", "card")}
         ${S.posts.head ? sec("班主任", grid(headGrid), `<span class="mp-sec-ex">${esc(HT.cls)}</span>`, "card") : ""}
         ${postGrid.length ? sec("岗位权限", grid(postGrid), `<span class="mp-sec-ex">按授权显示</span>`, "card") : ""}
         ${sec("待办", todos.length ? cells(todos.map(x => ({ icon: x[3], t: esc(x[0]), s: esc(x[1]), go: x[2] }))) : empty("暂无待办", "checkbox-circle-line"), "", "card")}
         <div class="mp-gap"></div>`;
+    }
+  });
+  page("t-oa", {
+    title: "OA 协同办公", deps: /^(oa|custom):/,
+    render(p) {
+      const tab = p.k || "todo";
+      const oa = D.OA || { DOCS: [], FLOWS: [], MEETINGS: [] };
+      const mpCustoms = (D.CUSTOM_MODULES || []).filter(m => m.enabled && m.targets && m.targets.mp);
+      const todoFlows = oa.FLOWS.filter(x => x.status === "待审批");
+      const todoDocs = oa.DOCS.filter(x => x.status === "待签批");
+      let body = "";
+      if (tab === "todo") {
+        body = sec("待审批行政流程", todoFlows.length ? todoFlows.map(f => `<div class="mp-card">
+          <div class="row between"><b>${esc(f.title)}</b>${tag(f.type, "brand")}</div>
+          <div class="muted mt4" style="font-size:12px;">${esc(f.applicant)} · ${esc(f.dept)} · ${esc(f.date)}</div>
+          <p style="font-size:12.5px;color:var(--fg-2);margin:6px 0 10px;">${esc(f.detail)}</p>
+          <div class="row" style="gap:8px;">
+            <button class="mp-btn ghost sm grow" data-act="flowNo" data-v="${esc(f.id)}">驳回</button>
+            <button class="mp-btn primary sm grow" data-act="flowOk" data-v="${esc(f.id)}">同意通过</button>
+          </div>
+        </div>`).join("") : empty("暂无待审批流程", "checkbox-circle-line"))
+        + sec("待签批公文", todoDocs.length ? todoDocs.map(d => `<div class="mp-card">
+          <div class="row between"><b>${esc(d.title)}</b>${tag(d.level, d.level === "特急" ? "danger" : "warn")}</div>
+          <div class="muted mt4" style="font-size:12px;">${esc(d.docNo)} · ${esc(d.dept)}</div>
+          <div class="row mt8" style="gap:8px;">
+            <button class="mp-btn primary sm block" data-act="docSign" data-v="${esc(d.id)}">签批并签发</button>
+          </div>
+        </div>`).join("") : empty("暂无待签批公文", "checkbox-circle-line"));
+      } else if (tab === "meet") {
+        body = sec("校内会议通知", oa.MEETINGS.map(m => `<div class="mp-card">
+          <div class="row between"><b>${esc(m.title)}</b>${tag(m.status, m.status === "已结束" ? "ok" : "brand")}</div>
+          <div class="muted mt4" style="font-size:12px;">${esc(m.date)} ${esc(m.slot)} · ${esc(m.room)}</div>
+          <div class="row between mt8">
+            <span class="muted" style="font-size:12px;">回执 ${m.confirmed}/${m.attendees} 人</span>
+            ${m.status === "已结束" ? tag("已结束", "") : m.myConfirmed ? tag("已确认参会", "ok") : `<button class="mp-btn primary sm" data-act="meetOk" data-v="${esc(m.id)}">确认参会</button>`}
+          </div>
+        </div>`).join(""));
+      } else {
+        body = sec("自定义应用（动态加载自 PC 端）", mpCustoms.length
+          ? cells(mpCustoms.map(m => ({ icon: m.icon || "apps-2-line", t: esc(m.name), s: esc((m.kind === "flow" ? "审批流程" : "数据台账") + " · " + (m.fields || []).length + " 字段 · " + (m.records || []).length + " 条记录"), go: "t-custom", p: { id: m.id } })))
+          : empty("暂无发布到小程序的自定义模块，可在 PC 端「办公 OA → 自定义模块中心」开启", "apps-2-line"));
+      }
+      return `<div class="mp-pad">${seg([["todo", "待办审批", (todoFlows.length + todoDocs.length) || ""], ["meet", "会议通知"], ["apps", "自定义应用", mpCustoms.length || ""]], tab, "tab", "block")}</div>${body}<div class="mp-gap"></div>`;
     },
     acts: {
-      oa() {
-        audit("免密进入学校 OA", HT.no);
-        sync("out", "免密进入 OA 办公", `${HT.name} · 统一身份认证单点登录`, [sysT("学校 OA 协同平台")]);
-        toast("已通过统一身份认证免密进入 OA");
+      tab(el) { cur().params.k = el.dataset.v; refresh(); },
+      flowOk(el) {
+        const f = D.OA && D.OA.FLOWS.find(x => x.id === el.dataset.v); if (!f) return;
+        f.status = "已通过"; f.node = "已完成"; f.logs.unshift({ time: now(), text: `${HT.name}（小程序）审批通过`, tone: "ok" });
+        audit("OA流程审批通过", f.id);
+        emit("oa:update", { type: "flow", flow: f }, "OA 流程通过", `${f.title}`, [pcT("办公 OA / 流程中心", "oa/flow")]);
+        toast("已审批通过"); refresh();
+      },
+      flowNo(el) {
+        const f = D.OA && D.OA.FLOWS.find(x => x.id === el.dataset.v); if (!f) return;
+        f.status = "已驳回"; f.node = "已退回"; f.logs.unshift({ time: now(), text: `${HT.name}（小程序）驳回申请`, tone: "danger" });
+        audit("OA流程驳回", f.id);
+        emit("oa:update", { type: "flow", flow: f }, "OA 流程驳回", `${f.title}`, [pcT("办公 OA / 流程中心", "oa/flow")]);
+        toast("已驳回"); refresh();
+      },
+      docSign(el) {
+        const d = D.OA && D.OA.DOCS.find(x => x.id === el.dataset.v); if (!d) return;
+        d.status = "已签发"; d.logs.unshift({ time: now(), text: `${HT.name}（小程序）在线签批通过`, tone: "ok" });
+        audit("OA公文在线签批", d.docNo);
+        emit("oa:update", { type: "doc", doc: d }, "OA 公文签发", `${d.docNo} ${d.title}`, [pcT("办公 OA / 公文管理", "oa/doc")]);
+        toast("公文已签发"); refresh();
+      },
+      meetOk(el) {
+        const m = D.OA && D.OA.MEETINGS.find(x => x.id === el.dataset.v); if (!m) return;
+        m.myConfirmed = true; m.confirmed++;
+        audit("确认参加会议", m.id);
+        emit("oa:update", { type: "meeting", meeting: m }, "会议参会回执", `${HT.name} 确认参加「${m.title}」`, [pcT("办公 OA / 会议管理", "oa/meeting")]);
+        toast("已确认参会"); refresh();
+      }
+    }
+  });
+  page("t-custom", {
+    title: "自定义应用", deps: /^(custom):/,
+    render(p) {
+      const mod = (D.CUSTOM_MODULES || []).find(m => m.id === p.id);
+      if (!mod) return empty("该自定义模块已下线", "apps-2-line");
+      const recs = mod.records || [];
+      const ST = { "待审批": "accent", "已通过": "ok", "已驳回": "danger", "已登记": "brand" };
+      const f0 = (mod.fields || [])[0], f1 = (mod.fields || [])[1], f2 = (mod.fields || [])[2];
+      return `<div class="mp-pad">
+        <div class="mp-card">
+          <div class="row between"><b>${esc(mod.name)}</b>${tag("动态加载", "brand")}</div>
+          <div class="muted mt4" style="font-size:12px;">${esc(mod.desc || "由 PC 端自定义模块中心动态发布至小程序前端")}</div>
+        </div>
+      </div>
+      ${sec(`已提交记录（${recs.length}）`, recs.length ? recs.map(r => `<div class="mp-card">
+        <div class="row between"><b>${esc((f0 && r[f0.key]) || r.id)}</b>${tag(r.status || "已登记", ST[r.status] || "")}</div>
+        <div class="muted mt4" style="font-size:12px;">${[f1 && `${f1.label}：${r[f1.key] || "—"}`, f2 && `${f2.label}：${r[f2.key] || "—"}`].filter(Boolean).join(" · ")}</div>
+        <div class="muted mt4" style="font-size:11px;">${esc(r.createdAt || "")} · 来源：${esc(r.source || "PC 端")}</div>
+      </div>`).join("") : empty("暂无提交记录，点击下方按钮在线填报", "inbox-line"))}
+      <div class="mp-gap"></div>`;
+    },
+    foot: p => {
+      const mod = (D.CUSTOM_MODULES || []).find(m => m.id === p.id);
+      return mod ? `<button class="mp-btn primary lg block" data-act="add">${icon("add-line")}${mod.kind === "flow" ? "发起申请" : "新增填报"} · ${esc(mod.name)}</button>` : "";
+    },
+    acts: {
+      add(el, p) {
+        const mod = (D.CUSTOM_MODULES || []).find(m => m.id === p.id); if (!mod) return;
+        const fieldsHtml = (mod.fields || []).map(f => {
+          const opts = (f.options || "").split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
+          let ctrl = `<input class="mp-input" name="${esc(f.key)}" placeholder="请输入${esc(f.label)}">`;
+          if (f.type === "textarea") ctrl = `<textarea class="mp-input ta" name="${esc(f.key)}" placeholder="请输入${esc(f.label)}"></textarea>`;
+          else if (f.type === "number") ctrl = `<input class="mp-input" type="number" name="${esc(f.key)}" placeholder="请输入数字">`;
+          else if (f.type === "date") ctrl = `<input class="mp-input" type="date" name="${esc(f.key)}" value="${DATA.fmtDate(DATA.TODAY)}">`;
+          else if (f.type === "select" || f.type === "radio") ctrl = sel(f.key, opts.length ? opts : ["选项一", "选项二"], opts[0] || "选项一");
+          return field(f.label, ctrl, !!f.required);
+        }).join("");
+        sheet({
+          title: `${mod.name} · 在线填报`,
+          body: `<div class="mp-form">${fieldsHtml}</div><button class="mp-btn primary block mt16" data-ok>提交并同步 PC 端</button>`,
+          mount(m, ctx) {
+            m.querySelector("[data-ok]").onclick = () => {
+              const data = {};
+              for (const f of (mod.fields || [])) {
+                const v = val(m, f.key);
+                if (f.required && !v) return toast(`请填写「${f.label}」`, "warn");
+                data[f.key] = v;
+              }
+              const rec = D.OA && D.OA.addCustomRecord(mod.id, data, "小程序");
+              audit(`小程序提交·${mod.name}`, rec ? rec.id : mod.id);
+              ctx.close(); toast("已提交，PC 端实时同步");
+              sync("out", `自定义模块填报 · ${mod.name}`, `${rec ? rec.id : ""} 已同步至 PC 端台账`, [pcT(`自定义 / ${mod.name}`, `custom/${mod.id}`)]);
+              refresh();
+            };
+          }
+        });
       }
     }
   });
@@ -2444,7 +2577,10 @@
     "app:add": p => p.app && [`求职投递更新`, `${p.app.name} · ${p.app.jobTitle} · ${p.app.status}`],
     "app:update": p => p.app && [`录用进度更新`, `${p.app.name} · ${p.app.jobTitle} · ${p.app.status}`],
     "agreement:sign": p => { const a = p.agreement || (p.no && D.AGREEMENTS.find(x => x.no === p.no)); return a ? [`三方协议更新`, `${a.name} · ${a.status}`] : [`三方协议更新`, `协议状态已同步`]; },
-    "cms:update": p => { const t = (p.notice && p.notice.title) || (p.article && p.article.title) || (D.NOTICES[0] && D.NOTICES[0].title); return t ? [`门户通知同步`, t] : null; }
+    "cms:update": p => { const t = (p.notice && p.notice.title) || (p.article && p.article.title) || (D.NOTICES[0] && D.NOTICES[0].title); return t ? [`门户通知同步`, t] : null; },
+    "oa:update": p => [`OA 协同更新`, (p.doc && p.doc.title) || (p.flow && p.flow.title) || (p.meeting && p.meeting.title) || "状态已同步"],
+    "custom:modules": () => [`自定义模块热加载`, `前端应用列表已实时更新`],
+    "custom:record": p => p.mod ? [`自定义模块数据同步`, `${p.mod.name} · ${p.record ? p.record.id : ""}`] : null
   };
   STORE.on("*", (evt, p) => {
     if (selfEmit || !screen) return;

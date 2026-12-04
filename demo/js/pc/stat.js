@@ -339,7 +339,7 @@
   // 数据中台与校园系统集成汇集（对照需求书第 3 项）
   // =========================================================
   const HUB_SYSTEMS = [
-    { id: "SYS-OA", name: "办公 OA 系统", mode: "单点登录 + 组织/公文接口汇集", protocol: "REST API / OAuth2", freq: "每 15 分钟增量", tables: 8, todayRows: 426, totalRows: 184200, quality: 99.6, status: "运行正常", lastSync: "2026-12-04 16:15", owner: "党政办公室", go: "sys/org", fields: ["教职工组织架构", "部门与岗位关系", "通知公告与公文", "待办审批状态"] },
+    { id: "SYS-OA", name: "办公 OA 系统", mode: "集成优化 + 公文/审批/自定义模块汇集", protocol: "REST API / OAuth2", freq: "每 15 分钟增量", tables: 8, todayRows: 426, totalRows: 184200, quality: 99.6, status: "运行正常", lastSync: "2026-12-04 16:15", owner: "党政办公室", go: "oa/doc", fields: ["公文收发与领导签批", "行政审批流程与自定义表单", "校内会议预约与纪要", "教职工组织架构同步"] },
     { id: "SYS-CARD", name: "校园一卡通系统", mode: "运行数据汇集（只读汇聚）", protocol: "视图抽取 / 定时 ETL", freq: "每 5 分钟同步", tables: 6, todayRows: 14820, totalRows: 4268500, quality: 99.8, status: "运行正常", lastSync: "2026-12-04 16:25", owner: "信息中心 / 总务科", go: "stu/list", fields: ["食堂消费流水", "校门通行记录", "宿舍归寝刷脸/刷卡", "校园卡挂失状态"] },
     { id: "SYS-REPAIR", name: "校园报修系统", mode: "集成优化 + 工单数据汇集", protocol: "Webhook + API 双向", freq: "实时推送", tables: 5, todayRows: 64, totalRows: 28640, quality: 99.4, status: "运行正常", lastSync: "2026-12-04 16:28", owner: "总务科", go: "svc/repair", fields: ["报修工单与分类", "派单响应与完工时效", "维修满意率统计", "楼宇设备故障分布"] },
     { id: "SYS-ENROLL", name: "新生报名系统", mode: "集成优化 + 新生入学自动建档", protocol: "REST API / 实时接管", freq: "实时同步 + 每日归档", tables: 7, todayRows: 185, totalRows: 64800, quality: 98.9, status: "运行正常", lastSync: "2026-12-04 12:00", owner: "招生与就业指导科", go: "enroll/apply", fields: ["招生计划与志愿库", "小程序/现场报名审核", "生源初中学校分布", "电子录取与报到建档"] },

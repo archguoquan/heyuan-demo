@@ -230,7 +230,7 @@
     // 快速通道（完整承接 hylgxx.net 现有 9 大入口，升级为 SSO 收口可控）
     channels: [
       { id: "CH01", name: "校园系统集成平台", icon: "dashboard-3-line", desc: "统一身份认证进入智慧校园全业务后台", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 1 },
-      { id: "CH02", name: "新 OA 办公系统", icon: "government-line", desc: "教职工公文流转、会议与协同审批", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 2 },
+      { id: "CH02", name: "新 OA 办公系统", icon: "government-line", desc: "公文签批、审批流程、会议日程与自定义业务模块", target: "pc:oa/doc", sso: true, audience: "校内", enabled: true, order: 2 },
       { id: "CH03", name: "教务管理系统", icon: "book-open-line", desc: "课表查询、成绩审核、1+X 证书与教学评价", target: "pc:edu/timetable", sso: true, audience: "校内", enabled: true, order: 3 },
       { id: "CH04", name: "招生报名系统", icon: "graduation-cap-line", desc: "自主招生在线登记、录取查询与电子通知书", target: "mp:enroll", sso: false, audience: "公众", enabled: true, order: 4 },
       { id: "CH05", name: "心理健康测评系统", icon: "heart-pulse-line", desc: "学生匿名心理普测与心理中心预约咨询", target: "pc:xg/psy-batch", sso: true, audience: "校内", enabled: true, order: 5 },
