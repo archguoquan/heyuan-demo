@@ -403,7 +403,7 @@
     const rng = rngFor(s.no + "f");
     const owe = s.no === A.no;
     const items = [["学费", "国家免学费政策", 0, "免缴"], ["住宿费", "2026–2027 学年第一学期", s.dorm === "走读" ? 0 : 600, s.dorm === "走读" ? "不适用" : "已缴"], ["教材费（代收）", "按实结算", 386 + rng.int(0, 60), owe ? "未缴" : "已缴"], ["学生平安保险（代收）", "自愿参保", 150, "已缴"], ["校服费（代收）", "两套夏装一套冬装", 320, String(s.grade).startsWith("2026") ? "已缴" : "不适用"]];
-    x.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;">${UI.ext("扩展模块")}<span class="muted" style="font-size:12px;">数据来源：收费管理（代收代缴）</span></div>
+    x.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;"><span class="muted" style="font-size:12px;">数据来源：财务管理系统（学生缴费明细）</span></div>
       <table class="stu-mini"><thead><tr><th>收费项目</th><th>说明</th><th class="r">金额（元）</th><th>状态</th><th>缴费时间</th></tr></thead><tbody>${items.map(i => `<tr><td>${i[0]}</td><td class="muted">${i[1]}</td><td class="r num">${i[2].toFixed(2)}</td><td>${tag(i[3], i[3] === "已缴" ? "ok" : i[3] === "未缴" ? "danger" : "")}</td><td class="num">${i[3] === "已缴" ? "2026-08-2" + rng.int(1, 9) : "—"}</td></tr>`).join("")}</tbody></table>
       ${owe ? `<div class="row mt12" style="gap:8px;"><button class="btn" data-remind>${icon("send-plane-line")}向家长发送缴费提醒</button></div>` : ""}`;
     UI.on(x, "click", "[data-remind]", () => { STORE.log(ME, "发送缴费提醒", `${s.name}（${s.no}）教材费`); toast("已通过微信向家长发送缴费提醒", "ok"); });

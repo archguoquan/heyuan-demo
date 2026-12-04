@@ -232,7 +232,7 @@
       { id: "CH01", name: "校园系统集成平台", icon: "dashboard-3-line", desc: "统一身份认证进入智慧校园全业务后台", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 1 },
       { id: "CH02", name: "新 OA 办公系统", icon: "government-line", desc: "教职工公文流转、会议与协同审批", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 2 },
       { id: "CH03", name: "教务管理系统", icon: "book-open-line", desc: "课表查询、成绩审核、1+X 证书与教学评价", target: "pc:edu/timetable", sso: true, audience: "校内", enabled: true, order: 3 },
-      { id: "CH04", name: "招生报名系统", icon: "graduation-cap-line", desc: "自主招生在线登记、录取查询与电子通知书", target: "mp:student", sso: false, audience: "公众", enabled: true, order: 4 },
+      { id: "CH04", name: "招生报名系统", icon: "graduation-cap-line", desc: "自主招生在线登记、录取查询与电子通知书", target: "mp:enroll", sso: false, audience: "公众", enabled: true, order: 4 },
       { id: "CH05", name: "心理健康测评系统", icon: "heart-pulse-line", desc: "学生匿名心理普测与心理中心预约咨询", target: "pc:xg/psy-batch", sso: true, audience: "校内", enabled: true, order: 5 },
       { id: "CH06", name: "校企协同后台（统一权限）", icon: "building-line", desc: "日常由招就科在统一后台代维护；企业协同账号属预算外按需开通权限", target: "pc:intern/company", sso: true, audience: "师生/协同", enabled: true, order: 6 },
       { id: "CH07", name: "数字图书资源", icon: "book-2-line", desc: "馆藏检索、职教电子教材与技能题库", target: "toast:数字图书资源已对接校内统一认证", sso: true, audience: "校内", enabled: true, order: 7 },

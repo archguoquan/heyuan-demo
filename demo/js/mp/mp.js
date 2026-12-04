@@ -472,7 +472,7 @@
               const item = { id: "BM" + (2027000 + seq()), name: DATA.maskName(val(m, "n")), phone: val(m, "t"), school: val(m, "s"), major: val(m, "m"), time: now() };
               audit("提交招生报名登记", item.id, "姓名、电话脱敏存储");
               ctx.close(); toast("已提交");
-              emit("enroll:add", { item }, "新生报名登记", `${item.name} · 意向 ${item.major}`, [pcT("招生管理 / 报名审核", "enroll/apply")]);
+              emit("enroll:add", { item }, "新生报名登记", `${item.name} · 意向 ${item.major}`, [pcT("新生报名 / 报名登记与审核", "enroll/apply")]);
             };
           }
         });
@@ -2378,6 +2378,7 @@
     sideL.innerHTML = `
       <div class="mp-panel"><div class="mp-panel-hd"><h3>演示角色</h3><span class="muted">${S.role ? "已登录" : "未登录"}</span></div>
         <div class="mp-roles">${Object.entries(ROLES).map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
+        <button class="btn sm block mt8" data-enroll-open>${icon("graduation-cap-line")}新生报名入口（免登录）</button>
         <button class="btn sm block mt8" data-logout ${S.role ? "" : "disabled"}>${icon("logout-box-r-line")}退出到登录页</button></div>
       ${midPanel}
       ${l ? `<div class="mp-panel"><div class="mp-panel-hd"><h3>电子假条进度</h3><span class="num muted">${esc(l.id)}</span></div>
@@ -2387,18 +2388,19 @@
   }
   function perms() {
     const r = S.role || S.loginRole;
-    if (r === "student") return { scope: "仅本人数据", allow: ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
+    const STD = isStd();
+    if (r === "student") return { scope: "仅本人数据", allow: STD ? ["电子假条", "课表成绩", "一卡通", "校园报修", "德育日常", "岗位双选", "实习打卡与周记", "在线测评", "校企通讯", "教学评价", "电子简历"] : ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
     if (r === "teacher") {
-      const allow = ["在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
-      (S.posts.head ? allow : deny).push("假条审批", "归寝考勤", "查寝打分", "德育录入", "心理关注", "实习预警");
+      const allow = STD ? ["在线报修", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"] : ["在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
+      (S.posts.head ? allow : deny).push(...(STD ? ["假条审批", "德育录入", "实习预警"] : ["假条审批", "归寝考勤", "查寝打分", "德育录入", "心理关注", "实习预警"]));
       (S.posts.fin ? allow : deny).push("收缴统计");
       (S.posts.log ? allow : deny).push("报修派单");
-      deny.push("心理测评原始分");
+      if (!STD) deny.push("心理测评原始分");
       return { scope: S.posts.head ? `本班 ${HT.cls}（${CLS_STU.length} 人）+ 任教课程` : "任教课程 + 全员校园通用", allow, deny };
     }
-    if (r === "parent") return { scope: `绑定子女：${STU.name}`, allow: ["假条确认", "三方协议签字", "考勤", "德育", "成绩", "缴费", "校园卡充值", "联系班主任"], deny: ["其他学生数据", "修改学籍信息", "心理测评数据"] };
+    if (r === "parent") return { scope: `绑定子女：${STU.name}`, allow: ["假条确认", "三方协议签字", "考勤", "德育", "成绩", "缴费", "校园卡充值", "联系班主任"], deny: ["其他学生数据", "修改学籍信息", "系统配置"] };
     if (r === "worker") return { scope: `${WRK.dept}（待接单与本人工单）`, allow: ["工单接单", "现场拍照留痕", "耗材领用登记", "扫码完工核销", "通知公告"], deny: ["学生学籍成绩", "假条审批", "财务收费", "三方协议"] };
-    return { scope: `本企业带教实习生（${M_INTERNS.length} 人）`, allow: ["在岗名单", "考勤", "周记评阅", "考评打分", "岗位发布", "三方协议", "异常上报"], deny: ["学生成绩与学籍", "心理测评数据", "其他企业数据"] };
+    return { scope: `本企业带教实习生（${M_INTERNS.length} 人）`, allow: ["在岗名单", "考勤", "周记评阅", "考评打分", "校企通讯", "三方协议", "异常上报"], deny: ["学生成绩与学籍", "财务数据", "其他企业数据"] };
   }
   function renderPerm() {
     const pm = perms(), r = ROLES[S.role || S.loginRole];
@@ -2491,6 +2493,7 @@
 
     // 左右栏
     on(sideL, "click", "[data-role]", (e, b) => { const r = b.dataset.role; if (S.role === r) { S.stack = [{ name: ROLES[r].home, params: {} }]; render(); } else login(r); });
+    on(sideL, "click", "[data-enroll-open]", () => { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); });
     on(sideL, "click", "[data-logout]", () => logout());
     on(sideL, "click", "[data-ent]", () => goUnifiedEnt("intern/post"));
     on(sideL, "click", "[data-post]", (e, b) => {
@@ -2516,6 +2519,9 @@
   }
 
   App.view("mp", { label: "微信小程序", icon: "smartphone-line", group: "product", mount,
-    show(el, sub) { if (sub && ROLES[sub] && S.role !== sub) login(sub); } });
+    show(el, sub) {
+      if (sub === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); }
+      else if (sub && ROLES[sub] && S.role !== sub) login(sub);
+    } });
   window.MP = { login, go, state: S, logout };
 })();

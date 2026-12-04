@@ -356,7 +356,7 @@
         <div class="pt-art-body">【招生专业】设 ${DEPTS.length} 大专业部、${S.majors} 个专业、${S.enrollItems} 个招生项目，涵盖 3+4 中本贯通、三二分段中高职贯通与三年制全日制中职。\n【升学与就业】毕业生可通过 3+4 贯通、三二分段及广东省“3+证书”高职高考升读本专科院校；学校与 ${S.partnerCompanies} 家优质企业深度合作，毕业生就业率达 ${S.employmentRate}%。\n【报名方式】中考志愿填报或通过“招生小程序”在线自主招生登记。\n【咨询电话】${esc(sc.telEnroll || "0762-3692345 / 3692678")}</div>
       </div>`,
       footer: [
-        { text: "前往招生小程序", icon: "smartphone-line", onClick: () => App.go("mp", "student") },
+        { text: "前往在线新生报名", icon: "smartphone-line", onClick: () => App.go("mp", "enroll") },
         { text: "关闭", type: "primary" }
       ]
     });
@@ -642,8 +642,8 @@
             </div>
             <div class="pt-adm-btns">
               <button class="pt-btn primary" data-adm-doc="guide">招生简章</button>
-              <button class="pt-btn accent" data-go-mp="student">自主招生登记</button>
-              <button class="pt-btn" data-adm-doc="qa">AI 招生咨询</button>
+              <button class="pt-btn accent" data-go-mp="enroll">自主招生登记</button>
+              ${std ? "" : `<button class="pt-btn" data-adm-doc="qa">AI 招生咨询</button>`}
             </div>
           </div>
           <div class="pt-card">

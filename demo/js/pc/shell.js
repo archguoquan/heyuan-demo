@@ -30,22 +30,22 @@
 
     { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
-      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "签到·日志·考勤" }, { path: "intern/comm", title: "通知与即时通讯" },
+      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "通知公告与即时通讯" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业跟踪" },
       { path: "intern/report", title: "毕业生质量报告" }] },
 
-    { key: "fee", domain: "四、财务全流程与集成服务（第3/4项）", owner: "财务科", title: "财务管理系统", icon: "wallet-3-line", children: [
+    { key: "fee", domain: "四、财务与集成服务（第3/4项）", owner: "财务科", title: "财务管理系统", icon: "wallet-3-line", children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" },
-      { path: "fee/recon", title: "对账催缴" }, { path: "fee/budget", title: "部门预算与报销" }, { path: "fee/ledger", title: "收支总账与报表" }] },
-    { key: "svc", domain: "四、财务全流程与集成服务（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
+      { path: "fee/recon", title: "对账催缴" }, { path: "fee/budget", title: "部门预算与报销审批" }, { path: "fee/ledger", title: "财务收支总账与报表" }] },
+    { key: "svc", domain: "四、财务与集成服务（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
-    { key: "enroll", domain: "四、财务全流程与集成服务（第3/4项）", owner: "招就科", title: "新生报名汇集", icon: "graduation-cap-line", children: [
-      { path: "enroll/apply", title: "报名数据汇集" }, { path: "enroll/admit", title: "录取与报到建档" }] },
+    { key: "enroll", domain: "四、财务与集成服务（第3/4项）", owner: "招就科", title: "新生报名", icon: "graduation-cap-line", children: [
+      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名登记与审核" }, { path: "enroll/schools", title: "生源学校库" }, { path: "enroll/admit", title: "录取通知与报到" }] },
 
-    { key: "cms", domain: "五、门户5年运维与等保安全（第5/6/7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
+    { key: "cms", domain: "五、门户运维与等保（第5-7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
       { path: "cms/articles", title: "新闻与公示发布" }, { path: "cms/nav", title: "栏目与导航维护" },
       { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "通道与站点配置" }, { path: "cms/ops", title: "安全与5年运维" }] },
-    { key: "sys", domain: "五、门户5年运维与等保安全（第5/6/7项）", owner: "信息中心", title: "系统·等保与正版化", icon: "settings-3-line", children: [
+    { key: "sys", domain: "五、门户运维与等保（第5-7项）", owner: "信息中心", title: "系统·等保与正版化", icon: "settings-3-line", children: [
       { path: "sys/org", title: "组织架构" }, { path: "sys/user", title: "用户管理" }, { path: "sys/role", title: "角色权限" }, { path: "sys/scope", title: "数据权限" },
       { path: "sys/term", title: "学年学期" }, { path: "sys/dict", title: "数据字典" }, { path: "sys/audit", title: "三员·等保与128台正版化" }] }
   ];
@@ -55,7 +55,7 @@
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
     { key: "stat", domain: "一、工作台与数据汇集", owner: "校级统筹", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
       { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" },
-      { path: "stat/lab", title: "实训专题", ext: true }, { path: "stat/svc", title: "后勤专题", ext: true }, { path: "stat/report", title: "职教数据上报", ext: true }] },
+      { path: "stat/lab", title: "实训专题", ext: true }, { path: "stat/svc", title: "报修服务专题" }, { path: "stat/report", title: "职教数据上报", ext: true }] },
 
     { key: "stu", domain: "二、学生与学工德育", owner: "学生科×系部", title: "学生管理", icon: "user-3-line", children: [
       { path: "stu/list", title: "学籍档案" }, { path: "stu/class", title: "班级管理" }, { path: "stu/change", title: "学籍异动" },
@@ -84,8 +84,8 @@
       { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "通知与即时通讯" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/risk", title: "AI 风险队列", ext: true },
       { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业去向" }, { path: "intern/report", title: "质量报告" }] },
-    { key: "enroll", domain: "四、校企与招生就业", owner: "招就科", title: "招生管理", icon: "graduation-cap-line", ext: true, children: [
-      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名审核" }, { path: "enroll/schools", title: "生源学校" }, { path: "enroll/admit", title: "录取通知" }] },
+    { key: "enroll", domain: "四、校企与招生就业", owner: "招就科", title: "新生报名", icon: "graduation-cap-line", children: [
+      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名登记与审核" }, { path: "enroll/schools", title: "生源学校库" }, { path: "enroll/admit", title: "录取通知与报到" }] },
 
     { key: "cms", domain: "五、门户融媒与后勤财务", owner: "党政办×各系", title: "门户与融媒", icon: "article-line", children: [
       { path: "cms/layout", title: "首页装修与皮肤", ext: true }, { path: "cms/nav", title: "栏目与导航树" }, { path: "cms/articles", title: "新闻与公示" },
@@ -109,7 +109,7 @@
     { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
-    { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习 / 新生汇集）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
+    { key: "zjc", label: "招生就业科（实习就业 / 新生报名）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
       { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),

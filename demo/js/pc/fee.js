@@ -1,5 +1,5 @@
 /* =========================================================
-   PC · 收费管理（扩展模块）：收费项目 / 批次导入 / 缴费明细 / 对账催缴
+   PC · 财务管理系统（需求第4项）：收费项目 / 批次导入 / 缴费明细 / 对账催缴 / 部门预算与报销 / 收支总账
    口径：应缴人数以 DATA.SCHOOL.students / boarders 为准；资金经学校自有商户直达学校账户
    ========================================================= */
 (function () {
@@ -7,7 +7,7 @@
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, steps, form, readForm, toast, chart, tabs } = UI;
   const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, fmtDate, daysAgo, pad, STUDENTS, CLASSES } = DATA;
   const OP = "财务室 · 李*梅";
-  const extTag = () => (window.App && App.isStandard && App.isStandard()) ? "" : UI.ext();
+  const extTag = () => "";
   const yuan = n => "¥" + Number(n).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const wan = n => (n / 10000).toFixed(n >= 1e6 ? 1 : 2) + " 万";
 

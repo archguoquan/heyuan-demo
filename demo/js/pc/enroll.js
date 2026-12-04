@@ -1,5 +1,5 @@
 /* =========================================================
-   PC · 招生管理（扩展模块）：招生计划 / 报名审核 / 生源学校 / 录取通知
+   PC · 新生报名系统（需求第3项集成优化子系统）：招生计划 / 报名登记与审核 / 生源学校库 / 录取通知与报到
    口径：35 个招生项目 = 26 个专业 × 培养层次（DATA.DEPTS）；生源学校 445 所（DATA.SCHOOL.feederSchools）
    ========================================================= */
 (function () {
@@ -7,7 +7,6 @@
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, form, readForm, toast, chart, tabs } = UI;
   const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, maskName, genName, fmtDate, pad } = DATA;
   const OP = PERSONS.officer.name;
-  const EXT = UI.ext();
   const YEAR = 2026;
   // 招生数据无班级维度：班级视角按所属专业部过滤
   const scoped = rows => PC.scope.level === "class" ? rows.filter(r => r.dept === ((DATA.CLASSES.find(c => c.name === PC.scope.cls) || {}).dept)) : PC.scopeFilter(rows);
@@ -89,12 +88,44 @@
   APPS.sort((a, b) => (a.status === "待审核" ? 0 : 1) - (b.status === "待审核" ? 0 : 1) || b.time.localeCompare(a.time));
   let tick = 0; const nowStr = () => `${fmtDate(DATA.TODAY)} ${pad(16)}:${pad(30 + (tick++ % 29))}`;
 
+  // 接收小程序免登录「新生报名」提交并实时入库
+  STORE.on("enroll:add", ({ item }) => {
+    if (!item) return;
+    const matchIt = ITEMS.find(x => x.name === item.major) || ITEMS[0];
+    const rec = {
+      id: item.id || `BM${YEAR}${String(9000 + APPS.length).slice(-4)}`,
+      name: item.name || "新报名学生",
+      gender: item.gender || "男",
+      idno: "4416022011****" + String(1000 + (APPS.length * 13) % 8999),
+      school: item.school || "河源市第二中学",
+      county: "源城区",
+      score: +(item.score) || 520,
+      item: matchIt,
+      dept: matchIt.dept,
+      alt: ITEMS.find(x => x.dept === matchIt.dept && x !== matchIt) || matchIt,
+      obey: true,
+      channel: "招生小程序",
+      time: item.time || nowStr(),
+      docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
+      missing: [],
+      parent: item.name ? item.name[0] + "*家长" : "学生家长",
+      phone: item.phone || "138****0000",
+      status: "待审核",
+      reason: "",
+      notice: "",
+      noticeNo: ""
+    };
+    APPS.unshift(rec);
+    matchIt.count++;
+    STORE.emit("enroll:synced", { record: rec });
+  });
+
   // ---------- 招生计划 ----------
   PC.page("enroll/plan", {
     render(el, ctx) {
       const rows = () => scoped(ITEMS);
       el.innerHTML = `
-        ${PC.header({ title: "招生计划", tags: EXT, desc: `${YEAR} 年招生计划：${SCHOOL.depts} 个专业部 · ${SCHOOL.majors} 个专业 · ${SCHOOL.enrollItems} 个招生项目（专业 × 培养层次）`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增招生项目</button>` })}
+        ${PC.header({ title: "招生计划", desc: `${YEAR} 年招生计划：${SCHOOL.depts} 个专业部 · ${SCHOOL.majors} 个专业 · ${SCHOOL.enrollItems} 个招生项目（专业 × 培养层次）`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增招生项目</button>` })}
         <div data-kpi></div>
         <div class="grid" style="grid-template-columns:minmax(0,1fr) 380px;align-items:start;"><div class="card" data-tbl></div><div data-side></div></div>`;
       const renderTop = () => {
@@ -161,12 +192,12 @@
     });
   }
 
-  // ---------- 报名审核 ----------
+  // ---------- 报名登记与审核 ----------
   PC.page("enroll/apply", {
     render(el) {
       const rows = () => scoped(APPS);
       el.innerHTML = `
-        ${PC.header({ title: "报名审核", tags: EXT, desc: "招生小程序、现场报名、初中学校推荐三个渠道的报名统一审核；审核通过后进入录取通知", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待审核", value: R.filter(a => a.status === "待审核").length, unit: "人", icon: "time-line", tone: "warn" },
@@ -200,7 +231,45 @@
         onRowClick: r => openApp(r, reload),
         onOp: (op, r) => op === "pass" ? pass(r, reload) : op === "back" ? back(r, reload) : openApp(r, reload)
       });
-      UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名登记与审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
+      UI.on(el, "click", "[data-add-app]", () => {
+        const f = [
+          { key: "name", label: "学生姓名", type: "input", required: true, placeholder: "请输入学生姓名" },
+          { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: "男" },
+          { key: "school", label: "毕业初中", type: "input", required: true, placeholder: "如：河源市第二中学" },
+          { key: "county", label: "所属县区", type: "select", required: true, options: COUNTIES.map(c => c[0]), value: "源城区" },
+          { key: "score", label: "中考总分", type: "number", required: true, value: 520 },
+          { key: "itemId", label: "第一志愿", type: "select", required: true, options: ITEMS.map(x => ({ value: x.id, label: itemLabel(x) })) },
+          { key: "channel", label: "报名渠道", type: "select", required: true, options: ["现场报名", "初中学校推荐", "招生小程序"], value: "现场报名" },
+          { key: "parent", label: "家长姓名", type: "input", required: true, placeholder: "请输入监护人姓名" },
+          { key: "phone", label: "联系电话", type: "input", required: true, placeholder: "138****0000" }
+        ];
+        drawer({
+          title: "新增新生报名登记", width: 560, body: form(f),
+          footer: [{ text: "取消" }, {
+            text: "提交登记", type: "primary", onClick: d => {
+              const v = readForm(d.body, f); if (!v) return false;
+              const it = ITEMS.find(x => x.id === v.itemId) || ITEMS[0];
+              const rec = {
+                id: `BM${YEAR}${String(8000 + APPS.length * 3).slice(-4)}`,
+                name: maskName(v.name), gender: v.gender || "男",
+                idno: `4416022011****${String(1000 + (APPS.length * 17) % 8999)}`,
+                school: v.school, county: v.county, score: +v.score || 500,
+                item: it, dept: it.dept, alt: ITEMS.find(x => x.dept === it.dept && x !== it) || it,
+                obey: true, channel: v.channel, time: nowStr(),
+                docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
+                missing: [], parent: maskName(v.parent), phone: v.phone,
+                status: "待审核", reason: "", notice: "", noticeNo: ""
+              };
+              APPS.unshift(rec); it.count++;
+              STORE.log(OP, "新增现场报名登记", `${rec.id} ${rec.name} · ${itemLabel(it)}`);
+              toast(`已登记 ${rec.name} 的报名信息，等待审核`, "ok");
+              reload();
+            }
+          }]
+        });
+      });
+      const offSync = STORE.on("enroll:synced", () => { if (!el.isConnected) { offSync(); return; } reload(); });
     }
   });
   function pass(a, done) {
@@ -233,7 +302,7 @@
     render(el) {
       let cur = "";
       el.innerHTML = `
-        ${PC.header({ title: "生源学校库", tags: EXT, desc: `覆盖河源市 8 个县区及市直初中 ${SCHOOL.feederSchools} 所，记录历年生源与招生宣传走访`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增学校</button>` })}
+        ${PC.header({ title: "生源学校库", desc: `覆盖河源市 8 个县区及市直初中 ${SCHOOL.feederSchools} 所，记录历年生源与招生宣传走访`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增学校</button>` })}
         ${kpis([
           { label: "生源学校", value: SCHOOLS.length, unit: "所", icon: "school-line", foot: "8 个县区" },
           { label: "共建生源基地", value: SCHOOLS.filter(s => s.base).length, unit: "所", icon: "hand-heart-line" },
@@ -297,7 +366,7 @@
     render(el) {
       const rows = () => scoped(APPS.filter(a => a.status === "已通过" || a.status === "已录取"));
       el.innerHTML = `
-        ${PC.header({ title: "录取通知", tags: EXT, desc: "电子录取通知书：生成、推送到招生小程序，家长可在线查看与核验；新生报到后自动建立学籍", actions: `<button class="btn" data-tpl>${icon("file-text-line")}通知书模板</button>` })}
+        ${PC.header({ title: "录取通知与报到", desc: "电子录取通知书：生成、推送到招生小程序，家长可在线查看与核验；新生报到后自动建立学籍", actions: `<button class="btn" data-tpl>${icon("file-text-line")}通知书模板</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待生成", value: R.filter(a => a.notice === "未生成").length, unit: "份", icon: "file-text-line", tone: R.some(a => a.notice === "未生成") ? "warn" : "" },

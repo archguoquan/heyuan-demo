@@ -339,11 +339,11 @@
   // 数据中台与校园系统集成汇集（对照需求书第 3 项）
   // =========================================================
   const HUB_SYSTEMS = [
-    { id: "SYS-OA", name: "办公 OA 系统", mode: "单点登录 + 组织/公文接口汇集", protocol: "REST API / OAuth2", freq: "每 15 分钟增量", tables: 8, todayRows: 426, totalRows: 184200, quality: 99.6, status: "运行正常", lastSync: "2026-12-04 16:15", owner: "党政办公室", fields: ["教职工组织架构", "部门与岗位关系", "通知公告与公文", "待办审批状态"] },
-    { id: "SYS-CARD", name: "校园一卡通系统", mode: "运行数据汇集（只读汇聚）", protocol: "视图抽取 / 定时 ETL", freq: "每 5 分钟同步", tables: 6, todayRows: 14820, totalRows: 4268500, quality: 99.8, status: "运行正常", lastSync: "2026-12-04 16:25", owner: "信息中心 / 总务科", fields: ["食堂消费流水", "校门通行记录", "宿舍归寝刷脸/刷卡", "校园卡挂失状态"] },
-    { id: "SYS-REPAIR", name: "校园报修系统", mode: "集成优化 + 工单数据汇集", protocol: "Webhook + API 双向", freq: "实时推送", tables: 5, todayRows: 64, totalRows: 28640, quality: 99.4, status: "运行正常", lastSync: "2026-12-04 16:28", owner: "总务科", fields: ["报修工单与分类", "派单响应与完工时效", "维修满意率统计", "楼宇设备故障分布"] },
-    { id: "SYS-ENROLL", name: "新生报名系统", mode: "数据梳理 + 新生入学自动建档", protocol: "REST API / 批次导入", freq: "招生季每日汇集", tables: 7, todayRows: 185, totalRows: 64800, quality: 98.9, status: "运行正常", lastSync: "2026-12-04 12:00", owner: "招生与就业指导科", fields: ["中招/自主招生报名库", "专业志愿与录取结果", "生源初中学校分布", "新生报到核验转学籍"] },
-    { id: "SYS-PORTAL", name: "智慧门户网站系统", mode: "栏目资讯与访问态势汇集", protocol: "共享数据中台视图", freq: "实时同步", tables: 6, todayRows: 312, totalRows: 96400, quality: 99.9, status: "运行正常", lastSync: "2026-12-04 16:29", owner: "党政办公室", fields: ["新闻公示与三审状态", "专业介绍与招生专栏", "站点安全访问日志", "服务通道访问热度"] }
+    { id: "SYS-OA", name: "办公 OA 系统", mode: "单点登录 + 组织/公文接口汇集", protocol: "REST API / OAuth2", freq: "每 15 分钟增量", tables: 8, todayRows: 426, totalRows: 184200, quality: 99.6, status: "运行正常", lastSync: "2026-12-04 16:15", owner: "党政办公室", go: "sys/org", fields: ["教职工组织架构", "部门与岗位关系", "通知公告与公文", "待办审批状态"] },
+    { id: "SYS-CARD", name: "校园一卡通系统", mode: "运行数据汇集（只读汇聚）", protocol: "视图抽取 / 定时 ETL", freq: "每 5 分钟同步", tables: 6, todayRows: 14820, totalRows: 4268500, quality: 99.8, status: "运行正常", lastSync: "2026-12-04 16:25", owner: "信息中心 / 总务科", go: "stu/list", fields: ["食堂消费流水", "校门通行记录", "宿舍归寝刷脸/刷卡", "校园卡挂失状态"] },
+    { id: "SYS-REPAIR", name: "校园报修系统", mode: "集成优化 + 工单数据汇集", protocol: "Webhook + API 双向", freq: "实时推送", tables: 5, todayRows: 64, totalRows: 28640, quality: 99.4, status: "运行正常", lastSync: "2026-12-04 16:28", owner: "总务科", go: "svc/repair", fields: ["报修工单与分类", "派单响应与完工时效", "维修满意率统计", "楼宇设备故障分布"] },
+    { id: "SYS-ENROLL", name: "新生报名系统", mode: "集成优化 + 新生入学自动建档", protocol: "REST API / 实时接管", freq: "实时同步 + 每日归档", tables: 7, todayRows: 185, totalRows: 64800, quality: 98.9, status: "运行正常", lastSync: "2026-12-04 12:00", owner: "招生与就业指导科", go: "enroll/apply", fields: ["招生计划与志愿库", "小程序/现场报名审核", "生源初中学校分布", "电子录取与报到建档"] },
+    { id: "SYS-PORTAL", name: "智慧门户网站系统", mode: "栏目资讯与访问态势汇集", protocol: "共享数据中台视图", freq: "实时同步", tables: 6, todayRows: 312, totalRows: 96400, quality: 99.9, status: "运行正常", lastSync: "2026-12-04 16:29", owner: "党政办公室", go: "cms/ops", fields: ["新闻公示与发布状态", "专业介绍与招生专栏", "站点安全与漏洞修复", "5 年运维服务工单"] }
   ];
 
   const HUB_CATALOG = [
@@ -403,10 +403,11 @@
                 { title: "数据质量", width: 140, render: r => UI.progress(r.quality, "ok") },
                 { title: "最近同步", render: r => `<span class="num muted">${r.lastSync.slice(5)}</span>` },
                 { title: "状态", render: r => tag(r.status, "ok") },
-                { title: "操作", cls: "c-ops", render: () => ops([{ op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
+                { title: "操作", cls: "c-ops", render: r => ops([{ op: "go", text: "进入模块" }, { op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
               ],
               onRowClick: r => openHubSys(r),
               onOp: (op, r) => {
+                if (op === "go" && r.go) { PC.go(r.go); return; }
                 if (op === "sync") {
                   r.lastSync = nowStr();
                   r.todayRows += 12;

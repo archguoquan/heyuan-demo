@@ -5135,7 +5135,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { id: "CH01", name: "校园系统集成平台", icon: "dashboard-3-line", desc: "统一身份认证进入智慧校园全业务后台", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 1 },
       { id: "CH02", name: "新 OA 办公系统", icon: "government-line", desc: "教职工公文流转、会议与协同审批", target: "pc:wb/home", sso: true, audience: "校内", enabled: true, order: 2 },
       { id: "CH03", name: "教务管理系统", icon: "book-open-line", desc: "课表查询、成绩审核、1+X 证书与教学评价", target: "pc:edu/timetable", sso: true, audience: "校内", enabled: true, order: 3 },
-      { id: "CH04", name: "招生报名系统", icon: "graduation-cap-line", desc: "自主招生在线登记、录取查询与电子通知书", target: "mp:student", sso: false, audience: "公众", enabled: true, order: 4 },
+      { id: "CH04", name: "招生报名系统", icon: "graduation-cap-line", desc: "自主招生在线登记、录取查询与电子通知书", target: "mp:enroll", sso: false, audience: "公众", enabled: true, order: 4 },
       { id: "CH05", name: "心理健康测评系统", icon: "heart-pulse-line", desc: "学生匿名心理普测与心理中心预约咨询", target: "pc:xg/psy-batch", sso: true, audience: "校内", enabled: true, order: 5 },
       { id: "CH06", name: "校企协同后台（统一权限）", icon: "building-line", desc: "日常由招就科在统一后台代维护；企业协同账号属预算外按需开通权限", target: "pc:intern/company", sso: true, audience: "师生/协同", enabled: true, order: 6 },
       { id: "CH07", name: "数字图书资源", icon: "book-2-line", desc: "馆藏检索、职教电子教材与技能题库", target: "toast:数字图书资源已对接校内统一认证", sso: true, audience: "校内", enabled: true, order: 7 },
@@ -6231,7 +6231,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
               const item = { id: "BM" + (2027000 + seq()), name: DATA.maskName(val(m, "n")), phone: val(m, "t"), school: val(m, "s"), major: val(m, "m"), time: now() };
               audit("提交招生报名登记", item.id, "姓名、电话脱敏存储");
               ctx.close(); toast("已提交");
-              emit("enroll:add", { item }, "新生报名登记", `${item.name} · 意向 ${item.major}`, [pcT("招生管理 / 报名审核", "enroll/apply")]);
+              emit("enroll:add", { item }, "新生报名登记", `${item.name} · 意向 ${item.major}`, [pcT("新生报名 / 报名登记与审核", "enroll/apply")]);
             };
           }
         });
@@ -8137,6 +8137,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     sideL.innerHTML = `
       <div class="mp-panel"><div class="mp-panel-hd"><h3>演示角色</h3><span class="muted">${S.role ? "已登录" : "未登录"}</span></div>
         <div class="mp-roles">${Object.entries(ROLES).map(([k, r]) => `<button class="mp-role ${k === active ? "on" : ""}" data-role="${k}"><span class="mp-role-ic">${icon(r.icon)}</span><span class="grow"><b>${r.label}</b><small>${esc(r.who)} · ${esc(r.sub)}</small></span>${k === S.role ? icon("checkbox-circle-fill", "mp-role-ok") : ""}</button>`).join("")}</div>
+        <button class="btn sm block mt8" data-enroll-open>${icon("graduation-cap-line")}新生报名入口（免登录）</button>
         <button class="btn sm block mt8" data-logout ${S.role ? "" : "disabled"}>${icon("logout-box-r-line")}退出到登录页</button></div>
       ${midPanel}
       ${l ? `<div class="mp-panel"><div class="mp-panel-hd"><h3>电子假条进度</h3><span class="num muted">${esc(l.id)}</span></div>
@@ -8146,18 +8147,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
   function perms() {
     const r = S.role || S.loginRole;
-    if (r === "student") return { scope: "仅本人数据", allow: ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
+    const STD = isStd();
+    if (r === "student") return { scope: "仅本人数据", allow: STD ? ["电子假条", "课表成绩", "一卡通", "校园报修", "德育日常", "岗位双选", "实习打卡与周记", "在线测评", "校企通讯", "教学评价", "电子简历"] : ["电子假条", "课表成绩", "一卡通", "报修", "宿舍德育", "岗位双选", "实习打卡与周记", "实训预约", "随手拍", "问卷测评", "电子简历", "AI 助手"], deny: ["审批假条", "德育录入", "成绩录入", "岗位发布"] };
     if (r === "teacher") {
-      const allow = ["在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
-      (S.posts.head ? allow : deny).push("假条审批", "归寝考勤", "查寝打分", "德育录入", "心理关注", "实习预警");
+      const allow = STD ? ["在线报修", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"] : ["在线报修", "随手拍", "实训预约", "OA 办公", "我的课表", "成绩录入", "调停课", "评教结果"], deny = [];
+      (S.posts.head ? allow : deny).push(...(STD ? ["假条审批", "德育录入", "实习预警"] : ["假条审批", "归寝考勤", "查寝打分", "德育录入", "心理关注", "实习预警"]));
       (S.posts.fin ? allow : deny).push("收缴统计");
       (S.posts.log ? allow : deny).push("报修派单");
-      deny.push("心理测评原始分");
+      if (!STD) deny.push("心理测评原始分");
       return { scope: S.posts.head ? `本班 ${HT.cls}（${CLS_STU.length} 人）+ 任教课程` : "任教课程 + 全员校园通用", allow, deny };
     }
-    if (r === "parent") return { scope: `绑定子女：${STU.name}`, allow: ["假条确认", "三方协议签字", "考勤", "德育", "成绩", "缴费", "校园卡充值", "联系班主任"], deny: ["其他学生数据", "修改学籍信息", "心理测评数据"] };
+    if (r === "parent") return { scope: `绑定子女：${STU.name}`, allow: ["假条确认", "三方协议签字", "考勤", "德育", "成绩", "缴费", "校园卡充值", "联系班主任"], deny: ["其他学生数据", "修改学籍信息", "系统配置"] };
     if (r === "worker") return { scope: `${WRK.dept}（待接单与本人工单）`, allow: ["工单接单", "现场拍照留痕", "耗材领用登记", "扫码完工核销", "通知公告"], deny: ["学生学籍成绩", "假条审批", "财务收费", "三方协议"] };
-    return { scope: `本企业带教实习生（${M_INTERNS.length} 人）`, allow: ["在岗名单", "考勤", "周记评阅", "考评打分", "岗位发布", "三方协议", "异常上报"], deny: ["学生成绩与学籍", "心理测评数据", "其他企业数据"] };
+    return { scope: `本企业带教实习生（${M_INTERNS.length} 人）`, allow: ["在岗名单", "考勤", "周记评阅", "考评打分", "校企通讯", "三方协议", "异常上报"], deny: ["学生成绩与学籍", "财务数据", "其他企业数据"] };
   }
   function renderPerm() {
     const pm = perms(), r = ROLES[S.role || S.loginRole];
@@ -8250,6 +8252,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
     // 左右栏
     on(sideL, "click", "[data-role]", (e, b) => { const r = b.dataset.role; if (S.role === r) { S.stack = [{ name: ROLES[r].home, params: {} }]; render(); } else login(r); });
+    on(sideL, "click", "[data-enroll-open]", () => { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); });
     on(sideL, "click", "[data-logout]", () => logout());
     on(sideL, "click", "[data-ent]", () => goUnifiedEnt("intern/post"));
     on(sideL, "click", "[data-post]", (e, b) => {
@@ -8275,7 +8278,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   }
 
   App.view("mp", { label: "微信小程序", icon: "smartphone-line", group: "product", mount,
-    show(el, sub) { if (sub && ROLES[sub] && S.role !== sub) login(sub); } });
+    show(el, sub) {
+      if (sub === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); }
+      else if (sub && ROLES[sub] && S.role !== sub) login(sub);
+    } });
   window.MP = { login, go, state: S, logout };
 })();
 
@@ -8314,22 +8320,22 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
     { key: "intern", domain: "三、学生实习信息化（第2项）", owner: "招就科×系部", title: "实习就业", icon: "briefcase-4-line", children: [
       { path: "intern/batch", title: "实习批次" }, { path: "intern/company", title: "合作企业（校方代维）" }, { path: "intern/post", title: "岗位与简历录用" },
-      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "签到·日志·考勤" }, { path: "intern/comm", title: "通知与即时通讯" },
+      { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "通知公告与即时通讯" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业跟踪" },
       { path: "intern/report", title: "毕业生质量报告" }] },
 
-    { key: "fee", domain: "四、财务全流程与集成服务（第3/4项）", owner: "财务科", title: "财务管理系统", icon: "wallet-3-line", children: [
+    { key: "fee", domain: "四、财务与集成服务（第3/4项）", owner: "财务科", title: "财务管理系统", icon: "wallet-3-line", children: [
       { path: "fee/items", title: "收费项目" }, { path: "fee/batch", title: "批次导入与按日统计" }, { path: "fee/detail", title: "缴费明细" },
-      { path: "fee/recon", title: "对账催缴" }, { path: "fee/budget", title: "部门预算与报销" }, { path: "fee/ledger", title: "收支总账与报表" }] },
-    { key: "svc", domain: "四、财务全流程与集成服务（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
+      { path: "fee/recon", title: "对账催缴" }, { path: "fee/budget", title: "部门预算与报销审批" }, { path: "fee/ledger", title: "财务收支总账与报表" }] },
+    { key: "svc", domain: "四、财务与集成服务（第3/4项）", owner: "总务科", title: "报修系统", icon: "tools-line", children: [
       { path: "svc/repair", title: "报修工单" }, { path: "svc/rule", title: "派单规则" }, { path: "svc/staff", title: "维修人员" }, { path: "svc/satisfaction", title: "满意度统计" }] },
-    { key: "enroll", domain: "四、财务全流程与集成服务（第3/4项）", owner: "招就科", title: "新生报名汇集", icon: "graduation-cap-line", children: [
-      { path: "enroll/apply", title: "报名数据汇集" }, { path: "enroll/admit", title: "录取与报到建档" }] },
+    { key: "enroll", domain: "四、财务与集成服务（第3/4项）", owner: "招就科", title: "新生报名", icon: "graduation-cap-line", children: [
+      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名登记与审核" }, { path: "enroll/schools", title: "生源学校库" }, { path: "enroll/admit", title: "录取通知与报到" }] },
 
-    { key: "cms", domain: "五、门户5年运维与等保安全（第5/6/7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
+    { key: "cms", domain: "五、门户运维与等保（第5-7项）", owner: "党政办×信息中心", title: "智慧门户运维", icon: "article-line", children: [
       { path: "cms/articles", title: "新闻与公示发布" }, { path: "cms/nav", title: "栏目与导航维护" },
       { path: "cms/depts", title: "专业部与办事指南" }, { path: "cms/channels", title: "通道与站点配置" }, { path: "cms/ops", title: "安全与5年运维" }] },
-    { key: "sys", domain: "五、门户5年运维与等保安全（第5/6/7项）", owner: "信息中心", title: "系统·等保与正版化", icon: "settings-3-line", children: [
+    { key: "sys", domain: "五、门户运维与等保（第5-7项）", owner: "信息中心", title: "系统·等保与正版化", icon: "settings-3-line", children: [
       { path: "sys/org", title: "组织架构" }, { path: "sys/user", title: "用户管理" }, { path: "sys/role", title: "角色权限" }, { path: "sys/scope", title: "数据权限" },
       { path: "sys/term", title: "学年学期" }, { path: "sys/dict", title: "数据字典" }, { path: "sys/audit", title: "三员·等保与128台正版化" }] }
   ];
@@ -8339,7 +8345,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "wb/home", title: "工作台首页" }, { path: "wb/alerts", title: "预警中心" }] },
     { key: "stat", domain: "一、工作台与数据汇集", owner: "校级统筹", title: "数据中台与分析", icon: "bar-chart-box-line", children: [
       { path: "stat/hub", title: "系统集成数据汇集" }, { path: "stat/xg", title: "学工专题" }, { path: "stat/intern", title: "实习专题" },
-      { path: "stat/lab", title: "实训专题", ext: true }, { path: "stat/svc", title: "后勤专题", ext: true }, { path: "stat/report", title: "职教数据上报", ext: true }] },
+      { path: "stat/lab", title: "实训专题", ext: true }, { path: "stat/svc", title: "报修服务专题" }, { path: "stat/report", title: "职教数据上报", ext: true }] },
 
     { key: "stu", domain: "二、学生与学工德育", owner: "学生科×系部", title: "学生管理", icon: "user-3-line", children: [
       { path: "stu/list", title: "学籍档案" }, { path: "stu/class", title: "班级管理" }, { path: "stu/change", title: "学籍异动" },
@@ -8368,8 +8374,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       { path: "intern/agreement", title: "三方协议与在岗" }, { path: "intern/process", title: "过程与考勤管理" }, { path: "intern/comm", title: "通知与即时通讯" },
       { path: "intern/exam", title: "实习在线测评" }, { path: "intern/risk", title: "AI 风险队列", ext: true },
       { path: "intern/eval", title: "实习考评" }, { path: "intern/destination", title: "就业去向" }, { path: "intern/report", title: "质量报告" }] },
-    { key: "enroll", domain: "四、校企与招生就业", owner: "招就科", title: "招生管理", icon: "graduation-cap-line", ext: true, children: [
-      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名审核" }, { path: "enroll/schools", title: "生源学校" }, { path: "enroll/admit", title: "录取通知" }] },
+    { key: "enroll", domain: "四、校企与招生就业", owner: "招就科", title: "新生报名", icon: "graduation-cap-line", children: [
+      { path: "enroll/plan", title: "招生计划" }, { path: "enroll/apply", title: "报名登记与审核" }, { path: "enroll/schools", title: "生源学校库" }, { path: "enroll/admit", title: "录取通知与报到" }] },
 
     { key: "cms", domain: "五、门户融媒与后勤财务", owner: "党政办×各系", title: "门户与融媒", icon: "article-line", children: [
       { path: "cms/layout", title: "首页装修与皮肤", ext: true }, { path: "cms/nav", title: "栏目与导航树" }, { path: "cms/articles", title: "新闻与公示" },
@@ -8393,7 +8399,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "all", label: "校级综合视角（全模块）", user: DATA.PERSONS.officer.name, role: "校领导 / 全局演示", menus: null, scope: ["school", "", ""], home: "wb/home" },
     { key: "xg", label: STD ? "学生科（学籍 / 日常管理）" : "学生科（学工 / 宿舍 / 心理）", user: "周*敏", role: "学生科 · 管理员", menus: STD ? ["wb", "stu", "xg", "stat"] : ["wb", "stu", "xg", "dorm", "stat"], scope: ["school", "", ""], home: "xg/leave" },
     { key: "edu", label: "教务科（课程 / 课表 / 成绩 / 师资）", user: "吴*平", role: "教务科 · 管理员", menus: ["wb", "stu", "edu", "stat"], scope: ["school", "", ""], home: "edu/course" },
-    { key: "zjc", label: "招生就业科（企业代维 / 岗位 / 实习 / 新生汇集）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
+    { key: "zjc", label: "招生就业科（实习就业 / 新生报名）", user: "谢*军", role: "招就科 · 管理员", menus: ["wb", "stu", "intern", "enroll", "stat"], scope: ["school", "", ""], home: "intern/post" },
     ...(STD ? [] : [
       { key: "lab", label: "实训中心（排期 / 准入 / 设备〔拓展〕）", user: "王*强", role: "实训中心 · 管理员", menus: ["wb", "lab", "svc", "stat"], scope: ["school", "", ""], home: "lab/booking" }
     ]),
@@ -9209,7 +9215,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const rng = rngFor(s.no + "f");
     const owe = s.no === A.no;
     const items = [["学费", "国家免学费政策", 0, "免缴"], ["住宿费", "2026–2027 学年第一学期", s.dorm === "走读" ? 0 : 600, s.dorm === "走读" ? "不适用" : "已缴"], ["教材费（代收）", "按实结算", 386 + rng.int(0, 60), owe ? "未缴" : "已缴"], ["学生平安保险（代收）", "自愿参保", 150, "已缴"], ["校服费（代收）", "两套夏装一套冬装", 320, String(s.grade).startsWith("2026") ? "已缴" : "不适用"]];
-    x.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;">${UI.ext("扩展模块")}<span class="muted" style="font-size:12px;">数据来源：收费管理（代收代缴）</span></div>
+    x.innerHTML = `<div class="row" style="gap:8px;margin-bottom:10px;"><span class="muted" style="font-size:12px;">数据来源：财务管理系统（学生缴费明细）</span></div>
       <table class="stu-mini"><thead><tr><th>收费项目</th><th>说明</th><th class="r">金额（元）</th><th>状态</th><th>缴费时间</th></tr></thead><tbody>${items.map(i => `<tr><td>${i[0]}</td><td class="muted">${i[1]}</td><td class="r num">${i[2].toFixed(2)}</td><td>${tag(i[3], i[3] === "已缴" ? "ok" : i[3] === "未缴" ? "danger" : "")}</td><td class="num">${i[3] === "已缴" ? "2026-08-2" + rng.int(1, 9) : "—"}</td></tr>`).join("")}</tbody></table>
       ${owe ? `<div class="row mt12" style="gap:8px;"><button class="btn" data-remind>${icon("send-plane-line")}向家长发送缴费提醒</button></div>` : ""}`;
     UI.on(x, "click", "[data-remind]", () => { STORE.log(ME, "发送缴费提醒", `${s.name}（${s.no}）教材费`); toast("已通过微信向家长发送缴费提醒", "ok"); });
@@ -15008,7 +15014,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 <script>
 /* js/pc/enroll.js */
 /* =========================================================
-   PC · 招生管理（扩展模块）：招生计划 / 报名审核 / 生源学校 / 录取通知
+   PC · 新生报名系统（需求第3项集成优化子系统）：招生计划 / 报名登记与审核 / 生源学校库 / 录取通知与报到
    口径：35 个招生项目 = 26 个专业 × 培养层次（DATA.DEPTS）；生源学校 445 所（DATA.SCHOOL.feederSchools）
    ========================================================= */
 (function () {
@@ -15016,7 +15022,6 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, form, readForm, toast, chart, tabs } = UI;
   const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, maskName, genName, fmtDate, pad } = DATA;
   const OP = PERSONS.officer.name;
-  const EXT = UI.ext();
   const YEAR = 2026;
   // 招生数据无班级维度：班级视角按所属专业部过滤
   const scoped = rows => PC.scope.level === "class" ? rows.filter(r => r.dept === ((DATA.CLASSES.find(c => c.name === PC.scope.cls) || {}).dept)) : PC.scopeFilter(rows);
@@ -15098,12 +15103,44 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   APPS.sort((a, b) => (a.status === "待审核" ? 0 : 1) - (b.status === "待审核" ? 0 : 1) || b.time.localeCompare(a.time));
   let tick = 0; const nowStr = () => `${fmtDate(DATA.TODAY)} ${pad(16)}:${pad(30 + (tick++ % 29))}`;
 
+  // 接收小程序免登录「新生报名」提交并实时入库
+  STORE.on("enroll:add", ({ item }) => {
+    if (!item) return;
+    const matchIt = ITEMS.find(x => x.name === item.major) || ITEMS[0];
+    const rec = {
+      id: item.id || `BM${YEAR}${String(9000 + APPS.length).slice(-4)}`,
+      name: item.name || "新报名学生",
+      gender: item.gender || "男",
+      idno: "4416022011****" + String(1000 + (APPS.length * 13) % 8999),
+      school: item.school || "河源市第二中学",
+      county: "源城区",
+      score: +(item.score) || 520,
+      item: matchIt,
+      dept: matchIt.dept,
+      alt: ITEMS.find(x => x.dept === matchIt.dept && x !== matchIt) || matchIt,
+      obey: true,
+      channel: "招生小程序",
+      time: item.time || nowStr(),
+      docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
+      missing: [],
+      parent: item.name ? item.name[0] + "*家长" : "学生家长",
+      phone: item.phone || "138****0000",
+      status: "待审核",
+      reason: "",
+      notice: "",
+      noticeNo: ""
+    };
+    APPS.unshift(rec);
+    matchIt.count++;
+    STORE.emit("enroll:synced", { record: rec });
+  });
+
   // ---------- 招生计划 ----------
   PC.page("enroll/plan", {
     render(el, ctx) {
       const rows = () => scoped(ITEMS);
       el.innerHTML = `
-        ${PC.header({ title: "招生计划", tags: EXT, desc: `${YEAR} 年招生计划：${SCHOOL.depts} 个专业部 · ${SCHOOL.majors} 个专业 · ${SCHOOL.enrollItems} 个招生项目（专业 × 培养层次）`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增招生项目</button>` })}
+        ${PC.header({ title: "招生计划", desc: `${YEAR} 年招生计划：${SCHOOL.depts} 个专业部 · ${SCHOOL.majors} 个专业 · ${SCHOOL.enrollItems} 个招生项目（专业 × 培养层次）`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增招生项目</button>` })}
         <div data-kpi></div>
         <div class="grid" style="grid-template-columns:minmax(0,1fr) 380px;align-items:start;"><div class="card" data-tbl></div><div data-side></div></div>`;
       const renderTop = () => {
@@ -15170,12 +15207,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     });
   }
 
-  // ---------- 报名审核 ----------
+  // ---------- 报名登记与审核 ----------
   PC.page("enroll/apply", {
     render(el) {
       const rows = () => scoped(APPS);
       el.innerHTML = `
-        ${PC.header({ title: "报名审核", tags: EXT, desc: "招生小程序、现场报名、初中学校推荐三个渠道的报名统一审核；审核通过后进入录取通知", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button>` })}
+        ${PC.header({ title: "报名登记与审核", desc: "支持招生小程序在线报名实时汇入、现场报名代录与初中学校推荐统一审核；审核通过后进入录取通知与报到建档", actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add-app>${icon("user-add-line")}新增报名登记</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待审核", value: R.filter(a => a.status === "待审核").length, unit: "人", icon: "time-line", tone: "warn" },
@@ -15209,7 +15246,45 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         onRowClick: r => openApp(r, reload),
         onOp: (op, r) => op === "pass" ? pass(r, reload) : op === "back" ? back(r, reload) : openApp(r, reload)
       });
-      UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
+      UI.on(el, "click", "[data-exp]", () => { STORE.log(OP, "导出报名名单", "报名登记与审核", "成功", "身份证号、电话已脱敏"); toast("已导出《报名名单.xlsx》（身份证号已脱敏）", "ok"); });
+      UI.on(el, "click", "[data-add-app]", () => {
+        const f = [
+          { key: "name", label: "学生姓名", type: "input", required: true, placeholder: "请输入学生姓名" },
+          { key: "gender", label: "性别", type: "radio", options: ["男", "女"], value: "男" },
+          { key: "school", label: "毕业初中", type: "input", required: true, placeholder: "如：河源市第二中学" },
+          { key: "county", label: "所属县区", type: "select", required: true, options: COUNTIES.map(c => c[0]), value: "源城区" },
+          { key: "score", label: "中考总分", type: "number", required: true, value: 520 },
+          { key: "itemId", label: "第一志愿", type: "select", required: true, options: ITEMS.map(x => ({ value: x.id, label: itemLabel(x) })) },
+          { key: "channel", label: "报名渠道", type: "select", required: true, options: ["现场报名", "初中学校推荐", "招生小程序"], value: "现场报名" },
+          { key: "parent", label: "家长姓名", type: "input", required: true, placeholder: "请输入监护人姓名" },
+          { key: "phone", label: "联系电话", type: "input", required: true, placeholder: "138****0000" }
+        ];
+        drawer({
+          title: "新增新生报名登记", width: 560, body: form(f),
+          footer: [{ text: "取消" }, {
+            text: "提交登记", type: "primary", onClick: d => {
+              const v = readForm(d.body, f); if (!v) return false;
+              const it = ITEMS.find(x => x.id === v.itemId) || ITEMS[0];
+              const rec = {
+                id: `BM${YEAR}${String(8000 + APPS.length * 3).slice(-4)}`,
+                name: maskName(v.name), gender: v.gender || "男",
+                idno: `4416022011****${String(1000 + (APPS.length * 17) % 8999)}`,
+                school: v.school, county: v.county, score: +v.score || 500,
+                item: it, dept: it.dept, alt: ITEMS.find(x => x.dept === it.dept && x !== it) || it,
+                obey: true, channel: v.channel, time: nowStr(),
+                docs: { "户口簿": true, "初中毕业证明": true, "近期免冠照片": true, "中考成绩单": true },
+                missing: [], parent: maskName(v.parent), phone: v.phone,
+                status: "待审核", reason: "", notice: "", noticeNo: ""
+              };
+              APPS.unshift(rec); it.count++;
+              STORE.log(OP, "新增现场报名登记", `${rec.id} ${rec.name} · ${itemLabel(it)}`);
+              toast(`已登记 ${rec.name} 的报名信息，等待审核`, "ok");
+              reload();
+            }
+          }]
+        });
+      });
+      const offSync = STORE.on("enroll:synced", () => { if (!el.isConnected) { offSync(); return; } reload(); });
     }
   });
   function pass(a, done) {
@@ -15242,7 +15317,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     render(el) {
       let cur = "";
       el.innerHTML = `
-        ${PC.header({ title: "生源学校库", tags: EXT, desc: `覆盖河源市 8 个县区及市直初中 ${SCHOOL.feederSchools} 所，记录历年生源与招生宣传走访`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增学校</button>` })}
+        ${PC.header({ title: "生源学校库", desc: `覆盖河源市 8 个县区及市直初中 ${SCHOOL.feederSchools} 所，记录历年生源与招生宣传走访`, actions: `<button class="btn" data-exp>${icon("download-2-line")}导出</button><button class="btn primary" data-add>${icon("add-line")}新增学校</button>` })}
         ${kpis([
           { label: "生源学校", value: SCHOOLS.length, unit: "所", icon: "school-line", foot: "8 个县区" },
           { label: "共建生源基地", value: SCHOOLS.filter(s => s.base).length, unit: "所", icon: "hand-heart-line" },
@@ -15306,7 +15381,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     render(el) {
       const rows = () => scoped(APPS.filter(a => a.status === "已通过" || a.status === "已录取"));
       el.innerHTML = `
-        ${PC.header({ title: "录取通知", tags: EXT, desc: "电子录取通知书：生成、推送到招生小程序，家长可在线查看与核验；新生报到后自动建立学籍", actions: `<button class="btn" data-tpl>${icon("file-text-line")}通知书模板</button>` })}
+        ${PC.header({ title: "录取通知与报到", desc: "电子录取通知书：生成、推送到招生小程序，家长可在线查看与核验；新生报到后自动建立学籍", actions: `<button class="btn" data-tpl>${icon("file-text-line")}通知书模板</button>` })}
         <div data-kpi></div><div class="card" data-tbl></div>`;
       const renderKpi = () => { const R = rows(); el.querySelector("[data-kpi]").innerHTML = kpis([
         { label: "待生成", value: R.filter(a => a.notice === "未生成").length, unit: "份", icon: "file-text-line", tone: R.some(a => a.notice === "未生成") ? "warn" : "" },
@@ -15363,7 +15438,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 <script>
 /* js/pc/fee.js */
 /* =========================================================
-   PC · 收费管理（扩展模块）：收费项目 / 批次导入 / 缴费明细 / 对账催缴
+   PC · 财务管理系统（需求第4项）：收费项目 / 批次导入 / 缴费明细 / 对账催缴 / 部门预算与报销 / 收支总账
    口径：应缴人数以 DATA.SCHOOL.students / boarders 为准；资金经学校自有商户直达学校账户
    ========================================================= */
 (function () {
@@ -15371,7 +15446,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const { icon, esc, tag, kpis, card, table, ops, drawer, modal, desc, timeline, steps, form, readForm, toast, chart, tabs } = UI;
   const { SCHOOL, DEPTS, fmt, PERSONS, makeRng, fmtDate, daysAgo, pad, STUDENTS, CLASSES } = DATA;
   const OP = "财务室 · 李*梅";
-  const extTag = () => (window.App && App.isStandard && App.isStandard()) ? "" : UI.ext();
+  const extTag = () => "";
   const yuan = n => "¥" + Number(n).toLocaleString("zh-CN", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const wan = n => (n / 10000).toFixed(n >= 1e6 ? 1 : 2) + " 万";
 
@@ -20238,11 +20313,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   // 数据中台与校园系统集成汇集（对照需求书第 3 项）
   // =========================================================
   const HUB_SYSTEMS = [
-    { id: "SYS-OA", name: "办公 OA 系统", mode: "单点登录 + 组织/公文接口汇集", protocol: "REST API / OAuth2", freq: "每 15 分钟增量", tables: 8, todayRows: 426, totalRows: 184200, quality: 99.6, status: "运行正常", lastSync: "2026-12-04 16:15", owner: "党政办公室", fields: ["教职工组织架构", "部门与岗位关系", "通知公告与公文", "待办审批状态"] },
-    { id: "SYS-CARD", name: "校园一卡通系统", mode: "运行数据汇集（只读汇聚）", protocol: "视图抽取 / 定时 ETL", freq: "每 5 分钟同步", tables: 6, todayRows: 14820, totalRows: 4268500, quality: 99.8, status: "运行正常", lastSync: "2026-12-04 16:25", owner: "信息中心 / 总务科", fields: ["食堂消费流水", "校门通行记录", "宿舍归寝刷脸/刷卡", "校园卡挂失状态"] },
-    { id: "SYS-REPAIR", name: "校园报修系统", mode: "集成优化 + 工单数据汇集", protocol: "Webhook + API 双向", freq: "实时推送", tables: 5, todayRows: 64, totalRows: 28640, quality: 99.4, status: "运行正常", lastSync: "2026-12-04 16:28", owner: "总务科", fields: ["报修工单与分类", "派单响应与完工时效", "维修满意率统计", "楼宇设备故障分布"] },
-    { id: "SYS-ENROLL", name: "新生报名系统", mode: "数据梳理 + 新生入学自动建档", protocol: "REST API / 批次导入", freq: "招生季每日汇集", tables: 7, todayRows: 185, totalRows: 64800, quality: 98.9, status: "运行正常", lastSync: "2026-12-04 12:00", owner: "招生与就业指导科", fields: ["中招/自主招生报名库", "专业志愿与录取结果", "生源初中学校分布", "新生报到核验转学籍"] },
-    { id: "SYS-PORTAL", name: "智慧门户网站系统", mode: "栏目资讯与访问态势汇集", protocol: "共享数据中台视图", freq: "实时同步", tables: 6, todayRows: 312, totalRows: 96400, quality: 99.9, status: "运行正常", lastSync: "2026-12-04 16:29", owner: "党政办公室", fields: ["新闻公示与三审状态", "专业介绍与招生专栏", "站点安全访问日志", "服务通道访问热度"] }
+    { id: "SYS-OA", name: "办公 OA 系统", mode: "单点登录 + 组织/公文接口汇集", protocol: "REST API / OAuth2", freq: "每 15 分钟增量", tables: 8, todayRows: 426, totalRows: 184200, quality: 99.6, status: "运行正常", lastSync: "2026-12-04 16:15", owner: "党政办公室", go: "sys/org", fields: ["教职工组织架构", "部门与岗位关系", "通知公告与公文", "待办审批状态"] },
+    { id: "SYS-CARD", name: "校园一卡通系统", mode: "运行数据汇集（只读汇聚）", protocol: "视图抽取 / 定时 ETL", freq: "每 5 分钟同步", tables: 6, todayRows: 14820, totalRows: 4268500, quality: 99.8, status: "运行正常", lastSync: "2026-12-04 16:25", owner: "信息中心 / 总务科", go: "stu/list", fields: ["食堂消费流水", "校门通行记录", "宿舍归寝刷脸/刷卡", "校园卡挂失状态"] },
+    { id: "SYS-REPAIR", name: "校园报修系统", mode: "集成优化 + 工单数据汇集", protocol: "Webhook + API 双向", freq: "实时推送", tables: 5, todayRows: 64, totalRows: 28640, quality: 99.4, status: "运行正常", lastSync: "2026-12-04 16:28", owner: "总务科", go: "svc/repair", fields: ["报修工单与分类", "派单响应与完工时效", "维修满意率统计", "楼宇设备故障分布"] },
+    { id: "SYS-ENROLL", name: "新生报名系统", mode: "集成优化 + 新生入学自动建档", protocol: "REST API / 实时接管", freq: "实时同步 + 每日归档", tables: 7, todayRows: 185, totalRows: 64800, quality: 98.9, status: "运行正常", lastSync: "2026-12-04 12:00", owner: "招生与就业指导科", go: "enroll/apply", fields: ["招生计划与志愿库", "小程序/现场报名审核", "生源初中学校分布", "电子录取与报到建档"] },
+    { id: "SYS-PORTAL", name: "智慧门户网站系统", mode: "栏目资讯与访问态势汇集", protocol: "共享数据中台视图", freq: "实时同步", tables: 6, todayRows: 312, totalRows: 96400, quality: 99.9, status: "运行正常", lastSync: "2026-12-04 16:29", owner: "党政办公室", go: "cms/ops", fields: ["新闻公示与发布状态", "专业介绍与招生专栏", "站点安全与漏洞修复", "5 年运维服务工单"] }
   ];
 
   const HUB_CATALOG = [
@@ -20302,10 +20377,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
                 { title: "数据质量", width: 140, render: r => UI.progress(r.quality, "ok") },
                 { title: "最近同步", render: r => `<span class="num muted">${r.lastSync.slice(5)}</span>` },
                 { title: "状态", render: r => tag(r.status, "ok") },
-                { title: "操作", cls: "c-ops", render: () => ops([{ op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
+                { title: "操作", cls: "c-ops", render: r => ops([{ op: "go", text: "进入模块" }, { op: "sync", text: "立即同步" }, { op: "view", text: "数据目录" }]) }
               ],
               onRowClick: r => openHubSys(r),
               onOp: (op, r) => {
+                if (op === "go" && r.go) { PC.go(r.go); return; }
                 if (op === "sync") {
                   r.lastSync = nowStr();
                   r.todayRows += 12;
@@ -24685,7 +24761,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         <div class="pt-art-body">【招生专业】设 ${DEPTS.length} 大专业部、${S.majors} 个专业、${S.enrollItems} 个招生项目，涵盖 3+4 中本贯通、三二分段中高职贯通与三年制全日制中职。\n【升学与就业】毕业生可通过 3+4 贯通、三二分段及广东省“3+证书”高职高考升读本专科院校；学校与 ${S.partnerCompanies} 家优质企业深度合作，毕业生就业率达 ${S.employmentRate}%。\n【报名方式】中考志愿填报或通过“招生小程序”在线自主招生登记。\n【咨询电话】${esc(sc.telEnroll || "0762-3692345 / 3692678")}</div>
       </div>`,
       footer: [
-        { text: "前往招生小程序", icon: "smartphone-line", onClick: () => App.go("mp", "student") },
+        { text: "前往在线新生报名", icon: "smartphone-line", onClick: () => App.go("mp", "enroll") },
         { text: "关闭", type: "primary" }
       ]
     });
@@ -24971,8 +25047,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
             </div>
             <div class="pt-adm-btns">
               <button class="pt-btn primary" data-adm-doc="guide">招生简章</button>
-              <button class="pt-btn accent" data-go-mp="student">自主招生登记</button>
-              <button class="pt-btn" data-adm-doc="qa">AI 招生咨询</button>
+              <button class="pt-btn accent" data-go-mp="enroll">自主招生登记</button>
+              ${std ? "" : `<button class="pt-btn" data-adm-doc="qa">AI 招生咨询</button>`}
             </div>
           </div>
           <div class="pt-card">
@@ -25604,7 +25680,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   function locLabel(t) {
     const [kind, ...rest] = t.split(":"); const arg = rest.join(":");
     if (kind === "pc") { const m = window.PC && PC.INDEX[arg]; return "PC · " + (m ? m.trail.slice(-2).join(" / ") : arg); }
-    if (kind === "mp") return "小程序" + (arg ? " · " + ({ student: "学生端", teacher: "教师端", parent: "家长端", mentor: "企业导师端", worker: "维修工端" }[arg.split("/")[0]] || arg) : "");
+    if (kind === "mp") return "小程序" + (arg ? " · " + ({ student: "学生端", teacher: "教师端", parent: "家长端", mentor: "企业导师端", worker: "维修工端", enroll: "新生报名" }[arg.split("/")[0]] || arg) : "");
     return ({ cockpit: "领导驾驶舱", portal: "门户网站", arch: "总体架构", migrate: "数据迁移", security: "安全合规" }[kind] || kind) + (arg ? " · " + ({ vr: "VR 全景", ai: "AI 招生问答", mobile: "手机预览" }[arg] || arg) : "");
   }
   const goBtn = t => `<button class="dc-go" data-go="${esc(t)}">${icon(t.startsWith("mp") ? "smartphone-line" : t.startsWith("pc") ? "computer-line" : t.startsWith("ent") ? "building-line" : t.startsWith("cockpit") ? "tv-2-line" : t.startsWith("portal") ? "global-line" : "file-text-line")}${esc(locLabel(t))}</button>`;
@@ -25633,25 +25709,25 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   // 总体架构
   // =========================================================
   const NODES = {
-    mp: { t: "微信小程序", layer: "触达层", d: "面向学生、教职工、家长、企业导师（完整版另含维修工）的统一小程序。标准版严格对照需求书聚焦核心模块，完整版含全部拓展服务。", caps: ["学生：请假、课表成绩、一卡通、实习定位打卡/周记/在线测评/校企即时通讯", "教职工：课表成绩、教学评价、班主任假条审批与德育录入", "家长：假条确认、三方协议监护人签字、考勤与缴费", "企业导师：在岗考勤、周记评阅与实习考评"], go: "mp" },
-    pc: { t: "统一 PC 管理端", layer: "触达层", d: "作为 OA 的一个应用接入，按「职能科室 × 专业系部」矩阵分工作台。原独立企业 Web 端已取消，全部企业资质/岗位/简历/协议维护整合至统一 PC 后台，由招就科/系部日常代维护；后续若企业确需专人维护，仅在统一后台按单企业数据范围配权限（记录为不在本期预算范围内）。", caps: ["标准版严格对齐需求书 7 项，完整版涵盖全部拓展模块", "财务批次导入支持筛选置顶 + 按日/周/月统计汇总", "支持切换「企业协同账号（预算外选配）」体验单企业权限隔离"], go: "pc:wb/home" },
-    portal: { t: "门户网站", layer: "触达层", d: "学校官网升级改版，PC 与手机浏览器自适应。标准版聚焦页面设计优化、性能与安全防护及 5 年日常运维；完整版拓展可视化装修、VR 看校、带声宣传片与 AI 问答。", caps: ["新闻通知与公示发布、专业简介与办事指南", "响应式适配桌面与手机浏览器", "统一身份认证入口与等保安全防护"], go: "portal" },
+    mp: { t: "微信小程序", layer: "触达层", d: "面向学生、教职工、家长、企业导师、维修工的统一小程序，并在未登录页提供免登录「新生报名」登记入口。标准版严格对照需求书聚焦核心模块，完整版含拓展服务。", caps: ["学生：请假、课表成绩、德育日常、一卡通、校园报修、实习定位打卡/周记/在线测评/校企通讯", "教职工：课表成绩、教学评价、校园报修、班主任假条审批与德育录入", "家长/新生：假条确认、三方协议签字、缴费查询，以及免登录新生报名登记", "企业导师与维修工：实习考勤/周记/考评/校企通讯；维修工扫码接单与完工"], go: "mp" },
+    pc: { t: "统一 PC 管理端", layer: "触达层", d: "作为 OA 的一个应用接入，按「职能科室 × 专业系部」矩阵分工作台。原独立企业 Web 端已取消，全部企业资质/岗位/简历/协议维护整合至统一 PC 后台，由招就科/系部日常代维护；后续若企业确需专人维护，仅在统一后台按单企业数据范围配权限（记录为不在本期预算范围内）。", caps: ["标准版严格对齐需求书 7 项（含报修系统、新生报名与学校财务全流程）", "财务批次导入支持筛选置顶 + 按日/周/月统计汇总，预算报销自动生成凭证入总账", "支持切换「企业协同账号（预算外选配）」体验单企业权限隔离"], go: "pc:wb/home" },
+    portal: { t: "门户网站", layer: "触达层", d: "学校官网升级改版，PC 与手机浏览器自适应。标准版聚焦页面设计优化、性能与安全防护测评整改及 5 年日常运维；完整版拓展可视化装修、VR 看校、带声宣传片与 AI 问答。", caps: ["新闻通知与公示发布、专业简介、招生入口与办事指南", "门户安全防护与漏洞修复、性能监测与 5 年日常技术运维", "统一身份认证入口与等保二级防护"], go: "portal" },
     cockpit: { t: "领导驾驶舱", layer: "一舱", d: "基于校园数据中台汇聚 5 大既有系统与核心业务数据。标准版提供纯数据可视分析总览与教学/实习子专题；完整版拓展 3D 航拍、6 路实景监控与带播音配乐迎宾剧场。", caps: ["数据中台 5 大既有系统汇集监控与质量态势", "学生综合管理、教学运行与实习就业专题可视分析", "完整版支持 3D 航拍总览、监控物联与宣传片播音剧场"], go: "cockpit" },
-    biz: { t: "业务应用", layer: "业务应用层", d: "按报价单 B 版范围建设的业务模块，共用底座的人员、组织、权限、流程与消息能力。", caps: ["学工德育、学生管理、宿舍、教学教务", "实习就业、智慧实训、后勤服务", "统计分析、系统管理"], go: "scope" },
-    ext: { t: "扩展模块", layer: "业务应用层", d: "不在本期报价范围内、Demo 中保留展示的模块，可作为二期或增项单独评估。", caps: ["收费管理（代收代缴、对账）", "耗材仓库（27 个库房进销存）", "招生全流程（计划、报名、录取）"], go: "scope" },
+    biz: { t: "标准业务应用", layer: "业务应用层", d: "严格对照《智慧校园系统平台建设函附件》7 项需求建设的业务应用，共用统一底座的人员、组织、权限、流程与审计能力。", caps: ["学生综合管理（8 模块全齐）、学生实习信息化管理平台", "系统集成数据汇集 + 报修系统 + 新生报名系统", "财务管理系统（收费/预算报销/收支总账）、门户 5 年运维、等保二级与 128 台正版化"], go: "scope" },
+    ext: { t: "拓展规划模块", layer: "业务应用层", d: "超出需求书 7 项的拓展规划与预算外选配项，可作为二期或增项单独评估。", caps: ["企业外部协同账号开权（预算外选配）", "实训室管理与耗材仓库、心理健康与深度宿舍管理", "1+X 证书与技能竞赛、3D/监控/播音展厅大屏、VR 与 AI 客服"], go: "scope" },
     sso: { t: "统一身份认证", layer: "数据底座", d: "以 OA 账号体系为主账号，提供 OAuth2 / CAS 单点登录；小程序端通过 UnionID 绑定。", caps: ["PC 端从 OA 免密进入", "账号生命周期随 OA 组织架构同步", "登录失败锁定、口令策略"], go: "security" },
-    mdm: { t: "主数据中心", layer: "数据底座", d: "统一维护学生、教职工、组织、班级、宿舍、企业等主数据，作为各业务模块的唯一来源。", caps: [`在校生 ${fmt(S.students)} 人、教职工 ${S.teachers} 人`, `${S.classes} 个班级、${S.dormRooms} 间宿舍`, `${S.partnerCompanies} 家合作企业`], go: "pc:sys/org" },
-    etl: { t: "数据汇聚与治理", layer: "数据底座", d: "对接既有系统的接口与只读视图，完成清洗、映射与增量同步，支撑驾驶舱与统计分析。", caps: ["智威一卡通通行与消费数据增量同步", "原平台历史数据迁移与清洗", "数据质量校验与对账"], go: "migrate" },
-    flow: { t: "流程与消息", layer: "数据底座", d: "可配置的审批流程引擎与消息模板，支持微信订阅消息、短信与 OA 待办推送。", caps: ["电子假条多级审批与条件分支", "消息模板与发送记录", "OA 待办回推"], go: "pc:sys/flow" },
-    ai: { t: "AI 能力", layer: "数据底座", d: "接入国产大模型，结合校本知识库提供文本审核与问答能力。", caps: ["实习周记初审（雷同、风险关键词）", "AI 招生问答", "AI 校园助手（校规、办事指引）"], go: "pc:intern/risk" },
-    audit: { t: "安全与审计", layer: "数据底座", d: "三员分立、敏感字段加密、全量操作审计，满足等保二级应用层要求。", caps: ["SM4 敏感字段加密与界面脱敏", "审计日志留存不少于 180 天", "防 SQL 注入、XSS、CSRF"], go: "security" },
-    report: { t: "数据上报", layer: "数据底座", d: "按国家与省职业教育数据采集规范生成上报数据，减少手工填报。", caps: ["学生、教师、专业、实训条件等数据表", "上报前校验与差异提示", "导出标准格式文件"], go: "pc:stat/report" },
+    mdm: { t: "主数据中心", layer: "数据底座", d: "统一维护学生、教职工、组织、班级、企业、专业等主数据，作为各业务模块的唯一来源。", caps: [`在校生 ${fmt(S.students)} 人、教职工 ${S.teachers} 人`, `${S.classes} 个班级、${S.majors} 个专业`, `${S.partnerCompanies} 家合作企业`], go: "pc:sys/org" },
+    etl: { t: "数据汇聚与治理", layer: "数据底座", d: "对接既有系统的接口与只读视图，完成清洗、映射与增量同步，支撑驾驶舱与统计分析。", caps: ["报修/OA/一卡通/新生报名/门户 5 大子系统汇集", "7 域 32 表主数据目录治理", "运行同步日志与质量对账"], go: "pc:stat/hub" },
+    flow: { t: "流程与消息", layer: "数据底座", d: "可配置的审批流程引擎与消息模板，支持微信订阅消息、短信与 OA 待办推送。", caps: ["电子假条、经费报销、报修派单多级流转", "消息模板与发送记录", "OA 待办回推"], go: "pc:wb/home" },
+    ai: { t: "AI 能力（拓展）", layer: "数据底座", d: "拓展完整版接入国产大模型，结合校本知识库提供文本审核与问答能力。", caps: ["实习周记初审（雷同、风险关键词）", "AI 招生问答", "AI 校园助手（校规、办事指引）"], go: "scope" },
+    audit: { t: "安全与审计", layer: "数据底座", d: "三员分立、敏感字段加密、全量操作审计，满足等保二级应用层要求与 128 台软件正版化核验。", caps: ["SM4 敏感字段加密与界面脱敏", "等保二级 8 项条款测评整改跟踪", "128 台办公电脑软件正版化激活台账"], go: "pc:sys/audit" },
+    report: { t: "专题可视分析", layer: "数据底座", d: "基于数据中台生成学生、实习、报修、财务等多维度专题报表与可视分析。", caps: ["学生综合与德育统计分析", "毕业生就业质量年度报告", "财务按日统计与收支月报"], go: "pc:stat/xg" },
     oa: { t: "OA 办公系统", layer: "既有系统", d: "学校现有 OA。本期通过 SSO 接入，同步组织架构，回推待办，不重复建设公文与行政流程。", caps: ["SSO 单点登录", "组织架构每日同步", "待办推送"], go: "arch" },
-    card: { t: "智威一卡通", layer: "既有系统", d: "闸机、宿舍门禁、消费系统。通过接口与只读视图获取通行与消费数据，向门禁下发假条放行名单。", caps: ["到校率、未归寝比对", "电子假条门禁核验", "消费数据汇总"], go: "arch" },
-    fin: { t: "财务系统", layer: "既有系统", d: "学校现有财务系统。只读视图汇聚收费指标，提供单点链接，不改造财务业务。", caps: ["收费指标汇聚", "单点链接"], go: "arch" },
-    repair: { t: "报修系统", layer: "既有系统", d: "原易行平台报修模块。历史工单迁移后由新系统后勤模块接管。", caps: [`历史工单 ${fmt(L.repairOrders)} 单迁移`, "报修类别映射"], go: "migrate" },
-    enroll: { t: "新生报名", layer: "既有系统", d: "原易行平台新生报名模块。历年招生数据迁移，招生季可按批次 Excel 同步。", caps: [`${L.enrollYears} 年招生数据`, `黑名单 ${fmt(L.blacklist)} 条`], go: "migrate" },
-    oldsite: { t: "原门户网站", layer: "既有系统", d: "学校原官网。栏目与文章迁移至新门户 CMS，新门户上线后旧站下线。", caps: ["栏目、文章、附件迁移", "访问地址保持不变"], go: "portal" }
+    card: { t: "智威一卡通", layer: "既有系统", d: "闸机、门禁、消费系统。通过接口与只读视图获取通行与消费数据，向门禁下发假条放行名单。", caps: ["到校率与考勤比对", "电子假条门禁核验", "消费流水汇总"], go: "arch" },
+    fin: { t: "原财务历史账套", layer: "既有系统", d: "对接原财务历史科目与往期收缴台账，由新财务管理系统承接收费按日统计、部门预算报销与收支总账全流程。", caps: ["历史收费台账迁移对账", "新财务管理系统全流程接管", "统一凭证总账与月报导出"], go: "pc:fee/batch" },
+    repair: { t: "报修系统", layer: "既有系统", d: "原易行平台报修模块。历史工单迁移后由新系统报修模块全面优化接管。", caps: [`历史工单 ${fmt(L.repairOrders)} 单迁移`, "师生小程序报修 + 总务派单 + 维修工完工"], go: "pc:svc/repair" },
+    enroll: { t: "新生报名系统", layer: "既有系统", d: "原易行平台新生报名模块。历年招生数据迁移后由新系统新生报名模块全面优化接管。", caps: [`${L.enrollYears} 年招生数据与 ${fmt(L.blacklist)} 条黑名单迁移`, "招生计划 + 在线报名审核 + 生源学校 + 电子录取通知"], go: "pc:enroll/apply" },
+    oldsite: { t: "原门户网站", layer: "既有系统", d: "学校原官网。栏目与文章迁移至新门户，并配套 5 年性能优化、安全防护与日常技术运维。", caps: ["栏目、文章、附件迁移", "安全漏洞修复与 5 年日常运维"], go: "pc:cms/ops" }
   };
   const node = (k, sub, cls = "", label) => `<button class="dc-node ${cls}" data-node="${k}"><b>${esc(label || (NODES[k] ? NODES[k].t : k))}</b>${sub ? `<span>${esc(sub)}</span>` : ""}</button>`;
   const chip = (t, cls = "") => `<span class="dc-chip ${cls}" data-node="${cls.includes("ext") ? "ext" : "biz"}">${esc(t)}</span>`;
@@ -25663,25 +25739,25 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           ${node("mp", "学生/师/家/导师")}${node("pc", "OA·统一后台含企业代维")}${node("portal", "官网升级运维")}${node("cockpit", "可视分析/展厅", "accent")}</div></div>
         <div class="dc-pipe">统一 API 网关 · 单点登录票据 · HTTPS 传输</div>
         <div class="dc-layer"><div class="dc-layer-l"><b>业务应用</b><span>对照需求 7 项</span></div><div class="dc-layer-c dc-chips">
-          ${["学生与班级", "日常管理", "课程/课表/成绩/教师/评价", "实习就业(含IM与测评)", "数据中台汇集", "财务收费与按日统计", "门户升级运维", "等保二级与128台正版化"].map(t => chip(t)).join("")}
+          ${["学生与班级", "日常管理", "课程/课表/成绩/教师/评价", "实习就业(含IM与测评)", "数据中台汇集", "报修系统", "新生报名系统", "财务全流程管理", "门户升级与5年运维", "等保二级与128台正版化"].map(t => chip(t)).join("")}
           ${["企业协同账号开权(预算外)", "实训与耗材", "心理与深度宿舍", "3D/监控/宣传片剧场", "VR与AI客服"].map(t => chip(t, "ext")).join("")}</div></div>
         <div class="dc-layer base"><div class="dc-layer-l"><b>一底座</b><span>数据与能力</span></div><div class="dc-layer-c dc-g7">
-          ${node("sso", "SSO", "", "身份认证")}${node("mdm", "人员组织", "", "主数据")}${node("etl", "汇聚清洗", "", "数据治理")}${node("flow", "审批消息", "", "流程引擎")}${node("ai", "大模型", "", "AI 能力")}${node("audit", "三员审计", "", "安全审计")}${node("report", "标准上报", "", "数据上报")}</div></div>
-        <div class="dc-pipe">标准适配层 · SSO / REST 接口 / 只读视图 / Excel 同步</div>
-        <div class="dc-layer legacy"><div class="dc-layer-l"><b>既有系统</b><span>保留并对接</span></div><div class="dc-layer-c dc-g6">
-          ${node("oa", "SSO", "", "OA 系统")}${node("card", "接口 · 视图", "", "智威一卡通")}${node("fin", "只读视图")}${node("repair", "迁移接管")}${node("enroll", "Excel 同步")}${node("oldsite", "内容迁移", "", "原门户")}</div></div>
+          ${node("sso", "SSO", "", "身份认证")}${node("mdm", "人员组织", "", "主数据")}${node("etl", "汇聚清洗", "", "数据治理")}${node("flow", "审批消息", "", "流程引擎")}${node("ai", "拓展大模型", "", "AI 能力")}${node("audit", "三员等保", "", "安全审计")}${node("report", "专题分析", "", "可视分析")}</div></div>
+        <div class="dc-pipe">标准适配层 · SSO / REST 接口 / 只读视图 / 数据迁移接管</div>
+        <div class="dc-layer legacy"><div class="dc-layer-l"><b>既有系统</b><span>集成与接管</span></div><div class="dc-layer-c dc-g6">
+          ${node("oa", "SSO", "", "OA 系统")}${node("card", "接口 · 视图", "", "智威一卡通")}${node("fin", "账套迁移")}${node("repair", "优化接管")}${node("enroll", "优化接管")}${node("oldsite", "升级运维", "", "原门户")}</div></div>
       </div>
       <div class="dc-arch-info" data-info></div></div>`;
     const integ = table([{ t: "既有系统", w: 120 }, { t: "对接方式", w: 160 }, "数据内容", { t: "方向", w: 110 }, { t: "频率", w: 150 }, "说明"], [
       ["<b>OA 办公系统</b>", tag("SSO", "brand") + " " + tag("REST"), "组织架构、人员、待办", "双向", "组织架构每日 02:00；待办实时", "PC 管理端作为 OA 应用接入，教职工免密进入；不重复建设公文流程"],
-      ["<b>智威一卡通</b>", tag("REST") + " " + tag("只读视图"), "闸机通行、宿舍门禁、消费流水、卡状态", "汇入；下发放行名单", "通行数据 5 分钟增量", "用于到校率、未归寝比对和电子假条门禁核验"],
-      ["<b>财务系统</b>", tag("只读视图") + " " + tag("SSO", "brand"), "收费项目、缴费状态汇总", "汇入", "每日", "不改造财务系统，仅汇聚指标并提供单点链接"],
-      ["<b>报修系统</b>", tag("迁移") + " " + tag("REST"), `历史工单 ${fmt(L.repairOrders)} 单`, "迁移后停用", "切换前全量 + 增量", "由新系统后勤服务模块接管，详见数据迁移"],
-      ["<b>新生报名</b>", tag("Excel 同步"), `${L.enrollYears} 年招生项目、报名记录、黑名单`, "导入", "招生季按批次", "招生全流程为扩展模块，本期保留数据导入"],
-      ["<b>原门户网站</b>", tag("内容迁移") + " " + tag("SSO", "brand"), "栏目、文章、附件", "迁移", "一次性", "新门户由 CMS 维护，提供统一身份认证入口"]
+      ["<b>智威一卡通</b>", tag("REST") + " " + tag("只读视图"), "闸机通行、门禁、消费流水、卡状态", "汇入；下发放行名单", "通行数据 5 分钟增量", "用于到校率、考勤比对和电子假条门禁核验"],
+      ["<b>报修系统</b>", tag("迁移接管") + " " + tag("优化升级"), `历史工单 ${fmt(L.repairOrders)} 单及报修类别`, "迁移后接管", "切换前全量 + 增量", "按需求第 3 项由新系统报修模块接管，含师生报修、总务派单、维修工完工闭环"],
+      ["<b>新生报名系统</b>", tag("迁移接管") + " " + tag("优化升级"), `${L.enrollYears} 年招生项目、报名记录、${fmt(L.blacklist)} 条黑名单`, "迁移后接管", "切换前全量 + 实时运行", "按需求第 3 项由新系统新生报名模块接管，含招生计划、在线报名审核、生源库与录取建档"],
+      ["<b>原门户网站</b>", tag("内容迁移") + " " + tag("5 年运维"), "栏目、文章、附件与站点安全防护", "升级接管", "一次性迁移 + 5 年运维", "按需求第 6 项升级新门户，提供性能优化、安全漏洞修复与 5 年日常运维"],
+      ["<b>财务管理系统</b>", tag("全流程建设") + " " + tag("账套对接"), "收费项目、批次按日统计、部门预算报销、收支总账", "新建 + 历史导入", "实时记账 + 每日对账", "按需求第 4 项建设学校财务全流程管理系统，并与原历史收费台账平滑对账"]
     ]);
     return sec("01", "分层架构", diagram, "整体采用“一底座、三端、一舱”：一套数据底座，小程序、PC 管理端、门户网站三个触达端，加上面向校领导的驾驶舱。点击图中节点查看说明。")
-      + sec("02", "既有系统对接方式", integ, "原则是保留学校已有投资，按“能对接不重建”处理：OA 与财务保持现状，通过单点登录和只读视图接入；原平台的报修与新生报名完成数据迁移后由新系统接管。")
+      + sec("02", "既有系统对接与优化接管方式", integ, "坚持保留已有投资与平滑替代并重：OA 与智威一卡通通过单点登录和接口视图深度集成；原易行平台的报修系统、新生报名系统与旧门户完成历史数据迁移后由新系统全面优化接管；财务按需求书第 4 项建设学校全流程管理系统。")
       + sec("03", "部署与交付", `<ul class="dc-ul">
           <li>部署在学校机房或学校指定的政务云，数据存储于学校可控的服务器。</li>
           <li>交付完整源代码与部署文档，学校可自行或委托第三方二次开发。</li>
@@ -25703,9 +25779,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const tiles = [[fmt(L.repairOrders), "报修工单", "单"], [fmt(L.dirtyRepairOwners), "待回填归属", "条"], [L.enrollYears, "招生数据", "年"], [fmt(L.blacklist), "招生黑名单", "条"], [`${fmt(L.accounts)} / ${fmt(L.staffAccounts)}`, "历史累计账号", "学生 / 教职工"], [fmt(L.skus), "耗材 SKU", "个"]];
     const st = (t, type) => tag(t, type);
     const rows = [
-      ["<b>报修工单</b>", "易行 · 报修模块", `${fmt(L.repairOrders)} 单`, `其中 ${fmt(L.dirtyRepairOwners)} 条工单的归属人为管理员账号，按报修地点与报修人回填归属部门；报修类别映射为 11 类；现场照片转存至学校对象存储`, "后勤服务 · 报修工单", st("脚本就绪", "ok")],
-      ["<b>招生项目与报名</b>", "易行 · 新生报名", `${L.enrollYears} 个年度`, `历年招生项目映射到当前 ${S.majors} 个专业 × 培养层次；报名记录中的身份证号、手机号 SM4 加密存储；生源初中库 ${S.feederSchools} 所去重`, "招生管理（扩展）", st("脚本就绪", "ok")],
-      ["<b>招生黑名单</b>", "易行 · 新生报名", `${fmt(L.blacklist)} 条`, "身份证号校验位校验、重复记录合并、加密存储；仅招生管理员可查询", "招生管理（扩展）", st("脚本就绪", "ok")],
+      ["<b>报修工单</b>", "易行 · 报修模块", `${fmt(L.repairOrders)} 单`, `其中 ${fmt(L.dirtyRepairOwners)} 条工单的归属人为管理员账号，按报修地点与报修人回填归属部门；报修类别映射为 11 类；现场照片转存至学校对象存储`, "报修系统 · 报修工单", st("脚本就绪", "ok")],
+      ["<b>招生项目与报名</b>", "易行 · 新生报名", `${L.enrollYears} 个年度`, `历年招生项目映射到当前 ${S.majors} 个专业 × 培养层次；报名记录中的身份证号、手机号 SM4 加密存储；生源初中库 ${S.feederSchools} 所去重`, "新生报名 · 报名登记与审核", st("脚本就绪", "ok")],
+      ["<b>招生黑名单</b>", "易行 · 新生报名", `${fmt(L.blacklist)} 条`, "身份证号校验位校验、重复记录合并、加密存储；仅招生管理员可查询", "新生报名 · 报名登记与审核", st("脚本就绪", "ok")],
       ["<b>账号主数据</b>", "易行 · 账号体系", `${fmt(L.accounts)} / ${fmt(L.staffAccounts)}`, `与学籍系统在校生 ${fmt(S.students)} 人、OA 教职工 ${S.teachers} 人逐条对账；毕业、离职、测试账号归档不迁移；原平台三套部门树合并为 OA 组织架构`, "系统管理 · 用户管理", st("待校方确认", "warn")],
       ["<b>耗材台账</b>", "易行 · 耗材仓库", `${fmt(L.skus)} SKU / ${fmt(L.stockOrders)} 张出入库单`, `${S.warehouses} 个库房的 SKU 与库存余额先以只读台账导入；进销存流程是否迁移在二期确定`, "实训管理 · 耗材仓库（扩展）", st("待确认", "")],
       ["<b>一卡通流水副本</b>", "易行 · 汇聚副本", `约 ${(L.cardFlows / 10000).toFixed(0)} 万条`, "源头数据在智威一卡通系统，副本不迁移；改为直连智威只读视图按需查询", "—", st("无需迁移", "brand")]
@@ -25770,7 +25846,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const STD_ITEMS = [
     ["1", "学生综合管理子系统", "学生管理、成绩管理、日常管理（请假/德育量化/奖惩）、课程管理、课表管理、班级管理、教师管理、教学评价（8 大模块全齐）", ["pc:stu/list", "pc:edu/course", "pc:edu/teacher", "pc:edu/timetable", "pc:edu/score", "pc:xg/leave"]],
     ["2", "学生实习信息化管理平台", "移动小程序 + PC 统一后台：通知公告、即时通讯（含师生与企业导师）、签到定位、日志管理、在线测评、月度考勤管理、实习考评、校企互动、就业跟踪、毕业生质量报告", ["pc:intern/post", "pc:intern/agreement", "pc:intern/process", "pc:intern/comm", "pc:intern/exam", "pc:intern/report"]],
-    ["3", "校园系统集成数据汇集", "数据中台 7 大主数据域 + 运行汇集同步监控；集成优化报修系统（师生报修/总务派单/维修工完工）、办公 OA、一卡通、新生报名汇集、门户网站 5 大子系统及专题可视分析", ["pc:stat/hub", "pc:svc/repair", "pc:enroll/apply", "mp:worker", "cockpit"]],
+    ["3", "校园系统集成数据汇集", "数据中台 7 大主数据域 + 运行汇集同步监控；集成优化报修系统（师生报修/总务派单/维修工完工）、新生报名系统（招生计划/小程序及现场报名审核/生源学校/录取报到）、办公 OA、一卡通、门户网站 5 大子系统及专题可视分析", ["pc:stat/hub", "pc:svc/repair", "pc:enroll/plan", "pc:enroll/apply", "mp:enroll", "cockpit"]],
     ["4", "财务管理系统", "学校财务全流程管理：收费项目、批次导入（筛选置顶 + 按日/周/月统计）、缴费明细、对账催缴、部门预算与经费报销审批、收支总账与财务报表", ["pc:fee/batch", "pc:fee/budget", "pc:fee/ledger", "pc:fee/recon"]],
     ["5", "软件正版化建设", "全校 128 台办公电脑办公软件正版化授权分发、在线激活核验与资产验收清册导出", ["pc:sys/audit"]],
     ["6", "智慧门户网站升级与运维（5年）", "门户页面设计优化、性能优化、安全防护测评与漏洞修复、安全防护软件更新、5 年日常维护支撑与平台应用技术指导服务", ["portal", "pc:cms/articles", "pc:cms/ops"]],
@@ -25778,23 +25854,23 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   ];
   const OVER_SCOPE = [
     ["企业外部协同账号运维", "取消独立企业 Web 端；日常企业/岗位/协议由校方在统一 PC 后台代维护。若后续企业确需派专人维护，仅在统一后台按企业数据范围赋权开通，明确记录为【不在本期预算范围内】", "预算外选配", ["pc:sys/role", "pc:intern/post"]],
-    ["实训管理与耗材仓库", "实训室档案、预约排期、安全准入考试、设备台账与耗材仓库（仅完整版展示）", "超纲拓展", ["pc:lab/booking", "pc:lab/stock"]],
-    ["心理健康与深度宿舍管理", "心理普测批次/关注名单/干预记录、楼栋床位调整、查寝打分与归寝闸机联动（仅完整版展示）", "超纲拓展", ["pc:xg/psy-batch", "pc:dorm/rooms"]],
-    ["1+X 证书、技能竞赛与招生全流程", "1+X 证书考核台账、技能大赛训练队与获奖库、招生计划/报名审核/生源学校与录取通知全流程（原需求第3项仅要求新生报名数据汇集）", "超纲拓展", ["pc:edu/cert", "pc:enroll/plan"]],
-    ["门户可视化建站 + VR + AI + 3D/监控/播音大屏", "门户多皮肤拖拽装修、三审三校、专题建站、VR 看校、AI 招生客服、3D 航拍、6 路实景监控与带真人播音配乐宣传片剧场（仅完整版展示）", "超纲拓展", ["cockpit", "pc:cms/media", "pc:cms/layout"]]
+    ["实训管理与耗材仓库", "实训室档案、预约排期、安全准入考试、设备台账与耗材仓库（超出原需求 7 项）", "超纲拓展", ["pc:lab/booking", "pc:lab/stock"]],
+    ["心理健康与深度宿舍管理", "心理普测批次/关注名单/干预记录、楼栋床位调整、查寝打分与归寝闸机联动（超出原需求 7 项）", "超纲拓展", ["pc:xg/psy-batch", "pc:dorm/rooms"]],
+    ["1+X 证书、技能竞赛与职教上报", "1+X 证书考核台账、技能大赛训练队与获奖库、国家/省职教数据采集标准上报（超出原需求 7 项）", "超纲拓展", ["pc:edu/cert", "pc:edu/contest", "pc:stat/report"]],
+    ["门户可视化建站 + VR + AI + 3D/监控/播音大屏", "门户多皮肤拖拽装修、三审三校、专题建站、VR 看校、AI 招生客服、3D 航拍、6 路实景监控与带真人播音配乐宣传片剧场（超出原需求 7 项）", "超纲拓展", ["cockpit", "pc:cms/media", "pc:cms/layout"]]
   ];
   function scopeBody() {
     const isStd = window.App && App.isStandard && App.isStandard();
     const curBadge = isStd
       ? note("当前为 <b>标准版（不超纲版本）</b>：仅展示严格对照《建设函附件》7 项原始需求的页面与功能，所有超纲拓展项均已剔除。")
-      : note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/报修/招生等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
+      : note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/技能竞赛等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
     const entPolicy = note("<b>企业端优化与预算边界记录：</b>合作企业不可能长期派专人替学校维护数据，因此<b>取消独立企业 Web 端</b>，将企业资质、岗位、简历录用、三方协议盖章与责任险登记全部整合进统一 PC 管理端「实习就业」，由招就科/系部日常代维护；后续若个别企业确有专人配合维护，仅需在统一后台按单企业数据范围配权限，且明确<b>记录为不在本期预算范围内</b>。", "warn");
     const t1 = sec("01", "《建设函附件》7 项需求标准范围（预算内 · 不超纲版全覆盖）",
       table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
         STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
-    const t2 = sec("02", "超纲拓展与预算外选配清单（仅完整版演示 / 另行评估）",
+    const t2 = sec("02", "超纲拓展与预算外选配清单（另行评估）",
       table([{ t: "项目", w: 190 }, "范围说明与预算边界", { t: "标识", w: 100 }, { t: "Demo 位置", w: 280 }],
-        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), isStd ? `<span class="muted">标准版已隐藏（切至完整版查看）</span>` : `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
+        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), isStd ? `<span class="muted">不在本期需求 7 项预算范围内</span>` : `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
     return curBadge + entPolicy + t1 + t2;
   }
 
@@ -25826,10 +25902,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   // ---------- 注册 ----------
   const BUILD = {
-    arch: { title: "总体架构", lead: `${esc(S.name)}智慧校园采用“一底座、三端、一舱”的分层架构，在保留 OA、智威一卡通、财务等既有系统的前提下，补齐学工、实习、实训等业务，并统一身份、数据与权限。`, body: archBody, after(el) { renderInfo(el, "cockpit"); on(el, "click", "[data-node]", (e, n) => renderInfo(el, n.dataset.node)); } },
-    migrate: { title: "数据迁移", lead: `从原平台迁移报修、招生、账号与耗材数据，完成清洗、对账后由新系统接管。以下体量为原平台导出口径。`, body: migrateBody },
-    security: { title: "安全合规", lead: "按网络安全等级保护第二级要求，在应用软件层面落实身份鉴别、访问控制、数据加密与安全审计，并明确软件与硬件、测评的分工边界。", body: securityBody, after(el) { on(el, "click", "[data-audit]", () => { App.go("pc"); PC.go("sys/audit"); }); } },
-    scope: { title: "建设范围", lead: "对照报价单 B 版的 4 个子系统逐项列出功能点及其在 Demo 中的位置；报价范围之外的模块单列为扩展模块。", body: scopeBody },
+    arch: { title: "总体架构", lead: `${esc(S.name)}智慧校园采用“一底座、三端、一舱”的分层架构，围绕《建设函附件》7 项建设内容，深度对接 OA 与智威一卡通，优化接管原报修、新生报名与门户网站，并建设学生综合管理、实习信息化与学校财务全流程系统。`, body: archBody, after(el) { renderInfo(el, "cockpit"); on(el, "click", "[data-node]", (e, n) => renderInfo(el, n.dataset.node)); } },
+    migrate: { title: "数据迁移", lead: `从原平台迁移报修、新生报名、账号与历史台账数据，完成清洗、对账后由新系统接管。以下体量为原平台导出口径。`, body: migrateBody },
+    security: { title: "安全合规", lead: "按网络安全等级保护第二级要求，落实身份鉴别、访问控制、数据加密、安全审计、四层漏洞整改与 128 台办公电脑软件正版化核验。", body: securityBody, after(el) { on(el, "click", "[data-audit]", () => { App.go("pc"); PC.go("sys/audit"); }); } },
+    scope: { title: "建设范围", lead: "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单逐项对应落地位置，并清晰标注预算外选配与拓展规划边界。", body: scopeBody },
     compare: { title: "三方对标", lead: "原平台、同城参考平台与新方案在部署、业务覆盖、集成与决策支持方面的对比。", body: compareBody }
   };
   DOCS.forEach(d => {
