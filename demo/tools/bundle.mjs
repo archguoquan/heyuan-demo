@@ -7,17 +7,21 @@ import { fileURLToPath } from "node:url";
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 let html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
-// 1. 每个本地图片只编码一次，存入 window.__ASSETS__，避免 80+ 处引用导致体积膨胀
+// 1. 每个本地图片/音频只编码一次，存入 window.__ASSETS__，避免多处引用导致体积膨胀
 const assetsDir = path.join(root, "assets");
 const assetMap = {};
-if (fs.existsSync(assetsDir)) {
-  for (const f of fs.readdirSync(assetsDir).sort()) {
+function walkAssets(dir, prefix) {
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir).sort()) {
+    const full = path.join(dir, f);
+    if (fs.statSync(full).isDirectory()) { walkAssets(full, prefix + f + "/"); continue; }
     const ext = path.extname(f).toLowerCase();
-    if (![".jpg", ".jpeg", ".png", ".webp"].includes(ext)) continue;
-    const mime = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
-    assetMap[`assets/${f}`] = `data:${mime};base64,${fs.readFileSync(path.join(assetsDir, f)).toString("base64")}`;
+    if (![".jpg", ".jpeg", ".png", ".webp", ".mp3"].includes(ext)) continue;
+    const mime = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : ext === ".mp3" ? "audio/mpeg" : "image/jpeg";
+    assetMap[prefix + f] = `data:${mime};base64,${fs.readFileSync(full).toString("base64")}`;
   }
 }
+walkAssets(assetsDir, "assets/");
 
 // 仅在运行时解析 img[src] 与内联背景 url(...)，不修改 option[value] 等业务字段值
 const assetShim = `(function(){

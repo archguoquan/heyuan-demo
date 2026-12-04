@@ -89,7 +89,17 @@
       <div class="modal-bd"></div>${opts.footer !== null ? `<div class="modal-ft">${renderFooter(opts.footer || [{ text: "关闭" }])}</div>` : ""}`;
     document.body.append(mask, el);
     const body = el.querySelector(".modal-bd");
-    const ctx = { el, body, close() { el.classList.remove("show"); mask.classList.remove("show"); setTimeout(() => { el.remove(); mask.remove(); }, 200); } };
+    let closed = false;
+    const ctx = {
+      el, body,
+      close() {
+        if (closed) return;
+        closed = true;
+        el.classList.remove("show"); mask.classList.remove("show");
+        setTimeout(() => { el.remove(); mask.remove(); }, 200);
+        opts.onClose && opts.onClose();
+      }
+    };
     if (typeof opts.body === "function") opts.body(body, ctx); else body.innerHTML = opts.body || "";
     bindFooter(el, opts.footer || [{ text: "关闭" }], ctx);
     mask.addEventListener("click", ctx.close);

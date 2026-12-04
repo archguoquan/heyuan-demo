@@ -135,9 +135,21 @@
     .cms-vp-overlay { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8,26,51,.3) 0%, rgba(8,26,51,.05) 45%, rgba(8,26,51,.88) 100%); display: flex; flex-direction: column; justify-content: space-between; padding: 16px 20px; color: #fff; }
     .cms-vp-cap h4 { margin: 0 0 6px; font-size: 18px; }
     .cms-vp-cap p { margin: 0; font-size: 13px; color: #DCE6F3; line-height: 1.7; }
-    .cms-vp-ctrl { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-    .cms-vp-prog { flex: 1; height: 6px; background: rgba(255,255,255,.22); border-radius: 3px; overflow: hidden; }
-    .cms-vp-prog i { display: block; height: 100%; background: var(--accent); transition: width .35s linear; }
+    .cms-vp-ctrl { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .cms-vp-prog { flex: 1; min-width: 110px; height: 6px; background: rgba(255,255,255,.22); border-radius: 3px; overflow: hidden; }
+    .cms-vp-prog i { display: block; height: 100%; background: var(--accent); transition: width .2s linear; }
+    .cms-vp-abtn { height: 26px; padding: 0 8px; border-radius: 3px; border: 1px solid rgba(255,255,255,.28); background: rgba(8,26,51,.64); color: #B8CCE4; font-size: 11px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .cms-vp-abtn:hover { color: #fff; border-color: rgba(255,255,255,.6); }
+    .cms-vp-abtn.on { background: rgba(27,75,138,.88); border-color: #7CC0FF; color: #fff; }
+    .cms-vp-asel { height: 26px; padding: 0 6px; border-radius: 3px; border: 1px solid rgba(255,255,255,.28); background: rgba(8,26,51,.78); color: #EAF2FC; font-size: 11px; outline: none; cursor: pointer; }
+    .cms-vp-vpill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 12px; background: rgba(8,26,51,.72); border: 1px solid rgba(124,192,255,.38); font-size: 11px; color: #D2E8FF; }
+    .cms-vp-wave { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; width: 14px; }
+    .cms-vp-wave i { display: block; width: 2px; height: 3px; border-radius: 1px; background: #7CC0FF; }
+    .cms-vp-wave.speaking i { background: #56E0A8; animation: cmsWave .75s ease-in-out infinite; }
+    .cms-vp-wave.speaking i:nth-child(2) { animation-delay: .14s; }
+    .cms-vp-wave.speaking i:nth-child(3) { animation-delay: .28s; }
+    .cms-vp-wave.speaking i:nth-child(4) { animation-delay: .42s; }
+    @keyframes cmsWave { 0%, 100% { height: 3px; } 50% { height: 10px; } }
     .cms-vp-chaps { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin-top: 12px; }
     .cms-vp-chap { border: 1px solid var(--line-2); border-radius: var(--r-pc); padding: 8px 10px; background: var(--surface); text-align: left; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
     .cms-vp-chap.on { border-color: var(--brand); background: var(--brand-50); color: var(--brand-deep); }
@@ -361,29 +373,76 @@
     return c === "门户官网" ? "官网" : c === "微信小程序" ? "小程序" : c === "PC工作台" ? "工作台" : c === "展厅大屏" ? "大屏" : c;
   }
 
-  // ---------- 共享弹窗：宣传片在线试播 ----------
+  // ---------- 共享弹窗：宣传片在线试播（支持播音解说 + 电影配乐） ----------
   function openVideoPlayerModal(video) {
     const chaps = (video.chapters && video.chapters.length)
       ? video.chapters
       : [{ t: "00:00", title: video.title, img: video.cover || "assets/campus-gate.jpg", cap: video.summary || "" }];
-    let cur = 0;
-    let playing = true;
-    let pct = 12;
-    let timer = null;
+    const bgmOpts = [["epic", "恢弘弦乐"], ["tech", "现代科技"], ["warm", "温暖人文"], ["none", "无配乐"]];
+    let cur = 0, playing = true, pct = 0, unsub = null;
 
     const m = modal({
       title: `宣传片播放 · ${esc(video.title)}`,
       width: 720,
+      onClose() {
+        playing = false;
+        if (unsub) { unsub(); unsub = null; }
+        if (window.MEDIA) MEDIA.stopAll();
+      },
       body(body) {
+        const syncAud = () => {
+          if (!window.MEDIA) return;
+          const ms = MEDIA.state;
+          const bgmVal = video.bgm || ms.bgmStyle || "epic";
+          const w = $("[data-vp-wave]", body); if (w) w.classList.toggle("speaking", !!ms.speaking);
+          const vb = $("[data-vp-voice]", body);
+          if (vb) {
+            vb.classList.toggle("on", !!ms.voiceOn);
+            vb.innerHTML = `${icon(ms.voiceOn ? "mic-line" : "mic-off-line")}<span>播音</span>`;
+          }
+          const bb = $("[data-vp-bgm]", body);
+          if (bb) bb.classList.toggle("on", !!(ms.bgmOn && bgmVal !== "none"));
+        };
+
+        const startChap = () => {
+          if (!body.isConnected || !playing || !window.MEDIA) return;
+          const ch = chaps[cur] || chaps[0];
+          MEDIA.playChapter({
+            audio: ch.audio,
+            text: ch.cap,
+            bgm: video.bgm || MEDIA.state.bgmStyle,
+            onProgress(r) {
+              if (!body.isConnected || !playing) return;
+              pct = Math.round(r * 100);
+              const bar = $("[data-vp-bar]", body), p = $("[data-vp-pct]", body);
+              if (bar) bar.style.width = pct + "%";
+              if (p) p.textContent = pct + "%";
+            },
+            onEnd() {
+              if (!body.isConnected || !playing) return;
+              cur = (cur + 1) % chaps.length;
+              pct = 0;
+              renderStage();
+              startChap();
+            }
+          });
+        };
+
         const renderStage = () => {
           const ch = chaps[cur] || chaps[0];
+          const ms = window.MEDIA ? MEDIA.state : { voiceOn: true, bgmOn: true, bgmStyle: "epic", speaking: false };
+          const bgmVal = video.bgm || ms.bgmStyle || "epic";
           body.innerHTML = `
             <div class="cms-vp-stage">
               <img src="${esc(ch.img || video.cover || "assets/campus-gate.jpg")}" alt="${esc(ch.title)}">
               <div class="cms-vp-overlay">
                 <div class="row between">
-                  <div class="row" style="gap:6px;">${tag(video.tag || "宣传片", "accent")}<span style="font-size:12px;color:#DCE6F3;">章节 ${cur + 1} / ${chaps.length}</span></div>
-                  <span class="num" style="font-size:12px;background:rgba(8,26,51,.72);padding:2px 8px;border-radius:3px;">${esc(ch.t)} / ${esc(video.duration || "03:00")}</span>
+                  <div class="row" style="gap:6px;">
+                    ${tag(video.tag || "宣传片", "accent")}
+                    <span style="font-size:12px;color:#DCE6F3;">章节 ${cur + 1} / ${chaps.length}</span>
+                    <span class="cms-vp-vpill"><span class="cms-vp-wave ${ms.speaking ? "speaking" : ""}" data-vp-wave><i></i><i></i><i></i><i></i></span><span>${esc(video.voice || "播音解说")}</span></span>
+                  </div>
+                  <span class="num" style="font-size:12px;background:rgba(8,26,51,.72);padding:2px 8px;border-radius:3px;">${esc(ch.t)} / ${esc(video.duration || "01:00")}</span>
                 </div>
                 <div class="cms-vp-cap">
                   <h4>${esc(ch.title)}</h4>
@@ -392,6 +451,11 @@
                     <button class="btn sm primary" data-vp-toggle>${icon(playing ? "pause-circle-line" : "play-circle-line")}${playing ? "暂停" : "播放"}</button>
                     <div class="cms-vp-prog"><i data-vp-bar style="width:${pct}%"></i></div>
                     <span class="num" style="font-size:12px;min-width:34px;text-align:right;" data-vp-pct>${pct}%</span>
+                    <button class="cms-vp-abtn ${ms.voiceOn ? "on" : ""}" data-vp-voice title="开关播音解说">${icon(ms.voiceOn ? "mic-line" : "mic-off-line")}<span>播音</span></button>
+                    <button class="cms-vp-abtn ${ms.bgmOn && bgmVal !== "none" ? "on" : ""}" data-vp-bgm title="开关背景配乐">${icon("music-2-line")}<span>配乐</span></button>
+                    <select class="cms-vp-asel" data-vp-bgm-style title="切换背景配乐风格">
+                      ${bgmOpts.map(([k, l]) => `<option value="${k}" ${bgmVal === k ? "selected" : ""}>${l}</option>`).join("")}
+                    </select>
                   </div>
                 </div>
               </div>
@@ -401,25 +465,58 @@
             </div>`;
         };
         renderStage();
-        on(body, "click", "[data-vp-toggle]", () => { playing = !playing; renderStage(); });
-        on(body, "click", "[data-vp-chap]", (e, b) => { cur = +b.dataset.vpChap; pct = 10; playing = true; renderStage(); });
-        timer = setInterval(() => {
-          if (!body.isConnected) { clearInterval(timer); return; }
-          if (!playing) return;
-          pct += 4;
-          if (pct >= 100) {
-            cur = (cur + 1) % chaps.length;
-            pct = 8;
-            renderStage();
-          } else {
-            const bar = $("[data-vp-bar]", body), p = $("[data-vp-pct]", body);
-            if (bar) bar.style.width = pct + "%";
-            if (p) p.textContent = pct + "%";
+        startChap();
+        if (window.MEDIA) unsub = MEDIA.onChange(syncAud);
+
+        on(body, "click", "[data-vp-toggle]", () => {
+          playing = !playing;
+          if (!playing && window.MEDIA) MEDIA.stopAll();
+          renderStage();
+          if (playing) startChap();
+        });
+        on(body, "click", "[data-vp-chap]", (e, b) => {
+          cur = +b.dataset.vpChap;
+          pct = 0;
+          playing = true;
+          renderStage();
+          startChap();
+        });
+        on(body, "click", "[data-vp-voice]", () => {
+          if (!window.MEDIA) return;
+          MEDIA.setVoiceOn(!MEDIA.state.voiceOn);
+          syncAud();
+        });
+        on(body, "click", "[data-vp-bgm]", () => {
+          if (!window.MEDIA) return;
+          if (!MEDIA.state.bgmOn && video.bgm === "none") {
+            video.bgm = "epic";
+            const sel = $("[data-vp-bgm-style]", body); if (sel) sel.value = "epic";
+            MEDIA.setBgmStyle("epic");
           }
-        }, 700);
+          MEDIA.setBgmOn(!MEDIA.state.bgmOn);
+          syncAud();
+        });
+        on(body, "change", "[data-vp-bgm-style]", (e, s) => {
+          if (!window.MEDIA) return;
+          video.bgm = s.value;
+          if (s.value !== "none" && !MEDIA.state.bgmOn) MEDIA.setBgmOn(true);
+          MEDIA.setBgmStyle(s.value);
+          syncAud();
+        });
       },
       footer: [
-        { text: "切至展厅大屏播放", icon: "tv-2-line", onClick: () => { SCR.activeVideoId = video.id; SCR.defaultScheme = "C"; STORE.emit("screen:update", { type: "video:play", video }); App.go("cockpit"); } },
+        {
+          text: "切至展厅大屏播放",
+          icon: "tv-2-line",
+          close: false,
+          onClick(ctx) {
+            ctx.close();
+            SCR.activeVideoId = video.id;
+            SCR.defaultScheme = "C";
+            STORE.emit("screen:update", { type: "video:play", video });
+            App.go("cockpit", "C");
+          }
+        },
         { text: "关闭", type: "primary" }
       ]
     });
@@ -1961,28 +2058,59 @@
     { key: "C", title: "方案 C · 迎宾宣传剧场", badge: "接待开场", desc: "宣传片巨幕播放 + 顶部定制迎宾横幅 + 39 年发展里程碑，适合来访暖场与无人轮播。" }
   ];
 
+  const BGM_OPTIONS = [
+    { value: "epic", label: "恢弘启航（钢琴弦乐）" },
+    { value: "tech", label: "现代科技（产教实训）" },
+    { value: "warm", label: "温暖人文（校园文化）" },
+    { value: "none", label: "无背景音乐" }
+  ];
+  const VOICE_OPTIONS = ["男播音（新闻专题）", "女播音（温暖人文）", "浏览器语音合成"];
+  const bgmLabel = k => (window.MEDIA && MEDIA.BGM_STYLES[k] && MEDIA.BGM_STYLES[k].name) || "恢弘启航（钢琴弦乐）";
+
   function openVideoDrawer(video, onSaved) {
     const isEdit = !!video;
+    const origChapCap = isEdit && video.chapters && video.chapters[0] ? video.chapters[0].cap : "";
     const fields = [
       { key: "title", label: "宣传片名称", required: true, full: true, placeholder: "例：2027 产教融合与智慧实训纪实宣传片" },
       { key: "tag", label: "分类标签", required: true, placeholder: "例：校形象片 / 产教融合 / 竞赛成果 / 服务地方" },
-      { key: "duration", label: "片长（分:秒）", required: true, placeholder: "例：03:45" },
+      { key: "duration", label: "片长（分:秒）", required: true, placeholder: "例：01:02" },
       { key: "cover", label: "封面画面", type: "select", required: true, options: COVER_OPTIONS },
+      { key: "voice", label: "播音解说人声", type: "select", required: true, options: VOICE_OPTIONS },
+      { key: "bgm", label: "背景配乐风格", type: "select", required: true, options: BGM_OPTIONS },
       { key: "isDefault", label: "设为大屏默认播放片", type: "radio", options: ["是", "否"] },
       { key: "summary", label: "宣传片简介", type: "textarea", required: true, full: true, placeholder: "展示在官网影音记录与大屏剧场下方" },
-      { key: "chap1", label: "首章标题与解说（选填）", full: true, placeholder: "例：校门启幕 · 三十九载职教初心" }
+      { key: "chap1", label: "首章标题（选填）", full: true, placeholder: "例：校门启幕 · 三十九载职教初心" },
+      { key: "chap1Cap", label: "首章播音解说词（修改后试播即时朗读新文案）", type: "textarea", full: true, placeholder: "输入播音字幕解说词，系统自动压低配乐同步播报" }
     ];
     const init = isEdit
-      ? { title: video.title, tag: video.tag, duration: video.duration, cover: video.cover || "assets/campus-gate.jpg", isDefault: video.isDefault ? "是" : "否", summary: video.summary, chap1: (video.chapters && video.chapters[0] && video.chapters[0].title) || "" }
-      : { tag: "产教融合", duration: "03:20", cover: "assets/campus-lab.jpg", isDefault: "否" };
+      ? {
+          title: video.title, tag: video.tag, duration: video.duration, cover: video.cover || "assets/campus-gate.jpg",
+          voice: video.voice || "男播音（新闻专题）", bgm: video.bgm || "epic",
+          isDefault: video.isDefault ? "是" : "否", summary: video.summary,
+          chap1: (video.chapters && video.chapters[0] && video.chapters[0].title) || "",
+          chap1Cap: origChapCap
+        }
+      : { tag: "产教融合", duration: "00:45", cover: "assets/campus-lab.jpg", voice: "浏览器语音合成", bgm: "tech", isDefault: "否", chap1Cap: "" };
 
     drawer({
       title: isEdit ? `编辑宣传片 · ${video.id}` : "新增校园宣传片",
-      width: 560,
+      width: 580,
+      onClose() { if (window.MEDIA) MEDIA.stopBgm(); },
       body(body) {
-        body.innerHTML = `${form(fields, init)}<div class="cms-cover-prev" data-v-prev><img src="${esc(init.cover)}" alt="封面"></div>`;
+        body.innerHTML = `${form(fields, init)}
+          <div class="row between" style="margin-top:10px;gap:8px;">
+            <span class="muted" style="font-size:12px;">可先试听配乐效果，保存后自动同步展厅大屏与门户官网</span>
+            <button type="button" class="btn sm" data-try-bgm>${icon("music-2-line")}试听所选配乐</button>
+          </div>
+          <div class="cms-cover-prev" data-v-prev><img src="${esc(init.cover)}" alt="封面"></div>`;
         on(body, "change", "[name='cover']", (e, s) => {
           $("[data-v-prev]", body).innerHTML = `<img src="${esc(s.value)}" alt="封面">`;
+        });
+        on(body, "click", "[data-try-bgm]", () => {
+          const sel = $("[name='bgm']", body);
+          const style = sel ? sel.value : "epic";
+          if (style === "none") { window.MEDIA && MEDIA.stopBgm(); return toast("当前选择为「无背景音乐」", "info"); }
+          if (window.MEDIA) { MEDIA.previewBgm(style, 6500); toast(`正在试听：${bgmLabel(style)}`, "info"); }
         });
       },
       footer: [
@@ -1996,17 +2124,25 @@
             const makeDef = v.isDefault === "是";
             if (makeDef) SCR.videos.forEach(x => { x.isDefault = false; });
             if (isEdit) {
-              Object.assign(video, { title: v.title, tag: v.tag, duration: v.duration, cover: v.cover, summary: v.summary, isDefault: makeDef });
-              if (v.chap1 && video.chapters && video.chapters[0]) video.chapters[0].title = v.chap1;
+              Object.assign(video, { title: v.title, tag: v.tag, duration: v.duration, cover: v.cover, voice: v.voice, bgm: v.bgm, summary: v.summary, isDefault: makeDef });
+              if (video.chapters && video.chapters[0]) {
+                if (v.chap1) video.chapters[0].title = v.chap1;
+                if (v.chap1Cap && v.chap1Cap !== origChapCap) {
+                  video.chapters[0].cap = v.chap1Cap;
+                  delete video.chapters[0].audio; // 自定义文案后由语音合成实时播报
+                } else if (v.voice === "浏览器语音合成") {
+                  delete video.chapters[0].audio;
+                }
+              }
               if (makeDef) SCR.activeVideoId = video.id;
-              STORE.log(actorName(), "编辑校园宣传片", `${video.id} ${video.title}`);
+              STORE.log(actorName(), "编辑校园宣传片", `${video.id} ${video.title}（${v.voice} / ${bgmLabel(v.bgm)}）`);
             } else {
               const id = "VID" + String(SCR.videos.length + 1).padStart(2, "0");
               const item = {
-                id, title: v.title, duration: v.duration, tag: v.tag, cover: v.cover, isDefault: makeDef, summary: v.summary,
+                id, title: v.title, duration: v.duration, tag: v.tag, cover: v.cover, voice: v.voice, bgm: v.bgm, isDefault: makeDef, summary: v.summary,
                 chapters: [
-                  { t: "00:00", title: v.chap1 || v.title, img: v.cover, cap: v.summary },
-                  { t: "01:30", title: "现代化校园与产教融合实践", img: "assets/campus-3d.jpg", cap: `河源理工学校 ${SCHOOL.areaMu} 亩校园与 ${SCHOOL.labs} 间实训室持续服务地方产业升级。` }
+                  { t: "00:00", title: v.chap1 || v.title, img: v.cover, cap: v.chap1Cap || v.summary },
+                  { t: "00:20", title: "现代化校园与产教融合实践", img: "assets/campus-3d.jpg", cap: `河源理工学校 ${SCHOOL.areaMu} 亩校园与 ${SCHOOL.labs} 间实训室持续服务地方产业升级。` }
                 ]
               };
               SCR.videos.push(item);
@@ -2014,7 +2150,7 @@
               STORE.log(actorName(), "新增校园宣传片", `${id} ${v.title}`);
             }
             emitCms("media:video", {}, true);
-            toast("宣传片已保存，官网「影音记录」与展厅大屏已同步", "ok");
+            toast("宣传片播音与配乐已保存，官网与展厅大屏已同步", "ok");
             onSaved && onSaved();
           }
         }
@@ -2108,9 +2244,14 @@
                             <span class="muted" style="font-size:11px;">${(v.chapters || []).length} 个章节</span>
                           </div>
                           <b style="font-size:14px;line-height:1.45;color:var(--brand-deep);">${esc(v.title)}</b>
+                          <div class="row wrap" style="gap:8px;font-size:11px;color:var(--fg-2);">
+                            <span class="row" style="gap:3px;">${icon("mic-line")}${esc(v.voice || "播音解说")}</span>
+                            <span class="row" style="gap:3px;">${icon("music-2-line")}${esc(bgmLabel(v.bgm || "epic"))}</span>
+                          </div>
                           <div class="muted" style="font-size:12px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">${esc(v.summary)}</div>
-                          <div class="row wrap" style="gap:6px;margin-top:auto;padding-top:6px;">
-                            <button class="btn sm primary" data-play-vid="${esc(v.id)}">${icon("play-circle-line")}在线试播</button>
+                          <div class="row wrap" style="gap:5px;margin-top:auto;padding-top:6px;">
+                            <button class="btn sm primary" data-play-vid="${esc(v.id)}">${icon("play-circle-line")}带声试播</button>
+                            <button class="btn sm" data-bgm-vid="${esc(v.id)}" title="试听背景配乐">${icon("music-2-line")}配乐</button>
                             ${!isDef ? `<button class="btn sm" data-def-vid="${esc(v.id)}">设为默认</button>` : ""}
                             <button class="btn text" data-edit-vid="${esc(v.id)}">编辑</button>
                             <button class="btn text danger" data-del-vid="${esc(v.id)}">删除</button>
@@ -2128,6 +2269,14 @@
             on(box, "click", "[data-play-vid]", (e, b) => {
               const v = SCR.videos.find(x => x.id === b.dataset.playVid);
               if (v) openVideoPlayerModal(v);
+            });
+            on(box, "click", "[data-bgm-vid]", (e, b) => {
+              const v = SCR.videos.find(x => x.id === b.dataset.bgmVid);
+              if (!v || !window.MEDIA) return;
+              const style = v.bgm || "epic";
+              if (style === "none") { MEDIA.stopBgm(); return toast("该影片配置为无背景音乐", "info"); }
+              MEDIA.previewBgm(style, 6500);
+              toast(`正在试听《${v.title}》背景配乐：${bgmLabel(style)}`, "info");
             });
             on(box, "click", "[data-def-vid]", (e, b) => {
               const v = SCR.videos.find(x => x.id === b.dataset.defVid);

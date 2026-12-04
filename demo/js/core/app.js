@@ -16,6 +16,7 @@
     go(key, sub) {
       const v = views.find(x => x.key === key);
       if (!v || (v.internal && !internal)) return;
+      if (current && current !== key && window.MEDIA) MEDIA.stopAll();
       current = key;
       $$(".view").forEach(el => el.classList.toggle("active", el.dataset.view === key));
       $$(".topnav [data-v]").forEach(b => b.classList.toggle("active", b.dataset.v === key));

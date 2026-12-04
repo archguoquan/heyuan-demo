@@ -27,3 +27,5 @@ landscape-line
 wechat-line id-card-line moon-line crosshair-2-line
 
 links-line pause-circle-line user-forbid-line
+
+volume-up-line volume-mute-line mic-line mic-off-line music-2-line pause-line play-fill skip-forward-line movie-2-line

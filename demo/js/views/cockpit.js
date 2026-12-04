@@ -51,8 +51,10 @@
     cruiseIdx: 0,                // 全景巡航点位索引
     realIdx: 0,                  // 实景风貌图片索引 0=校门 1=实训车间
     vidId: SCR.activeVideoId || (SCR.videos[0] && SCR.videos[0].id) || "VID01",
+    vidChapIdx: 0,
     vidSec: 0,
     vidPlaying: true,
+    playingKey: "",
     theaterExpanded: false,
     teachDept: "all",            // 教学实训热力矩阵筛选
     selLabCode: "E204",
@@ -939,6 +941,7 @@
     const totalSec = parseSec(vid.duration);
     if (st.vidSec >= totalSec) st.vidSec = 0;
     const { idx: cIdx, chap } = getVideoChapter(vid, st.vidSec);
+    st.vidChapIdx = cIdx;
     const pct = Math.min(100, (st.vidSec / Math.max(1, totalSec)) * 100);
 
     // 左 1：校训与 1366 校园文化墙
@@ -1004,6 +1007,14 @@
 
     // 中央 16:9 沉浸宣传片剧场
     const chaps = vid.chapters || [];
+    const ms = window.MEDIA ? MEDIA.state : { voiceOn: true, bgmOn: true, bgmStyle: "epic", speaking: false, autoplayBlocked: false };
+    const bgmVal = vid.bgm || ms.bgmStyle || "epic";
+    const bgmOpts = [
+      ["epic", "恢弘弦乐"],
+      ["tech", "现代科技"],
+      ["warm", "温暖人文"],
+      ["none", "无配乐"]
+    ];
     const theaterHtml = `
       <div class="ck-theater ${st.theaterExpanded ? "expanded" : ""}" data-theater>
         <div class="ck-screen-box">
@@ -1013,13 +1024,18 @@
             <div style="display:flex;align-items:center;gap:10px;min-width:0;">
               <span class="ck-vid-badge">${esc(vid.tag)}</span>
               <span class="ck-vid-headtitle ellipsis">${esc(vid.title)}</span>
+              <span class="ck-voice-pill" data-aud-pill>
+                <span class="ck-wave ${ms.speaking ? "speaking" : ""}" data-aud-wave><i></i><i></i><i></i><i></i></span>
+                <span>${esc(vid.voice || "播音解说")}</span>
+              </span>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex:none;">
+              <button class="ck-aud-btn warn ${ms.autoplayBlocked ? "" : "hide"}" data-aud-unlock>${icon("volume-up-line")}点击开启声音</button>
               <button class="ck-btn-sm" data-scheme="A">${icon("global-line")}切回 3D 校园</button>
               <button class="ck-btn-sm pri" data-theater-fs>${icon(st.theaterExpanded ? "fullscreen-exit-line" : "fullscreen-line")}${st.theaterExpanded ? "退出剧场全屏" : "全屏剧场"}</button>
             </div>
           </div>
-          ${st.vidPlaying ? "" : `<button class="ck-screen-center-play" data-vid-toggle title="继续播放">${icon("play-circle-line")}</button>`}
+          ${st.vidPlaying ? "" : `<button class="ck-screen-center-play" data-vid-toggle title="播放宣传片（含播音解说与配乐）">${icon("play-circle-line")}</button>`}
           <div class="ck-screen-sub">
             <div class="ck-sub-chap" data-vid-chap-t>${icon("slideshow-line")}<span>第 ${cIdx + 1}/${chaps.length} 章 · ${esc(chap.title)}</span></div>
             <div class="ck-sub-cap" data-vid-cap>${esc(chap.cap)}</div>
@@ -1043,7 +1059,14 @@
                   <span class="num">${esc(c.t)}</span><span>${esc(c.title.split(" · ")[0])}</span>
                 </button>`).join("")}
             </div>
-            <button class="ck-btn-sm" style="flex:none;" data-vid-next>下一部 ${icon("arrow-right-s-line")}</button>
+            <div class="ck-aud-group">
+              <button class="ck-aud-btn ${ms.voiceOn ? "on" : ""}" data-aud-voice title="开关播音解说">${icon(ms.voiceOn ? "mic-line" : "mic-off-line")}<span>播音</span></button>
+              <button class="ck-aud-btn ${ms.bgmOn && bgmVal !== "none" ? "on" : ""}" data-aud-bgm title="开关背景配乐">${icon("music-2-line")}<span>配乐</span></button>
+              <select class="ck-aud-sel" data-aud-bgm-style title="切换背景配乐风格">
+                ${bgmOpts.map(([k, l]) => `<option value="${k}" ${bgmVal === k ? "selected" : ""}>${l}</option>`).join("")}
+              </select>
+              <button class="ck-btn-sm" style="flex:none;" data-vid-next>下一部 ${icon("arrow-right-s-line")}</button>
+            </div>
           </div>
         </div>
       </div>`;
@@ -1800,6 +1823,88 @@
     }
   }
 
+  function updateTheaterChapterDOM(root, vid, idx) {
+    const chaps = vid.chapters || [];
+    const chap = chaps[idx] || chaps[0];
+    if (!chap) return;
+    const img = $("[data-vid-img]", root); if (img) img.src = chap.img;
+    const ct = $("[data-vid-chap-t] span", root); if (ct) ct.textContent = `第 ${idx + 1}/${chaps.length} 章 · ${chap.title}`;
+    const cap = $("[data-vid-cap]", root); if (cap) cap.textContent = chap.cap;
+    $$("[data-vid-chap]", root).forEach(b => b.classList.toggle("on", +b.dataset.vidChap === idx));
+  }
+
+  function syncAudioControls(root) {
+    if (!window.MEDIA) return;
+    const ms = MEDIA.state;
+    const vid = getActiveVideo();
+    const bgmVal = (vid && vid.bgm) || ms.bgmStyle || "epic";
+    const wave = $("[data-aud-wave]", root);
+    if (wave) wave.classList.toggle("speaking", !!ms.speaking);
+    const vb = $("[data-aud-voice]", root);
+    if (vb) {
+      vb.classList.toggle("on", !!ms.voiceOn);
+      vb.innerHTML = `${icon(ms.voiceOn ? "mic-line" : "mic-off-line")}<span>播音</span>`;
+    }
+    const bb = $("[data-aud-bgm]", root);
+    if (bb) bb.classList.toggle("on", !!(ms.bgmOn && bgmVal !== "none"));
+    const ul = $("[data-aud-unlock]", root);
+    if (ul) ul.classList.toggle("hide", !ms.autoplayBlocked);
+  }
+
+  function syncTheaterAudio(root, forceRestart) {
+    if (!window.MEDIA) return;
+    const active = App.current() === "cockpit" && st.screen === "overview" && st.scheme === "C" && st.vidPlaying;
+    if (!active) {
+      if (MEDIA.state.playing) MEDIA.stopAll();
+      st.playingKey = "";
+      return;
+    }
+    const vid = getActiveVideo();
+    if (!vid) return;
+    const chaps = vid.chapters || [];
+    const cIdx = Math.max(0, Math.min(chaps.length - 1, st.vidChapIdx || 0));
+    const chap = chaps[cIdx] || { t: "00:00", title: vid.title, cap: vid.summary || "" };
+    const key = `${vid.id}:${cIdx}`;
+    if (!forceRestart && st.playingKey === key && MEDIA.state.playing) return;
+    st.playingKey = key;
+
+    const totalSec = Math.max(1, parseSec(vid.duration));
+    const chapStart = parseSec(chap.t);
+    const nextStart = cIdx + 1 < chaps.length ? parseSec(chaps[cIdx + 1].t) : totalSec;
+    const chapSpan = Math.max(1, nextStart - chapStart);
+
+    MEDIA.playChapter({
+      audio: chap.audio,
+      text: chap.cap,
+      bgm: vid.bgm || MEDIA.state.bgmStyle,
+      onProgress(ratio) {
+        if (App.current() !== "cockpit" || st.screen !== "overview" || st.scheme !== "C" || !st.vidPlaying) return;
+        st.vidSec = Math.min(totalSec, chapStart + ratio * chapSpan);
+        const fill = $("[data-vid-fill]", root);
+        const tm = $("[data-vid-time]", root);
+        if (fill) fill.style.width = ((st.vidSec / totalSec) * 100).toFixed(2) + "%";
+        if (tm) tm.textContent = `${fmtSec(st.vidSec)} / ${vid.duration}`;
+      },
+      onEnd() {
+        if (App.current() !== "cockpit" || st.screen !== "overview" || st.scheme !== "C" || !st.vidPlaying) return;
+        if (cIdx + 1 < chaps.length) {
+          st.vidChapIdx = cIdx + 1;
+          st.vidSec = parseSec(chaps[st.vidChapIdx].t);
+          updateTheaterChapterDOM(root, vid, st.vidChapIdx);
+          syncTheaterAudio(root, true);
+        } else {
+          const vids = SCR.videos || [];
+          const vi = vids.findIndex(v => v.id === vid.id);
+          st.vidId = vids[(vi + 1) % vids.length].id;
+          st.vidChapIdx = 0;
+          st.vidSec = 0;
+          st.playingKey = "";
+          renderAll(root);
+        }
+      }
+    });
+  }
+
   function renderAll(root) {
     syncHeaderUI(root);
     const m = metrics();
@@ -1816,11 +1921,13 @@
     } else if (st.screen === "safety") {
       body.innerHTML = renderSafetyScreen(m);
     }
+    syncTheaterAudio(root);
   }
 
-  // 宣传片 1s 轻量刷新（不重建 DOM，保证电影推拉动画丝滑流畅）
+  // 宣传片 1s 轻量刷新（由 MEDIA 驱动时交由真实音轨推进，不抢拍打断播音）
   function tickVideo(root) {
     if (App.current() !== "cockpit" || st.screen !== "overview" || st.scheme !== "C" || !st.vidPlaying) return;
+    if (window.MEDIA && MEDIA.state.playing) return;
     const vid = getActiveVideo();
     if (!vid) return;
     const total = parseSec(vid.duration);
@@ -1830,6 +1937,7 @@
       const vids = SCR.videos || [];
       const vi = vids.findIndex(v => v.id === vid.id);
       st.vidId = vids[(vi + 1) % vids.length].id;
+      st.vidChapIdx = 0;
       st.vidSec = 0;
       renderAll(root);
       return;
@@ -1840,10 +1948,8 @@
     if (fill) fill.style.width = ((st.vidSec / Math.max(1, total)) * 100).toFixed(2) + "%";
     if (tm) tm.textContent = `${fmtSec(st.vidSec)} / ${vid.duration}`;
     if (idx !== prevIdx) {
-      const img = $("[data-vid-img]", root); if (img) img.src = chap.img;
-      const ct = $("[data-vid-chap-t] span", root); if (ct) ct.textContent = `第 ${idx + 1}/${(vid.chapters || []).length} 章 · ${chap.title}`;
-      const cap = $("[data-vid-cap]", root); if (cap) cap.textContent = chap.cap;
-      $$("[data-vid-chap]", root).forEach(b => b.classList.toggle("on", +b.dataset.vidChap === idx));
+      st.vidChapIdx = idx;
+      updateTheaterChapterDOM(root, vid, idx);
     }
   }
 
@@ -1988,25 +2094,31 @@
       // 方案 C 宣传片剧场交互
       on(el, "click", "[data-pick-vid]", (e, b) => {
         st.vidId = b.dataset.pickVid;
+        st.vidChapIdx = 0;
         st.vidSec = 0;
         st.vidPlaying = true;
+        st.playingKey = "";
         renderAll(el);
       });
       on(el, "click", "[data-vid-toggle]", () => {
         st.vidPlaying = !st.vidPlaying;
+        if (st.vidPlaying) st.playingKey = "";
         renderAll(el);
       });
       on(el, "click", "[data-vid-chap]", (e, b) => {
         const vid = getActiveVideo();
-        const ch = (vid.chapters || [])[+b.dataset.vidChap];
-        if (ch) { st.vidSec = parseSec(ch.t); st.vidPlaying = true; renderAll(el); }
+        const ci = +b.dataset.vidChap;
+        const ch = (vid.chapters || [])[ci];
+        if (ch) { st.vidChapIdx = ci; st.vidSec = parseSec(ch.t); st.vidPlaying = true; st.playingKey = ""; renderAll(el); }
       });
       on(el, "click", "[data-vid-next]", () => {
         const vids = SCR.videos || [];
         const i = vids.findIndex(v => v.id === st.vidId);
         st.vidId = vids[(i + 1) % vids.length].id;
+        st.vidChapIdx = 0;
         st.vidSec = 0;
         st.vidPlaying = true;
+        st.playingKey = "";
         renderAll(el);
       });
       on(el, "click", "[data-vid-seek]", (e, bar) => {
@@ -2014,12 +2126,49 @@
         const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
         const vid = getActiveVideo();
         st.vidSec = Math.floor(parseSec(vid.duration) * ratio);
+        st.vidChapIdx = getVideoChapter(vid, st.vidSec).idx;
+        st.playingKey = "";
         renderAll(el);
       });
       on(el, "click", "[data-theater-fs]", () => {
         st.theaterExpanded = !st.theaterExpanded;
         renderAll(el);
       });
+      // 方案 C 播音与背景配乐控制
+      on(el, "click", "[data-aud-voice]", () => {
+        if (!window.MEDIA) return;
+        MEDIA.setVoiceOn(!MEDIA.state.voiceOn);
+        syncAudioControls(el);
+      });
+      on(el, "click", "[data-aud-bgm]", () => {
+        if (!window.MEDIA) return;
+        const vid = getActiveVideo();
+        if (!MEDIA.state.bgmOn && vid && vid.bgm === "none") {
+          vid.bgm = "epic";
+          const sel = $("[data-aud-bgm-style]", el); if (sel) sel.value = "epic";
+          MEDIA.setBgmStyle("epic");
+        }
+        MEDIA.setBgmOn(!MEDIA.state.bgmOn);
+        syncAudioControls(el);
+      });
+      on(el, "change", "[data-aud-bgm-style]", (e, s) => {
+        if (!window.MEDIA) return;
+        const vid = getActiveVideo();
+        if (vid) vid.bgm = s.value;
+        if (s.value !== "none" && !MEDIA.state.bgmOn) MEDIA.setBgmOn(true);
+        MEDIA.setBgmStyle(s.value);
+        syncAudioControls(el);
+      });
+      on(el, "click", "[data-aud-unlock]", () => {
+        st.vidPlaying = true;
+        syncTheaterAudio(el, true);
+        syncAudioControls(el);
+      });
+      if (window.MEDIA) {
+        MEDIA.onChange(() => {
+          if (App.current() === "cockpit" && st.screen === "overview" && st.scheme === "C") syncAudioControls(el);
+        });
+      }
 
       // 专题屏交互
       on(el, "click", "[data-teach-dept]", (e, b) => { st.teachDept = b.dataset.teachDept; renderAll(el); });
@@ -2050,6 +2199,7 @@
         } else if (e.key === " " && st.screen === "overview" && st.scheme === "C") {
           e.preventDefault();
           st.vidPlaying = !st.vidPlaying;
+          if (st.vidPlaying) st.playingKey = "";
           renderAll(el);
         } else if (e.key === "Escape") {
           const host = $("[data-modal-host]", el);
@@ -2063,7 +2213,12 @@
       STORE.on("screen:update", p => {
         if (p && p.source === "cockpit") return;
         if (SCR.defaultScheme && st.screen === "overview") st.scheme = SCR.defaultScheme;
-        if (SCR.activeVideoId) st.vidId = SCR.activeVideoId;
+        if (SCR.activeVideoId && SCR.activeVideoId !== st.vidId) {
+          st.vidId = SCR.activeVideoId;
+          st.vidChapIdx = 0;
+          st.vidSec = 0;
+          st.playingKey = "";
+        }
         if (SCR.tourSeconds && SCR.tourSeconds >= 5) st.tourSec = SCR.tourSeconds;
         if (typeof SCR.autoTour === "boolean" && SCR.autoTour !== st.tourOn) {
           st.tourOn = SCR.autoTour;
@@ -2136,11 +2291,12 @@
         if (s === "a" || s === "b" || s === "c") {
           st.screen = "overview";
           st.scheme = s.toUpperCase();
-          if (st.scheme === "C") st.vidPlaying = true;
+          if (st.scheme === "C") { st.vidPlaying = true; st.playingKey = ""; }
         } else if (s === "video" || s === "theater") {
           st.screen = "overview";
           st.scheme = "C";
           st.vidPlaying = true;
+          st.playingKey = "";
         } else if (s === "teach" || s === "lab") {
           st.screen = "teach";
         } else if (s === "intern") {
@@ -2149,6 +2305,8 @@
           st.screen = "safety";
         }
         renderAll(el);
+      } else {
+        syncTheaterAudio(el);
       }
       requestAnimationFrame(() => fit(el));
     }

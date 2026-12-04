@@ -308,37 +308,41 @@
     activeVideoId: "VID01",
     videos: [
       {
-        id: "VID01", title: "精益求精 · 河源理工学校高水平中职建设宣传片", duration: "04:30", tag: "校形象片", cover: "assets/campus-gate.jpg", isDefault: true,
+        id: "VID01", title: "精益求精 · 河源理工学校高水平中职建设宣传片", duration: "01:02", tag: "校形象片", cover: "assets/campus-gate.jpg", isDefault: true,
+        voice: "男播音（新闻专题）", bgm: "epic",
         summary: "全景呈现学校 39 年办学积淀、东江教育城 600 亩现代化校园风貌与“品质成就人生，技能改变命运”育人成果。",
         chapters: [
-          { t: "00:00", title: "校门启幕 · 三十九载职教初心", img: "assets/campus-gate.jpg", cap: "河源理工学校创办于 1987 年，坐落于东环路大学城，占地 600 亩，是国家中等职业教育改革发展示范学校。" },
-          { t: "01:15", title: "智慧鸟瞰 · 五大专业部协同布局", img: "assets/campus-3d.jpg", cap: "20.3 万㎡现代化建筑群，133 间高标准实训室与 12 个校内实训基地有序衔接，服务河源先进制造业发展。" },
-          { t: "02:35", title: "产教融合 · 真实产线进校园", img: "assets/campus-lab.jpg", cap: "与 126 家企业共建产业学院与订单班，五轴数控、工业机器人、新能源汽车三电实训对接高新区岗位标准。" },
-          { t: "03:45", title: "技能成才 · 人品佳、就好业、上大学", img: "assets/campus-gate.jpg", cap: "3+4 中本贯通与三二分段畅通升学路，毕业生去向落实率 96.4%，省级以上技能大赛屡获佳绩。" }
+          { t: "00:00", title: "校门启幕 · 三十九载职教初心", img: "assets/campus-gate.jpg", audio: "assets/audio/vid01_0.mp3", cap: "河源理工学校创办于 1987 年，坐落于东环路大学城，占地 600 亩，是国家中等职业教育改革发展示范学校。" },
+          { t: "00:15", title: "智慧鸟瞰 · 五大专业部协同布局", img: "assets/campus-3d.jpg", audio: "assets/audio/vid01_1.mp3", cap: "20.3 万㎡现代化建筑群，133 间高标准实训室与 12 个校内实训基地有序衔接，服务河源先进制造业高质量发展。" },
+          { t: "00:31", title: "产教融合 · 真实产线进校园", img: "assets/campus-lab.jpg", audio: "assets/audio/vid01_2.mp3", cap: "与 126 家企业共建产业学院与订单班，五轴数控、工业机器人、新能源汽车三电实训，全面对接河源高新区岗位标准。" },
+          { t: "00:47", title: "技能成才 · 人品佳、就好业、上大学", img: "assets/campus-gate.jpg", audio: "assets/audio/vid01_3.mp3", cap: "秉承精益求精校训，3+4 中本贯通与三二分段畅通升学路，毕业生去向落实率达 96.4%，实现人品佳、就好业、上大学。" }
         ]
       },
       {
-        id: "VID02", title: "产教融合 · 河源高新区现代学徒制纪实", duration: "03:15", tag: "产教融合", cover: "assets/campus-lab.jpg", isDefault: false,
+        id: "VID02", title: "产教融合 · 河源高新区现代学徒制纪实", duration: "00:35", tag: "产教融合", cover: "assets/campus-lab.jpg", isDefault: false,
+        voice: "男播音（新闻专题）", bgm: "tech",
         summary: "记录智能制造、电子信息与新能源专业学生在企业真实车间跟岗实训与双导师带教日常。",
         chapters: [
-          { t: "00:00", title: "双导师带教 · 车间里的第一课", img: "assets/campus-lab.jpg", cap: "企业工程师与校内指导教师联合授课，实现实训安全准入、过程打卡与 AI 风险护航全闭环。" },
-          { t: "01:40", title: "高新区联动 · 1,842 名学子在岗成长", img: "assets/campus-3d.jpg", cap: "覆盖精密智造、比亚迪新能源、中兴新支点等 126 家优质企业，专业对口率达 84.2%。" }
+          { t: "00:00", title: "双导师带教 · 车间里的第一课", img: "assets/campus-lab.jpg", audio: "assets/audio/vid02_0.mp3", cap: "企业工程师与校内指导教师联合授课，实现实训安全准入、过程打卡与 AI 风险护航全闭环。" },
+          { t: "00:17", title: "高新区联动 · 1,842 名学子在岗成长", img: "assets/campus-3d.jpg", audio: "assets/audio/vid02_1.mp3", cap: "覆盖精密智造、比亚迪新能源、中兴新支点等 126 家合作企业，专业对口率达 84.2%。" }
         ]
       },
       {
-        id: "VID03", title: "技能大赛高光集锦 · 匠心筑梦", duration: "02:48", tag: "竞赛成果", cover: "assets/campus-lab.jpg", isDefault: false,
+        id: "VID03", title: "技能大赛高光集锦 · 匠心筑梦", duration: "00:30", tag: "竞赛成果", cover: "assets/campus-lab.jpg", isDefault: false,
+        voice: "男播音（新闻专题）", bgm: "epic",
         summary: "回顾我校代表队在广东省及河源市职业院校技能大赛中斩获 36 项省级奖、128 项市级奖的拼搏瞬间。",
         chapters: [
-          { t: "00:00", title: "赛场砺剑 · 精益求精", img: "assets/campus-lab.jpg", cap: "以赛促教、以赛促学，1+X 职业技能等级证书持证率达 78.6%。" },
-          { t: "01:25", title: "荣耀时刻 · 领奖台上的河源理工人", img: "assets/campus-gate.jpg", cap: "在工业机器人、新能源汽车检修、中餐烹饪与电子商务赛项持续保持全市领先。" }
+          { t: "00:00", title: "赛场砺剑 · 精益求精", img: "assets/campus-lab.jpg", audio: "assets/audio/vid03_0.mp3", cap: "以赛促教、以赛促学，1+X 职业技能等级证书持证率达 78.6%。" },
+          { t: "00:15", title: "荣耀时刻 · 领奖台上的河源理工人", img: "assets/campus-gate.jpg", audio: "assets/audio/vid03_1.mp3", cap: "累计荣获省级以上技能大赛奖项 36 项、市级奖项 128 项，在全市持续保持领先。" }
         ]
       },
       {
-        id: "VID04", title: "“百千万工程”助农电商直播专题片", duration: "03:05", tag: "服务地方", cover: "assets/campus-3d.jpg", isDefault: false,
+        id: "VID04", title: "“百千万工程”助农电商直播专题片", duration: "00:34", tag: "服务地方", cover: "assets/campus-3d.jpg", isDefault: false,
+        voice: "女播音（温暖人文）", bgm: "warm",
         summary: "商务管理专业部师生依托崇德楼直播实训基地，开展河源米粉、紫金蝉茶等特色农产品助农直播。",
         chapters: [
-          { t: "00:00", title: "真商品 · 真直播 · 服务河源乡村振兴", img: "assets/campus-3d.jpg", cap: "把专业实训课堂搬到助农一线，年累计助农直播超 120 场，展现中职青年社会担当。" },
-          { t: "01:40", title: "产训一体 · 校政企协同赋能", img: "assets/campus-gate.jpg", cap: "形成“校园实训基地 + 本地农企 + 青年志愿队”可复制推广的职教服务样本。" }
+          { t: "00:00", title: "真商品 · 真直播 · 服务河源乡村振兴", img: "assets/campus-3d.jpg", audio: "assets/audio/vid04_0.mp3", cap: "商务管理专业部师生把课堂搬到助农一线，年累计开展助农直播超 120 场，服务河源乡村振兴。" },
+          { t: "00:18", title: "产训一体 · 校政企协同赋能", img: "assets/campus-gate.jpg", audio: "assets/audio/vid04_1.mp3", cap: "打造可复制、可推广的职业教育服务“百千万工程”特色样板。" }
         ]
       }
     ],

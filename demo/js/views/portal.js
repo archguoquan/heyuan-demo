@@ -167,21 +167,72 @@
     const chaps = (v.chapters && v.chapters.length)
       ? v.chapters
       : [{ t: "00:00", title: v.title, img: v.cover || "assets/campus-gate.jpg", cap: v.summary || "" }];
-    let cur = 0, playing = true, pct = 10, timer = null;
+    const bgmOpts = [["epic", "恢弘弦乐"], ["tech", "现代科技"], ["warm", "温暖人文"], ["none", "无配乐"]];
+    let cur = 0, playing = true, pct = 0, unsub = null;
 
     UI.modal({
       title: `校园影音 · ${esc(v.title)}`,
       width: 720,
+      onClose() {
+        playing = false;
+        if (unsub) { unsub(); unsub = null; }
+        if (window.MEDIA) MEDIA.stopAll();
+      },
       body(body) {
+        const syncAud = () => {
+          if (!window.MEDIA) return;
+          const ms = MEDIA.state;
+          const bgmVal = v.bgm || ms.bgmStyle || "epic";
+          const w = $("[data-pvp-wave]", body); if (w) w.classList.toggle("speaking", !!ms.speaking);
+          const vb = $("[data-pvp-voice]", body);
+          if (vb) {
+            vb.classList.toggle("on", !!ms.voiceOn);
+            vb.innerHTML = `${icon(ms.voiceOn ? "mic-line" : "mic-off-line")}<span>播音</span>`;
+          }
+          const bb = $("[data-pvp-bgm]", body);
+          if (bb) bb.classList.toggle("on", !!(ms.bgmOn && bgmVal !== "none"));
+        };
+
+        const startChap = () => {
+          if (!body.isConnected || !playing) return;
+          const ch = chaps[cur] || chaps[0];
+          if (!window.MEDIA) return;
+          MEDIA.playChapter({
+            audio: ch.audio,
+            text: ch.cap,
+            bgm: v.bgm || MEDIA.state.bgmStyle,
+            onProgress(r) {
+              if (!body.isConnected || !playing) return;
+              pct = Math.round(r * 100);
+              const bar = $("[data-pvp-bar]", body), p = $("[data-pvp-pct]", body);
+              if (bar) bar.style.width = pct + "%";
+              if (p) p.textContent = pct + "%";
+            },
+            onEnd() {
+              if (!body.isConnected || !playing) return;
+              cur = (cur + 1) % chaps.length;
+              pct = 0;
+              render();
+              startChap();
+            }
+          });
+        };
+
         const render = () => {
           const ch = chaps[cur] || chaps[0];
+          const ms = window.MEDIA ? MEDIA.state : { voiceOn: true, bgmOn: true, bgmStyle: "epic", speaking: false };
+          const bgmVal = v.bgm || ms.bgmStyle || "epic";
           body.innerHTML = `
             <div class="pt-vp-stage">
               <img src="${esc(ch.img || v.cover || "assets/campus-gate.jpg")}" alt="${esc(ch.title)}">
               <div class="pt-vp-ov">
                 <div class="row between">
-                  <div class="row" style="gap:6px;">${UI.tag(v.tag || "宣传片", "accent")}<span style="font-size:12px;color:#DCE6F3;">第 ${cur + 1} / ${chaps.length} 章</span></div>
-                  <span class="num" style="font-size:12px;background:rgba(8,26,51,.72);padding:2px 8px;border-radius:3px;">${esc(ch.t)} / ${esc(v.duration || "03:00")}</span>
+                  <div class="row" style="gap:6px;">
+                    ${UI.tag(v.tag || "宣传片", "accent")}
+                    <span style="font-size:12px;color:#DCE6F3;">第 ${cur + 1} / ${chaps.length} 章</span>
+                    <span class="pt-vp-vpill"><span class="pt-vp-wave ${ms.speaking ? "speaking" : ""}" data-pvp-wave><i></i><i></i><i></i><i></i></span><span>${esc(v.voice || "播音解说")}</span></span>
+                  </div>
+                  <span class="num" style="font-size:12px;background:rgba(8,26,51,.72);padding:2px 8px;border-radius:3px;">${esc(ch.t)} / ${esc(v.duration || "01:00")}</span>
                 </div>
                 <div>
                   <h4>${esc(ch.title)}</h4>
@@ -190,6 +241,11 @@
                     <button class="btn sm primary" data-pvp-toggle>${icon(playing ? "pause-circle-line" : "play-circle-line")}${playing ? "暂停" : "播放"}</button>
                     <div class="pt-vp-bar"><i data-pvp-bar style="width:${pct}%"></i></div>
                     <span class="num" style="font-size:12px;min-width:34px;text-align:right;" data-pvp-pct>${pct}%</span>
+                    <button class="pt-vp-abtn ${ms.voiceOn ? "on" : ""}" data-pvp-voice title="开关播音解说">${icon(ms.voiceOn ? "mic-line" : "mic-off-line")}<span>播音</span></button>
+                    <button class="pt-vp-abtn ${ms.bgmOn && bgmVal !== "none" ? "on" : ""}" data-pvp-bgm title="开关背景配乐">${icon("music-2-line")}<span>配乐</span></button>
+                    <select class="pt-vp-asel" data-pvp-bgm-style title="切换背景配乐风格">
+                      ${bgmOpts.map(([k, l]) => `<option value="${k}" ${bgmVal === k ? "selected" : ""}>${l}</option>`).join("")}
+                    </select>
                   </div>
                 </div>
               </div>
@@ -199,19 +255,44 @@
             </div>`;
         };
         render();
-        on(body, "click", "[data-pvp-toggle]", () => { playing = !playing; render(); });
-        on(body, "click", "[data-pvp-chap]", (e, b) => { cur = +b.dataset.pvpChap; pct = 8; playing = true; render(); });
-        timer = setInterval(() => {
-          if (!body.isConnected) { clearInterval(timer); return; }
-          if (!playing) return;
-          pct += 4;
-          if (pct >= 100) { cur = (cur + 1) % chaps.length; pct = 8; render(); }
-          else {
-            const bar = $("[data-pvp-bar]", body), p = $("[data-pvp-pct]", body);
-            if (bar) bar.style.width = pct + "%";
-            if (p) p.textContent = pct + "%";
+        startChap();
+        if (window.MEDIA) unsub = MEDIA.onChange(syncAud);
+
+        on(body, "click", "[data-pvp-toggle]", () => {
+          playing = !playing;
+          if (!playing && window.MEDIA) MEDIA.stopAll();
+          render();
+          if (playing) startChap();
+        });
+        on(body, "click", "[data-pvp-chap]", (e, b) => {
+          cur = +b.dataset.pvpChap;
+          pct = 0;
+          playing = true;
+          render();
+          startChap();
+        });
+        on(body, "click", "[data-pvp-voice]", () => {
+          if (!window.MEDIA) return;
+          MEDIA.setVoiceOn(!MEDIA.state.voiceOn);
+          syncAud();
+        });
+        on(body, "click", "[data-pvp-bgm]", () => {
+          if (!window.MEDIA) return;
+          if (!MEDIA.state.bgmOn && v.bgm === "none") {
+            v.bgm = "epic";
+            const sel = $("[data-pvp-bgm-style]", body); if (sel) sel.value = "epic";
+            MEDIA.setBgmStyle("epic");
           }
-        }, 700);
+          MEDIA.setBgmOn(!MEDIA.state.bgmOn);
+          syncAud();
+        });
+        on(body, "change", "[data-pvp-bgm-style]", (e, s) => {
+          if (!window.MEDIA) return;
+          v.bgm = s.value;
+          if (s.value !== "none" && !MEDIA.state.bgmOn) MEDIA.setBgmOn(true);
+          MEDIA.setBgmStyle(s.value);
+          syncAud();
+        });
       },
       footer: [{ text: "关闭", type: "primary" }]
     });
