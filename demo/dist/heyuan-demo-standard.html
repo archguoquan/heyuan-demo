@@ -363,36 +363,43 @@ body.shot .pc { height: 100vh; }
 
 /* 侧栏 */
 .pc-side { width: var(--pc-side-w); flex: none; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; transition: width .2s; }
-.pc-side .side-scroll { flex: 1; overflow-y: auto; padding: 6px 0; }
+.pc-side .side-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 0; overscroll-behavior: contain; }
 .pc-side .side-dom { padding: 10px 16px 4px; font-size: 11px; font-weight: 600; color: var(--fg-3); letter-spacing: .5px; display: flex; align-items: center; justify-content: space-between; }
 .pc-side .side-dom:first-child { padding-top: 6px; }
 .pc-side .side-dom small { font-weight: 400; color: var(--fg-4); }
-.pc-side .side-all-btn { margin: 6px 12px 4px; height: 28px; border: 1px dashed var(--line); border-radius: var(--r-pc); background: var(--surface-2); color: var(--fg-2); font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; }
+.pc-side .side-all-btn { margin: 6px 12px 4px; height: 28px; border: 1px dashed var(--line); border-radius: var(--r-pc); background: var(--surface-2); color: var(--fg-2); font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer; }
 .pc-side .side-all-btn:hover { border-color: var(--brand-400); color: var(--brand); }
 .pc-side.collapsed .side-dom, .pc-side.collapsed .side-all-btn { display: none !important; }
 .oa-persona { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); border-radius: var(--r-pc); padding: 2px 8px; }
 .oa-persona .ico { color: var(--brand-200); font-size: 15px; }
 .oa-persona select { background: transparent; border: 0; color: #fff; font-size: 13px; outline: none; cursor: pointer; max-width: 190px; }
 .oa-persona select option { color: var(--fg); background: #fff; }
-.pc-side .m1-btn { width: 100%; height: 40px; border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--fg); font-size: var(--fs-14); text-align: left; }
-.pc-side .m1-btn > .ico:first-child { font-size: 18px; color: var(--fg-2); }
+.pc-side .m1 { position: relative; }
+.pc-side .m1-btn { width: 100%; height: 40px; border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--fg); font-size: var(--fs-14); text-align: left; cursor: pointer; transition: background .16s ease, color .16s ease; }
+.pc-side .m1-btn > .ico:first-child { font-size: 18px; color: var(--fg-2); transition: color .16s ease; }
 .pc-side .m1-btn:hover { background: var(--surface-2); }
+.pc-side .m1.open > .m1-btn { background: rgba(27, 75, 138, 0.045); color: var(--brand); font-weight: 600; }
+.pc-side .m1.open > .m1-btn > .ico:first-child { color: var(--brand); }
 .pc-side .m1.has-act > .m1-btn { color: var(--brand); font-weight: 600; }
 .pc-side .m1.has-act > .m1-btn > .ico:first-child { color: var(--brand); }
 .pc-side .m1-btn .m-t { flex: 1; }
-.pc-side .m-arrow { font-size: 16px; color: var(--fg-3); transition: transform .2s; }
-.pc-side .m1.open .m-arrow { transform: rotate(180deg); }
-.pc-side .m1-children { display: none; padding-bottom: 4px; }
-.pc-side .m1.open .m1-children { display: block; }
-.pc-side .m-item { width: 100%; height: 36px; border: 0; background: none; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 44px; color: var(--fg-2); font-size: var(--fs-13); text-align: left; position: relative; }
+.pc-side .m-arrow { font-size: 16px; color: var(--fg-3); transition: transform .24s cubic-bezier(.4, 0, .2, 1), color .16s ease; }
+.pc-side .m1.open .m-arrow { transform: rotate(180deg); color: var(--brand); }
+.pc-side .m1-children { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .24s cubic-bezier(.4, 0, .2, 1), opacity .18s ease, visibility 0s linear .24s; }
+.pc-side .m1.open .m1-children { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .24s cubic-bezier(.4, 0, .2, 1), opacity .2s ease .03s, visibility 0s; }
+.pc-side .m1-children-inner { overflow: hidden; min-height: 0; }
+.pc-side .m1.open .m1-children-inner { padding: 2px 0 6px; }
+.pc-side .m-item { width: 100%; height: 36px; border: 0; background: none; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 44px; color: var(--fg-2); font-size: var(--fs-13); text-align: left; position: relative; cursor: pointer; transition: background .15s ease, color .15s ease; }
 .pc-side .m-item.lv3 { padding-left: 56px; height: 34px; }
 .pc-side .m-item:hover { color: var(--brand); background: var(--surface-2); }
 .pc-side .m-item.act { color: var(--brand); background: var(--brand-50); font-weight: 600; }
 .pc-side .m-item.act::before { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 3px; background: var(--brand); }
 .pc-side .m-item .m-t { flex: 1; }
+.pc-side .m-item .m-badge-slot { display: inline-flex; align-items: center; }
 .pc-side .m2-title { padding: 8px 16px 4px 44px; font-size: 12px; color: var(--fg-3); }
 .pc-side .sm-ext { height: 18px; padding: 0 5px; font-size: 11px; }
-.side-collapse { height: 40px; border: 0; border-top: 1px solid var(--line-2); background: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--fg-3); font-size: var(--fs-13); }
+.side-collapse { height: 40px; border: 0; border-top: 1px solid var(--line-2); background: none; display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--fg-3); font-size: var(--fs-13); cursor: pointer; }
+.side-collapse:hover { background: var(--surface-2); color: var(--brand); }
 .side-collapse .ico { font-size: 18px; }
 .pc-side.collapsed { width: 56px; }
 .pc-side.collapsed .m-t, .pc-side.collapsed .m-arrow, .pc-side.collapsed .m1-children, .pc-side.collapsed .sm-ext { display: none !important; }
@@ -10891,8 +10898,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   rebuildIndex();
 
   const PAGES = {};
-  const st = { tabs: [], active: null, collapsed: false, openGroups: new Set(["wb", "oa"]) };
-  let root, sideEl, tabsEl, bodyEl;
+  const st = { tabs: [], active: null, collapsed: false, openGroup: "wb" };
+  let root, sideEl, tabsEl, bodyEl, sideRaf = 0;
 
   // ---------- 数据视角与细粒度写入/导入权限引擎（PC.perm） ----------
   const scope = { level: "school", dept: "", cls: "", label: "全校" };
@@ -11098,16 +11105,142 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const sel = root && $("[data-persona]", root); if (sel) sel.value = p.key;
     const u = root && $("[data-oa-user]", root);
     if (u) u.innerHTML = `<span class="avatar">${esc(p.user[0])}</span><div><b>${esc(p.user)}</b><small>${esc(p.role)}</small></div>`;
-    if (p.menus) { st.openGroups = new Set(p.menus.slice(0, 5)); }
+    const homeMeta = p.home && INDEX[p.home];
+    st.openGroup = (homeMeta && homeMeta.top && homeMeta.top.key) || (p.menus && p.menus[0]) || "wb";
     setScope(p.scope[0], p.scope[1], p.scope[2]);
-    renderSide();
+    renderSide(true);
     if (jump && p.home) open(p.home);
     UI.toast(`已切换至「${p.label}」· 菜单与数据范围已按权限裁切`, "info");
   }
 
-  function renderSide() {
+  function cancelSideAnim() {
+    if (sideRaf) { cancelAnimationFrame(sideRaf); sideRaf = 0; }
+  }
+
+  function activeTopKey() {
     const act = st.active ? INDEX[st.active] || PAGES[st.active] : null;
-    const actTop = act && act.top ? act.top.key : (act && act.parent && INDEX[act.parent] ? INDEX[act.parent].top.key : null);
+    return act && act.top ? act.top.key : (act && act.parent && INDEX[act.parent] ? INDEX[act.parent].top.key : null);
+  }
+
+  // 计算在「其它栏目全部收起、目标栏目处于当前展开态」时的精确最终纵坐标（不依赖过渡结束即可预知精确落点）
+  function computeFinalGroupLayout(scrollBox, groupEl) {
+    const padTop = parseFloat(getComputedStyle(scrollBox).paddingTop) || 6;
+    const padBot = parseFloat(getComputedStyle(scrollBox).paddingBottom) || 6;
+    let y = padTop;
+    let targetTop = y;
+    let anchorTop = y;
+    let targetH = 40;
+    let prevDomH = 0;
+    const kids = Array.from(scrollBox.children);
+    for (let i = 0; i < kids.length; i++) {
+      const ch = kids[i];
+      if (ch.classList.contains("m1")) {
+        const btn = ch.querySelector(".m1-btn");
+        const inner = ch.querySelector(".m1-children-inner");
+        const isOpen = ch.classList.contains("open");
+        const h = (btn ? btn.offsetHeight : 40) + (isOpen && inner ? inner.scrollHeight : 0);
+        if (ch === groupEl) {
+          targetTop = y;
+          anchorTop = Math.max(0, y - prevDomH);
+          targetH = h;
+        }
+        y += h;
+        prevDomH = 0;
+      } else {
+        const h = ch.offsetHeight;
+        y += h;
+        prevDomH = ch.classList.contains("side-dom") ? h : 0;
+      }
+    }
+    return { top: targetTop, anchorTop, height: targetH, totalHeight: y + padBot };
+  }
+
+  // 手风琴展开/收起时逐帧锁定目标栏目位置，不跳动、不跑偏，并确保展开的子菜单完整可见
+  function anchorGroupSmooth(groupEl, prevRelY, preferTop = false) {
+    const scrollBox = sideEl && sideEl.querySelector(".side-scroll");
+    if (!scrollBox || !groupEl || st.collapsed) return;
+    cancelSideAnim();
+    const layout = computeFinalGroupLayout(scrollBox, groupEl);
+    const viewH = scrollBox.clientHeight || 600;
+    const finalMax = Math.max(0, layout.totalHeight - viewH);
+    const isOpen = groupEl.classList.contains("open");
+
+    let targetScroll;
+    if (isOpen) {
+      const maxValid = Math.min(finalMax, Math.max(0, layout.anchorTop - 8));
+      const minValid = Math.min(finalMax, Math.max(0, layout.top + layout.height - viewH + 12));
+      if (minValid <= maxValid) {
+        if (preferTop || prevRelY == null) {
+          // 外部跳转（如点击页签/PC.go）时，若已完整在可视区内则不动，否则舒适居中靠上展示
+          const curTop = scrollBox.scrollTop;
+          if (curTop >= minValid && curTop <= maxValid) targetScroll = curTop;
+          else targetScroll = Math.max(minValid, Math.min(maxValid, layout.anchorTop - Math.min(72, Math.round(viewH * 0.12))));
+        } else {
+          // 用户直接点击栏目：优先锁定在鼠标原位置，仅在展开项超出底部或上方收起导致偏移时平滑贴合可视区
+          const ideal = Math.max(0, Math.min(finalMax, layout.top - prevRelY));
+          targetScroll = Math.max(minValid, Math.min(maxValid, ideal));
+        }
+      } else {
+        // 超长子菜单高度超过侧栏可视区时，优先把点击的栏目头部固定在顶部可见位置
+        targetScroll = maxValid;
+      }
+    } else {
+      const keep = prevRelY == null ? scrollBox.scrollTop : (layout.top - prevRelY);
+      targetScroll = Math.max(0, Math.min(finalMax, keep));
+    }
+
+    const startRelY = prevRelY != null ? prevRelY : (groupEl.getBoundingClientRect().top - scrollBox.getBoundingClientRect().top);
+    const targetRelY = layout.top - targetScroll;
+    const startTime = performance.now();
+    const duration = 260;
+
+    const tick = now => {
+      if (!scrollBox.isConnected || !groupEl.isConnected) { sideRaf = 0; return; }
+      const t = Math.min(1, (now - startTime) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const desiredRelY = startRelY + (targetRelY - startRelY) * ease;
+      const curRelY = groupEl.getBoundingClientRect().top - scrollBox.getBoundingClientRect().top;
+      const delta = curRelY - desiredRelY;
+      if (Math.abs(delta) > 0.4) scrollBox.scrollTop += delta;
+      if (t < 1) {
+        sideRaf = requestAnimationFrame(tick);
+      } else {
+        // 动画收尾精确对齐，彻底消除 1px 误差
+        scrollBox.scrollTop = targetScroll;
+        sideRaf = 0;
+      }
+    };
+    sideRaf = requestAnimationFrame(tick);
+  }
+
+  function syncSideState() {
+    if (!sideEl || !sideEl.querySelector(".side-scroll")) return renderSide(true);
+    const actTop = activeTopKey();
+    sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
+    $$(".m1", sideEl).forEach(g => {
+      const k = g.dataset.m1;
+      g.classList.toggle("open", !st.collapsed && st.openGroup === k);
+      g.classList.toggle("has-act", actTop === k);
+    });
+    $$(".m-item[data-p]", sideEl).forEach(btn => {
+      const p = btn.dataset.p;
+      const isAct = st.active === p || (PAGES[st.active] && PAGES[st.active].parent === p);
+      btn.classList.toggle("act", !!isAct);
+      const slot = btn.querySelector(".m-badge-slot");
+      if (slot) slot.innerHTML = badgeFor(p);
+    });
+    const colBtn = sideEl.querySelector("[data-collapse]");
+    if (colBtn) colBtn.innerHTML = `${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">${st.collapsed ? "展开菜单" : "收起菜单"}</span>`;
+  }
+
+  function renderSide(rebuild = false) {
+    if (!sideEl) return;
+    if (!rebuild && sideEl.querySelector(".side-scroll")) {
+      syncSideState();
+      return;
+    }
+    const prevScroll = sideEl.querySelector(".side-scroll") ? sideEl.querySelector(".side-scroll").scrollTop : 0;
+    const actTop = activeTopKey();
     sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
     const visibleMenus = (!curPersona.menus || showAllMenus) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
     const hiddenPaths = (!showAllMenus && curPersona.hidePaths) ? new Set(curPersona.hidePaths) : null;
@@ -11121,21 +11254,27 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         return (hiddenPaths && hiddenPaths.has(c.path)) ? null : c;
       }).filter(Boolean);
       if (!children.length) return "";
-      const open = st.openGroups.has(m.key);
+      const isOpen = !st.collapsed && st.openGroup === m.key;
       const domHd = m.domain !== lastDom ? `<div class="side-dom"><span>${esc(m.domain)}</span></div>` : "";
       lastDom = m.domain;
-      return `${domHd}<div class="m1 ${open ? "open" : ""} ${actTop === m.key ? "has-act" : ""}">
+      return `${domHd}<div class="m1 ${isOpen ? "open" : ""} ${actTop === m.key ? "has-act" : ""}" data-m1="${m.key}">
         <button class="m1-btn" data-g="${m.key}" title="${esc(m.title)}（${esc(m.owner)}）">${icon(m.icon)}<span class="m-t">${esc(m.title)}</span>${m.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${icon("arrow-down-s-line", "m-arrow")}</button>
-        <div class="m1-children">${children.map(c => c.children
+        <div class="m1-children"><div class="m1-children-inner">${children.map(c => c.children
           ? `<div class="m2-group"><div class="m2-title">${esc(c.title)}</div>${c.children.map(cc => item(cc, 3)).join("")}</div>`
-          : item(c, 2)).join("")}</div></div>`;
+          : item(c, 2)).join("")}</div></div></div>`;
     }).join("");
     const toggleAll = curPersona.menus ? `<button class="side-all-btn" data-toggle-all>${icon(showAllMenus ? "filter-3-line" : "apps-2-line")}${showAllMenus ? "仅看本岗菜单" : "展开全部模块"}</button>` : "";
     sideEl.innerHTML = `<div class="side-scroll">${bodyHtml}${toggleAll}</div>
-    <button class="side-collapse" data-collapse>${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">收起菜单</span></button>`;
+    <button class="side-collapse" data-collapse>${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">${st.collapsed ? "展开菜单" : "收起菜单"}</span></button>`;
+    const scrollBox = sideEl.querySelector(".side-scroll");
+    if (scrollBox) {
+      scrollBox.scrollTop = prevScroll;
+      scrollBox.addEventListener("wheel", cancelSideAnim, { passive: true });
+      scrollBox.addEventListener("touchstart", cancelSideAnim, { passive: true });
+    }
     function item(n, lv) {
       const isAct = st.active === n.path || (PAGES[st.active] && PAGES[st.active].parent === n.path);
-      return `<button class="m-item lv${lv} ${isAct ? "act" : ""}" data-p="${n.path}"><span class="m-t">${esc(n.title)}</span>${n.custom ? `<span class="tag brand sm-ext">自定义</span>` : n.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}${badgeFor(n.path)}</button>`;
+      return `<button class="m-item lv${lv} ${isAct ? "act" : ""}" data-p="${n.path}"><span class="m-t">${esc(n.title)}</span>${n.custom ? `<span class="tag brand sm-ext">自定义</span>` : n.ext ? `<span class="tag ext sm-ext">扩展</span>` : ""}<span class="m-badge-slot">${badgeFor(n.path)}</span></button>`;
     }
   }
   function badgeFor(path) {
@@ -11153,13 +11292,29 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   function bindSide() {
     on(root, "click", ".pc-side [data-g]", (e, b) => {
       const k = b.dataset.g;
-      if (st.collapsed) { st.collapsed = false; st.openGroups.add(k); }
-      else st.openGroups.has(k) ? st.openGroups.delete(k) : st.openGroups.add(k);
-      renderSide();
+      const scrollBox = sideEl.querySelector(".side-scroll");
+      const groupEl = b.closest(".m1");
+      const prevRelY = (scrollBox && groupEl)
+        ? (groupEl.getBoundingClientRect().top - scrollBox.getBoundingClientRect().top)
+        : null;
+      if (st.collapsed) {
+        st.collapsed = false;
+        st.openGroup = k;
+        syncSideState();
+        anchorGroupSmooth(groupEl, null, true);
+      } else {
+        st.openGroup = st.openGroup === k ? null : k;
+        syncSideState();
+        anchorGroupSmooth(groupEl, prevRelY, false);
+      }
     });
-    on(root, "click", ".pc-side [data-p]", (e, b) => open(b.dataset.p));
-    on(root, "click", ".pc-side [data-collapse]", () => { st.collapsed = !st.collapsed; renderSide(); });
-    on(root, "click", ".pc-side [data-toggle-all]", () => { showAllMenus = !showAllMenus; renderSide(); });
+    on(root, "click", ".pc-side [data-p]", (e, b) => open(b.dataset.p, undefined, false, true));
+    on(root, "click", ".pc-side [data-collapse]", () => {
+      cancelSideAnim();
+      st.collapsed = !st.collapsed;
+      syncSideState();
+    });
+    on(root, "click", ".pc-side [data-toggle-all]", () => { showAllMenus = !showAllMenus; renderSide(true); });
     on(root, "click", ".pc-tabs-list [data-t]", (e, b) => { if (e.target.closest("[data-close]")) return; open(b.dataset.t, undefined, true); });
     on(root, "click", ".pc-tabs-list [data-close]", (e, b) => { e.stopPropagation(); closeTab(b.dataset.close); });
     on(root, "click", "[data-crumb]", (e, b) => open(b.dataset.crumb));
@@ -11192,7 +11347,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   // ---------- 页签 / 页面 ----------
   function tabKey(path, params) { return params && Object.keys(params).length && PAGES[path] && PAGES[path].multi ? path + "?" + new URLSearchParams(params).toString() : path; }
-  function open(path, params, fromTab) {
+  function open(path, params, fromTab, fromSide) {
     let tab = fromTab ? st.tabs.find(t => t.path === path || t.key === path) : null;
     if (!tab) {
       const key = tabKey(path, params);
@@ -11209,11 +11364,19 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     }
     st.active = tab.key;
     const meta = INDEX[tab.path];
-    if (meta && meta.top) st.openGroups.add(meta.top.key);
+    const parentMeta = (!meta && PAGES[tab.path] && PAGES[tab.path].parent) ? INDEX[PAGES[tab.path].parent] : null;
+    const targetTop = (meta && meta.top && meta.top.key) || (parentMeta && parentMeta.top && parentMeta.top.key) || null;
+    const groupChanged = !!(targetTop && st.openGroup !== targetTop);
+    if (targetTop) st.openGroup = targetTop;
     $$(".pc-page", bodyEl).forEach(p => p.classList.toggle("on", p === tab.el));
     if (tab.stale) renderPage(tab.key);
     syncOaBar(tab.path);
-    renderTabs(); renderSide();
+    renderTabs();
+    syncSideState();
+    if (!fromSide && targetTop && !st.collapsed) {
+      const grpEl = sideEl && sideEl.querySelector(`.m1[data-m1="${targetTop}"]`);
+      if (grpEl && (groupChanged || fromTab)) anchorGroupSmooth(grpEl, null, true);
+    }
     bodyEl.scrollTop = 0;
     if (App.current() === "pc") history.replaceState(null, "", location.pathname + location.search + "#pc/" + tab.path);
   }
@@ -11238,7 +11401,6 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         title: mod.name,
         render(el, ctx) { DOMAIN.OA && DOMAIN.OA.renderCustomPage(mod.id, el, ctx); }
       };
-      st.openGroups.add(grp.key);
     });
     rebuildIndex();
     if (root) {
@@ -11254,7 +11416,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         }
       });
       renderTabs();
-      renderSide();
+      renderSide(true);
     }
   }
   function closeTab(key) {
