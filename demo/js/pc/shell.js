@@ -135,7 +135,8 @@
     ])
   ];
   const PERSONAS = ALL_PERSONAS;
-  let curPersona = PERSONAS[0];
+  const _qPersona = new URLSearchParams(location.search).get("persona");
+  let curPersona = PERSONAS.find(x => x.key === _qPersona) || PERSONAS[0];
   let showAllMenus = false;
 
   // 路径索引（含面包屑，支持动态自定义模块热重建）
@@ -354,7 +355,15 @@
     on(el, "click", "[data-bell]", () => go("wb/alerts"));
     on(el, "change", "[data-persona]", (e, s) => setPersona(s.value, true));
     on($(".oa-search", el), "keydown", "input", (e, i) => { if (e.key === "Enter" && i.value.trim()) { go("stu/list", { q: i.value.trim() }); } });
-    open("wb/home");
+    if (curPersona && curPersona.scope) {
+      scope.level = curPersona.scope[0]; scope.dept = curPersona.scope[1] || ""; scope.cls = curPersona.scope[2] || "";
+      scope.label = curPersona.company || (scope.level === "school" ? "全校" : scope.level === "dept" ? scope.dept : scope.cls);
+      renderScope();
+    }
+    const initHome = (curPersona && curPersona.home) || "wb/home";
+    const initMeta = INDEX[initHome];
+    if (initMeta && initMeta.top) st.openGroup = initMeta.top.key;
+    open(initHome);
   }
 
   function setPersona(key, jump) {
@@ -734,6 +743,19 @@
   App.view("pc", {
     label: "PC 管理端", icon: "computer-line", group: "product",
     mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk|job|agreement|cms|screen|app|oa|custom):/.test(ev)) renderSide(); }); },
-    show(el, sub) { if (sub && (INDEX[sub] || PAGES[sub])) open(sub); }
+    show(el, sub) {
+      if (!sub) return;
+      if (sub.startsWith("@")) {
+        const idx = sub.indexOf("/");
+        const pKey = idx > 0 ? sub.slice(1, idx) : sub.slice(1);
+        const rest = idx > 0 ? sub.slice(idx + 1) : "";
+        const targetP = PERSONAS.find(x => x.key === pKey);
+        if (targetP && (!curPersona || curPersona.key !== pKey)) setPersona(pKey, !rest);
+        if (rest && (INDEX[rest] || PAGES[rest])) open(rest);
+        else if (targetP && targetP.home) open(targetP.home);
+        return;
+      }
+      if (INDEX[sub] || PAGES[sub]) open(sub);
+    }
   });
 })();

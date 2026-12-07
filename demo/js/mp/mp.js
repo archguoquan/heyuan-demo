@@ -3653,8 +3653,17 @@
 
   App.view("mp", { label: "微信小程序", icon: "smartphone-line", group: "product", mount,
     show(el, sub) {
-      if (sub === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); }
-      else if (sub && ROLES[sub] && S.role !== sub) login(sub);
+      if (!sub) return;
+      if (sub === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); return; }
+      const [roleKey, pageKey] = sub.split("/");
+      if (ROLES[roleKey]) {
+        if (S.role !== roleKey) login(roleKey);
+        else S.stack = [{ name: ROLES[roleKey].home, params: {} }];
+        if (pageKey && PAGES[pageKey] && pageKey !== ROLES[roleKey].home) {
+          S.stack.push({ name: pageKey, params: {} });
+        }
+        render(); renderSide();
+      }
     } });
   window.MP = { login, go, state: S, logout };
 })();

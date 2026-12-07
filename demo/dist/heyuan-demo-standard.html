@@ -4624,6 +4624,20 @@ body.shot .dc-side { top: 24px; }
 .dc-sub-a { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--brand-100); background: var(--brand-50); color: var(--brand); border-radius: 3px; font-size: 12px; text-decoration: none; }
 .dc-sub-a:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
 
+/* 科室专项演示（前端 + 后端拆分） */
+.dc-dept-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
+.dc-dept-card { border: 1px solid var(--line); border-top: 3px solid var(--brand-deep); border-radius: var(--r-pc); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.dc-dept-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line-2); }
+.dc-dept-hd h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--brand-deep); }
+.dc-dept-hd span { display: block; margin-top: 3px; font-size: 12px; color: var(--fg-3); }
+.dc-dept-block { padding: 14px 16px; border-bottom: 1px dashed var(--line-2); display: flex; flex-direction: column; gap: 8px; }
+.dc-dept-block:last-child { border-bottom: 0; }
+.dc-dept-subhd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.dc-dept-subhd b { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--fg); }
+.dc-dept-subhd b .ico { color: var(--brand); font-size: 15px; }
+.dc-dept-desc { margin: 0; font-size: 12.5px; color: var(--fg-2); line-height: 1.65; }
+.dc-dept-links { padding-top: 4px; border-top: 0; }
+
 /* 功能清单：筛选条与系统明细 */
 .dc-flt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-pc); }
 .dc-flt-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -4677,6 +4691,7 @@ body.shot .dc-side { top: 24px; }
   .dc-lead { font-size: 13.5px; }
   .dc-sum { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .dc-entry-grid { grid-template-columns: 1fr; }
+  .dc-dept-grid { grid-template-columns: 1fr; }
   .dc-url-box { flex-direction: column; align-items: stretch; }
   .dc-url-ops { justify-content: flex-end; }
   .dc-flt-search { min-width: 0; width: 100%; }
@@ -11817,8 +11832,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
   App.view("mp", { label: "微信小程序", icon: "smartphone-line", group: "product", mount,
     show(el, sub) {
-      if (sub === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); }
-      else if (sub && ROLES[sub] && S.role !== sub) login(sub);
+      if (!sub) return;
+      if (sub === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); return; }
+      const [roleKey, pageKey] = sub.split("/");
+      if (ROLES[roleKey]) {
+        if (S.role !== roleKey) login(roleKey);
+        else S.stack = [{ name: ROLES[roleKey].home, params: {} }];
+        if (pageKey && PAGES[pageKey] && pageKey !== ROLES[roleKey].home) {
+          S.stack.push({ name: pageKey, params: {} });
+        }
+        render(); renderSide();
+      }
     } });
   window.MP = { login, go, state: S, logout };
 })();
@@ -11963,7 +11987,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ])
   ];
   const PERSONAS = ALL_PERSONAS;
-  let curPersona = PERSONAS[0];
+  const _qPersona = new URLSearchParams(location.search).get("persona");
+  let curPersona = PERSONAS.find(x => x.key === _qPersona) || PERSONAS[0];
   let showAllMenus = false;
 
   // 路径索引（含面包屑，支持动态自定义模块热重建）
@@ -12182,7 +12207,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     on(el, "click", "[data-bell]", () => go("wb/alerts"));
     on(el, "change", "[data-persona]", (e, s) => setPersona(s.value, true));
     on($(".oa-search", el), "keydown", "input", (e, i) => { if (e.key === "Enter" && i.value.trim()) { go("stu/list", { q: i.value.trim() }); } });
-    open("wb/home");
+    if (curPersona && curPersona.scope) {
+      scope.level = curPersona.scope[0]; scope.dept = curPersona.scope[1] || ""; scope.cls = curPersona.scope[2] || "";
+      scope.label = curPersona.company || (scope.level === "school" ? "全校" : scope.level === "dept" ? scope.dept : scope.cls);
+      renderScope();
+    }
+    const initHome = (curPersona && curPersona.home) || "wb/home";
+    const initMeta = INDEX[initHome];
+    if (initMeta && initMeta.top) st.openGroup = initMeta.top.key;
+    open(initHome);
   }
 
   function setPersona(key, jump) {
@@ -12562,7 +12595,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   App.view("pc", {
     label: "PC 管理端", icon: "computer-line", group: "product",
     mount(el) { mount(el); bindSide(); STORE.on("*", ev => { if (/^(leave|alert|risk|job|agreement|cms|screen|app|oa|custom):/.test(ev)) renderSide(); }); },
-    show(el, sub) { if (sub && (INDEX[sub] || PAGES[sub])) open(sub); }
+    show(el, sub) {
+      if (!sub) return;
+      if (sub.startsWith("@")) {
+        const idx = sub.indexOf("/");
+        const pKey = idx > 0 ? sub.slice(1, idx) : sub.slice(1);
+        const rest = idx > 0 ? sub.slice(idx + 1) : "";
+        const targetP = PERSONAS.find(x => x.key === pKey);
+        if (targetP && (!curPersona || curPersona.key !== pKey)) setPersona(pKey, !rest);
+        if (rest && (INDEX[rest] || PAGES[rest])) open(rest);
+        else if (targetP && targetP.home) open(targetP.home);
+        return;
+      }
+      if (INDEX[sub] || PAGES[sub]) open(sub);
+    }
   });
 })();
 
@@ -38011,8 +38057,125 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       <div class="dc-flt-search">${icon("search-line")}<input type="search" data-feat-q placeholder="搜索系统、对应业务或功能模块…"></div>
     </div>`;
 
+    const deptSplits = [
+      {
+        name: "学生科专项演示",
+        scope: "学籍档案 · 班级管理 · 电子请假 · 德育量化 · 奖惩处分",
+        frontHash: "mp/student/s-leave",
+        frontGo: "mp:student/s-leave",
+        frontDesc: "覆盖学生、班主任与家长三类移动端日常高频场景，点击直达对应小程序界面。",
+        frontItems: [
+          { label: "学生 · 在线请假", hash: "mp/student/s-leave", target: "mp:student/s-leave" },
+          { label: "学生 · 德育日常", hash: "mp/student/s-dorm", target: "mp:student/s-dorm" },
+          { label: "班主任 · 假条审批", hash: "mp/teacher/t-leave", target: "mp:teacher/t-leave" },
+          { label: "班主任 · 德育录入", hash: "mp/teacher/t-moral", target: "mp:teacher/t-moral" },
+          { label: "家长 · 假条确认", hash: "mp/parent/p-leaves", target: "mp:parent/p-leaves" },
+          { label: "家长 · 在校考勤", hash: "mp/parent/p-attend", target: "mp:parent/p-attend" },
+          { label: "家长 · 德育查看", hash: "mp/parent/p-moral", target: "mp:parent/p-moral" }
+        ],
+        backHash: "pc/@xg/xg/leave",
+        backGo: "pc:@xg/xg/leave",
+        backDesc: "点击自动切换为「学生科」专属后台视角，左侧菜单仅保留学生科管辖模块。",
+        backItems: [
+          { label: "学籍档案", hash: "pc/@xg/stu/list", target: "pc:@xg/stu/list" },
+          { label: "班级管理", hash: "pc/@xg/stu/class", target: "pc:@xg/stu/class" },
+          { label: "学籍异动", hash: "pc/@xg/stu/change", target: "pc:@xg/stu/change" },
+          { label: "家长绑定", hash: "pc/@xg/stu/parent", target: "pc:@xg/stu/parent" },
+          { label: "请假审批", hash: "pc/@xg/xg/leave", target: "pc:@xg/xg/leave" },
+          { label: "请假统计", hash: "pc/@xg/xg/leave-stat", target: "pc:@xg/xg/leave-stat" },
+          { label: "德育量化", hash: "pc/@xg/xg/moral", target: "pc:@xg/xg/moral" },
+          { label: "德育统计", hash: "pc/@xg/xg/moral-stat", target: "pc:@xg/xg/moral-stat" },
+          { label: "奖惩处分", hash: "pc/@xg/xg/reward", target: "pc:@xg/xg/reward" },
+          { label: "学生专题分析", hash: "pc/@xg/stat/xg", target: "pc:@xg/stat/xg" },
+          { label: "预警中心", hash: "pc/@xg/wb/alerts", target: "pc:@xg/wb/alerts" }
+        ]
+      },
+      {
+        name: "招就科专项演示",
+        scope: "顶岗实习全流程 · 就业跟踪与质量报告 · 新生报名与录取",
+        frontHash: "mp/enroll",
+        frontGo: "mp:enroll",
+        frontDesc: "覆盖新生免登录报名、学生实习过程、企业导师带教与家长三方签字全移动场景。",
+        frontItems: [
+          { label: "新生 · 免登录报名", hash: "mp/enroll", target: "mp:enroll" },
+          { label: "学生 · 实习与打卡", hash: "mp/student/s-intern", target: "mp:student/s-intern" },
+          { label: "学生 · 岗位双选", hash: "mp/student/s-jobs", target: "mp:student/s-jobs" },
+          { label: "学生 · 实习周记", hash: "mp/student/s-diary", target: "mp:student/s-diary" },
+          { label: "学生 · 实习测评", hash: "mp/student/s-intern-exam", target: "mp:student/s-intern-exam" },
+          { label: "学生 · 校企通讯", hash: "mp/student/s-intern-im", target: "mp:student/s-intern-im" },
+          { label: "企业导师 · 在岗考勤", hash: "mp/mentor/m-attend", target: "mp:mentor/m-attend" },
+          { label: "企业导师 · 周记评阅", hash: "mp/mentor/m-diary", target: "mp:mentor/m-diary" },
+          { label: "企业导师 · 考评打分", hash: "mp/mentor/m-assess", target: "mp:mentor/m-assess" },
+          { label: "企业导师 · 三方协议", hash: "mp/mentor/m-agree", target: "mp:mentor/m-agree" },
+          { label: "家长 · 三方协议签字", hash: "mp/parent/p-agree", target: "mp:parent/p-agree" }
+        ],
+        backHash: "pc/@zjc/intern/post",
+        backGo: "pc:@zjc/intern/post",
+        backDesc: "点击自动切换为「招生就业科」专属后台视角，左侧菜单仅保留实习就业与招生模块。",
+        backItems: [
+          { label: "实习批次", hash: "pc/@zjc/intern/batch", target: "pc:@zjc/intern/batch" },
+          { label: "合作企业", hash: "pc/@zjc/intern/company", target: "pc:@zjc/intern/company" },
+          { label: "岗位与简历录用", hash: "pc/@zjc/intern/post", target: "pc:@zjc/intern/post" },
+          { label: "三方协议与在岗", hash: "pc/@zjc/intern/agreement", target: "pc:@zjc/intern/agreement" },
+          { label: "过程与考勤管理", hash: "pc/@zjc/intern/process", target: "pc:@zjc/intern/process" },
+          { label: "校企通讯与通知", hash: "pc/@zjc/intern/comm", target: "pc:@zjc/intern/comm" },
+          { label: "实习在线测评", hash: "pc/@zjc/intern/exam", target: "pc:@zjc/intern/exam" },
+          { label: "实习考评", hash: "pc/@zjc/intern/eval", target: "pc:@zjc/intern/eval" },
+          { label: "就业跟踪", hash: "pc/@zjc/intern/destination", target: "pc:@zjc/intern/destination" },
+          { label: "毕业生质量报告", hash: "pc/@zjc/intern/report", target: "pc:@zjc/intern/report" },
+          { label: "招生计划", hash: "pc/@zjc/enroll/plan", target: "pc:@zjc/enroll/plan" },
+          { label: "报名登记与审核", hash: "pc/@zjc/enroll/apply", target: "pc:@zjc/enroll/apply" },
+          { label: "生源学校库", hash: "pc/@zjc/enroll/schools", target: "pc:@zjc/enroll/schools" },
+          { label: "录取通知与报到", hash: "pc/@zjc/enroll/admit", target: "pc:@zjc/enroll/admit" }
+        ]
+      }
+    ];
+
+    const deptCards = `<div class="dc-dept-grid">${deptSplits.map(d => {
+      const fUrl = entryUrl(d.frontHash);
+      const bUrl = entryUrl(d.backHash);
+      return `<div class="dc-dept-card">
+        <div class="dc-dept-hd">
+          <div>
+            <h3>${esc(d.name)}</h3>
+            <span>${esc(d.scope)}</span>
+          </div>
+          ${tag("前端 + 后端拆分", "brand")}
+        </div>
+        <div class="dc-dept-block">
+          <div class="dc-dept-subhd">
+            <b>${icon("smartphone-line")}前端演示（微信小程序）</b>
+            <div class="dc-url-ops">
+              <button class="dc-mini-btn primary" data-go="${esc(d.frontGo)}">${icon("arrow-right-up-line")}进入前端</button>
+              <a class="dc-mini-btn" href="${esc(fUrl)}" target="_blank" rel="noopener">${icon("external-link-line")}新窗</a>
+              <button class="dc-mini-btn" data-copy-url="${esc(d.frontHash)}" data-copy-label="${esc(d.name)}前端">${icon("file-copy-2-line")}复制</button>
+            </div>
+          </div>
+          <p class="dc-dept-desc">${esc(d.frontDesc)}</p>
+          <div class="dc-sub-links dc-dept-links">
+            ${d.frontItems.map(it => `<a class="dc-sub-a" href="${esc(entryUrl(it.hash))}" data-go="${esc(it.target)}" title="${esc(entryUrl(it.hash))}">${esc(it.label)}</a>`).join("")}
+          </div>
+        </div>
+        <div class="dc-dept-block">
+          <div class="dc-dept-subhd">
+            <b>${icon("computer-line")}后端演示（PC 管理端 · 专属科室视角）</b>
+            <div class="dc-url-ops">
+              <button class="dc-mini-btn primary" data-go="${esc(d.backGo)}">${icon("arrow-right-up-line")}进入后端</button>
+              <a class="dc-mini-btn" href="${esc(bUrl)}" target="_blank" rel="noopener">${icon("external-link-line")}新窗</a>
+              <button class="dc-mini-btn" data-copy-url="${esc(d.backHash)}" data-copy-label="${esc(d.name)}后端">${icon("file-copy-2-line")}复制</button>
+            </div>
+          </div>
+          <p class="dc-dept-desc">${esc(d.backDesc)}</p>
+          <div class="dc-sub-links dc-dept-links">
+            ${d.backItems.map(it => `<a class="dc-sub-a" href="${esc(entryUrl(it.hash))}" data-go="${esc(it.target)}" title="${esc(entryUrl(it.hash))}">${esc(it.label)}</a>`).join("")}
+          </div>
+        </div>
+      </div>`;
+    }).join("")}</div>`;
+
     return sec("01", "各端独立访问入口", entryCards, "统一 PC 管理端、微信小程序、智慧门户网站与领导驾驶舱均提供独立访问地址，支持直接跳转、新窗口打开或复制链接。")
-      + sec("02", "业务系统与功能模块明细", summary + toolbar + `<div data-feat-list>${renderFeatureListHtml("all", "")}</div>`, "汇总各终端下属业务系统及功能模块清单，支持按终端筛选与关键词检索，并可点击右侧入口进入对应页面。");
+      + sec("02", "科室专项演示（学生科 / 招就科 · 前端 + 后端）", deptCards, "将学生科与招就科拆分为独立的「前端小程序」与「后端 PC 专属视角」演示入口，点击任意功能模块即可直达对应界面。")
+      + sec("03", "业务系统与功能模块明细", summary + toolbar + `<div data-feat-list>${renderFeatureListHtml("all", "")}</div>`, "汇总各终端下属业务系统及功能模块清单，支持按终端筛选与关键词检索，并可点击右侧入口进入对应页面。");
   }
 
   function bindFeatures(el) {
