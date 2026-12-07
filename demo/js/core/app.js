@@ -11,6 +11,11 @@
   const qParams = new URLSearchParams(location.search);
   const qEd = qParams.get("edition") || qParams.get("mode");
   const edition = (qEd === "standard" || qEd === "full") ? qEd : (window.__DEFAULT_EDITION__ === "standard" ? "standard" : "full");
+  const deptMode = window.__DEPT_MODE__ || "";
+  const DEPT_META = {
+    xg: { title: "学生科智慧校园演示", brand: "学生科专版", defaultSub: "student/s-leave" },
+    zjc: { title: "招生就业科智慧校园演示", brand: "招生就业科专版", defaultSub: "enroll" }
+  };
   let current = null;
 
   function switchEdition(mode) {
@@ -64,39 +69,53 @@
     current: () => current,
     boot() {
       document.body.dataset.edition = edition;
-      document.title = edition === "standard"
-        ? `${DATA.SCHOOL.name} · 智慧校园系统平台`
-        : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`;
-      const product = views.filter(v => v.group === "product");
-      const docs = views.filter(v => v.group === "docs" && (!v.internal || internal));
+      if (deptMode) document.body.dataset.dept = deptMode;
+      const dm = DEPT_META[deptMode];
+      document.title = dm
+        ? `${DATA.SCHOOL.name} · ${dm.title}`
+        : (edition === "standard"
+          ? `${DATA.SCHOOL.name} · 智慧校园系统平台`
+          : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`);
+      const product = dm
+        ? views.filter(v => v.key === "mp" || v.key === "pc")
+        : views.filter(v => v.group === "product");
+      const docs = dm ? [] : views.filter(v => v.group === "docs" && (!v.internal || internal));
       const nav = document.createElement("header");
       nav.className = "topnav";
+      const tabLabel = v => dm ? (v.key === "mp" ? "前端小程序演示" : v.key === "pc" ? "后端 PC 管理端" : v.label) : v.label;
       nav.innerHTML = `
-        <div class="brand">${emblem(26)}<span>${esc(DATA.SCHOOL.name)} · 智慧校园</span></div>
-        <span class="group-label">产品演示</span>
-        <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
+        <div class="brand">${emblem(26)}<span>${esc(DATA.SCHOOL.name)} · ${dm ? esc(dm.brand) : "智慧校园"}</span></div>
+        <span class="group-label">${dm ? "演示切换" : "产品演示"}</span>
+        <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(tabLabel(v))}</button>`).join("")}</nav>
         <div class="spacer"></div>
-        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : (edition === "full" ? `<span class="tag accent" style="flex:none;">拓展完整版</span>` : "")}
-        ${internal ? `<span class="tag accent">内部版</span>` : ""}
-        <div class="dropdown docs-dd">
+        ${dm ? `<span class="tag brand" style="flex:none;">${esc(dm.brand)}</span>` : (internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : (edition === "full" ? `<span class="tag accent" style="flex:none;">拓展完整版</span>` : ""))}
+        ${!dm && internal ? `<span class="tag accent">内部版</span>` : ""}
+        ${docs.length ? `<div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>
           <div class="dropdown-menu">${docs.map(v => `<button data-v="${v.key}">${icon(v.icon)}${esc(v.label)}${v.internal ? ' <span class="tag accent" style="margin-left:auto;">内部</span>' : ""}</button>`).join("")}
             <div class="dd-sep"></div><button data-shot>${icon("camera-line")}截图模式（隐藏导航）</button></div>
-        </div>`;
+        </div>` : ""}`;
       document.body.prepend(nav);
       const host = $("#views");
       views.forEach(v => { if (v.internal && !internal) return; const s = document.createElement("section"); s.className = "view"; s.dataset.view = v.key; host.appendChild(s); });
-      on(nav, "click", "[data-v]", (e, b) => { App.go(b.dataset.v); $(".docs-dd").classList.remove("open"); });
+      on(nav, "click", "[data-v]", (e, b) => { App.go(b.dataset.v); const dd = $(".docs-dd"); dd && dd.classList.remove("open"); });
       on(nav, "click", "[data-ed]", (e, b) => switchEdition(b.dataset.ed));
-      on(nav, "click", ".docs-dd > .vbtn", e => { e.stopPropagation(); $(".docs-dd").classList.toggle("open"); });
-      document.addEventListener("click", e => { if (!e.target.closest(".docs-dd")) $(".docs-dd").classList.remove("open"); });
-      on(nav, "click", "[data-shot]", () => { document.body.classList.add("shot"); UI.toast("已进入截图模式，点击右下角按钮退出", "info"); });
+      if ($(".docs-dd > .vbtn", nav)) {
+        on(nav, "click", ".docs-dd > .vbtn", e => { e.stopPropagation(); $(".docs-dd").classList.toggle("open"); });
+        document.addEventListener("click", e => { if (!e.target.closest(".docs-dd")) { const dd = $(".docs-dd"); dd && dd.classList.remove("open"); } });
+        on(nav, "click", "[data-shot]", () => { document.body.classList.add("shot"); UI.toast("已进入截图模式，点击右下角按钮退出", "info"); });
+      }
       const exit = document.createElement("button"); exit.className = "btn shot-exit"; exit.innerHTML = `${icon("fullscreen-exit-line")}退出截图模式`;
       exit.onclick = () => document.body.classList.remove("shot"); document.body.appendChild(exit);
 
       const h = location.hash.replace(/^#/, "");
       const [k, ...rest] = h.split("/");
-      App.go(views.some(v => v.key === k) ? k : product[0].key, rest.join("/") || undefined);
+      const allowed = v => !dm || v.key === "mp" || v.key === "pc";
+      if (views.some(v => v.key === k && allowed(v))) {
+        App.go(k, rest.join("/") || (dm && k === "mp" ? dm.defaultSub : undefined));
+      } else {
+        App.go(product[0].key, dm && product[0].key === "mp" ? dm.defaultSub : undefined);
+      }
     }
   };
   window.App = App;

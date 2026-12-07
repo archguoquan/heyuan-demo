@@ -4624,20 +4624,6 @@ body.shot .dc-side { top: 24px; }
 .dc-sub-a { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border: 1px solid var(--brand-100); background: var(--brand-50); color: var(--brand); border-radius: 3px; font-size: 12px; text-decoration: none; }
 .dc-sub-a:hover { background: var(--brand); border-color: var(--brand); color: #fff; }
 
-/* 科室专项演示（前端 + 后端拆分） */
-.dc-dept-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 14px; }
-.dc-dept-card { border: 1px solid var(--line); border-top: 3px solid var(--brand-deep); border-radius: var(--r-pc); background: var(--surface); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
-.dc-dept-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px; background: var(--surface-2); border-bottom: 1px solid var(--line-2); }
-.dc-dept-hd h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--brand-deep); }
-.dc-dept-hd span { display: block; margin-top: 3px; font-size: 12px; color: var(--fg-3); }
-.dc-dept-block { padding: 14px 16px; border-bottom: 1px dashed var(--line-2); display: flex; flex-direction: column; gap: 8px; }
-.dc-dept-block:last-child { border-bottom: 0; }
-.dc-dept-subhd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.dc-dept-subhd b { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--fg); }
-.dc-dept-subhd b .ico { color: var(--brand); font-size: 15px; }
-.dc-dept-desc { margin: 0; font-size: 12.5px; color: var(--fg-2); line-height: 1.65; }
-.dc-dept-links { padding-top: 4px; border-top: 0; }
-
 /* 功能清单：筛选条与系统明细 */
 .dc-flt-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding: 10px 12px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--r-pc); }
 .dc-flt-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -4691,7 +4677,6 @@ body.shot .dc-side { top: 24px; }
   .dc-lead { font-size: 13.5px; }
   .dc-sum { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .dc-entry-grid { grid-template-columns: 1fr; }
-  .dc-dept-grid { grid-template-columns: 1fr; }
   .dc-url-box { flex-direction: column; align-items: stretch; }
   .dc-url-ops { justify-content: flex-end; }
   .dc-flt-search { min-width: 0; width: 100%; }
@@ -8080,6 +8065,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const qParams = new URLSearchParams(location.search);
   const qEd = qParams.get("edition") || qParams.get("mode");
   const edition = (qEd === "standard" || qEd === "full") ? qEd : (window.__DEFAULT_EDITION__ === "standard" ? "standard" : "full");
+  const deptMode = window.__DEPT_MODE__ || "";
+  const DEPT_META = {
+    xg: { title: "学生科智慧校园演示", brand: "学生科专版", defaultSub: "student/s-leave" },
+    zjc: { title: "招生就业科智慧校园演示", brand: "招生就业科专版", defaultSub: "enroll" }
+  };
   let current = null;
 
   function switchEdition(mode) {
@@ -8133,39 +8123,53 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     current: () => current,
     boot() {
       document.body.dataset.edition = edition;
-      document.title = edition === "standard"
-        ? `${DATA.SCHOOL.name} · 智慧校园系统平台`
-        : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`;
-      const product = views.filter(v => v.group === "product");
-      const docs = views.filter(v => v.group === "docs" && (!v.internal || internal));
+      if (deptMode) document.body.dataset.dept = deptMode;
+      const dm = DEPT_META[deptMode];
+      document.title = dm
+        ? `${DATA.SCHOOL.name} · ${dm.title}`
+        : (edition === "standard"
+          ? `${DATA.SCHOOL.name} · 智慧校园系统平台`
+          : `${DATA.SCHOOL.name} · 智慧校园集成平台（完整拓展版）`);
+      const product = dm
+        ? views.filter(v => v.key === "mp" || v.key === "pc")
+        : views.filter(v => v.group === "product");
+      const docs = dm ? [] : views.filter(v => v.group === "docs" && (!v.internal || internal));
       const nav = document.createElement("header");
       nav.className = "topnav";
+      const tabLabel = v => dm ? (v.key === "mp" ? "前端小程序演示" : v.key === "pc" ? "后端 PC 管理端" : v.label) : v.label;
       nav.innerHTML = `
-        <div class="brand">${emblem(26)}<span>${esc(DATA.SCHOOL.name)} · 智慧校园</span></div>
-        <span class="group-label">产品演示</span>
-        <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
+        <div class="brand">${emblem(26)}<span>${esc(DATA.SCHOOL.name)} · ${dm ? esc(dm.brand) : "智慧校园"}</span></div>
+        <span class="group-label">${dm ? "演示切换" : "产品演示"}</span>
+        <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(tabLabel(v))}</button>`).join("")}</nav>
         <div class="spacer"></div>
-        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : (edition === "full" ? `<span class="tag accent" style="flex:none;">拓展完整版</span>` : "")}
-        ${internal ? `<span class="tag accent">内部版</span>` : ""}
-        <div class="dropdown docs-dd">
+        ${dm ? `<span class="tag brand" style="flex:none;">${esc(dm.brand)}</span>` : (internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : (edition === "full" ? `<span class="tag accent" style="flex:none;">拓展完整版</span>` : ""))}
+        ${!dm && internal ? `<span class="tag accent">内部版</span>` : ""}
+        ${docs.length ? `<div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>
           <div class="dropdown-menu">${docs.map(v => `<button data-v="${v.key}">${icon(v.icon)}${esc(v.label)}${v.internal ? ' <span class="tag accent" style="margin-left:auto;">内部</span>' : ""}</button>`).join("")}
             <div class="dd-sep"></div><button data-shot>${icon("camera-line")}截图模式（隐藏导航）</button></div>
-        </div>`;
+        </div>` : ""}`;
       document.body.prepend(nav);
       const host = $("#views");
       views.forEach(v => { if (v.internal && !internal) return; const s = document.createElement("section"); s.className = "view"; s.dataset.view = v.key; host.appendChild(s); });
-      on(nav, "click", "[data-v]", (e, b) => { App.go(b.dataset.v); $(".docs-dd").classList.remove("open"); });
+      on(nav, "click", "[data-v]", (e, b) => { App.go(b.dataset.v); const dd = $(".docs-dd"); dd && dd.classList.remove("open"); });
       on(nav, "click", "[data-ed]", (e, b) => switchEdition(b.dataset.ed));
-      on(nav, "click", ".docs-dd > .vbtn", e => { e.stopPropagation(); $(".docs-dd").classList.toggle("open"); });
-      document.addEventListener("click", e => { if (!e.target.closest(".docs-dd")) $(".docs-dd").classList.remove("open"); });
-      on(nav, "click", "[data-shot]", () => { document.body.classList.add("shot"); UI.toast("已进入截图模式，点击右下角按钮退出", "info"); });
+      if ($(".docs-dd > .vbtn", nav)) {
+        on(nav, "click", ".docs-dd > .vbtn", e => { e.stopPropagation(); $(".docs-dd").classList.toggle("open"); });
+        document.addEventListener("click", e => { if (!e.target.closest(".docs-dd")) { const dd = $(".docs-dd"); dd && dd.classList.remove("open"); } });
+        on(nav, "click", "[data-shot]", () => { document.body.classList.add("shot"); UI.toast("已进入截图模式，点击右下角按钮退出", "info"); });
+      }
       const exit = document.createElement("button"); exit.className = "btn shot-exit"; exit.innerHTML = `${icon("fullscreen-exit-line")}退出截图模式`;
       exit.onclick = () => document.body.classList.remove("shot"); document.body.appendChild(exit);
 
       const h = location.hash.replace(/^#/, "");
       const [k, ...rest] = h.split("/");
-      App.go(views.some(v => v.key === k) ? k : product[0].key, rest.join("/") || undefined);
+      const allowed = v => !dm || v.key === "mp" || v.key === "pc";
+      if (views.some(v => v.key === k && allowed(v))) {
+        App.go(k, rest.join("/") || (dm && k === "mp" ? dm.defaultSub : undefined));
+      } else {
+        App.go(product[0].key, dm && product[0].key === "mp" ? dm.defaultSub : undefined);
+      }
     }
   };
   window.App = App;
@@ -11679,6 +11683,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         <div class="mp-flow-steps">${lsteps}</div><div class="mp-flow-st">${tag(leaveState(l)[0], leaveState(l)[1])}<span class="muted">${esc(l.type)} · ${esc(short(l.start))}</span></div>
         ${passed && l.gate !== "back" ? `<div class="mp-gate"><span class="muted">门禁模拟</span><button class="btn sm" data-gate="out" ${l.gate === "out" ? "disabled" : ""}>闸机出校</button><button class="btn sm" data-gate="back" ${l.gate !== "out" ? "disabled" : ""}>返校刷闸</button></div>` : ""}</div>` : ""}`;
     renderPerm();
+    if (window.DEPT_MP_HOOK) {
+      window.DEPT_MP_HOOK({
+        mode: window.__DEPT_MODE__,
+        role: S.role,
+        loginRole: S.loginRole,
+        page: cur().name,
+        sideL, sideR, ROLES,
+        leave: l, lsteps, leaveStateHtml: l ? tag(leaveState(l)[0], leaveState(l)[1]) : "",
+        leaveMeta: l ? `${esc(l.type)} · ${esc(short(l.start))}` : "",
+        passed
+      });
+    }
   }
   function perms() {
     const r = S.role || S.loginRole;
@@ -11699,6 +11715,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   function renderPerm() {
     const pm = perms(), r = ROLES[S.role || S.loginRole];
     const el = sideR.querySelector(".mp-perm");
+    if (!el) return;
     el.innerHTML = `<div class="mp-panel-hd"><h3>当前角色权限</h3><button class="btn text sm" data-pc="sys/role">在 PC 端配置</button></div>
       <div class="mp-perm-who">${icon(r.icon)}<b>${r.label}端</b><span class="muted">${esc(r.who)}</span></div>
       <div class="mp-perm-row"><span>数据范围</span><b>${esc(pm.scope)}</b></div>
@@ -11841,7 +11858,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         render(); renderSide();
       }
     } });
-  window.MP = { login, go, state: S, logout };
+  function openPage(roleKey, pageKey) {
+    if (roleKey === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); return; }
+    if (ROLES[roleKey]) {
+      if (S.role !== roleKey) login(roleKey);
+      else S.stack = [{ name: ROLES[roleKey].home, params: {} }];
+      if (pageKey && PAGES[pageKey] && pageKey !== ROLES[roleKey].home) {
+        S.stack.push({ name: pageKey, params: {} });
+      }
+      render(); renderSide();
+    }
+  }
+  window.MP = { login, go, state: S, logout, openPage };
 })();
 
 </script>
@@ -11984,7 +12012,12 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ])
   ];
   const PERSONAS = ALL_PERSONAS;
-  const _qPersona = new URLSearchParams(location.search).get("persona");
+  const DEPT_MODE = window.__DEPT_MODE__ || "";
+  const DEPT_HIDE_PATHS = {
+    xg: ["stat/hub", "stat/intern", "stat/svc"],
+    zjc: ["stat/hub", "stat/xg", "stat/svc", "stu/change", "stu/parent"]
+  };
+  const _qPersona = DEPT_MODE || new URLSearchParams(location.search).get("persona");
   let curPersona = PERSONAS.find(x => x.key === _qPersona) || PERSONAS[0];
   let showAllMenus = false;
 
@@ -12176,10 +12209,10 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       <div class="pc">
         <header class="oa-bar">
           <button class="icon-btn oa-menu-btn" data-m-side title="展开菜单">${icon("menu-unfold-line")}</button>
-          <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} OA</b><small>协同办公平台</small></div></div>
-          <nav class="oa-nav">${[["首页", "wb/home"], ["公文", "oa/doc"], ["流程中心", "oa/flow"], ["会议", "oa/meeting"], ["知识库", "oa/kb"], ["智慧校园", ""]].map(([lbl, p]) => `<button data-oa="${lbl}" data-oa-path="${p}" class="${lbl === "智慧校园" ? "on" : ""}">${lbl}</button>`).join("")}</nav>
+          <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} ${DEPT_MODE === "xg" ? "学生科" : DEPT_MODE === "zjc" ? "招就科" : "OA"}</b><small>${DEPT_MODE ? "科室专属管理后台" : "协同办公平台"}</small></div></div>
+          ${DEPT_MODE ? "" : `<nav class="oa-nav">${[["首页", "wb/home"], ["公文", "oa/doc"], ["流程中心", "oa/flow"], ["会议", "oa/meeting"], ["知识库", "oa/kb"], ["智慧校园", ""]].map(([lbl, p]) => `<button data-oa="${lbl}" data-oa-path="${p}" class="${lbl === "智慧校园" ? "on" : ""}">${lbl}</button>`).join("")}</nav>`}
           <div class="oa-right">
-            <div class="oa-persona" title="切换科室 / 专业系部管理视角">${icon("shield-user-line")}<select data-persona>${PERSONAS.map(p => `<option value="${p.key}" ${p.key === curPersona.key ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></div>
+            ${DEPT_MODE ? "" : `<div class="oa-persona" title="切换科室 / 专业系部管理视角">${icon("shield-user-line")}<select data-persona>${PERSONAS.map(p => `<option value="${p.key}" ${p.key === curPersona.key ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></div>`}
             <span class="input-search oa-search">${icon("search-line")}<input class="input" placeholder="搜索学生 / 功能"></span>
             <button class="icon-btn oa-ico" data-bell title="消息">${icon("notification-3-line")}<span class="badge">5</span></button>
             <div class="oa-user" data-oa-user><span class="avatar">${esc(curPersona.user[0])}</span><div><b>${esc(curPersona.user)}</b><small>${esc(curPersona.role)}</small></div></div>
@@ -12358,8 +12391,11 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const prevScroll = sideEl.querySelector(".side-scroll") ? sideEl.querySelector(".side-scroll").scrollTop : 0;
     const actTop = activeTopKey();
     sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
-    const visibleMenus = (!curPersona.menus || showAllMenus) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
-    const hiddenPaths = (!showAllMenus && curPersona.hidePaths) ? new Set(curPersona.hidePaths) : null;
+    const visibleMenus = (!curPersona.menus || (showAllMenus && !DEPT_MODE)) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
+    const hiddenSet = new Set();
+    if (!showAllMenus && curPersona.hidePaths) curPersona.hidePaths.forEach(p => hiddenSet.add(p));
+    if (DEPT_MODE && DEPT_HIDE_PATHS[DEPT_MODE]) DEPT_HIDE_PATHS[DEPT_MODE].forEach(p => hiddenSet.add(p));
+    const hiddenPaths = hiddenSet.size ? hiddenSet : null;
     let lastDom = "";
     const bodyHtml = visibleMenus.map(m => {
       const children = (m.children || []).map(c => {
@@ -12379,7 +12415,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           ? `<div class="m2-group"><div class="m2-title">${esc(c.title)}</div>${c.children.map(cc => item(cc, 3)).join("")}</div>`
           : item(c, 2)).join("")}</div></div></div>`;
     }).join("");
-    const toggleAll = curPersona.menus ? `<button class="side-all-btn" data-toggle-all>${icon(showAllMenus ? "filter-3-line" : "apps-2-line")}${showAllMenus ? "仅看本岗菜单" : "展开全部模块"}</button>` : "";
+    const toggleAll = (curPersona.menus && !DEPT_MODE) ? `<button class="side-all-btn" data-toggle-all>${icon(showAllMenus ? "filter-3-line" : "apps-2-line")}${showAllMenus ? "仅看本岗菜单" : "展开全部模块"}</button>` : "";
     sideEl.innerHTML = `<div class="side-scroll">${bodyHtml}${toggleAll}</div>
     <button class="side-collapse" data-collapse>${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">${st.collapsed ? "展开菜单" : "收起菜单"}</span></button>`;
     const scrollBox = sideEl.querySelector(".side-scroll");
@@ -38054,125 +38090,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       <div class="dc-flt-search">${icon("search-line")}<input type="search" data-feat-q placeholder="搜索系统、对应业务或功能模块…"></div>
     </div>`;
 
-    const deptSplits = [
-      {
-        name: "学生科专项演示",
-        scope: "学籍档案 · 班级管理 · 电子请假 · 德育量化 · 奖惩处分",
-        frontHash: "mp/student/s-leave",
-        frontGo: "mp:student/s-leave",
-        frontDesc: "覆盖学生、班主任与家长三类移动端日常高频场景，点击直达对应小程序界面。",
-        frontItems: [
-          { label: "学生 · 在线请假", hash: "mp/student/s-leave", target: "mp:student/s-leave" },
-          { label: "学生 · 德育日常", hash: "mp/student/s-dorm", target: "mp:student/s-dorm" },
-          { label: "班主任 · 假条审批", hash: "mp/teacher/t-leave", target: "mp:teacher/t-leave" },
-          { label: "班主任 · 德育录入", hash: "mp/teacher/t-moral", target: "mp:teacher/t-moral" },
-          { label: "家长 · 假条确认", hash: "mp/parent/p-leaves", target: "mp:parent/p-leaves" },
-          { label: "家长 · 在校考勤", hash: "mp/parent/p-attend", target: "mp:parent/p-attend" },
-          { label: "家长 · 德育查看", hash: "mp/parent/p-moral", target: "mp:parent/p-moral" }
-        ],
-        backHash: "pc/@xg/xg/leave",
-        backGo: "pc:@xg/xg/leave",
-        backDesc: "点击自动切换为「学生科」专属后台视角，左侧菜单仅保留学生科管辖模块。",
-        backItems: [
-          { label: "学籍档案", hash: "pc/@xg/stu/list", target: "pc:@xg/stu/list" },
-          { label: "班级管理", hash: "pc/@xg/stu/class", target: "pc:@xg/stu/class" },
-          { label: "学籍异动", hash: "pc/@xg/stu/change", target: "pc:@xg/stu/change" },
-          { label: "家长绑定", hash: "pc/@xg/stu/parent", target: "pc:@xg/stu/parent" },
-          { label: "请假审批", hash: "pc/@xg/xg/leave", target: "pc:@xg/xg/leave" },
-          { label: "请假统计", hash: "pc/@xg/xg/leave-stat", target: "pc:@xg/xg/leave-stat" },
-          { label: "德育量化", hash: "pc/@xg/xg/moral", target: "pc:@xg/xg/moral" },
-          { label: "德育统计", hash: "pc/@xg/xg/moral-stat", target: "pc:@xg/xg/moral-stat" },
-          { label: "奖惩处分", hash: "pc/@xg/xg/reward", target: "pc:@xg/xg/reward" },
-          { label: "学生专题分析", hash: "pc/@xg/stat/xg", target: "pc:@xg/stat/xg" },
-          { label: "预警中心", hash: "pc/@xg/wb/alerts", target: "pc:@xg/wb/alerts" }
-        ]
-      },
-      {
-        name: "招就科专项演示",
-        scope: "顶岗实习全流程 · 就业跟踪与质量报告 · 新生报名与录取",
-        frontHash: "mp/enroll",
-        frontGo: "mp:enroll",
-        frontDesc: "覆盖新生免登录报名、学生实习过程、企业导师带教与家长三方签字全移动场景。",
-        frontItems: [
-          { label: "新生 · 免登录报名", hash: "mp/enroll", target: "mp:enroll" },
-          { label: "学生 · 实习与打卡", hash: "mp/student/s-intern", target: "mp:student/s-intern" },
-          { label: "学生 · 岗位双选", hash: "mp/student/s-jobs", target: "mp:student/s-jobs" },
-          { label: "学生 · 实习周记", hash: "mp/student/s-diary", target: "mp:student/s-diary" },
-          { label: "学生 · 实习测评", hash: "mp/student/s-intern-exam", target: "mp:student/s-intern-exam" },
-          { label: "学生 · 校企通讯", hash: "mp/student/s-intern-im", target: "mp:student/s-intern-im" },
-          { label: "企业导师 · 在岗考勤", hash: "mp/mentor/m-attend", target: "mp:mentor/m-attend" },
-          { label: "企业导师 · 周记评阅", hash: "mp/mentor/m-diary", target: "mp:mentor/m-diary" },
-          { label: "企业导师 · 考评打分", hash: "mp/mentor/m-assess", target: "mp:mentor/m-assess" },
-          { label: "企业导师 · 三方协议", hash: "mp/mentor/m-agree", target: "mp:mentor/m-agree" },
-          { label: "家长 · 三方协议签字", hash: "mp/parent/p-agree", target: "mp:parent/p-agree" }
-        ],
-        backHash: "pc/@zjc/intern/post",
-        backGo: "pc:@zjc/intern/post",
-        backDesc: "点击自动切换为「招生就业科」专属后台视角，左侧菜单仅保留实习就业与招生模块。",
-        backItems: [
-          { label: "实习批次", hash: "pc/@zjc/intern/batch", target: "pc:@zjc/intern/batch" },
-          { label: "合作企业", hash: "pc/@zjc/intern/company", target: "pc:@zjc/intern/company" },
-          { label: "岗位与简历录用", hash: "pc/@zjc/intern/post", target: "pc:@zjc/intern/post" },
-          { label: "三方协议与在岗", hash: "pc/@zjc/intern/agreement", target: "pc:@zjc/intern/agreement" },
-          { label: "过程与考勤管理", hash: "pc/@zjc/intern/process", target: "pc:@zjc/intern/process" },
-          { label: "校企通讯与通知", hash: "pc/@zjc/intern/comm", target: "pc:@zjc/intern/comm" },
-          { label: "实习在线测评", hash: "pc/@zjc/intern/exam", target: "pc:@zjc/intern/exam" },
-          { label: "实习考评", hash: "pc/@zjc/intern/eval", target: "pc:@zjc/intern/eval" },
-          { label: "就业跟踪", hash: "pc/@zjc/intern/destination", target: "pc:@zjc/intern/destination" },
-          { label: "毕业生质量报告", hash: "pc/@zjc/intern/report", target: "pc:@zjc/intern/report" },
-          { label: "招生计划", hash: "pc/@zjc/enroll/plan", target: "pc:@zjc/enroll/plan" },
-          { label: "报名登记与审核", hash: "pc/@zjc/enroll/apply", target: "pc:@zjc/enroll/apply" },
-          { label: "生源学校库", hash: "pc/@zjc/enroll/schools", target: "pc:@zjc/enroll/schools" },
-          { label: "录取通知与报到", hash: "pc/@zjc/enroll/admit", target: "pc:@zjc/enroll/admit" }
-        ]
-      }
-    ];
-
-    const deptCards = `<div class="dc-dept-grid">${deptSplits.map(d => {
-      const fUrl = entryUrl(d.frontHash);
-      const bUrl = entryUrl(d.backHash);
-      return `<div class="dc-dept-card">
-        <div class="dc-dept-hd">
-          <div>
-            <h3>${esc(d.name)}</h3>
-            <span>${esc(d.scope)}</span>
-          </div>
-          ${tag("前端 + 后端拆分", "brand")}
-        </div>
-        <div class="dc-dept-block">
-          <div class="dc-dept-subhd">
-            <b>${icon("smartphone-line")}前端演示（微信小程序）</b>
-            <div class="dc-url-ops">
-              <button class="dc-mini-btn primary" data-go="${esc(d.frontGo)}">${icon("arrow-right-up-line")}进入前端</button>
-              <a class="dc-mini-btn" href="${esc(fUrl)}" target="_blank" rel="noopener">${icon("external-link-line")}新窗</a>
-              <button class="dc-mini-btn" data-copy-url="${esc(d.frontHash)}" data-copy-label="${esc(d.name)}前端">${icon("file-copy-2-line")}复制</button>
-            </div>
-          </div>
-          <p class="dc-dept-desc">${esc(d.frontDesc)}</p>
-          <div class="dc-sub-links dc-dept-links">
-            ${d.frontItems.map(it => `<a class="dc-sub-a" href="${esc(entryUrl(it.hash))}" data-go="${esc(it.target)}" title="${esc(entryUrl(it.hash))}">${esc(it.label)}</a>`).join("")}
-          </div>
-        </div>
-        <div class="dc-dept-block">
-          <div class="dc-dept-subhd">
-            <b>${icon("computer-line")}后端演示（PC 管理端 · 专属科室视角）</b>
-            <div class="dc-url-ops">
-              <button class="dc-mini-btn primary" data-go="${esc(d.backGo)}">${icon("arrow-right-up-line")}进入后端</button>
-              <a class="dc-mini-btn" href="${esc(bUrl)}" target="_blank" rel="noopener">${icon("external-link-line")}新窗</a>
-              <button class="dc-mini-btn" data-copy-url="${esc(d.backHash)}" data-copy-label="${esc(d.name)}后端">${icon("file-copy-2-line")}复制</button>
-            </div>
-          </div>
-          <p class="dc-dept-desc">${esc(d.backDesc)}</p>
-          <div class="dc-sub-links dc-dept-links">
-            ${d.backItems.map(it => `<a class="dc-sub-a" href="${esc(entryUrl(it.hash))}" data-go="${esc(it.target)}" title="${esc(entryUrl(it.hash))}">${esc(it.label)}</a>`).join("")}
-          </div>
-        </div>
-      </div>`;
-    }).join("")}</div>`;
-
     return sec("01", "各端独立访问入口", entryCards, "统一 PC 管理端、微信小程序、智慧门户网站与领导驾驶舱均提供独立访问地址，支持直接跳转、新窗口打开或复制链接。")
-      + sec("02", "科室专项演示（学生科 / 招就科 · 前端 + 后端）", deptCards, "将学生科与招就科拆分为独立的「前端小程序」与「后端 PC 专属视角」演示入口，点击任意功能模块即可直达对应界面。")
-      + sec("03", "业务系统与功能模块明细", summary + toolbar + `<div data-feat-list>${renderFeatureListHtml("all", "")}</div>`, "汇总各终端下属业务系统及功能模块清单，支持按终端筛选与关键词检索，并可点击右侧入口进入对应页面。");
+      + sec("02", "业务系统与功能模块明细", summary + toolbar + `<div data-feat-list>${renderFeatureListHtml("all", "")}</div>`, "汇总各终端下属业务系统及功能模块清单，支持按终端筛选与关键词检索，并可点击右侧入口进入对应页面。");
   }
 
   function bindFeatures(el) {

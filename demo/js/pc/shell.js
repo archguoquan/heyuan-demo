@@ -135,7 +135,12 @@
     ])
   ];
   const PERSONAS = ALL_PERSONAS;
-  const _qPersona = new URLSearchParams(location.search).get("persona");
+  const DEPT_MODE = window.__DEPT_MODE__ || "";
+  const DEPT_HIDE_PATHS = {
+    xg: ["stat/hub", "stat/intern", "stat/svc"],
+    zjc: ["stat/hub", "stat/xg", "stat/svc", "stu/change", "stu/parent"]
+  };
+  const _qPersona = DEPT_MODE || new URLSearchParams(location.search).get("persona");
   let curPersona = PERSONAS.find(x => x.key === _qPersona) || PERSONAS[0];
   let showAllMenus = false;
 
@@ -327,10 +332,10 @@
       <div class="pc">
         <header class="oa-bar">
           <button class="icon-btn oa-menu-btn" data-m-side title="展开菜单">${icon("menu-unfold-line")}</button>
-          <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} OA</b><small>协同办公平台</small></div></div>
-          <nav class="oa-nav">${[["首页", "wb/home"], ["公文", "oa/doc"], ["流程中心", "oa/flow"], ["会议", "oa/meeting"], ["知识库", "oa/kb"], ["智慧校园", ""]].map(([lbl, p]) => `<button data-oa="${lbl}" data-oa-path="${p}" class="${lbl === "智慧校园" ? "on" : ""}">${lbl}</button>`).join("")}</nav>
+          <div class="oa-brand">${emblem(28)}<div><b>${esc(DATA.SCHOOL.shortName)} ${DEPT_MODE === "xg" ? "学生科" : DEPT_MODE === "zjc" ? "招就科" : "OA"}</b><small>${DEPT_MODE ? "科室专属管理后台" : "协同办公平台"}</small></div></div>
+          ${DEPT_MODE ? "" : `<nav class="oa-nav">${[["首页", "wb/home"], ["公文", "oa/doc"], ["流程中心", "oa/flow"], ["会议", "oa/meeting"], ["知识库", "oa/kb"], ["智慧校园", ""]].map(([lbl, p]) => `<button data-oa="${lbl}" data-oa-path="${p}" class="${lbl === "智慧校园" ? "on" : ""}">${lbl}</button>`).join("")}</nav>`}
           <div class="oa-right">
-            <div class="oa-persona" title="切换科室 / 专业系部管理视角">${icon("shield-user-line")}<select data-persona>${PERSONAS.map(p => `<option value="${p.key}" ${p.key === curPersona.key ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></div>
+            ${DEPT_MODE ? "" : `<div class="oa-persona" title="切换科室 / 专业系部管理视角">${icon("shield-user-line")}<select data-persona>${PERSONAS.map(p => `<option value="${p.key}" ${p.key === curPersona.key ? "selected" : ""}>${esc(p.label)}</option>`).join("")}</select></div>`}
             <span class="input-search oa-search">${icon("search-line")}<input class="input" placeholder="搜索学生 / 功能"></span>
             <button class="icon-btn oa-ico" data-bell title="消息">${icon("notification-3-line")}<span class="badge">5</span></button>
             <div class="oa-user" data-oa-user><span class="avatar">${esc(curPersona.user[0])}</span><div><b>${esc(curPersona.user)}</b><small>${esc(curPersona.role)}</small></div></div>
@@ -509,8 +514,11 @@
     const prevScroll = sideEl.querySelector(".side-scroll") ? sideEl.querySelector(".side-scroll").scrollTop : 0;
     const actTop = activeTopKey();
     sideEl.className = "pc-side" + (st.collapsed ? " collapsed" : "");
-    const visibleMenus = (!curPersona.menus || showAllMenus) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
-    const hiddenPaths = (!showAllMenus && curPersona.hidePaths) ? new Set(curPersona.hidePaths) : null;
+    const visibleMenus = (!curPersona.menus || (showAllMenus && !DEPT_MODE)) ? MENU : MENU.filter(m => curPersona.menus.includes(m.key));
+    const hiddenSet = new Set();
+    if (!showAllMenus && curPersona.hidePaths) curPersona.hidePaths.forEach(p => hiddenSet.add(p));
+    if (DEPT_MODE && DEPT_HIDE_PATHS[DEPT_MODE]) DEPT_HIDE_PATHS[DEPT_MODE].forEach(p => hiddenSet.add(p));
+    const hiddenPaths = hiddenSet.size ? hiddenSet : null;
     let lastDom = "";
     const bodyHtml = visibleMenus.map(m => {
       const children = (m.children || []).map(c => {
@@ -530,7 +538,7 @@
           ? `<div class="m2-group"><div class="m2-title">${esc(c.title)}</div>${c.children.map(cc => item(cc, 3)).join("")}</div>`
           : item(c, 2)).join("")}</div></div></div>`;
     }).join("");
-    const toggleAll = curPersona.menus ? `<button class="side-all-btn" data-toggle-all>${icon(showAllMenus ? "filter-3-line" : "apps-2-line")}${showAllMenus ? "仅看本岗菜单" : "展开全部模块"}</button>` : "";
+    const toggleAll = (curPersona.menus && !DEPT_MODE) ? `<button class="side-all-btn" data-toggle-all>${icon(showAllMenus ? "filter-3-line" : "apps-2-line")}${showAllMenus ? "仅看本岗菜单" : "展开全部模块"}</button>` : "";
     sideEl.innerHTML = `<div class="side-scroll">${bodyHtml}${toggleAll}</div>
     <button class="side-collapse" data-collapse>${icon(st.collapsed ? "menu-unfold-line" : "menu-fold-line")}<span class="m-t">${st.collapsed ? "展开菜单" : "收起菜单"}</span></button>`;
     const scrollBox = sideEl.querySelector(".side-scroll");

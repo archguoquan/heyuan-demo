@@ -56,8 +56,9 @@ function buildOne({ entry, outFiles, includeAudio, extraHeadScript = "" }) {
     if (extraHeadScript) parts.push(`<script>\n${extraHeadScript}\n</script>`);
     parts.push(`<script>\n/* offline assets (${Object.keys(assetMap).length} files, deduplicated) */\n${assetShim}\n</script>`);
     for (const m of block.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g)) {
-      const code = m[1] ? fs.readFileSync(path.join(root, m[1]), "utf8") : m[2];
-      parts.push(`<script>\n/* ${m[1] || "inline"} */\n${code.replace(/<\/script/gi, "<\\/script")}\n</script>`);
+      const srcPath = m[1] ? m[1].split("?")[0] : "";
+      const code = srcPath ? fs.readFileSync(path.join(root, srcPath), "utf8") : m[2];
+      parts.push(`<script>\n/* ${srcPath || "inline"} */\n${code.replace(/<\/script/gi, "<\\/script")}\n</script>`);
     }
     return parts.join("\n");
   });
@@ -76,4 +77,16 @@ buildOne({
   outFiles: ["heyuan-demo-standard.html"],
   includeAudio: true,
   extraHeadScript: 'window.__DEFAULT_EDITION__ = "standard"; window.__STANDARD_ONLY_BUNDLE__ = true;'
+});
+buildOne({
+  entry: "dept-xg.html",
+  outFiles: ["heyuan-demo-xg.html"],
+  includeAudio: false,
+  extraHeadScript: 'window.__DEFAULT_EDITION__ = "standard"; window.__DEPT_MODE__ = "xg";'
+});
+buildOne({
+  entry: "dept-zjc.html",
+  outFiles: ["heyuan-demo-zjc.html"],
+  includeAudio: false,
+  extraHeadScript: 'window.__DEFAULT_EDITION__ = "standard"; window.__DEPT_MODE__ = "zjc";'
 });

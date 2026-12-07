@@ -3503,6 +3503,18 @@
         <div class="mp-flow-steps">${lsteps}</div><div class="mp-flow-st">${tag(leaveState(l)[0], leaveState(l)[1])}<span class="muted">${esc(l.type)} · ${esc(short(l.start))}</span></div>
         ${passed && l.gate !== "back" ? `<div class="mp-gate"><span class="muted">门禁模拟</span><button class="btn sm" data-gate="out" ${l.gate === "out" ? "disabled" : ""}>闸机出校</button><button class="btn sm" data-gate="back" ${l.gate !== "out" ? "disabled" : ""}>返校刷闸</button></div>` : ""}</div>` : ""}`;
     renderPerm();
+    if (window.DEPT_MP_HOOK) {
+      window.DEPT_MP_HOOK({
+        mode: window.__DEPT_MODE__,
+        role: S.role,
+        loginRole: S.loginRole,
+        page: cur().name,
+        sideL, sideR, ROLES,
+        leave: l, lsteps, leaveStateHtml: l ? tag(leaveState(l)[0], leaveState(l)[1]) : "",
+        leaveMeta: l ? `${esc(l.type)} · ${esc(short(l.start))}` : "",
+        passed
+      });
+    }
   }
   function perms() {
     const r = S.role || S.loginRole;
@@ -3523,6 +3535,7 @@
   function renderPerm() {
     const pm = perms(), r = ROLES[S.role || S.loginRole];
     const el = sideR.querySelector(".mp-perm");
+    if (!el) return;
     el.innerHTML = `<div class="mp-panel-hd"><h3>当前角色权限</h3><button class="btn text sm" data-pc="sys/role">在 PC 端配置</button></div>
       <div class="mp-perm-who">${icon(r.icon)}<b>${r.label}端</b><span class="muted">${esc(r.who)}</span></div>
       <div class="mp-perm-row"><span>数据范围</span><b>${esc(pm.scope)}</b></div>
@@ -3665,5 +3678,16 @@
         render(); renderSide();
       }
     } });
-  window.MP = { login, go, state: S, logout };
+  function openPage(roleKey, pageKey) {
+    if (roleKey === "enroll") { S.stack = [{ name: "login", params: {} }, { name: "enroll", params: {} }]; render(); renderSide(); return; }
+    if (ROLES[roleKey]) {
+      if (S.role !== roleKey) login(roleKey);
+      else S.stack = [{ name: ROLES[roleKey].home, params: {} }];
+      if (pageKey && PAGES[pageKey] && pageKey !== ROLES[roleKey].home) {
+        S.stack.push({ name: pageKey, params: {} });
+      }
+      render(); renderSide();
+    }
+  }
+  window.MP = { login, go, state: S, logout, openPage };
 })();
