@@ -191,7 +191,7 @@
       ["<b>招生项目与报名</b>", "易行 · 新生报名", `${L.enrollYears} 个年度`, `历年招生项目映射到当前 ${S.majors} 个专业 × 培养层次；报名记录中的身份证号、手机号 SM4 加密存储；生源初中库 ${S.feederSchools} 所去重`, "新生报名 · 报名登记与审核", st("脚本就绪", "ok")],
       ["<b>招生黑名单</b>", "易行 · 新生报名", `${fmt(L.blacklist)} 条`, "身份证号校验位校验、重复记录合并、加密存储；仅招生管理员可查询", "新生报名 · 报名登记与审核", st("脚本就绪", "ok")],
       ["<b>账号主数据</b>", "易行 · 账号体系", `${fmt(L.accounts)} / ${fmt(L.staffAccounts)}`, `与学籍系统在校生 ${fmt(S.students)} 人、OA 教职工 ${S.teachers} 人逐条对账；毕业、离职、测试账号归档不迁移；原平台三套部门树合并为 OA 组织架构`, "系统管理 · 用户管理", st("待校方确认", "warn")],
-      ["<b>耗材台账</b>", "易行 · 耗材仓库", `${fmt(L.skus)} SKU / ${fmt(L.stockOrders)} 张出入库单`, `${S.warehouses} 个库房的 SKU 与库存余额先以只读台账导入；进销存流程是否迁移在二期确定`, "实训管理 · 耗材仓库（扩展）", st("待确认", "")],
+      ["<b>耗材台账</b>", "易行 · 耗材仓库", `${fmt(L.skus)} SKU / ${fmt(L.stockOrders)} 张出入库单`, `${S.warehouses} 个库房的 SKU 与库存余额以只读历史台账归档导入，便于校方备查`, isStd() ? "历史只读归档" : "实训管理 · 耗材仓库（扩展）", st("待确认", "")],
       ["<b>一卡通流水副本</b>", "易行 · 汇聚副本", `约 ${(L.cardFlows / 10000).toFixed(0)} 万条`, "源头数据在智威一卡通系统，副本不迁移；改为直连智威只读视图按需查询", "—", st("无需迁移", "brand")]
     ];
     const timeline = UI.steps([
@@ -268,17 +268,20 @@
     ["门户可视化建站 + VR + AI + 3D/监控/播音大屏", "门户多皮肤拖拽装修、三审三校、专题建站、VR 看校、AI 招生客服、3D 航拍、6 路实景监控与带真人播音配乐宣传片剧场（超出原需求 7 项）", "超纲拓展", ["cockpit", "pc:cms/media", "pc:cms/layout"]]
   ];
   function scopeBody() {
-    const isStd = window.App && App.isStandard && App.isStandard();
-    const curBadge = isStd
-      ? note("当前为 <b>标准版（不超纲版本）</b>：仅展示严格对照《建设函附件》7 项原始需求的页面与功能，所有超纲拓展项均已剔除。")
-      : note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/技能竞赛等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
+    const std = isStd();
+    if (std) {
+      return sec("01", "《建设函附件》7 项建设内容清单",
+        table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
+          STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
+    }
+    const curBadge = note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/技能竞赛等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
     const entPolicy = note("<b>企业端优化与预算边界记录：</b>合作企业不可能长期派专人替学校维护数据，因此<b>取消独立企业 Web 端</b>，将企业资质、岗位、简历录用、三方协议盖章与责任险登记全部整合进统一 PC 管理端「实习就业」，由招就科/系部日常代维护；后续若个别企业确有专人配合维护，仅需在统一后台按单企业数据范围配权限，且明确<b>记录为不在本期预算范围内</b>。", "warn");
     const t1 = sec("01", "《建设函附件》7 项需求标准范围（预算内 · 不超纲版全覆盖）",
       table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
         STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
     const t2 = sec("02", "超纲拓展与预算外选配清单（另行评估）",
       table([{ t: "项目", w: 190 }, "范围说明与预算边界", { t: "标识", w: 100 }, { t: "Demo 位置", w: 280 }],
-        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), isStd ? `<span class="muted">不在本期需求 7 项预算范围内</span>` : `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
+        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
     return curBadge + entPolicy + t1 + t2;
   }
 
@@ -743,9 +746,9 @@
 
     const summary = `<div class="dc-sum">
       <div><span>覆盖终端</span><b class="num">4 端</b><em>PC 管理端 / 微信小程序 / 门户 / 驾驶舱</em></div>
-      <div><span>业务系统</span><b class="num">${sysTotal} 个</b><em>${std ? "严格对照《建设函附件》7 项" : "含标准 7 项与拓展规划"}</em></div>
+      <div><span>业务系统</span><b class="num">${sysTotal} 个</b><em>${std ? "对照《建设函附件》7 项建设内容" : "含标准 7 项与拓展规划"}</em></div>
       <div><span>功能模块</span><b class="num">${modTotal} 项</b><em>均含简介与独立直达入口</em></div>
-      <div><span>当前版本口径</span><b>${std ? "标准版（不超纲）" : "拓展完整版"}</b><em>支持按端分别发送独立网址</em></div>
+      <div><span>${std ? "访问方式" : "当前版本口径"}</span><b>${std ? "按端独立直达" : "拓展完整版"}</b><em>支持按端分别发送独立网址</em></div>
     </div>`;
 
     const toolbar = `<div class="dc-flt-bar">
@@ -806,11 +809,17 @@
   // ---------- 注册 ----------
   const BUILD = {
     arch: { title: "总体架构", lead: `${esc(S.name)}智慧校园采用“一底座、三端、一舱”的分层架构，围绕《建设函附件》7 项建设内容，深度对接 OA 与智威一卡通，优化接管原报修、新生报名与门户网站，并建设学生综合管理、实习信息化与学校财务全流程系统。`, body: archBody, after(el) { renderInfo(el, "cockpit"); on(el, "click", "[data-node]", (e, n) => renderInfo(el, n.dataset.node)); } },
-    scope: { title: "建设范围", lead: "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单逐项对应落地位置，并清晰标注预算外选配与拓展规划边界。", body: scopeBody },
+    scope: {
+      title: "建设范围",
+      lead: () => isStd()
+        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单，逐项对应系统建设内容与访问位置。"
+        : "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单逐项对应落地位置，并清晰标注预算外选配与拓展规划边界。",
+      body: scopeBody
+    },
     features: {
       title: "功能清单",
       lead: () => isStd()
-        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项建设内容，按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出标准版全部功能明细与简要说明，并提供各端独立访问入口网址，方便校方及各科室分别查看。"
+        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项建设内容，按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出全部功能明细与简要说明，并提供各端独立访问入口网址，方便校方及各科室分别查看。"
         : "按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出智慧校园全平台功能明细与简要说明，并提供各端独立访问入口网址，方便分别查看。",
       body: featuresBody,
       after: bindFeatures

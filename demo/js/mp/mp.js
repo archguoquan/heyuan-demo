@@ -979,7 +979,7 @@
   const isStd = () => !!(window.App && App.isStandard && App.isStandard());
   const goUnifiedEnt = (path = "intern/post") => {
     if (window.PC) { App.go("pc"); PC.go(path); }
-    UI.toast("企业资料已整合至统一 PC 后台维护（企业协同账号属预算外选配权限）", "info");
+    UI.toast(isStd() ? "企业资料统一在 PC 管理端「实习就业」维护" : "企业资料已整合至统一 PC 后台维护（企业协同账号属预算外选配权限）", "info");
   };
   page("s-home", {
     title: "", brand: true, tab: true, fab: !(window.App && App.isStandard && App.isStandard()), deps: /^(leave|repair|moral|job|app|agreement|cms):/,
@@ -3116,7 +3116,7 @@
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">${avatar(MEN.name, "lg")}<div class="grow"><b>${esc(MEN.name)}</b><span>${esc(MEN.company)}</span><div class="mp-posts">${tag("企业导师", "brand")}${tag("合作等级 " + COMPANY.rating, "")}</div></div></div>
         ${ticker()}
-        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
+        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>${isStd() ? "岗位、简历与协议统一由招就科在 PC 后台维护" : "岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）"}</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
         <div class="mp-card mp-overview"><div class="mp-sec-hd"><h4>带教概况</h4><span class="mp-sec-ex">本企业在岗实习生 ${COMPANY.interns} 人</span></div>
           ${stats([[M_INTERNS.length, "我带教"], [`${onTime}/${M_INTERNS.length}`, "今日到岗"], [diaryTodo().length, "待评周记", diaryTodo().length ? "accent" : ""]])}</div>
         ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["校企通讯", "chat-3-line", "s-intern-im"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
@@ -3266,7 +3266,7 @@
       const waitEnt = list.filter(a => a.status === "待企业盖章");
       return `<div class="mp-card">${stats([[list.length, "协议总数"], [list.filter(a => a.status === "已生效").length, "已生效"], [waitEnt.length, "待企业盖章", waitEnt.length ? "accent" : ""]])}</div>
         ${list.length ? cells(list.map(a => ({ icon: "contract-line", t: `${esc(a.name)} · ${esc(a.jobTitle)}`, s: `${esc(a.cls)} · <span class="num">${esc(a.start)} 至 ${esc(a.end)}</span>`, r: tag(a.status, agreeTone(a.status)), act: a.status === "待企业盖章" ? "sign" : "view", v: a.id }))) : empty("暂无三方协议")}
-        <div class="mp-note">${icon("information-line")}批量协议盖章与责任险登记统一在<button class="mp-inline-link" data-act="goEnt">PC 后台 · 三方协议</button>维护（企业开权属预算外选配）。</div>`;
+        <div class="mp-note">${icon("information-line")}批量协议盖章与责任险登记统一在<button class="mp-inline-link" data-act="goEnt">PC 后台 · 三方协议</button>维护${isStd() ? "。" : "（企业开权属预算外选配）。"}</div>`;
     },
     acts: {
       goEnt() { goUnifiedEnt("intern/agreement"); },
@@ -3489,7 +3489,7 @@
     const STD = isStd();
     const midPanel = active === "mentor"
       ? `<div class="mp-panel mp-side-ent"><div class="mp-panel-hd"><h3>校企分工</h3><span class="muted">统一后台 + 小程序</span></div>
-          <p class="mp-side-tip">日常岗位、简历与协议由招就科在统一 PC 后台代维护（企业协同账号按需开权，不在本期预算内）；小程序供企业导师进行考勤、周记与考评。</p>
+          <p class="mp-side-tip">${STD ? "日常岗位、简历与协议由招就科在统一 PC 后台维护；小程序供企业导师进行考勤、周记与考评。" : "日常岗位、简历与协议由招就科在统一 PC 后台代维护（企业协同账号按需开权，不在本期预算内）；小程序供企业导师进行考勤、周记与考评。"}</p>
           <button class="btn primary sm block mt8" data-ent>${icon("computer-line")}前往统一 PC 后台</button></div>`
       : `<div class="mp-panel ${S.role === "teacher" ? "" : "dim"}"><div class="mp-panel-hd"><h3>教师岗位叠加</h3><span class="muted">${S.role === "teacher" ? "实时生效" : "切到教师端后可用"}</span></div>
           ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ["log", "后勤管理", "报修派单"]].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;

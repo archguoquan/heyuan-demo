@@ -76,7 +76,7 @@
         <span class="group-label">产品演示</span>
         <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
         <div class="spacer"></div>
-        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : `<span class="tag ${edition === "standard" ? "ok" : "accent"}" style="flex:none;">${edition === "standard" ? "标准版" : "拓展完整版"}</span>`}
+        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : (edition === "full" ? `<span class="tag accent" style="flex:none;">拓展完整版</span>` : "")}
         ${internal ? `<span class="tag accent">内部版</span>` : ""}
         <div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>

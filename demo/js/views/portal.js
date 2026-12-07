@@ -806,14 +806,18 @@
           <a class="pt-more" data-sso>进入智慧校园工作台${icon("arrow-right-s-line")}</a>
         </div>
         <div class="pt-ch-grid">
-          ${channels.map(c => `<button class="pt-ch-card" data-ch-target="${esc(c.target)}" data-ch-name="${esc(c.name)}">
+          ${channels.map(c => {
+            const isStdCh = !!(window.App && App.isStandard && App.isStandard());
+            const chDesc = (isStdCh && c.id === "CH06") ? "合作企业、岗位与三方协议统一后台管理" : c.desc;
+            return `<button class="pt-ch-card" data-ch-target="${esc(c.target)}" data-ch-name="${esc(c.name)}">
             <span class="pt-ch-ic">${icon(c.icon || "links-line")}</span>
             <div class="grow" style="min-width:0;">
               <b><span class="ellipsis">${esc(c.name)}</span>${c.sso ? `<span class="pt-ch-sso">SSO</span>` : ""}</b>
-              <p class="ellipsis">${esc(c.desc)}</p>
+              <p class="ellipsis">${esc(chDesc)}</p>
             </div>
             ${icon("arrow-right-s-line")}
-          </button>`).join("")}
+          </button>`;
+          }).join("")}
         </div>
         <div class="pt-sec-hd" data-sec="guide">
           <h2>办事指南 <span class="pt-sec-sub">${offices.length} 大职能科室线上线下办事窗口清单</span></h2>
@@ -990,7 +994,8 @@
       return;
     }
     if (target === "ent") {
-      UI.toast("企业数据已整合进统一 PC 管理端「实习就业」维护（企业协同账号属预算外选配）", "info");
+      const isStdEnt = !!(window.App && App.isStandard && App.isStandard());
+      UI.toast(isStdEnt ? "企业数据统一在 PC 管理端「实习就业」维护" : "企业数据已整合进统一 PC 管理端「实习就业」维护（企业协同账号属预算外选配）", "info");
       PC.go("intern/company");
       return;
     }

@@ -1069,7 +1069,14 @@
           { label: "待两级审核", value: L.filter(isPending).length, unit: "个", icon: "survey-line", tone: L.some(isPending) ? "warn" : "", foot: `初审 ${waitDept} · 终审 ${waitOff}${waitOld ? ` · 存量 ${waitOld}` : ""}` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "岗位与简历录用", desc: "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审", actions: `<button class="btn" data-imp-single>${icon("file-excel-2-line")}单企业导入实习生</button><button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}
+      const isStdPost = !!(window.App && App.isStandard && App.isStandard());
+      el.innerHTML = `${PC.header({
+        title: "岗位与简历录用",
+        desc: isStdPost
+          ? "由招就科与专业部在统一后台维护企业岗位与简历录用，实行系部初审与招就科终审"
+          : "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审",
+        actions: `<button class="btn" data-imp-single>${icon("file-excel-2-line")}单企业导入实习生</button>${isStdPost ? "" : `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button>`}<button class="btn primary" data-new>${icon("add-line")}发布岗位</button>`
+      })}
         ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tabs></div>`;
@@ -1407,7 +1414,8 @@
           { label: "退岗重派待处理", value: waitReassign, unit: "单", icon: "swap-line", tone: waitReassign ? "danger" : "", foot: `累计申请 ${reqList().length} 单` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "支持单企业或混合企业 Excel 批量导入学生实习安排，自动生成三方协议与在岗台账；完整覆盖学生确认 → 家长签字 → 企业盖章/责任险 → 招就科备案生效", actions: `<button class="btn" data-imp-single>${icon("building-line")}单企业批量导入</button><button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业批量导入</button><button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
+      const isStdAgr = !!(window.App && App.isStandard && App.isStandard());
+      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "支持单企业或混合企业 Excel 批量导入学生实习安排，自动生成三方协议与在岗台账；完整覆盖学生确认 → 家长签字 → 企业盖章/责任险 → 招就科备案生效", actions: `<button class="btn" data-imp-single>${icon("building-line")}单企业批量导入</button><button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业批量导入</button>${isStdAgr ? "" : `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限</button>`}<button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
         ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tbl></div>

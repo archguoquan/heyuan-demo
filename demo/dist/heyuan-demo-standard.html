@@ -8133,7 +8133,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
         <span class="group-label">产品演示</span>
         <nav class="views">${product.map(v => `<button class="vbtn" data-v="${v.key}">${icon(v.icon)}${esc(v.label)}</button>`).join("")}</nav>
         <div class="spacer"></div>
-        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : `<span class="tag ${edition === "standard" ? "ok" : "accent"}" style="flex:none;">${edition === "standard" ? "标准版" : "拓展完整版"}</span>`}
+        ${internal ? `<div class="edition-sw" title="内部演示快捷切版"><button data-ed="standard" class="${edition === "standard" ? "on" : ""}">标准版</button><button data-ed="full" class="${edition === "full" ? "on" : ""}">完整版</button></div>` : (edition === "full" ? `<span class="tag accent" style="flex:none;">拓展完整版</span>` : "")}
         ${internal ? `<span class="tag accent">内部版</span>` : ""}
         <div class="dropdown docs-dd">
           <button class="vbtn">${icon("slideshow-line")}方案说明 ${icon("arrow-down-s-line")}</button>
@@ -9143,7 +9143,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   const isStd = () => !!(window.App && App.isStandard && App.isStandard());
   const goUnifiedEnt = (path = "intern/post") => {
     if (window.PC) { App.go("pc"); PC.go(path); }
-    UI.toast("企业资料已整合至统一 PC 后台维护（企业协同账号属预算外选配权限）", "info");
+    UI.toast(isStd() ? "企业资料统一在 PC 管理端「实习就业」维护" : "企业资料已整合至统一 PC 后台维护（企业协同账号属预算外选配权限）", "info");
   };
   page("s-home", {
     title: "", brand: true, tab: true, fab: !(window.App && App.isStandard && App.isStandard()), deps: /^(leave|repair|moral|job|app|agreement|cms):/,
@@ -11280,7 +11280,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       return `<div class="mp-hero"></div>
         <div class="mp-idcard">${avatar(MEN.name, "lg")}<div class="grow"><b>${esc(MEN.name)}</b><span>${esc(MEN.company)}</span><div class="mp-posts">${tag("企业导师", "brand")}${tag("合作等级 " + COMPANY.rating, "")}</div></div></div>
         ${ticker()}
-        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
+        <button class="mp-ent-jump" data-act="goEnt"><span class="mp-ent-ic">${icon("computer-line")}</span><span class="grow"><b>统一 PC 后台 · 实习就业</b><small>${isStd() ? "岗位、简历与协议统一由招就科在 PC 后台维护" : "岗位、简历与协议日常由招就科在统一后台代维护（企业开权属预算外选配）"}</small></span>${icon("arrow-right-up-line", "mp-ent-arr")}</button>
         <div class="mp-card mp-overview"><div class="mp-sec-hd"><h4>带教概况</h4><span class="mp-sec-ex">本企业在岗实习生 ${COMPANY.interns} 人</span></div>
           ${stats([[M_INTERNS.length, "我带教"], [`${onTime}/${M_INTERNS.length}`, "今日到岗"], [diaryTodo().length, "待评周记", diaryTodo().length ? "accent" : ""]])}</div>
         ${sec("带教管理", grid([["在岗名单", "team-line", "m-list"], ["考勤", "calendar-check-line", "m-attend"], ["周记评阅", "draft-line", "m-diary", diaryTodo().length || ""], ["考评打分", "star-line", "m-assess"], ["校企通讯", "chat-3-line", "s-intern-im"], ["岗位发布", "megaphone-line", "m-post"], ["三方协议", "contract-line", "m-agree", sign || ""], ["异常上报", "alarm-warning-line", "m-report"]]), "", "card")}
@@ -11430,7 +11430,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       const waitEnt = list.filter(a => a.status === "待企业盖章");
       return `<div class="mp-card">${stats([[list.length, "协议总数"], [list.filter(a => a.status === "已生效").length, "已生效"], [waitEnt.length, "待企业盖章", waitEnt.length ? "accent" : ""]])}</div>
         ${list.length ? cells(list.map(a => ({ icon: "contract-line", t: `${esc(a.name)} · ${esc(a.jobTitle)}`, s: `${esc(a.cls)} · <span class="num">${esc(a.start)} 至 ${esc(a.end)}</span>`, r: tag(a.status, agreeTone(a.status)), act: a.status === "待企业盖章" ? "sign" : "view", v: a.id }))) : empty("暂无三方协议")}
-        <div class="mp-note">${icon("information-line")}批量协议盖章与责任险登记统一在<button class="mp-inline-link" data-act="goEnt">PC 后台 · 三方协议</button>维护（企业开权属预算外选配）。</div>`;
+        <div class="mp-note">${icon("information-line")}批量协议盖章与责任险登记统一在<button class="mp-inline-link" data-act="goEnt">PC 后台 · 三方协议</button>维护${isStd() ? "。" : "（企业开权属预算外选配）。"}</div>`;
     },
     acts: {
       goEnt() { goUnifiedEnt("intern/agreement"); },
@@ -11653,7 +11653,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const STD = isStd();
     const midPanel = active === "mentor"
       ? `<div class="mp-panel mp-side-ent"><div class="mp-panel-hd"><h3>校企分工</h3><span class="muted">统一后台 + 小程序</span></div>
-          <p class="mp-side-tip">日常岗位、简历与协议由招就科在统一 PC 后台代维护（企业协同账号按需开权，不在本期预算内）；小程序供企业导师进行考勤、周记与考评。</p>
+          <p class="mp-side-tip">${STD ? "日常岗位、简历与协议由招就科在统一 PC 后台维护；小程序供企业导师进行考勤、周记与考评。" : "日常岗位、简历与协议由招就科在统一 PC 后台代维护（企业协同账号按需开权，不在本期预算内）；小程序供企业导师进行考勤、周记与考评。"}</p>
           <button class="btn primary sm block mt8" data-ent>${icon("computer-line")}前往统一 PC 后台</button></div>`
       : `<div class="mp-panel ${S.role === "teacher" ? "" : "dim"}"><div class="mp-panel-hd"><h3>教师岗位叠加</h3><span class="muted">${S.role === "teacher" ? "实时生效" : "切到教师端后可用"}</span></div>
           ${[["head", "班主任", HT.cls], ["fin", "财务审核", "收缴统计"], ["log", "后勤管理", "报修派单"]].map(([k, t, s]) => `<div class="mp-post"><span class="grow"><b>${t}</b><small>${s}</small></span><button class="switch ${S.posts[k] ? "on" : ""}" data-post="${k}" ${S.role === "teacher" ? "" : "disabled"}></button></div>`).join("")}</div>`;
@@ -11958,7 +11958,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     { key: "dept_sw", label: "商务(工商)管理系 / 专业部主任", user: "罗*芬", role: "商务管理专业部 · 主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "cms"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "lab", "intern", "cms"], scope: ["dept", "商务管理专业部", ""], home: "wb/home" },
     { key: "ht", label: "班主任 · 24数控1班", user: DATA.PERSONS.headTeacher.name, role: "24数控1班 · 班主任", menus: STD ? ["wb", "oa", "stu", "xg", "edu", "intern", "svc"] : ["wb", "oa", "stu", "xg", "dorm", "edu", "intern", "svc"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "edu/eval", "svc/rule", "svc/staff", "svc/satisfaction"], scope: ["class", "", "24数控1班"], home: "wb/home" },
     { key: "teacher", label: "普通任课教师 · 智能制造部", user: "陈*强", role: "普通任课教师 · 教学与办公", isTeacher: true, menus: STD ? ["wb", "oa", "edu", "intern", "svc", "fee"] : ["wb", "oa", "edu", "lab", "intern", "svc", "fee"], hidePaths: ["oa/builder", "edu/course", "edu/teacher", "intern/batch", "intern/company", "intern/post", "intern/agreement", "intern/process", "intern/exam", "intern/risk", "intern/eval", "intern/destination", "intern/report", "svc/rule", "svc/staff", "svc/satisfaction", "fee/items", "fee/batch", "fee/detail", "fee/recon", "fee/ledger", "lab/rooms", "lab/access", "lab/device", "lab/warehouse", "lab/stock"], scope: ["class", "", "24数控1班"], home: "edu/timetable" },
-    { key: "ent_coop", label: "企业协同账号（预算外选配 · 仅本企业）", user: "张经理", role: "精密智造 · 预算外协同", company: DATA.PERSONS.mentor.company, menus: ["intern"], scope: ["school", "", ""], home: "intern/post" }
+    ...(STD ? [] : [
+      { key: "ent_coop", label: "企业协同账号（预算外选配 · 仅本企业）", user: "张经理", role: "精密智造 · 预算外协同", company: DATA.PERSONS.mentor.company, menus: ["intern"], scope: ["school", "", ""], home: "intern/post" }
+    ])
   ];
   const PERSONAS = ALL_PERSONAS;
   let curPersona = PERSONAS[0];
@@ -21811,7 +21813,14 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { label: "待两级审核", value: L.filter(isPending).length, unit: "个", icon: "survey-line", tone: L.some(isPending) ? "warn" : "", foot: `初审 ${waitDept} · 终审 ${waitOff}${waitOld ? ` · 存量 ${waitOld}` : ""}` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "岗位与简历录用", desc: "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审", actions: `<button class="btn" data-imp-single>${icon("file-excel-2-line")}单企业导入实习生</button><button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button><button class="btn primary" data-new>${icon("add-line")}发布岗位</button>` })}
+      const isStdPost = !!(window.App && App.isStandard && App.isStandard());
+      el.innerHTML = `${PC.header({
+        title: "岗位与简历录用",
+        desc: isStdPost
+          ? "由招就科与专业部在统一后台维护企业岗位与简历录用，实行系部初审与招就科终审"
+          : "由招就科与专业部在统一后台代维护企业岗位与简历录用（后续如需企业专人协同可按权限开放 · 预算外）；实行系部初审与招就科终审",
+        actions: `<button class="btn" data-imp-single>${icon("file-excel-2-line")}单企业导入实习生</button>${isStdPost ? "" : `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限（预算外）</button>`}<button class="btn primary" data-new>${icon("add-line")}发布岗位</button>`
+      })}
         ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tabs></div>`;
@@ -22149,7 +22158,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           { label: "退岗重派待处理", value: waitReassign, unit: "单", icon: "swap-line", tone: waitReassign ? "danger" : "", foot: `累计申请 ${reqList().length} 单` }
         ], 4);
       };
-      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "支持单企业或混合企业 Excel 批量导入学生实习安排，自动生成三方协议与在岗台账；完整覆盖学生确认 → 家长签字 → 企业盖章/责任险 → 招就科备案生效", actions: `<button class="btn" data-imp-single>${icon("building-line")}单企业批量导入</button><button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业批量导入</button><button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限</button><button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
+      const isStdAgr = !!(window.App && App.isStandard && App.isStandard());
+      el.innerHTML = `${PC.header({ title: "三方协议与在岗", desc: "支持单企业或混合企业 Excel 批量导入学生实习安排，自动生成三方协议与在岗台账；完整覆盖学生确认 → 家长签字 → 企业盖章/责任险 → 招就科备案生效", actions: `<button class="btn" data-imp-single>${icon("building-line")}单企业批量导入</button><button class="btn" data-imp-mixed>${icon("file-excel-2-line")}混合企业批量导入</button>${isStdAgr ? "" : `<button class="btn" data-ent-perm>${icon("shield-user-line")}企业协同权限</button>`}<button class="btn primary" data-new>${icon("add-line")}新建协议</button>` })}
         ${entBanner()}
         <div data-kpi></div>
         <div class="card" data-tbl></div>
@@ -31782,18 +31792,22 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   // 角色数据
   const ROLES = [
     { id: "R_LEADER", name: "校领导", code: "school_leader", builtin: true, count: 6, desc: "查看全校驾驶舱、专题统计与重要审批", scope: "school", scopeVal: "", mask: false, mp: ["教师基础办公", "领导驾驶舱"] },
-    { id: "R_XG", name: "学生科管理员", code: "xg_admin", builtin: true, count: 8, desc: "负责学工德育、电子假条超期复审、宿舍、心理与安全预警", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "班主任工作台"] },
-    { id: "R_EDU", name: "教务科管理员", code: "edu_admin", builtin: true, count: 7, desc: "负责课表导入、成绩审核、教学评价、1+X 证书与竞赛", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_INTERN", name: "招就科管理员", code: "intern_admin", builtin: true, count: 6, desc: "负责顶岗实习批次、企业库、AI 风险督办、就业与招生", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_LAB", name: "实训中心管理员", code: "lab_admin", builtin: true, count: 12, desc: "负责 133 间实训室预约排期、安全准入题库、设备与耗材", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "实训管理"] },
-    { id: "R_OFFICE", name: "党政办宣传管理员", code: "office_cms", builtin: true, count: 4, desc: "负责门户官网栏目、焦点图、新闻通知三审三校发布与信息公开", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）、本系实训室与门户投稿", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
+    { id: "R_XG", name: "学生科管理员", code: "xg_admin", builtin: true, count: 8, desc: (window.App && App.isStandard && App.isStandard()) ? "负责学籍管理、电子假条超期复审、德育量化、奖惩与安全预警" : "负责学工德育、电子假条超期复审、宿舍、心理与安全预警", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "班主任工作台"] },
+    { id: "R_EDU", name: "教务科管理员", code: "edu_admin", builtin: true, count: 7, desc: (window.App && App.isStandard && App.isStandard()) ? "负责课程管理、课表编排、调停课、成绩审核、教师管理与教学评价" : "负责课表导入、成绩审核、教学评价、1+X 证书与竞赛", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_INTERN", name: "招就科管理员", code: "intern_admin", builtin: true, count: 6, desc: (window.App && App.isStandard && App.isStandard()) ? "负责顶岗实习批次、合作企业库、协议备案、实习考评、就业跟踪与新生报名" : "负责顶岗实习批次、企业库、AI 风险督办、就业与招生", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    ...((window.App && App.isStandard && App.isStandard()) ? [] : [
+      { id: "R_LAB", name: "实训中心管理员", code: "lab_admin", builtin: true, count: 12, desc: "负责 133 间实训室预约排期、安全准入题库、设备与耗材", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "实训管理"] }
+    ]),
+    { id: "R_OFFICE", name: "党政办宣传管理员", code: "office_cms", builtin: true, count: 4, desc: "负责门户官网栏目、焦点图、新闻通知发布与信息公开", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: (window.App && App.isStandard && App.isStandard()) ? "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）与门户投稿" : "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）、本系实训室与门户投稿", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
     { id: "R_HT", name: "班主任", code: "head_teacher", builtin: false, count: SCHOOL.headTeachers, desc: "管辖所带班级学籍、假条审批、德育、本班课表录入/调整、本班成绩查看、实习跟进、OA 办公与本班教室/宿舍报修", scope: "class", scopeVal: "24数控1班", mask: true, mp: ["教师基础办公", "班主任工作台"] },
-    { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请（完整版含实训室预约）", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
+    { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: (window.App && App.isStandard && App.isStandard()) ? "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请" : "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请（完整版含实训室预约）", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: (window.App && App.isStandard && App.isStandard()) ? "负责全校报修工单派单、超时督办、维修人员与满意度统计" : "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
     { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、按日统计、催缴与 T+1 对账", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] },
     { id: "R_ENROLL_EXT", name: "招生专项专员（非科室）", code: "enroll_ext", builtin: false, count: 4, desc: "面向招生办外聘临聘人员、驻县片区招生联络员及跨部借调招生人员；独立手机号/账号登录、不占 OA 行政科室编制、支持按负责县区/本人招录生源隔离与有效期自动停用", scope: "area", scopeVal: "龙川县片区", mask: true, mp: ["新生报名跟进"] },
-    { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
+    ...((window.App && App.isStandard && App.isStandard()) ? [] : [
+      { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
+    ])
   ];
 
   // 默认功能权限映射（roleId -> Set("path:act")）
@@ -36780,14 +36794,18 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
           <a class="pt-more" data-sso>进入智慧校园工作台${icon("arrow-right-s-line")}</a>
         </div>
         <div class="pt-ch-grid">
-          ${channels.map(c => `<button class="pt-ch-card" data-ch-target="${esc(c.target)}" data-ch-name="${esc(c.name)}">
+          ${channels.map(c => {
+            const isStdCh = !!(window.App && App.isStandard && App.isStandard());
+            const chDesc = (isStdCh && c.id === "CH06") ? "合作企业、岗位与三方协议统一后台管理" : c.desc;
+            return `<button class="pt-ch-card" data-ch-target="${esc(c.target)}" data-ch-name="${esc(c.name)}">
             <span class="pt-ch-ic">${icon(c.icon || "links-line")}</span>
             <div class="grow" style="min-width:0;">
               <b><span class="ellipsis">${esc(c.name)}</span>${c.sso ? `<span class="pt-ch-sso">SSO</span>` : ""}</b>
-              <p class="ellipsis">${esc(c.desc)}</p>
+              <p class="ellipsis">${esc(chDesc)}</p>
             </div>
             ${icon("arrow-right-s-line")}
-          </button>`).join("")}
+          </button>`;
+          }).join("")}
         </div>
         <div class="pt-sec-hd" data-sec="guide">
           <h2>办事指南 <span class="pt-sec-sub">${offices.length} 大职能科室线上线下办事窗口清单</span></h2>
@@ -36964,7 +36982,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       return;
     }
     if (target === "ent") {
-      UI.toast("企业数据已整合进统一 PC 管理端「实习就业」维护（企业协同账号属预算外选配）", "info");
+      const isStdEnt = !!(window.App && App.isStandard && App.isStandard());
+      UI.toast(isStdEnt ? "企业数据统一在 PC 管理端「实习就业」维护" : "企业数据已整合进统一 PC 管理端「实习就业」维护（企业协同账号属预算外选配）", "info");
       PC.go("intern/company");
       return;
     }
@@ -37421,7 +37440,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       ["<b>招生项目与报名</b>", "易行 · 新生报名", `${L.enrollYears} 个年度`, `历年招生项目映射到当前 ${S.majors} 个专业 × 培养层次；报名记录中的身份证号、手机号 SM4 加密存储；生源初中库 ${S.feederSchools} 所去重`, "新生报名 · 报名登记与审核", st("脚本就绪", "ok")],
       ["<b>招生黑名单</b>", "易行 · 新生报名", `${fmt(L.blacklist)} 条`, "身份证号校验位校验、重复记录合并、加密存储；仅招生管理员可查询", "新生报名 · 报名登记与审核", st("脚本就绪", "ok")],
       ["<b>账号主数据</b>", "易行 · 账号体系", `${fmt(L.accounts)} / ${fmt(L.staffAccounts)}`, `与学籍系统在校生 ${fmt(S.students)} 人、OA 教职工 ${S.teachers} 人逐条对账；毕业、离职、测试账号归档不迁移；原平台三套部门树合并为 OA 组织架构`, "系统管理 · 用户管理", st("待校方确认", "warn")],
-      ["<b>耗材台账</b>", "易行 · 耗材仓库", `${fmt(L.skus)} SKU / ${fmt(L.stockOrders)} 张出入库单`, `${S.warehouses} 个库房的 SKU 与库存余额先以只读台账导入；进销存流程是否迁移在二期确定`, "实训管理 · 耗材仓库（扩展）", st("待确认", "")],
+      ["<b>耗材台账</b>", "易行 · 耗材仓库", `${fmt(L.skus)} SKU / ${fmt(L.stockOrders)} 张出入库单`, `${S.warehouses} 个库房的 SKU 与库存余额以只读历史台账归档导入，便于校方备查`, isStd() ? "历史只读归档" : "实训管理 · 耗材仓库（扩展）", st("待确认", "")],
       ["<b>一卡通流水副本</b>", "易行 · 汇聚副本", `约 ${(L.cardFlows / 10000).toFixed(0)} 万条`, "源头数据在智威一卡通系统，副本不迁移；改为直连智威只读视图按需查询", "—", st("无需迁移", "brand")]
     ];
     const timeline = UI.steps([
@@ -37498,17 +37517,20 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     ["门户可视化建站 + VR + AI + 3D/监控/播音大屏", "门户多皮肤拖拽装修、三审三校、专题建站、VR 看校、AI 招生客服、3D 航拍、6 路实景监控与带真人播音配乐宣传片剧场（超出原需求 7 项）", "超纲拓展", ["cockpit", "pc:cms/media", "pc:cms/layout"]]
   ];
   function scopeBody() {
-    const isStd = window.App && App.isStandard && App.isStandard();
-    const curBadge = isStd
-      ? note("当前为 <b>标准版（不超纲版本）</b>：仅展示严格对照《建设函附件》7 项原始需求的页面与功能，所有超纲拓展项均已剔除。")
-      : note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/技能竞赛等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
+    const std = isStd();
+    if (std) {
+      return sec("01", "《建设函附件》7 项建设内容清单",
+        table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
+          STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
+    }
+    const curBadge = note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/技能竞赛等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
     const entPolicy = note("<b>企业端优化与预算边界记录：</b>合作企业不可能长期派专人替学校维护数据，因此<b>取消独立企业 Web 端</b>，将企业资质、岗位、简历录用、三方协议盖章与责任险登记全部整合进统一 PC 管理端「实习就业」，由招就科/系部日常代维护；后续若个别企业确有专人配合维护，仅需在统一后台按单企业数据范围配权限，且明确<b>记录为不在本期预算范围内</b>。", "warn");
     const t1 = sec("01", "《建设函附件》7 项需求标准范围（预算内 · 不超纲版全覆盖）",
       table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
         STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
     const t2 = sec("02", "超纲拓展与预算外选配清单（另行评估）",
       table([{ t: "项目", w: 190 }, "范围说明与预算边界", { t: "标识", w: 100 }, { t: "Demo 位置", w: 280 }],
-        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), isStd ? `<span class="muted">不在本期需求 7 项预算范围内</span>` : `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
+        OVER_SCOPE.map(e => [`<b>${esc(e[0])}</b>`, esc(e[1]), tag(e[2], e[2] === "预算外选配" ? "danger" : "accent"), `<div class="dc-gos">${e[3].map(goBtn).join("")}</div>`])));
     return curBadge + entPolicy + t1 + t2;
   }
 
@@ -37973,9 +37995,9 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
 
     const summary = `<div class="dc-sum">
       <div><span>覆盖终端</span><b class="num">4 端</b><em>PC 管理端 / 微信小程序 / 门户 / 驾驶舱</em></div>
-      <div><span>业务系统</span><b class="num">${sysTotal} 个</b><em>${std ? "严格对照《建设函附件》7 项" : "含标准 7 项与拓展规划"}</em></div>
+      <div><span>业务系统</span><b class="num">${sysTotal} 个</b><em>${std ? "对照《建设函附件》7 项建设内容" : "含标准 7 项与拓展规划"}</em></div>
       <div><span>功能模块</span><b class="num">${modTotal} 项</b><em>均含简介与独立直达入口</em></div>
-      <div><span>当前版本口径</span><b>${std ? "标准版（不超纲）" : "拓展完整版"}</b><em>支持按端分别发送独立网址</em></div>
+      <div><span>${std ? "访问方式" : "当前版本口径"}</span><b>${std ? "按端独立直达" : "拓展完整版"}</b><em>支持按端分别发送独立网址</em></div>
     </div>`;
 
     const toolbar = `<div class="dc-flt-bar">
@@ -38036,11 +38058,17 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
   // ---------- 注册 ----------
   const BUILD = {
     arch: { title: "总体架构", lead: `${esc(S.name)}智慧校园采用“一底座、三端、一舱”的分层架构，围绕《建设函附件》7 项建设内容，深度对接 OA 与智威一卡通，优化接管原报修、新生报名与门户网站，并建设学生综合管理、实习信息化与学校财务全流程系统。`, body: archBody, after(el) { renderInfo(el, "cockpit"); on(el, "click", "[data-node]", (e, n) => renderInfo(el, n.dataset.node)); } },
-    scope: { title: "建设范围", lead: "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单逐项对应落地位置，并清晰标注预算外选配与拓展规划边界。", body: scopeBody },
+    scope: {
+      title: "建设范围",
+      lead: () => isStd()
+        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单，逐项对应系统建设内容与访问位置。"
+        : "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单逐项对应落地位置，并清晰标注预算外选配与拓展规划边界。",
+      body: scopeBody
+    },
     features: {
       title: "功能清单",
       lead: () => isStd()
-        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项建设内容，按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出标准版全部功能明细与简要说明，并提供各端独立访问入口网址，方便校方及各科室分别查看。"
+        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项建设内容，按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出全部功能明细与简要说明，并提供各端独立访问入口网址，方便校方及各科室分别查看。"
         : "按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出智慧校园全平台功能明细与简要说明，并提供各端独立访问入口网址，方便分别查看。",
       body: featuresBody,
       after: bindFeatures

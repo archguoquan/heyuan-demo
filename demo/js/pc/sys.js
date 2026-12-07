@@ -93,18 +93,22 @@
   // 角色数据
   const ROLES = [
     { id: "R_LEADER", name: "校领导", code: "school_leader", builtin: true, count: 6, desc: "查看全校驾驶舱、专题统计与重要审批", scope: "school", scopeVal: "", mask: false, mp: ["教师基础办公", "领导驾驶舱"] },
-    { id: "R_XG", name: "学生科管理员", code: "xg_admin", builtin: true, count: 8, desc: "负责学工德育、电子假条超期复审、宿舍、心理与安全预警", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "班主任工作台"] },
-    { id: "R_EDU", name: "教务科管理员", code: "edu_admin", builtin: true, count: 7, desc: "负责课表导入、成绩审核、教学评价、1+X 证书与竞赛", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_INTERN", name: "招就科管理员", code: "intern_admin", builtin: true, count: 6, desc: "负责顶岗实习批次、企业库、AI 风险督办、就业与招生", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_LAB", name: "实训中心管理员", code: "lab_admin", builtin: true, count: 12, desc: "负责 133 间实训室预约排期、安全准入题库、设备与耗材", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "实训管理"] },
-    { id: "R_OFFICE", name: "党政办宣传管理员", code: "office_cms", builtin: true, count: 4, desc: "负责门户官网栏目、焦点图、新闻通知三审三校发布与信息公开", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）、本系实训室与门户投稿", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
+    { id: "R_XG", name: "学生科管理员", code: "xg_admin", builtin: true, count: 8, desc: (window.App && App.isStandard && App.isStandard()) ? "负责学籍管理、电子假条超期复审、德育量化、奖惩与安全预警" : "负责学工德育、电子假条超期复审、宿舍、心理与安全预警", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "班主任工作台"] },
+    { id: "R_EDU", name: "教务科管理员", code: "edu_admin", builtin: true, count: 7, desc: (window.App && App.isStandard && App.isStandard()) ? "负责课程管理、课表编排、调停课、成绩审核、教师管理与教学评价" : "负责课表导入、成绩审核、教学评价、1+X 证书与竞赛", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_INTERN", name: "招就科管理员", code: "intern_admin", builtin: true, count: 6, desc: (window.App && App.isStandard && App.isStandard()) ? "负责顶岗实习批次、合作企业库、协议备案、实习考评、就业跟踪与新生报名" : "负责顶岗实习批次、企业库、AI 风险督办、就业与招生", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    ...((window.App && App.isStandard && App.isStandard()) ? [] : [
+      { id: "R_LAB", name: "实训中心管理员", code: "lab_admin", builtin: true, count: 12, desc: "负责 133 间实训室预约排期、安全准入题库、设备与耗材", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "实训管理"] }
+    ]),
+    { id: "R_OFFICE", name: "党政办宣传管理员", code: "office_cms", builtin: true, count: 4, desc: "负责门户官网栏目、焦点图、新闻通知发布与信息公开", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_DEPT", name: "专业部主任", code: "dept_director", builtin: false, count: 15, desc: (window.App && App.isStandard && App.isStandard()) ? "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）与门户投稿" : "管辖本专业部学生、班级、二级审批（请假/岗位/成绩）、本系实训室与门户投稿", scope: "dept", scopeVal: "智能制造专业部", mask: true, mp: ["教师基础办公", "班主任工作台"] },
     { id: "R_HT", name: "班主任", code: "head_teacher", builtin: false, count: SCHOOL.headTeachers, desc: "管辖所带班级学籍、假条审批、德育、本班课表录入/调整、本班成绩查看、实习跟进、OA 办公与本班教室/宿舍报修", scope: "class", scopeVal: "24数控1班", mask: true, mp: ["教师基础办公", "班主任工作台"] },
-    { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请（完整版含实训室预约）", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
-    { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
+    { id: "R_TEACHER", name: "任课教师", code: "teacher", builtin: false, count: 196, desc: (window.App && App.isStandard && App.isStandard()) ? "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请" : "办公 OA（公文阅办/流程申请/会议/知识库/自定义填报）、本人课表与调代课申请、任教课程成绩录入、本人评教查看、教室报修提报与经费报销申请（完整版含实训室预约）", scope: "self", scopeVal: "", mask: true, mp: ["教师基础办公"] },
+    { id: "R_SVC", name: "总务后勤管理员", code: "svc_admin", builtin: false, count: 14, desc: (window.App && App.isStandard && App.isStandard()) ? "负责全校报修工单派单、超时督办、维修人员与满意度统计" : "负责全校报修工单派单、超时督办、维修人员与随手拍整改", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "后勤维修调度"] },
     { id: "R_FEE", name: "财务管理员", code: "fee_admin", builtin: false, count: 4, desc: "负责代收代缴项目、月度批次导入、按日统计、催缴与 T+1 对账", scope: "school", scopeVal: "", mask: true, mp: ["教师基础办公", "财务代收代缴"] },
     { id: "R_ENROLL_EXT", name: "招生专项专员（非科室）", code: "enroll_ext", builtin: false, count: 4, desc: "面向招生办外聘临聘人员、驻县片区招生联络员及跨部借调招生人员；独立手机号/账号登录、不占 OA 行政科室编制、支持按负责县区/本人招录生源隔离与有效期自动停用", scope: "area", scopeVal: "龙川县片区", mask: true, mp: ["新生报名跟进"] },
-    { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
+    ...((window.App && App.isStandard && App.isStandard()) ? [] : [
+      { id: "R_ENT_COOP", name: "企业协同维护员（预算外选配）", code: "enterprise_coop", builtin: false, count: 0, outOfBudget: true, desc: "【不在本期预算范围内】企业通常不设专人维护学校系统，日常企业库、岗位与协议均由招就科/系部在统一 PC 后台代维护；后续若个别合作企业确需专人维护，仅需在统一后台为其开通此角色并限定单企业数据范围，无需另建独立企业端", scope: "company", scopeVal: DATA.PERSONS.mentor.company, mask: true, mp: [] }
+    ])
   ];
 
   // 默认功能权限映射（roleId -> Set("path:act")）
