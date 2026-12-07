@@ -37423,7 +37423,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     $$(".dc-node, .dc-chip", el).forEach(x => x.classList.toggle("on", x.dataset.node === k));
     $("[data-info]", el).innerHTML = `<div class="dc-info-layer">${esc(n.layer)}</div><h3>${esc(n.t)}</h3><p>${esc(n.d)}</p>
       <div class="dc-info-t">主要能力</div><ul>${n.caps.map(c => `<li>${esc(c)}</li>`).join("")}</ul>
-      ${n.go && n.go !== "arch" ? `<div class="dc-info-t">Demo 位置</div>${goBtn(n.go)}` : ""}`;
+      ${n.go && n.go !== "arch" ? `<div class="dc-info-t">${isStd() ? "系统入口" : "Demo 位置"}</div>${goBtn(n.go)}` : ""}`;
   }
 
   // =========================================================
@@ -37517,7 +37517,7 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const std = isStd();
     if (std) {
       return sec("01", "《建设函附件》7 项建设内容清单",
-        table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "Demo 位置", w: 340 }],
+        table([{ t: "序号", w: 54 }, { t: "建设名称", w: 190 }, "建设内容与系统落地", { t: "系统入口", w: 340 }],
           STD_ITEMS.map(r => [`<b class="num">${r[0]}</b>`, `<b>${esc(r[1])}</b>`, esc(r[2]), `<div class="dc-gos">${r[3].map(goBtn).join("")}</div>`])));
     }
     const curBadge = note("当前为 <b>拓展完整版（含超纲规划）</b>：在满足原需求书 7 项的基础上，完整展示展厅 3D/播音宣传片大屏、强可控门户 CMS、实训/心理/宿舍/技能竞赛等拓展规划，侧栏统一标注「扩展」以区分报价范围。", "warn");
@@ -37993,8 +37993,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     const summary = `<div class="dc-sum">
       <div><span>覆盖终端</span><b class="num">4 端</b><em>PC 管理端 / 微信小程序 / 门户 / 驾驶舱</em></div>
       <div><span>业务系统</span><b class="num">${sysTotal} 个</b><em>${std ? "对照《建设函附件》7 项建设内容" : "含标准 7 项与拓展规划"}</em></div>
-      <div><span>功能模块</span><b class="num">${modTotal} 项</b><em>均含简介与独立直达入口</em></div>
-      <div><span>${std ? "访问方式" : "当前版本口径"}</span><b>${std ? "按端独立直达" : "拓展完整版"}</b><em>支持按端分别发送独立网址</em></div>
+      <div><span>功能模块</span><b class="num">${modTotal} 项</b><em>覆盖教学、学工、实习、财务与后勤</em></div>
+      <div><span>${std ? "访问方式" : "当前版本口径"}</span><b>${std ? "多端独立入口" : "拓展完整版"}</b><em>各端均支持独立链接直达</em></div>
     </div>`;
 
     const toolbar = `<div class="dc-flt-bar">
@@ -38008,8 +38008,8 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
       <div class="dc-flt-search">${icon("search-line")}<input type="search" data-feat-q placeholder="搜索系统、对应业务或功能模块…"></div>
     </div>`;
 
-    return sec("01", "各端独立访问入口", entryCards, "四个终端均支持独立网址直接访问，可点击「进入」在当前窗口切换，「新窗」在新标签页打开，或「复制」将对应端的专属链接发给相关科室分别查验。")
-      + sec("02", "业务系统与功能模块明细", summary + toolbar + `<div data-feat-list>${renderFeatureListHtml("all", "")}</div>`, "按「终端 → 业务系统 → 对应业务 → 功能模块」逐项列出明细与一句话功能说明，点击每行右侧入口即可直达对应功能页面。");
+    return sec("01", "各端独立访问入口", entryCards, "统一 PC 管理端、微信小程序、智慧门户网站与领导驾驶舱均提供独立访问地址，支持直接跳转、新窗口打开或复制链接。")
+      + sec("02", "业务系统与功能模块明细", summary + toolbar + `<div data-feat-list>${renderFeatureListHtml("all", "")}</div>`, "汇总各终端下属业务系统及功能模块清单，支持按终端筛选与关键词检索，并可点击右侧入口进入对应页面。");
   }
 
   function bindFeatures(el) {
@@ -38058,15 +38058,15 @@ window.ICON_PATHS = {"account-box-line":"<path d=\"M3 4.99509C3 3.89323 3.89262 
     scope: {
       title: "建设范围",
       lead: () => isStd()
-        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单，逐项对应系统建设内容与访问位置。"
+        ? "对照《河源理工学校智慧校园系统平台建设函附件》7 项建设任务，明确各项业务内容与系统对应入口。"
         : "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项服务项目清单逐项对应落地位置，并清晰标注预算外选配与拓展规划边界。",
       body: scopeBody
     },
     features: {
       title: "功能清单",
       lead: () => isStd()
-        ? "严格对照《河源理工学校智慧校园系统平台建设函附件》7 项建设内容，按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出全部功能明细与简要说明，并提供各端独立访问入口网址，方便校方及各科室分别查看。"
-        : "按「终端 → 业务系统 → 对应业务 → 功能模块」完整列出智慧校园全平台功能明细与简要说明，并提供各端独立访问入口网址，方便分别查看。",
+        ? "围绕《河源理工学校智慧校园系统平台建设函附件》7 项建设内容，梳理 PC 管理端、微信小程序、智慧门户网站与领导驾驶舱的业务系统、功能模块及各端独立访问入口。"
+        : "梳理智慧校园 PC 管理端、微信小程序、智慧门户网站与领导驾驶舱的全部业务系统、功能模块及各端独立访问入口。",
       body: featuresBody,
       after: bindFeatures
     },
